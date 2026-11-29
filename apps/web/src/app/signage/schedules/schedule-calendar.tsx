@@ -30,6 +30,9 @@ const MAX_CHIPS = 3;
 export function Chip({ o, day, onPick, onMenu }: { o: Occurrence; day: string; onPick: (o: Occurrence, day: string) => void; onMenu?: (o: Occurrence, day: string, at: { x: number; y: number }) => void }) {
   const e = o.entry;
   const time = timeOnDay(o, day);
+  const start = o.firstDay === day ? o.startHm : "cont.";
+  // The spoken name starts with the chip's own words (axe label-content-name-mismatch: voice control finds it by them).
+  const name = `${start} ${e.name}${e.enabled ? "" : " off"}, ${e.enabled ? "" : "switched off, "}${time}: ${e.playlistName} on ${targetText(e)}, priority ${signagePriorityLabel(e.priority)}`;
   return (
     <button
       type="button"
@@ -49,10 +52,10 @@ export function Chip({ o, day, onPick, onMenu }: { o: Occurrence; day: string; o
           : undefined
       }
       className={`flex min-h-[24px] w-full items-center gap-1 overflow-hidden rounded border-l-4 px-1.5 text-left text-xs leading-tight ${e.enabled ? (PRIORITY_TONE[e.priority] ?? PRIORITY_TONE[3]) : OFF_TONE}`}
-      aria-label={`${e.name}${e.enabled ? "" : " (switched off)"}, ${time}: ${e.playlistName} on ${targetText(e)}, priority ${signagePriorityLabel(e.priority)}`}
+      aria-label={name}
     >
-      <span className="shrink-0 font-semibold tabular-nums">{o.firstDay === day ? o.startHm : "cont."}</span>
-      <span className={`truncate ${e.enabled ? "" : "line-through"}`}>{e.name}</span>
+      <span className="shrink-0 font-semibold tabular-nums">{start}</span>{" "}
+      <span className={`truncate ${e.enabled ? "" : "line-through"}`}>{e.name}</span>{" "}
       {e.enabled ? null : <span className="shrink-0 font-semibold">off</span>}
     </button>
   );
