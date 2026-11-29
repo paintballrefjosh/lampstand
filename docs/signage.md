@@ -440,7 +440,8 @@ current, roll out). The setup password is never logged (`redactKeys`; the audit 
 `signage-setup` (runs queued setup/apply/update runs, one per device, CLAIMED, progress written as it goes so another node can
 show it); `signage-media` (ffprobe + ffmpeg as livestreams runs it: argument array, empty environment, time limit, `/tmp`;
 H.264 High at most 1080p30 8 Mbps, no audio, `+faststart`; images resized, metadata stripped); `signage-compile` (dirty screens
-every 5 s, all screens nightly at 03:00 site time); `signage-sync` (pushes missing media and the manifest over one SSH session,
+every 5 s, with those whose manifest was compiled in another time zone than `site.timezone` now says; all screens nightly at
+03:00 site time); `signage-sync` (pushes missing media and the manifest over one SSH session,
 resumable; files over 50 MB in the 00:00-05:00 window unless needed within 24 h); `signage-poll` (60 s: status, settings
 drift, samples); `signage-watch` (offline and attention alerts, baselines in `job_state`, silenced by maintenance mode);
 `signage-prune` (samples 7 d, setup runs 90 d, unreferenced media 30 d, found rows 30 d after last seen, manifests beyond 5).

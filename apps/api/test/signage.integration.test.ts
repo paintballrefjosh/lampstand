@@ -41,6 +41,7 @@ describe.skipIf(!url)("signage against a real database", () => {
   let db: ReturnType<typeof drizzle<typeof schema>>;
   let content: SignageService;
   let compiler: SignageCompiler;
+  let zone = "UTC";
   const q = (text: string, params: unknown[] = []) => pool.query(text, params);
   const jobs = { register: () => undefined };
 
@@ -49,7 +50,7 @@ describe.skipIf(!url)("signage against a real database", () => {
     pool = new Pool({ connectionString: url, max: 6 });
     db = drizzle(pool, { schema });
     const locations = { check: async () => undefined };
-    const delivery = { zone: async () => "UTC" };
+    const delivery = { zone: async () => zone };
     content = new SignageService(db as never, locations as never, delivery as never);
     compiler = new SignageCompiler(db as never, jobs as never, content);
   });
@@ -57,6 +58,7 @@ describe.skipIf(!url)("signage against a real database", () => {
     await pool?.end();
   });
   beforeEach(async () => {
+    zone = "UTC";
     for (const t of TABLES) await q(`DELETE FROM ${t}`);
   });
 
@@ -104,6 +106,26 @@ describe.skipIf(!url)("signage against a real database", () => {
     }
     const versions = (await q(`SELECT version FROM signage_manifests WHERE screen_id = $1 ORDER BY version`, [screen.id])).rows.map((r) => Number(r.version));
     expect(versions).toEqual([5, 6, 7, 8, 9]);
+  });
+
+  it("compiles again when the site's time zone changes, with nothing marked", async () => {
+    const media = await readyImage();
+    const list = await content.createPlaylist({ name: "Morning", description: "", defaultImageDurationS: 8, isAdhoc: false, items: [{ mediaId: media, durationS: 10, enabled: true, validFrom: null, validUntil: null }] }, null);
+    const screen = await content.createScreen({ name: "Foyer", locationId: null, orientation: "landscape", tvControl: "none", rokuIp: null, hdmiInput: null, fallbackPlaylistId: null, groupIds: [], notes: "", enabled: true });
+    await content.createSchedule(createSignageScheduleSchema.parse({ name: "Daily", kind: "weekly", targetType: "screen", targetId: screen.id, playlistId: list.id, daysOfWeek: [1, 2, 3, 4, 5, 6, 7], startTime: "09:00", endTime: "10:00" }), null);
+
+    const now = new Date("2026-11-08T12:00:00Z");
+    await compiler.tick(now);
+    expect((await compiler.latestManifest(screen.id))?.manifest.timeline[0]?.start).toBe("2026-11-08T09:00:00.000Z");
+
+    zone = "America/Chicago";
+    await compiler.tick(now);
+    const after = await compiler.latestManifest(screen.id);
+    expect(after?.manifest.version).toBe(2);
+    expect(after?.manifest.timeline[0]?.start).toBe("2026-11-08T15:00:00.000Z");
+
+    await compiler.tick(now);
+    expect((await compiler.latestManifest(screen.id))?.manifest.version).toBe(2);
   });
 
   it("leaves the dirty flag set when the screen was marked again during a compile", async () => {

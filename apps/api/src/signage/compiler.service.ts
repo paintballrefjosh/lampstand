@@ -47,7 +47,7 @@ export interface LoadedContent {
 /**
  * Compiles each screen's manifest (docs/signage.md section 9) with the pure `compileManifest`, keeps the last 5 per screen,
  * and answers the preview and timeline questions with the same rules. The `signage-compile` job runs every 5 s on one node
- * and compiles the screens marked dirty, plus every screen once a day after 03:00 site time. A manifest gets a new version
+ * and compiles the screens marked dirty or compiled in another time zone than the site's now, plus every screen once a day after 03:00 site time. A manifest gets a new version
  * only when its content changed, so marking every screen dirty on each edit costs nothing on the Pis.
  */
 @Injectable()
@@ -114,7 +114,8 @@ export class SignageCompiler implements OnModuleInit {
     const p = zonedParts(now, tz);
     const today = startOfDayInZone(now, tz);
     const rows = await this.db.select().from(signageScreens).where(eq(signageScreens.enabled, true));
-    const due = rows.filter((s) => s.manifestDirtyAt !== null || !s.manifestCompiledAt || (p.hour >= NIGHTLY_HOUR && s.manifestCompiledAt < today));
+    const rezone = await this.compiledInAnotherZone(tz);
+    const due = rows.filter((s) => s.manifestDirtyAt !== null || !s.manifestCompiledAt || rezone.has(s.id) || (p.hour >= NIGHTLY_HOUR && s.manifestCompiledAt < today));
     if (!due.length) return;
     const content = await this.load();
     const groupsBy = await this.content.groupIdsByScreen();
@@ -125,6 +126,19 @@ export class SignageCompiler implements OnModuleInit {
         this.logger.warn(`signage compile ${s.name}: ${(err as Error).message}`);
       }
     }
+  }
+
+  /**
+   * Screens whose current manifest was compiled in another time zone. `site.timezone` is a site-wide setting that knows
+   * nothing of signage, so a change is noticed here rather than marking the screens dirty.
+   */
+  private async compiledInAnotherZone(tz: string): Promise<Set<string>> {
+    const rows = await this.db
+      .select({ id: signageManifests.screenId })
+      .from(signageManifests)
+      .innerJoin(signageScreens, and(eq(signageScreens.id, signageManifests.screenId), eq(signageScreens.manifestVersion, signageManifests.version)))
+      .where(sql`${signageManifests.body} ->> 'timezone' <> ${tz}`);
+    return new Set(rows.map((r) => r.id));
   }
 
   /** Compile one screen; stores a new version only when the content differs from the newest stored one. */
