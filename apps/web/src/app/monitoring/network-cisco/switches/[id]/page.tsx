@@ -15,7 +15,7 @@ import {
   type CiscoPortRow,
 } from "@lampstand/shared";
 import { TrunkVlanField, VlanSelect } from "../../vlan-fields";
-import { useCanWrite, StatusPill, computeStatus, fmtTime, MonitoringToggle, ToastStack, useToasts, PendingLine, StatusLine, Modal, Field, inputCls } from "../../cisco-ui";
+import { useCanWrite, StatusPill, computeStatus, fmtTime, MonitoringToggle, ToastStack, useToasts, Modal, Field, inputCls } from "../../cisco-ui";
 import { DataTable, type Column } from "@/components/data-table";
 import { PortViewToggle, usePortView } from "@/components/port-view-toggle";
 import { SwitchFaceplate } from "@/components/switch-faceplate";
@@ -162,11 +162,11 @@ export default function CiscoSwitchDetailPage() {
   const [confirmDel, setConfirmDel] = useState<CiscoPortRow | null>(null);
   const [busy, setBusy] = useState(false);
   const [confirmTrust, setConfirmTrust] = useState(false);
-  // Ports whose shutdown / no shutdown is on its way to the switch (the server sends it in the background), by port row
-  // id. Several can be under way at once; the server makes the pushes to this one switch take turns.
-  const [pushingPorts, setPushingPorts] = useState<Record<string, string>>({});
-  const [status, setStatus] = useState<{ ok: boolean; text: string } | null>(null);
-  const { toasts, show: showToast, dismiss: dismissToast } = useToasts();
+  // Ports whose shutdown / no shutdown is on its way to the switch, by port row id. Several can be under way at once;
+  // the server makes the pushes to this one switch take turns.
+  const [pushingPorts, setPushingPorts] = useState<Record<string, boolean>>({});
+  // Everything this page reports is a toast in the lower right: a line in the page would move the buttons under the pointer.
+  const { toasts, show: showToast, showPending, dismiss: dismissToast } = useToasts();
   const [view, setView] = usePortView();
   const { models } = useSwitchModels();
 
@@ -190,7 +190,6 @@ export default function CiscoSwitchDetailPage() {
     e.preventDefault();
     if (!form) return;
     setBusy(true);
-    setStatus(null);
     try {
       const editing = Boolean(form.id);
       const body = {
@@ -216,10 +215,10 @@ export default function CiscoSwitchDetailPage() {
       );
       if (!r.ok) {
         const b = (await r.json().catch(() => ({}))) as { message?: string };
-        setStatus({ ok: false, text: b.message ?? `Failed (${r.status})` });
+        showToast(false, `Could not save ${body.portId} on ${sw?.hostname ?? "the switch"}: ${typeof b.message === "string" ? b.message : r.status}`);
         return;
       }
-      setStatus({ ok: true, text: editing ? "Port saved." : "Port added to the desired config." });
+      showToast(true, editing ? "Port saved." : "Port added to the desired config.");
       setForm(null);
       await load();
     } finally {
@@ -230,17 +229,29 @@ export default function CiscoSwitchDetailPage() {
   async function toggleAdmin(p: CiscoPortRow) {
     if (pushingPorts[p.id]) return;
     const verb = p.adminEnabled ? "shutdown" : "no shutdown";
-    setPushingPorts((m) => ({ ...m, [p.id]: `Pushing ${p.portId} ${verb} to the switch and saving its config.` }));
+    const where = `${p.portId} on ${sw?.hostname ?? "the switch"}`;
+    setPushingPorts((m) => ({ ...m, [p.id]: true }));
+    const working = showPending(`Pushing ${verb} for ${where} and saving the config. This can take a minute.`);
+    let result: { ok: boolean; text: string };
     try {
-      await fetch(`/api/cisco/switches/${id}/ports/${p.id}/toggle`, {
+      const r = await fetch(`/api/cisco/switches/${id}/ports/${p.id}/toggle`, {
         method: "POST",
         credentials: "same-origin",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ enabled: !p.adminEnabled }),
       });
-      // The switch is configured in the background, so there is no completion to wait for: keep the spinner for the
-      // few seconds a push takes, then reload to show the saved state.
-      await new Promise((resolve) => setTimeout(resolve, 3000));
+      if (r.ok) {
+        result = { ok: true, text: `Pushed ${verb} for ${where}.` };
+      } else {
+        const b = (await r.json().catch(() => ({}))) as { message?: string };
+        result = { ok: false, text: `Push of ${verb} for ${where} failed: ${b.message ?? r.status}` };
+      }
+    } catch {
+      result = { ok: false, text: `Push of ${verb} for ${where} failed: no answer` };
+    }
+    dismissToast(working);
+    showToast(result.ok, result.text);
+    try {
       await load();
     } finally {
       setPushingPorts((m) => {
@@ -257,11 +268,11 @@ export default function CiscoSwitchDetailPage() {
       const r = await fetch(`/api/cisco/switches/${id}/reset-host-key`, { method: "POST", credentials: "same-origin" });
       if (!r.ok) {
         const b = (await r.json().catch(() => ({}))) as { message?: string };
-        setStatus({ ok: false, text: b.message ?? `Failed (${r.status})` });
+        showToast(false, `Could not forget the old host key: ${b.message ?? r.status}`);
         return;
       }
       setConfirmTrust(false);
-      setStatus({ ok: true, text: "Forgot the old host key. The switch is being polled and the key it presents now will be recorded." });
+      showToast(true, "Forgot the old host key. The switch is being polled and the key it presents now will be recorded.");
       setTimeout(() => void load(), 5000);
     } finally {
       setBusy(false);
@@ -424,8 +435,13 @@ export default function CiscoSwitchDetailPage() {
               <button
                 type="button"
                 onClick={async () => {
-                  await fetch(`/api/cisco/switches/${id}/discover`, { method: "POST", credentials: "same-origin" });
-                  setStatus({ ok: true, text: "Re-importing the port baseline from the switch…" });
+                  const r = await fetch(`/api/cisco/switches/${id}/discover`, { method: "POST", credentials: "same-origin" });
+                  if (!r.ok) {
+                    const b = (await r.json().catch(() => ({}))) as { message?: string };
+                    showToast(false, `Could not re-import the ports of ${sw.hostname}: ${b.message ?? r.status}`);
+                    return;
+                  }
+                  showToast(true, "Re-importing the port baseline from the switch…");
                   setTimeout(() => void load(), 5000);
                 }}
                 disabled={sw.enabled === false}
@@ -466,11 +482,6 @@ export default function CiscoSwitchDetailPage() {
       {sw && models !== null ? (
         <SwitchViewLine view={switchView} deviceModel={sw.model} canWrite={canWrite} />
       ) : null}
-
-      {Object.entries(pushingPorts).map(([portRowId, text]) => (
-        <PendingLine key={portRowId} text={text} />
-      ))}
-      <StatusLine status={status} />
 
       {sw?.lastError && /host key/i.test(sw.lastError) ? (
         <div role="alert" className="rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-700 dark:bg-amber-950 dark:text-amber-200">
@@ -629,7 +640,7 @@ export default function CiscoSwitchDetailPage() {
           initial={switchForm}
           onClose={() => setSwitchForm(null)}
           onSaved={async (text) => {
-            setStatus({ ok: true, text });
+            showToast(true, text);
             setSwitchForm(null);
             await load();
           }}

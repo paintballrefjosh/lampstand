@@ -36,7 +36,7 @@ function poller() {
   const p = new CiscoPoller(db as never, {} as never, {} as never, {} as never, {} as never, new FakeLeases() as never, {} as never);
   (p as unknown as { pinnedConn: () => object }).pinnedConn = () => ({});
   // The safety copy of the configuration (two more SSH sessions and a stored backup) is covered in cisco-push-safety.test.ts.
-  (p as unknown as { snapshot: () => Promise<boolean> }).snapshot = async () => true;
+  (p as unknown as { snapshot: () => Promise<string> }).snapshot = async () => "ios";
   return p;
 }
 

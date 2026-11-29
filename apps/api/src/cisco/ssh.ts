@@ -84,7 +84,15 @@ export function stripAnsi(s: string): string {
   return s.replace(ANSI, "");
 }
 
-export function sshShell(opts: SshShellOpts, commands: string[]): Promise<string> {
+/** For a command that goes quiet, or draws something that looks like a prompt, before it is done. */
+export interface SshWaitFor {
+  /** Judged on the last command's output so far, each time the switch goes quiet. */
+  until: (output: string) => boolean;
+  /** Give up waiting after this long and resolve with what there is. */
+  timeoutMs: number;
+}
+
+export function sshShell(opts: SshShellOpts, commands: string[], waitForLast?: SshWaitFor): Promise<string> {
   const allCmds = ["terminal length 0", ...commands];
 
   return new Promise<string>((resolve, reject) => {
@@ -94,13 +102,14 @@ export function sshShell(opts: SshShellOpts, commands: string[]): Promise<string
     let buffer = "";
     let idx = 0;
     let nudges = 0;
+    let waitDeadline = 0;
     let settled = false;
     let mismatch = false;
     let quietTimer: ReturnType<typeof setTimeout> | null = null;
 
     // Global watchdog: give up (with whatever we have) if the whole exchange
     // overruns roughly one timeout window per command plus slack.
-    const watchdog = setTimeout(() => finish(), opts.timeoutMs * (allCmds.length + 4));
+    const watchdog = setTimeout(() => finish(), opts.timeoutMs * (allCmds.length + 4) + (waitForLast?.timeoutMs ?? 0));
 
     function done(err: Error | null, res?: string): void {
       if (settled) return;
@@ -130,6 +139,7 @@ export function sshShell(opts: SshShellOpts, commands: string[]): Promise<string
       buffer = "";
       nudges = 0;
       stream.write(`${allCmds[idx++]}\n`);
+      if (waitForLast && idx === allCmds.length) waitDeadline = Date.now() + waitForLast.timeoutMs;
     }
 
     function onQuiet(): void {
@@ -137,6 +147,12 @@ export function sshShell(opts: SshShellOpts, commands: string[]): Promise<string
       const tail = stripAnsi(buffer).slice(-240);
       if (/--More--|---- More ----|<--- More --->/.test(tail)) {
         stream.write(" ");
+        return;
+      }
+      if (waitForLast && idx === allCmds.length) {
+        // No nudging here: a newline would not hurry the command along.
+        if (!waitForLast.until(stripAnsi(buffer)) && Date.now() < waitDeadline) quietTimer = setTimeout(onQuiet, QUIET_MS);
+        else sendNext();
         return;
       }
       if (/[#>]\s*$/.test(tail)) {

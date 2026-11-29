@@ -64,7 +64,7 @@ export const OPERATIONAL_TOOLS = [
     name: "cisco_toggle_port",
     title: "Shut or open a switch port",
     description:
-      "Set a switch port's admin state (enabled true opens it, false shuts it) in the desired configuration and push it to the switch. Shutting a port cuts whatever is plugged into it, possibly the uplink you are working over. Look the port up first (cisco_list_ports gives portRowId). The push runs in the background: read the port again to confirm.",
+      "Set a switch port's admin state (enabled true opens it, false shuts it) in the desired configuration and push it to the switch. Shutting a port cuts whatever is plugged into it, possibly the uplink you are working over. Look the port up first (cisco_list_ports gives portRowId). The call waits for the push (it can take a minute) and fails with the switch's reason if it does not work; the wanted state stays saved, so it then shows as drift.",
     cls: "operational",
     method: "POST",
     path: "/cisco/switches/:id/ports/:portRowId/toggle",

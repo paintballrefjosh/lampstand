@@ -49,12 +49,12 @@ describe("buildPushCommands refuses anything that is not a setting", () => {
       "configure terminal",
       "interface Gi1/0/1", "no shutdown", "speed 1000", "duplex full", "switchport mode trunk", "switchport trunk allowed vlan 10,20-30", "switchport trunk native vlan 99", "exit",
       "interface Gi1/0/2", "switchport trunk allowed vlan all", "description Camera 1 (stage left)", "exit",
-      "end", "write memory",
+      "end",
     ]);
   });
 
   it("can leave the save out, for a caller that saves after checking", () => {
-    expect(buildPushCommands(port("speed", "100"), { save: false }).at(-1)).toBe("end");
+    expect(buildPushCommands(port("speed", "100")).at(-1)).toBe("end");
   });
 
   it("checks the device and VLAN lines too", () => {

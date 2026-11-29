@@ -75,8 +75,9 @@ test.describe("Cisco drift push", () => {
       await expect(working.locator("svg.animate-spin")).toHaveCount(1);
       await expect(rowFor(port).getByRole("button", { name: "Accept" })).toBeDisabled();
     }
-    await expect(page.getByRole("status").filter({ hasText: "Pushing speed on Gi1/0/9 to Fake-SW01" })).toBeVisible();
-    await expect(page.getByRole("status").filter({ hasText: "Pushing speed on Gi1/0/3 to Fake-SW02" })).toBeVisible();
+    const working = page.getByTestId("toast-stack");
+    await expect(working.getByText("Pushing speed on Gi1/0/9 to Fake-SW01")).toBeVisible();
+    await expect(working.getByText("Pushing speed on Gi1/0/3 to Fake-SW02")).toBeVisible();
     // A row nobody touched is still usable.
     await expect(rowFor("Gi1/0/4").getByRole("button", { name: "Push" })).toBeEnabled();
 
@@ -114,8 +115,27 @@ test.describe("Cisco drift push", () => {
     );
     await page.goto("/monitoring/network-cisco/drift");
     await page.getByRole("button", { name: "Push" }).click();
-    await expect(
-      page.getByTestId("toast-stack").getByRole("button", { name: /Push of speed on Gi1\/0\/9 on Fake-SW01 failed: Another change/ }),
-    ).toBeVisible();
+    const stack = page.getByTestId("toast-stack");
+    const failed = stack.getByRole("button", { name: /Push of speed on Gi1\/0\/9 on Fake-SW01 failed: Another change/ });
+    await expect(failed).toBeVisible();
+
+    // An error outlasts the five seconds a success gets; clicking it copies the whole message and leaves it there.
+    await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+    await page.waitForTimeout(6000);
+    await failed.click();
+    await expect(stack.getByText("Copied", { exact: true })).toBeVisible();
+    // The test stack is plain HTTP, where only the older copy command works: paste into a box to read it back.
+    await page.evaluate(() => {
+      const box = document.createElement("textarea");
+      box.id = "paste-here";
+      document.body.appendChild(box);
+      box.focus();
+    });
+    await page.keyboard.press("Control+V");
+    await expect(page.locator("#paste-here")).toHaveValue(
+      "Push of speed on Gi1/0/9 on Fake-SW01 failed: Another change to this switch is still running",
+    );
+    await stack.getByRole("button", { name: "Dismiss" }).click();
+    await expect(failed).toHaveCount(0);
   });
 });

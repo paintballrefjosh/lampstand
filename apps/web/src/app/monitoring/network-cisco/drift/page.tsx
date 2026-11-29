@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ArrowUpToLine, ArrowDownToLine, Loader2 } from "lucide-react";
 import type { CiscoDriftRow } from "@lampstand/shared";
-import { useCanWrite, fmtTime, PendingLine, ToastStack, useToasts } from "../cisco-ui";
+import { useCanWrite, fmtTime, ToastStack, useToasts } from "../cisco-ui";
 import { DataTable, type Column } from "@/components/data-table";
 
 const FIELD_LABEL: Record<string, string> = { vlan_exists: "VLAN exists", vlan_name: "VLAN name" };
@@ -25,9 +25,9 @@ export default function CiscoDriftPage() {
   const [loading, setLoading] = useState(true);
   // Rows being reconciled, by drift id. Several can run at once: each row's own buttons wait, the rest stay usable.
   // (The server takes turns when two go to the same switch, and runs different switches side by side.)
-  const [pending, setPending] = useState<Record<string, { kind: "push" | "accept"; text: string }>>({});
-  // What the finished ones said, as toasts in the lower right (each goes after 5 seconds, or when clicked).
-  const { toasts, show: showToast, dismiss: dismissToast } = useToasts();
+  const [pending, setPending] = useState<Record<string, "push" | "accept">>({});
+  // Work in progress and its outcome are toasts in the lower right, so nothing on the page moves under the pointer.
+  const { toasts, show: showToast, showPending, dismiss: dismissToast } = useToasts();
   const fetchSeq = useRef(0);
 
   const fetchPage = useCallback(async () => {
@@ -60,16 +60,12 @@ export default function CiscoDriftPage() {
   async function act(row: CiscoDriftRow, kind: "push" | "accept") {
     if (pending[row.id]) return;
     const what = row.portId === "__device__" ? row.field : `${row.field} on ${row.portId}`;
-    setPending((p) => ({
-      ...p,
-      [row.id]: {
-        kind,
-        text:
-          kind === "push"
-            ? `Pushing ${what} to ${row.switchHostname} and saving the config. This can take several seconds.`
-            : `Adopting ${what} from ${row.switchHostname}.`,
-      },
-    }));
+    setPending((p) => ({ ...p, [row.id]: kind }));
+    const working = showPending(
+      kind === "push"
+        ? `Pushing ${what} to ${row.switchHostname} and saving the config. This can take a minute.`
+        : `Adopting ${what} from ${row.switchHostname}.`,
+    );
     let result: { ok: boolean; text: string };
     try {
       const r = await fetch(`/api/cisco/switches/${row.switchId}/drift/${row.id}/${kind}`, {
@@ -88,6 +84,7 @@ export default function CiscoDriftPage() {
     } catch {
       result = { ok: false, text: `${kind === "push" ? "Push" : "Accept"} of ${what} on ${row.switchHostname} failed: no answer` };
     }
+    dismissToast(working);
     showToast(result.ok, result.text);
     setPending((p) => {
       const next = { ...p };
@@ -139,20 +136,20 @@ export default function CiscoDriftPage() {
             render: (r: CiscoDriftRow) => (
               <div className="flex items-center justify-end gap-2">
                 <button type="button" disabled={!!pending[r.id]} onClick={() => void act(r, "push")} className="inline-flex items-center gap-1 rounded-md border border-slate-300 px-2 py-1 text-xs text-brand-700 hover:bg-brand-50 disabled:opacity-60 dark:border-slate-700 dark:text-brand-300 dark:hover:bg-brand-900/30">
-                  {pending[r.id]?.kind === "push" ? (
+                  {pending[r.id] === "push" ? (
                     <Loader2 className="h-3 w-3 animate-spin" aria-hidden />
                   ) : (
                     <ArrowUpToLine className="h-3 w-3" aria-hidden />
                   )}{" "}
-                  {pending[r.id]?.kind === "push" ? "Pushing…" : "Push"}
+                  {pending[r.id] === "push" ? "Pushing…" : "Push"}
                 </button>
                 <button type="button" disabled={!!pending[r.id]} onClick={() => void act(r, "accept")} className="inline-flex items-center gap-1 rounded-md border border-slate-300 px-2 py-1 text-xs hover:bg-slate-100 disabled:opacity-60 dark:border-slate-700 dark:hover:bg-slate-800">
-                  {pending[r.id]?.kind === "accept" ? (
+                  {pending[r.id] === "accept" ? (
                     <Loader2 className="h-3 w-3 animate-spin" aria-hidden />
                   ) : (
                     <ArrowDownToLine className="h-3 w-3" aria-hidden />
                   )}{" "}
-                  {pending[r.id]?.kind === "accept" ? "Adopting…" : "Accept"}
+                  {pending[r.id] === "accept" ? "Adopting…" : "Accept"}
                 </button>
               </div>
             ),
@@ -167,9 +164,6 @@ export default function CiscoDriftPage() {
         <h2 className="text-sm font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">Drift log</h2>
         <span className="text-xs text-slate-500 dark:text-slate-400">Open drift across the fleet.</span>
       </div>
-      {Object.entries(pending).map(([id, p]) => (
-        <PendingLine key={id} text={p.text} />
-      ))}
       <ToastStack toasts={toasts} onDismiss={dismissToast} />
       <DataTable
         rows={rows}

@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { Loader2, X } from "lucide-react";
+import { Check, Copy, Loader2, X } from "lucide-react";
 import type { CiscoSwitch } from "@lampstand/shared";
 import { DialogFrame, useModal } from "@/components/modal";
 import { MONITORING_HEALTH_REFRESH } from "../section-tabs";
@@ -137,9 +137,9 @@ export function fmtTime(iso: string | null): string {
   return new Date(iso).toLocaleString();
 }
 
-/** Small toast-ish inline status line the pages reuse. */
-/** How long a toast stays before it goes away on its own. */
+/** How long a toast stays before it goes away on its own. An error stays until it is dismissed. */
 export const TOAST_MS = 5000;
+const MAX_TOASTS = 6;
 
 export interface Toast {
   id: number;
@@ -147,9 +147,20 @@ export interface Toast {
   text: string;
   /** Grey instead of green/red: something was done on purpose that is not a success to celebrate (monitoring switched off). */
   neutral?: boolean;
+  /** Work still under way: a spinner, which stays until the caller dismisses it. */
+  pending?: boolean;
 }
 
-/** Toasts for the outcome of an action: each leaves after `TOAST_MS`, or when it is clicked. Render with `ToastStack`. */
+/** The newest toasts, never dropping one that is still waiting for its result. */
+function capToasts(list: Toast[]): Toast[] {
+  let extra = list.length - MAX_TOASTS;
+  return extra > 0 ? list.filter((t) => t.pending || extra-- <= 0) : list;
+}
+
+/**
+ * Toasts for an action. `show` reports an outcome: a success leaves after `TOAST_MS` or when clicked, an error stays so it
+ * can be read and copied. `showPending` puts up work in progress and returns its id for `dismiss`. Render with `ToastStack`.
+ */
 export function useToasts() {
   const [toasts, setToasts] = useState<Toast[]>([]);
   const nextId = useRef(0);
@@ -165,21 +176,87 @@ export function useToasts() {
   const show = useCallback(
     (ok: boolean, text: string, neutral = false) => {
       const id = ++nextId.current;
-      setToasts((list) => [...list, { id, ok, text, neutral }].slice(-6));
-      timers.current.set(id, setTimeout(() => dismiss(id), TOAST_MS));
+      setToasts((list) => capToasts([...list, { id, ok, text, neutral }]));
+      if (ok || neutral) timers.current.set(id, setTimeout(() => dismiss(id), TOAST_MS));
     },
     [dismiss],
   );
+
+  const showPending = useCallback((text: string) => {
+    const id = ++nextId.current;
+    setToasts((list) => capToasts([...list, { id, ok: true, text, pending: true }]));
+    return id;
+  }, []);
 
   useEffect(() => {
     const pending = timers.current;
     return () => pending.forEach((t) => clearTimeout(t));
   }, []);
 
-  return { toasts, show, dismiss };
+  return { toasts, show, showPending, dismiss };
 }
 
-/** The toasts, stacked in the lower right of the window. A toast is a button: clicking it dismisses it. */
+/**
+ * Put text on the clipboard. The clipboard API only exists on HTTPS or localhost, so on a plain HTTP address the older
+ * copy command is used, through a hidden text box.
+ */
+async function copyText(text: string): Promise<boolean> {
+  if (navigator.clipboard?.writeText) {
+    try {
+      await navigator.clipboard.writeText(text);
+      return true;
+    } catch {
+      /* fall through to the older way */
+    }
+  }
+  const before = document.activeElement as HTMLElement | null;
+  const box = document.createElement("textarea");
+  box.value = text;
+  box.setAttribute("readonly", "");
+  box.style.position = "fixed";
+  box.style.opacity = "0";
+  // Inside an open dialog the focus trap would take the focus straight back from a box outside it.
+  (before?.closest('[role="dialog"]') ?? document.body).appendChild(box);
+  box.select();
+  let done = false;
+  try {
+    done = document.execCommand("copy");
+  } catch {
+    done = false;
+  }
+  box.remove();
+  before?.focus();
+  return done;
+}
+
+/** An error: clicking anywhere on it copies the whole message, and only the X takes it away. */
+function ErrorToast({ text, onDismiss }: { text: string; onDismiss: () => void }) {
+  const [copied, setCopied] = useState<boolean | null>(null);
+  return (
+    <div className="pointer-events-auto flex items-start gap-1 rounded-md border border-rose-300 bg-rose-50 text-sm text-rose-800 shadow-lg dark:border-rose-700 dark:bg-rose-950 dark:text-rose-300">
+      <button
+        type="button"
+        onClick={() => void copyText(text).then(setCopied)}
+        title="Click to copy"
+        className="flex min-w-0 flex-1 items-start gap-2 rounded-md px-3 py-2 text-left"
+      >
+        {copied ? <Check className="mt-0.5 h-4 w-4 shrink-0" aria-hidden /> : <Copy className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />}
+        <span className="min-w-0 break-words">
+          {text}
+          {copied === null ? null : (
+            <span className="mt-1 block text-xs font-medium">{copied ? "Copied" : "This browser would not copy it"}</span>
+          )}
+        </span>
+        <span className="sr-only">(copy)</span>
+      </button>
+      <button type="button" onClick={onDismiss} aria-label="Dismiss" className="m-1 shrink-0 rounded p-1 hover:bg-rose-100 dark:hover:bg-rose-900">
+        <X className="h-4 w-4" aria-hidden />
+      </button>
+    </div>
+  );
+}
+
+/** The toasts, stacked in the lower right of the window, over the page so that nothing on it moves. */
 export function ToastStack({ toasts, onDismiss }: { toasts: Toast[]; onDismiss: (id: number) => void }) {
   if (typeof document === "undefined") return null;
   return createPortal(
@@ -187,42 +264,37 @@ export function ToastStack({ toasts, onDismiss }: { toasts: Toast[]; onDismiss: 
       data-testid="toast-stack"
       role="status"
       aria-live="polite"
-      className="pointer-events-none fixed bottom-4 right-4 z-[1100] flex w-80 max-w-[calc(100vw-2rem)] flex-col gap-2"
+      className="pointer-events-none fixed bottom-4 right-4 z-[1100] flex max-h-[calc(100dvh-2rem)] w-96 max-w-[calc(100vw-2rem)] flex-col gap-2 overflow-y-auto"
     >
-      {toasts.map((t) => (
-        <button
-          key={t.id}
-          type="button"
-          onClick={() => onDismiss(t.id)}
-          title="Click to dismiss"
-          className={`pointer-events-auto rounded-md border px-3 py-2 text-left text-sm shadow-lg ${
-            t.neutral
-              ? "border-slate-300 bg-slate-100 text-slate-700 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200"
-              : t.ok
-              ? "border-emerald-300 bg-emerald-50 text-emerald-800 dark:border-emerald-700 dark:bg-emerald-950 dark:text-emerald-300"
-              : "border-rose-300 bg-rose-50 text-rose-800 dark:border-rose-700 dark:bg-rose-950 dark:text-rose-300"
-          }`}
-        >
-          {t.text}
-        </button>
-      ))}
+      {toasts.map((t) =>
+        t.pending ? (
+          <div
+            key={t.id}
+            className="pointer-events-auto flex items-start gap-2 rounded-md border border-brand-300 bg-brand-50 px-3 py-2 text-sm text-brand-800 shadow-lg dark:border-brand-700 dark:bg-slate-900 dark:text-brand-200"
+          >
+            <Loader2 className="mt-0.5 h-4 w-4 shrink-0 animate-spin" aria-hidden />
+            {t.text}
+          </div>
+        ) : !t.ok && !t.neutral ? (
+          <ErrorToast key={t.id} text={t.text} onDismiss={() => onDismiss(t.id)} />
+        ) : (
+          <button
+            key={t.id}
+            type="button"
+            onClick={() => onDismiss(t.id)}
+            title="Click to dismiss"
+            className={`pointer-events-auto rounded-md border px-3 py-2 text-left text-sm shadow-lg ${
+              t.neutral
+                ? "border-slate-300 bg-slate-100 text-slate-700 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200"
+                : "border-emerald-300 bg-emerald-50 text-emerald-800 dark:border-emerald-700 dark:bg-emerald-950 dark:text-emerald-300"
+            }`}
+          >
+            {t.text}
+          </button>
+        ),
+      )}
     </div>,
     document.body,
-  );
-}
-
-/** A spinner with a line of text, for work that is in progress (a push over SSH can take several seconds). */
-export function PendingLine({ text }: { text: string | null }) {
-  if (!text) return null;
-  return (
-    <p
-      role="status"
-      aria-live="polite"
-      className="flex items-center gap-2 rounded-md border border-brand-300 bg-brand-50 px-3 py-2 text-sm text-brand-800 dark:border-brand-700 dark:bg-brand-900/30 dark:text-brand-200"
-    >
-      <Loader2 className="h-4 w-4 shrink-0 animate-spin" aria-hidden />
-      {text}
-    </p>
   );
 }
 

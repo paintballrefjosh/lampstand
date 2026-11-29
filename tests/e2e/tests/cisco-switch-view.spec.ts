@@ -123,6 +123,33 @@ test.describe("Cisco switch page: switch view", () => {
     await expect(page.getByRole("dialog", { name: /Edit Gi1\/0\/1/ })).toBeVisible();
   });
 
+  test("a port push is reported in toasts, without moving the page, and a refusal stays on screen", async ({ page }) => {
+    await signInAsTestUser(page);
+    await fakeApi(page, "WS-C3850-48F-E");
+    let release: () => void = () => undefined;
+    await page.route(`**/api/cisco/switches/${SW_ID}/ports/*/toggle`, async (route) => {
+      await new Promise<void>((resolve) => (release = resolve));
+      await route.fulfill({ status: 502, json: { message: "Could not push to the switch: The switch refused a command: % Invalid command" } });
+    });
+    await page.goto(`/monitoring/network-cisco/switches/${SW_ID}`);
+    const picture = page.getByRole("region", { name: /, ports$/ });
+    await expect(page.getByTestId("switch-view-line")).toBeVisible();
+    const before = await picture.boundingBox();
+
+    await page.locator('[data-port="Gi1/0/1"]').hover();
+    await page.getByRole("dialog", { name: "Gi1/0/1 details" }).getByRole("button", { name: "Shut down" }).click();
+    const stack = page.getByTestId("toast-stack");
+    await expect(stack.getByText(/Pushing shutdown for Gi1\/0\/1 on Fake-SW01/)).toBeVisible();
+    expect(await picture.boundingBox()).toEqual(before);
+
+    release();
+    await expect(stack.getByRole("button", { name: /Push of shutdown for Gi1\/0\/1 on Fake-SW01 failed: .*% Invalid command/ })).toBeVisible();
+    await expect(stack.getByText(/Pushing shutdown/)).toHaveCount(0);
+    expect(await picture.boundingBox()).toEqual(before);
+    await stack.getByRole("button", { name: "Dismiss" }).click();
+    await expect(stack.getByRole("button")).toHaveCount(0);
+  });
+
   test("a port can be reached and pinned from the keyboard", async ({ page }) => {
     await signInAsTestUser(page);
     await fakeApi(page, "WS-C3850-48F-E");

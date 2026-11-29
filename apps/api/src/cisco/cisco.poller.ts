@@ -1,5 +1,5 @@
 import { Injectable, Logger, type OnModuleInit, Inject } from "@nestjs/common";
-import { and, eq, inArray, isNull, desc, sql } from "drizzle-orm";
+import { and, eq, inArray, notInArray, isNull, desc, sql } from "drizzle-orm";
 import { normaliseDuplex, normaliseSpeed, normaliseVlanList } from "@lampstand/shared";
 import { DB, type Db } from "../db/db.module";
 import {
@@ -47,6 +47,8 @@ const POLL_SEC = Math.max(30, parseInt(process.env.CISCO_POLL_SEC ?? "300", 10))
 const SSH_TIMEOUT_MS = Math.max(5, parseInt(process.env.CISCO_SSH_TIMEOUT_SEC ?? "15", 10)) * 1000;
 const CONCURRENCY = 4;
 const BACKUP_RETENTION = 30;
+/** How long a configuration save on NX-OS is waited for: it draws a progress bar and can sit quiet while writing to disk. */
+const SAVE_WAIT_MS = 90_000;
 /** How long a push waits for an earlier push to the same switch before giving up. */
 const PUSH_WAIT_MS = 120_000;
 
@@ -200,14 +202,17 @@ export class CiscoPoller implements OnModuleInit {
     await this.snapshot(sw, "manual");
   }
 
-  /** Read the running configuration over SSH and keep it as a backup of the given type; false when nothing useful came back. */
-  protected async snapshot(sw: SwitchRow, type: "manual" | "pre-change"): Promise<boolean> {
+  /**
+   * Read the running configuration over SSH and keep it as a backup of the given type. Returns the switch's operating
+   * system, or null when nothing useful came back.
+   */
+  protected async snapshot(sw: SwitchRow, type: "manual" | "pre-change"): Promise<CiscoOs | null> {
     const cfg = this.pinnedConn(sw);
     const versionRaw = await sshShell(cfg, ["show version"]);
     const os = detectOS(versionRaw);
     const runCmd = os === "nxos" ? "show run all" : "show running-config";
     const raw = await sshShell(cfg, [runCmd]);
-    return this.saveBackup(sw.id, extractRunningConfig(raw, os), type);
+    return (await this.saveBackup(sw.id, extractRunningConfig(raw, os), type)) ? os : null;
   }
 
   async pollSwitch(sw: SwitchRow): Promise<void> {
@@ -612,7 +617,7 @@ export class CiscoPoller implements OnModuleInit {
       const keepIds = keep.map((k) => k.id);
       await this.db
         .delete(ciscoConfigBackups)
-        .where(and(eq(ciscoConfigBackups.switchId, switchId), sql`${ciscoConfigBackups.id} <> ALL(${keepIds})`));
+        .where(and(eq(ciscoConfigBackups.switchId, switchId), notInArray(ciscoConfigBackups.id, keepIds)));
     }
     return true;
   }
@@ -748,8 +753,9 @@ export class CiscoPoller implements OnModuleInit {
     const [sw] = await this.db.select().from(ciscoSwitches).where(eq(ciscoSwitches.id, id)).limit(1);
     if (!sw) throw new Error("switch not found");
     const cfg = this.pinnedConn(sw);
-    const commands = buildPushCommands(changes, { save: false });
-    if (!(await this.snapshot(sw, "pre-change"))) {
+    const commands = buildPushCommands(changes);
+    const os = await this.snapshot(sw, "pre-change");
+    if (!os) {
       throw new Error("Could not read the switch's configuration to keep a copy first, so nothing was changed.");
     }
     const output = await sshShell(cfg, commands);
@@ -760,7 +766,29 @@ export class CiscoPoller implements OnModuleInit {
         `The switch refused a command: ${refused}. Lines before it may be active on the switch but were NOT saved to its startup configuration (a reload undoes them); the configuration from before is in Backups as "pre-change".`,
       );
     }
-    const saved = findCliError(await sshShell(cfg, ["write memory"]));
-    if (saved) throw new Error(`The changes are active on the switch but it would not save them: ${saved}`);
+    await this.saveStartupConfig(cfg, os);
+  }
+
+  /**
+   * Write the running configuration to the startup configuration. NX-OS has no `write memory`: it takes the `copy`
+   * command, which is only done when the switch says "Copy complete" (its progress bar ends in `#` and would otherwise
+   * pass for a prompt, closing the session part way through).
+   */
+  private async saveStartupConfig(cfg: ReturnType<CiscoPoller["conn"]>, os: CiscoOs): Promise<void> {
+    const copied = /Copy complete/i;
+    const output =
+      os === "nxos"
+        ? await sshShell(cfg, ["copy running-config startup-config"], {
+            until: (o) => /#\s*$/.test(o) && (copied.test(o) || findCliError(o) !== null),
+            timeoutMs: SAVE_WAIT_MS,
+          })
+        : await sshShell(cfg, ["write memory"]);
+    const refused = findCliError(output);
+    if (refused) throw new Error(`The changes are active on the switch but it would not save them: ${refused}`);
+    if (os === "nxos" && !copied.test(output)) {
+      throw new Error(
+        "The changes are active on the switch but it did not confirm that they were saved. Check on the switch, or run `copy running-config startup-config` there.",
+      );
+    }
   }
 }

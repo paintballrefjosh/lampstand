@@ -126,7 +126,6 @@ describe("push commands", () => {
       "exit",
       "no vlan 300",
       "end",
-      "write memory",
     ]);
   });
 
@@ -137,7 +136,7 @@ describe("push commands", () => {
         { portId: "Gi1/0/1", field: "speed", value: "1G" },
         { portId: "Gi1/0/1", field: "trunk_allowed_vlans", value: "30,32-35" },
       ]),
-    ).toEqual(["configure terminal", "hostname SW1", "interface Gi1/0/1", "speed 1000", "switchport trunk allowed vlan 30,32-35", "exit", "end", "write memory"]);
+    ).toEqual(["configure terminal", "hostname SW1", "interface Gi1/0/1", "speed 1000", "switchport trunk allowed vlan 30,32-35", "exit", "end"]);
   });
 
   it("refuses a value that would run as a second command", () => {

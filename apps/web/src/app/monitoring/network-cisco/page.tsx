@@ -9,7 +9,6 @@ import {
   computeStatus,
   fmtTime,
   useCanWrite,
-  StatusLine,
   MonitoringToggle,
   ToastStack,
   useToasts,
@@ -29,8 +28,7 @@ export default function CiscoDashboardPage() {
   const [confirmDel, setConfirmDel] = useState<CiscoSwitch | null>(null);
   const [busy, setBusy] = useState(false);
   const [polling, setPolling] = useState<string | null>(null);
-  const [status, setStatus] = useState<{ ok: boolean; text: string } | null>(null);
-  // The outcome of switching monitoring on or off, as a toast in the lower right.
+  // Outcomes are toasts in the lower right, so the table never moves under the pointer.
   const { toasts, show: showToast, dismiss: dismissToast } = useToasts();
   // Hovering a row shows the switch's picture with its ports coloured by state, following the mouse.
   const { models } = useSwitchModels();
@@ -52,7 +50,7 @@ export default function CiscoDashboardPage() {
     setBusy(true);
     try {
       const r = await fetch(`/api/cisco/switches/${confirmDel.id}`, { method: "DELETE", credentials: "same-origin" });
-      setStatus(r.ok ? { ok: true, text: "Switch deleted." } : { ok: false, text: `Delete failed (${r.status})` });
+      showToast(r.ok, r.ok ? "Switch deleted." : `Could not delete ${confirmDel.hostname} (${r.status})`);
       setConfirmDel(null);
       await load();
     } finally {
@@ -63,8 +61,13 @@ export default function CiscoDashboardPage() {
   async function poll(sw: CiscoSwitch) {
     setPolling(sw.id);
     try {
-      await fetch(`/api/cisco/switches/${sw.id}/poll`, { method: "POST", credentials: "same-origin" });
-      setStatus({ ok: true, text: `Polling ${sw.hostname}…` });
+      const r = await fetch(`/api/cisco/switches/${sw.id}/poll`, { method: "POST", credentials: "same-origin" });
+      if (!r.ok) {
+        const b = (await r.json().catch(() => ({}))) as { message?: string };
+        showToast(false, `Could not poll ${sw.hostname}: ${b.message ?? r.status}`);
+        return;
+      }
+      showToast(true, `Polling ${sw.hostname}…`);
       setTimeout(() => void load(), 4000);
     } finally {
       setPolling(null);
@@ -96,8 +99,6 @@ export default function CiscoDashboardPage() {
           </div>
         ))}
       </section>
-
-      <StatusLine status={status} />
 
       {switches.length === 0 ? (
         <div className="rounded-md border border-dashed border-slate-300 p-10 text-center dark:border-slate-700">
@@ -252,7 +253,7 @@ export default function CiscoDashboardPage() {
           initial={form}
           onClose={() => setForm(null)}
           onSaved={async (text) => {
-            setStatus({ ok: true, text });
+            showToast(true, text);
             setForm(null);
             await load();
           }}

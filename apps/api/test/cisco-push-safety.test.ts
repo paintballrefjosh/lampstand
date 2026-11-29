@@ -20,7 +20,7 @@ class FreeLeases {
   }
 }
 
-function poller(snapshot: () => Promise<boolean> = async () => true) {
+function poller(snapshot: () => Promise<"ios" | "nxos" | null> = async () => "ios") {
   const db = { select: () => ({ from: () => ({ where: () => ({ limit: async () => [{ id: "sw", hostname: "sw1" }] }) }) }) };
   const p = new CiscoPoller(db as never, {} as never, {} as never, {} as never, {} as never, new FreeLeases() as never, {} as never);
   (p as unknown as { pinnedConn: () => object }).pinnedConn = () => ({});
@@ -52,16 +52,29 @@ describe("a push applies, checks, then saves", () => {
   it("changes nothing when the configuration cannot be read first", async () => {
     sessions.length = 0;
     outputs = [];
-    await expect(poller(async () => false).pushToSwitch("sw", change)).rejects.toThrow(/nothing was changed/);
+    await expect(poller(async () => null).pushToSwitch("sw", change)).rejects.toThrow(/nothing was changed/);
     expect(sessions).toHaveLength(0);
   });
 
   it("changes nothing when a value is not valid, before even reading the switch", async () => {
     sessions.length = 0;
-    const snapshot = vi.fn(async () => true);
+    const snapshot = vi.fn(async () => "ios" as const);
     await expect(poller(snapshot).pushToSwitch("sw", [{ portId: "range Gi1/0/1-48", field: "admin_enabled", value: "0" }])).rejects.toThrow(/not an interface name/);
     expect(snapshot).not.toHaveBeenCalled();
     expect(sessions).toHaveLength(0);
+  });
+
+  it("saves on NX-OS with the copy command, which has no `write memory`", async () => {
+    sessions.length = 0;
+    outputs = ["sw1(config-if)# shutdown\nsw1#", "[########################################] 100%\nCopy complete.\nsw1#"];
+    await poller(async () => "nxos").pushToSwitch("sw", [{ portId: "Eth1/15", field: "admin_enabled", value: "0" }]);
+    expect(sessions[1]).toEqual(["copy running-config startup-config"]);
+  });
+
+  it("does not call an NX-OS save done until the switch says the copy completed", async () => {
+    sessions.length = 0;
+    outputs = ["sw1#", "[###########                             ]  27%"];
+    await expect(poller(async () => "nxos").pushToSwitch("sw", change)).rejects.toThrow(/did not confirm/);
   });
 
   it("reports changes that are active but could not be saved", async () => {

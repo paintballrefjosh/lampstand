@@ -38,7 +38,8 @@ import type { PushChange } from "./push-commands";
  * (monitors:write:any) — "network admin" in the merged monitoring module.
  *
  * Long-running SSH work (poll / discover / manual backup) is kicked off in the
- * background so the HTTP request returns immediately; the UI re-fetches.
+ * background so the HTTP request returns immediately; the UI re-fetches. A push
+ * (port toggle, drift) is waited for, so that whoever asked learns whether it worked.
  */
 const READ = PERMISSIONS.MONITORS_READ_ANY;
 const WRITE = PERMISSIONS.MONITORS_WRITE_ANY;
@@ -261,6 +262,7 @@ export class CiscoController {
       try {
         await this.poller.pushToSwitch(id, changes);
       } catch (err) {
+        this.logger.warn(`drift was not pushed to switch ${id} (${changes.map((c) => `${c.portId} ${c.field}`).join(", ")}): ${(err as Error).message}`);
         // The message says what went wrong (refused command, no connection, another push still running); a bare 500 would not.
         throw new BadGatewayException(`Could not push to the switch: ${(err as Error).message}`);
       }
@@ -314,10 +316,15 @@ export class CiscoController {
     await this.requireMonitored(id);
     const enabled = Boolean((body as { enabled?: boolean })?.enabled);
     const row = await this.cisco.updatePort(id, portRowId, { adminEnabled: enabled });
-    void this.poller
-      .pushToSwitch(id, [{ portId: row.portId, field: "admin_enabled", value: enabled ? "1" : "0" }])
-      .catch((err: unknown) => this.logger.warn(`port ${row.portId} toggle was not pushed to switch ${id}: ${(err as Error).message}`));
-    return { ok: true, started: true };
+    try {
+      await this.poller.pushToSwitch(id, [{ portId: row.portId, field: "admin_enabled", value: enabled ? "1" : "0" }]);
+    } catch (err) {
+      const message = (err as Error).message;
+      this.logger.warn(`port ${row.portId} toggle was not pushed to switch ${id}: ${message}`);
+      // The wanted state stays saved, so the difference shows in the Drift log and can be pushed again from there.
+      throw new BadGatewayException(`Could not push to the switch: ${message}`);
+    }
+    return { ok: true };
   }
 
   // ---- fleet-wide backups + drift + topology ----

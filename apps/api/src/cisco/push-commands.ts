@@ -39,11 +39,11 @@ export interface PushChange {
 /**
  * The CLI lines that bring a switch to the given settings, in the order that keeps it valid: VLANs are created and
  * renamed first (a port cannot join one that does not exist), then device and interface settings, and VLANs are
- * removed last (after the ports that used them have moved). IOS and NX-OS take the same lines. `save: false` stops at
- * `end` (the running configuration only): the caller saves to the startup configuration separately, once the switch
- * has accepted every line.
+ * removed last (after the ports that used them have moved). IOS and NX-OS take the same configuration lines. They stop
+ * at `end` (the running configuration only): the caller saves to the startup configuration separately, once the switch
+ * has accepted every line, with the command its operating system has for that.
  */
-export function buildPushCommands(changes: PushChange[], options: { save?: boolean } = {}): string[] {
+export function buildPushCommands(changes: PushChange[]): string[] {
   const cmds: string[] = ["configure terminal"];
   const vlans = new Map<number, { exists: string | null; name: string | null }>();
   const byPort = new Map<string, Array<{ field: string; value: string | null }>>();
@@ -141,7 +141,6 @@ export function buildPushCommands(changes: PushChange[], options: { save?: boole
 
   for (const id of removals) cmds.push(`no vlan ${id}`);
   cmds.push("end");
-  if (options.save !== false) cmds.push("write memory");
 
   // Every entry is one CLI line; a value with a line break would run as a second command on the switch.
   if (cmds.some((c) => CONTROL.test(c))) throw new Error("refusing to push a value with control characters");
