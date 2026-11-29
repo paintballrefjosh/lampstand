@@ -10,7 +10,8 @@ import { GoneNotice } from "@/components/gone-notice";
 import { sendJson } from "@/components/assets-ui";
 import { ScreenFormModal } from "../../screen-form";
 import { ScreenCalendar } from "../../schedules/schedule-calendar";
-import { ErrorLine, Forbidden, Label, TvFrame, btnCls, dangerCls, inputCls, seconds, useSignageJson, useSignagePerms, when } from "../../signage-ui";
+import { PreviewDetail } from "../../screen-preview";
+import { ErrorLine, Forbidden, Label, TvFrame, btnCls, dangerCls, inputCls, useSignageJson, useSignagePerms, when } from "../../signage-ui";
 
 export default function SignageScreenPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
@@ -146,37 +147,7 @@ function NowAndWhy({ screen }: { screen: SignageScreen }) {
           ) : null}
         </div>
       </div>
-      {p ? (
-        <>
-          <p className="text-sm text-slate-700 dark:text-slate-200">{p.why}</p>
-          {p.power === "off" ? <p className="text-sm font-medium text-slate-700 dark:text-slate-200">The TV is off by its power schedule then.</p> : null}
-          {p.items.length ? (
-            <ol className="space-y-1 text-sm">
-              {p.items.map((it, i) => (
-                <li key={`${it.mediaId}-${i}`} className="flex items-center gap-2">
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={`/api/signage/media/${it.mediaId}/thumb`} alt="" className="h-8 w-14 rounded object-cover" loading="lazy" />
-                  <span className="flex-1 truncate text-slate-800 dark:text-slate-100">{it.name}</span>
-                  <span className="text-slate-500 dark:text-slate-400">{seconds(it.seconds)}</span>
-                </li>
-              ))}
-            </ol>
-          ) : null}
-          {p.candidates.length > 1 || (!p.playlistId && p.candidates.length > 0) ? (
-            <details className="text-sm">
-              <summary className="cursor-pointer text-brand-600 dark:text-brand-400">Everything that could show then ({p.candidates.length})</summary>
-              <ul className="mt-2 space-y-1">
-                {p.candidates.map((c, i) => (
-                  <li key={i} className={c.won ? "font-medium text-slate-900 dark:text-slate-100" : "text-slate-600 dark:text-slate-300"}>
-                    {c.won ? "Shown: " : ""}
-                    {c.name} ({c.playlistName}){c.note ? ` - ${c.note}` : ""}
-                  </li>
-                ))}
-              </ul>
-            </details>
-          ) : null}
-        </>
-      ) : null}
+      {p ? <PreviewDetail preview={p} /> : null}
     </section>
   );
 }

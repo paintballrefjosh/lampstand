@@ -1,10 +1,10 @@
 "use client";
 
-import { use, useCallback, useEffect, useId, useRef, useState } from "react";
+import { use, useCallback, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, Camera, Cpu, KeyRound, RefreshCw } from "lucide-react";
-import { SIGNAGE_TV_INPUTS, type SignageCommandInput, type SignageCommandResult, type SignageDevice, type SignageScreen, type SignageSetupRun } from "@lampstand/shared";
+import { SIGNAGE_TV_INPUTS, type SignageCommandInput, type SignageCommandResult, type SignageDevice, type SignagePreview, type SignageScreen, type SignageSetupRun } from "@lampstand/shared";
 import { PageTitle } from "@/components/page-title";
 import { HoverTip, TipLink } from "@/components/hover-tip";
 import { GoneNotice } from "@/components/gone-notice";
@@ -13,6 +13,7 @@ import { usePoll } from "@/lib/use-poll";
 import { Modal } from "../../../monitoring/network-cisco/cisco-ui";
 import { ErrorLine, Forbidden, Label, ProblemBadges, ago, btnCls, dangerCls, inputCls, primaryCls, useSignageJson, when } from "../../signage-ui";
 import { RUN_KIND_TEXT, RUN_STATUS_TEXT, RunLog, SetupModal } from "../devices-ui";
+import { PlaylistLink, PreviewDetail } from "../../screen-preview";
 
 /*
  * What the three maintenance buttons do, in the words a church volunteer needs. Keep these true to the code:
@@ -279,7 +280,7 @@ export default function SignageDevicePage({ params }: { params: Promise<{ id: st
             <Row k="OS" v={device.osRelease ?? s?.osVersion} />
             <Row k="Agent" v={device.agentVersion} />
             <Row k="Login" v={device.loginUser ? `${device.loginUser} (key ${device.keyGeneration ?? "?"})` : null} />
-            <Row k="Playing" v={playingText(device)} />
+            <Row k="Playing" v={playing(device)} />
             <Row k="Player" v={s?.playerRunning === undefined ? null : s.playerRunning ? "running" : "stopped"} />
             <Row k="TV" v={s?.tvPower ? `${s.tvPower}${s.tvInput ? `, ${s.tvInput}` : ""}${s.tvError ? ` (${s.tvError})` : ""}` : null} />
             <Row k="Content" v={`version ${device.manifestVersionApplied ?? "none"}${device.manifestVersionWanted && device.manifestVersionWanted !== device.manifestVersionApplied ? `, ${device.manifestVersionWanted} waiting` : ""}${s?.missingMedia ? `, ${s.missingMedia} files missing` : ""}`} />
@@ -319,6 +320,7 @@ export default function SignageDevicePage({ params }: { params: Promise<{ id: st
               (e.currentTarget as HTMLImageElement).style.visibility = "visible";
             }}
           />
+          <ExpectedNow key={device.screenId ?? "none"} screenId={device.screenId} />
         </section>
       </div>
 
@@ -468,7 +470,7 @@ export default function SignageDevicePage({ params }: { params: Promise<{ id: st
   );
 }
 
-function Row({ k, v }: { k: string; v: string | null | undefined }) {
+function Row({ k, v }: { k: string; v: ReactNode }) {
   return (
     <>
       <dt className="text-slate-500 dark:text-slate-400">{k}</dt>
@@ -477,15 +479,40 @@ function Row({ k, v }: { k: string; v: string | null | undefined }) {
   );
 }
 
-/** What the Pi is showing, in words ("Sunday loop: Welcome.jpg (Sunday service)"); null while it has reported nothing. */
-function playingText(d: SignageDevice): string | null {
+/** What the Pi says it is showing ("Sunday loop: Welcome.jpg (Sunday service)"), with the playlist as a link; null while it has reported nothing. */
+function playing(d: SignageDevice): ReactNode {
   const p = d.playing;
   if (!p) return d.latest?.playerRunning === false ? "nothing (the player is not running)" : null;
   if (p.kind === "logo") return "The logo slide (nothing is scheduled to play)";
-  const list = p.playlistName ?? "a playlist that no longer exists";
   const item = p.mediaName ?? (d.latest?.nowPlaying?.media ? "a file not in the library" : "waiting for files");
   const from = p.kind === "fallback" ? " (fallback playlist)" : p.entryName ? ` (${p.entryName})` : "";
-  return `${list}: ${item}${from}`;
+  return (
+    <>
+      {p.playlistId && p.playlistName ? <PlaylistLink id={p.playlistId} name={p.playlistName} /> : "a playlist that no longer exists"}: {item}
+      {from}
+    </>
+  );
+}
+
+/** What the schedule and the fallback say this Pi's screen is due to show now, to compare with what the Pi reports. */
+function ExpectedNow({ screenId }: { screenId: string | null }) {
+  const [preview, setPreview] = useState<SignagePreview | null>(null);
+  const [failed, setFailed] = useState(false);
+  const load = useCallback(async () => {
+    if (!screenId) return;
+    const r = await fetch(`/api/signage/screens/${screenId}/preview`, { credentials: "same-origin", cache: "no-store" }).catch(() => null);
+    setFailed(!r?.ok);
+    if (r?.ok) setPreview((await r.json()) as SignagePreview);
+  }, [screenId]);
+  usePoll(load, 15_000);
+  return (
+    <div className="space-y-2 border-t border-slate-200 pt-3 dark:border-slate-800">
+      <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">Due to show now</h3>
+      {!screenId ? <p className="text-sm text-slate-600 dark:text-slate-300">This Pi drives no screen, so nothing is scheduled for it.</p> : null}
+      {failed ? <p className="text-sm text-slate-600 dark:text-slate-300">The schedule could not be loaded.</p> : null}
+      {preview ? <PreviewDetail preview={preview} /> : null}
+    </div>
+  );
 }
 
 /** The Pi reports Celsius; the page shows Fahrenheit (the bars' height and colour limits stay in Celsius). */

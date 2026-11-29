@@ -114,9 +114,11 @@ function ScreenTile({ s }: { s: SignageScreen }) {
   const first = preview?.items[0] ?? null;
   const thumb = first ? `/api/signage/media/${first.mediaId}/thumb` : null;
   const device = s.device;
+  // The picture link's name starts with the words drawn in the frame ("Off", "No picture"), so voice control finds it by them.
+  const frame = s.powerNow === "off" || !s.enabled ? "Off" : first ? `Now showing ${first.name}` : "No picture";
   return (
     <li className="flex flex-col gap-3 rounded-lg border border-slate-300 p-4 dark:border-slate-800">
-      <Link href={`/signage/screens/${s.id}`} aria-label={`${s.name}: open`} className="block focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-500">
+      <Link href={`/signage/screens/${s.id}`} aria-label={`${frame}: open ${s.name}`} className="block focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-500">
         <TvFrame screen={s} thumb={thumb} label={first ? `Now showing ${first.name}` : "Nothing showing"} />
       </Link>
       <div>

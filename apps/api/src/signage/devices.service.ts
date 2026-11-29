@@ -276,6 +276,7 @@ export class SignageDevices {
       const m = /^(?:schedule|group-schedule|override):(.+)$/.exec(source);
       out.set(id, {
         kind,
+        playlistId: kind !== "logo" && plName.has(plId) ? plId : null,
         playlistName: kind === "logo" ? null : (plName.get(plId) ?? null),
         mediaName: np.media ? (mediaName.get(np.media.toLowerCase()) ?? null) : null,
         entryName: m ? (entryName.get(m[1]!) ?? null) : null,

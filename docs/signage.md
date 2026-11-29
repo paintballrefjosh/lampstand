@@ -316,6 +316,11 @@ every device it returns (three small queries: playlists by id, media by `left(sh
 logo slide" when nothing is scheduled, and says so when the playlist or the file is no longer in the library or the player is not running.
 Not shown: how long until it changes (the Pi does not report it; the screen's own page does).
 
+The playlist's name is a highlighted link to its page (`playing.playlistId`; none for the logo slide or a deleted playlist). Under
+"What the screen shows", below the picture, "Due to show now" is the screen's preview (the same `PreviewDetail` as the screen page,
+polled every 15 s): why that rule wins, the playlist (linked), its items and the other candidates. It is worked out by the dashboard
+from the schedule, so it can differ from "Playing" while the Pi is behind or offline.
+
 ### A switched-off schedule entry stays on the calendar, greyed (2026-11-11)
 
 `occurrences` (`schedules/schedule-model.ts`) no longer drops an entry whose `enabled` is false: the calendar draws it grey with a dashed edge,

@@ -492,6 +492,8 @@ export interface SignageDeviceProblem {
 export interface SignageDevicePlaying {
   /** `playlist`: a scheduled entry's playlist, `fallback`: the screen's fallback playlist, `logo`: the church logo slide (nothing to play). */
   kind: "playlist" | "fallback" | "logo";
+  /** null with `playlistName`: the logo slide, or a playlist that no longer exists. */
+  playlistId: string | null;
   playlistName: string | null;
   mediaName: string | null;
   /** The schedule entry's name when the playlist came from one. */

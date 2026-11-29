@@ -171,7 +171,7 @@ export default async function SignageGuidePage() {
       {admin ? (
         <GuideSection id="device-buttons" title="The device page buttons" adminOnly>
           <p>
-            Each device page (<Link href="/signage/devices" className={lk}>Devices</Link>, then a Pi) has a row of actions. Hover over the three that are easy to confuse to see a short reminder; here is the fuller version.
+            Each device page (<Link href="/signage/devices" className={lk}>Devices</Link>, then a Pi) shows what the Pi says it is playing (select the playlist&apos;s name to open it) and, under <em>What the screen shows</em>, what the schedule or the fallback says is due now. It also has a row of actions. Hover over the three that are easy to confuse to see a short reminder; here is the fuller version.
           </p>
           <Troubleshooting
             label="What the three maintenance buttons do"
