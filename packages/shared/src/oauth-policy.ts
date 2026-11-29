@@ -103,3 +103,47 @@ export function mayLinkByEmail(provider: string, cfg: { tenant?: string | null }
   if (trust === "single-tenant-only") return isSingleTenant(cfg.tenant);
   return false;
 }
+
+/** What decides whether a provider can take an account made ahead of the person's first sign-in. No secrets. */
+export interface ExternalProviderFacts {
+  google: { enabled: boolean; workspaceDomain: string; allowExternalWithApproval: boolean };
+  microsoft: { enabled: boolean; tenant: string; allowedDomains: string[] };
+}
+
+export interface ExternalSignInOption {
+  provider: "google" | "microsoft-entra-id";
+  label: string;
+  /** Why this provider cannot sign this address in; null when it can. */
+  problem: string | null;
+}
+
+/**
+ * The external providers that are switched on, each judged for one address: could its owner, with no password and no
+ * invite, get into an account an admin made for it? That needs the provider to attach by email (`mayLinkByEmail`) and
+ * to let the address through its own sign-in limits. An empty or partial address is not judged on its domain.
+ */
+export function externalSignInOptions(facts: ExternalProviderFacts, email: string): ExternalSignInOption[] {
+  const domain = domainOf(email.trim());
+  const judged = domain.includes(".") ? domain : "";
+  const options: ExternalSignInOption[] = [];
+  if (facts.google.enabled) {
+    const workspace = facts.google.workspaceDomain.trim().toLowerCase();
+    const locked = workspace !== "" && !facts.google.allowExternalWithApproval;
+    options.push({
+      provider: "google",
+      label: "Google",
+      problem: locked && judged !== "" && judged !== workspace ? `Google sign-in is limited to @${workspace} addresses.` : null,
+    });
+  }
+  if (facts.microsoft.enabled) {
+    const allowed = facts.microsoft.allowedDomains.map((d) => d.trim().toLowerCase()).filter(Boolean);
+    let problem: string | null = null;
+    if (!mayLinkByEmail("microsoft-entra-id", { tenant: facts.microsoft.tenant })) {
+      problem = "Microsoft sign-in can only be matched to a new account when the Microsoft settings name one tenant.";
+    } else if (allowed.length > 0 && judged !== "" && !allowed.includes(judged)) {
+      problem = `Microsoft sign-in does not allow @${judged} addresses.`;
+    }
+    options.push({ provider: "microsoft-entra-id", label: "Microsoft", problem });
+  }
+  return options;
+}

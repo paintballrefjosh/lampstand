@@ -45,6 +45,13 @@ export class UsersController {
     return this.users.list();
   }
 
+  /** Which external providers are on, and the limits that decide whether one can take a new account. No secrets. */
+  @Get("external-providers")
+  @RequirePermissions(PERMISSIONS.USER_ADMIN)
+  externalProviders() {
+    return this.users.externalProviders();
+  }
+
   @Get(":id")
   @RequirePermissions(PERMISSIONS.USERS_READ_ANY)
   byId(@Param("id") id: string) {
@@ -58,17 +65,20 @@ export class UsersController {
     const parsed = createBody.safeParse(body);
     if (!parsed.success) throw new BadRequestException(parsed.error.flatten());
     const d = parsed.data;
-    if (!d.sendInvite && !d.password) {
+    const sendInvite = d.sendInvite && !d.externalSignIn;
+    if (!d.externalSignIn && !sendInvite && !d.password) {
       throw new BadRequestException("A password is required when not sending an invite link.");
     }
     return this.users.create({
       email: d.email,
       displayName: d.displayName,
       // Invite mode is passwordless — the user sets their own via the link.
-      password: d.sendInvite ? undefined : d.password,
+      password: sendInvite || d.externalSignIn ? undefined : d.password,
       groupNames: d.groupNames,
-      sendInvite: d.sendInvite,
-      mustChangePassword: d.mustChangePassword,
+      sendInvite,
+      externalSignIn: d.externalSignIn,
+      // Nothing to change: an external account has no password.
+      mustChangePassword: d.externalSignIn ? false : d.mustChangePassword,
       sendWelcomeEmail: d.sendWelcomeEmail,
       appOrigin: d.appOrigin,
     });

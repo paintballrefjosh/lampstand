@@ -23,12 +23,15 @@ export const createLocalUserSchema = z.object({
   // is emailed a one-time link to choose their own. When false, `password` is
   // required and the other password-mode fields below apply.
   sendInvite: z.boolean().optional().default(true),
-  // Required only when sendInvite is false (enforced in the controller).
+  // External sign-in: no password and no invite. The person signs in with Google or Microsoft under this address,
+  // and that identity is attached to the account on their first sign-in. Overrides `sendInvite` and `password`.
+  externalSignIn: z.boolean().optional().default(false),
+  // Required only when neither of the above applies (enforced in the controller).
   password: z.string().min(12).max(256).optional(),
   // Force the user through /change-password on first sign-in. Default on so an
   // admin-set initial password is always replaced by one only the user knows.
   mustChangePassword: z.boolean().optional().default(true),
-  // Email the new user a "get started" sign-in link (password mode only).
+  // Email the new user a "get started" sign-in link (password and external modes).
   // Best-effort (no-op if SMTP isn't configured); never blocks creation.
   sendWelcomeEmail: z.boolean().optional().default(true),
 });

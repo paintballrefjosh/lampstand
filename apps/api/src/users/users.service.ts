@@ -16,7 +16,7 @@ import { MailerService } from "../mailer/mailer.service";
 import { RealtimeGateway } from "../realtime/realtime.gateway";
 import { renderEmail } from "../mailer/templates";
 import { AuthTokensService } from "../auth-tokens/auth-tokens.service";
-import { DEFAULT_GROUPS, isWorkspaceMember, type ApprovalStatus } from "@lampstand/shared";
+import { DEFAULT_GROUPS, isWorkspaceMember, type ApprovalStatus, externalSignInOptions, type ExternalProviderFacts } from "@lampstand/shared";
 
 export type ProvisionResult = "approved" | "pending" | "rejected" | "deleted";
 
@@ -49,6 +49,35 @@ export class UsersService {
     return row;
   }
 
+  async externalProviders(): Promise<ExternalProviderFacts> {
+    const text = async (key: string): Promise<string> => {
+      const raw = await this.settings.get(key);
+      return typeof raw === "string" ? raw : "";
+    };
+    const on = async (key: string, fallback: boolean): Promise<boolean> => {
+      const raw = await this.settings.get(key);
+      return typeof raw === "boolean" ? raw : fallback;
+    };
+    // "On" as the sign-in page means it (AuthController.providersInternal): switched on and holding credentials.
+    const ready = async (name: "google" | "microsoft", fallback: boolean) =>
+      (await on(`auth.${name}.enabled`, fallback)) && !!(await text(`${name}.oauth.client_id`)) && !!(await text(`${name}.oauth.client_secret`));
+    return {
+      google: {
+        enabled: await ready("google", true),
+        workspaceDomain: await text("google.workspace_domain"),
+        allowExternalWithApproval: await on("google.allow_external_with_approval", false),
+      },
+      microsoft: {
+        enabled: await ready("microsoft", false),
+        tenant: (await text("microsoft.oauth.tenant")) || "common",
+        allowedDomains: (await text("microsoft.allowed_domains"))
+          .split(",")
+          .map((d) => d.trim().toLowerCase())
+          .filter(Boolean),
+      },
+    };
+  }
+
   async create(input: {
     email: string;
     displayName: string;
@@ -61,9 +90,11 @@ export class UsersService {
      * `sendWelcomeEmail` are ignored.
      */
     sendInvite?: boolean;
+    /** No password and no invite: the person signs in with Google or Microsoft under this address. */
+    externalSignIn?: boolean;
     /** Force /change-password on first sign-in. Defaults false. */
     mustChangePassword?: boolean;
-    /** Email the new user a "get started" sign-in link (password mode). */
+    /** Email the new user a "get started" sign-in link (password and external modes). */
     sendWelcomeEmail?: boolean;
     /** Public origin (window.location.origin) for the welcome link. */
     appOrigin?: string;
@@ -81,6 +112,18 @@ export class UsersService {
           ? "This email belongs to a deleted account. Restore it from the Deleted tab instead."
           : "Email already in use",
       );
+    }
+
+    // An account only Google or Microsoft can open is useless if neither can take this address: say so before making it.
+    let providers: string[] = [];
+    if (input.externalSignIn) {
+      const options = externalSignInOptions(await this.externalProviders(), email);
+      providers = options.filter((o) => o.problem === null).map((o) => o.label);
+      if (providers.length === 0) {
+        throw new BadRequestException(
+          options.map((o) => o.problem).join(" ") || "No external sign-in provider is switched on.",
+        );
+      }
     }
 
     const [user] = await this.db
@@ -111,6 +154,13 @@ export class UsersService {
           .onConflictDoNothing();
       }
     }
+    // None chosen: the default group, as the form says. Without a group an outside Google account would be held for
+    // approval on its first sign-in although an admin had just made it. A no-op when a group was added above.
+    try {
+      await this.ensureDefaultGroup(user.id);
+    } catch (err) {
+      this.logger.warn(`default group not granted to ${user.email}: ${(err as Error).message}`);
+    }
 
     if (input.sendInvite) {
       // Passwordless: email a one-time link to /set-password so the user picks
@@ -125,6 +175,7 @@ export class UsersService {
       void this.sendWelcomeEmail(user.email, {
         appOrigin: input.appOrigin,
         mustChangePassword: input.mustChangePassword === true,
+        providers,
       });
     }
 
@@ -158,7 +209,7 @@ export class UsersService {
    */
   private async sendWelcomeEmail(
     email: string,
-    opts: { appOrigin?: string; mustChangePassword: boolean },
+    opts: { appOrigin?: string; mustChangePassword: boolean; providers?: string[] },
   ): Promise<void> {
     try {
       const siteNameRaw = await this.settings.get("site.name");
@@ -172,6 +223,7 @@ export class UsersService {
         title: `Welcome to ${siteName}`,
         body:
           `An account has been created for you on ${siteName}. Click below to sign in and get started.` +
+          (opts.providers?.length ? ` Choose to sign in with ${opts.providers.join(" or ")}, using this email address (${email}).` : "") +
           (opts.mustChangePassword
             ? " You'll be asked to choose a new password the first time you sign in."
             : ""),

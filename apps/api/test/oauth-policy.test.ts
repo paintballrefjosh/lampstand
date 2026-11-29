@@ -6,6 +6,7 @@ import {
   isWorkspaceMember,
   mayLinkByEmail,
   microsoftSignInDecision,
+  externalSignInOptions,
 } from "@lampstand/shared";
 
 describe("googleSignInDecision", () => {
@@ -94,5 +95,38 @@ describe("mayLinkByEmail", () => {
     for (const p of ["facebook", "github", "", "constructor", "__proto__", "toString"]) {
       expect(mayLinkByEmail(p, { tenant: "x" })).toBe(false);
     }
+  });
+});
+
+describe("externalSignInOptions", () => {
+  const facts = (over: { google?: object; microsoft?: object } = {}) => ({
+    google: { enabled: true, workspaceDomain: "", allowExternalWithApproval: false, ...over.google },
+    microsoft: { enabled: true, tenant: "contoso.onmicrosoft.com", allowedDomains: [] as string[], ...over.microsoft },
+  });
+  const usable = (f: ReturnType<typeof facts>, email: string) =>
+    externalSignInOptions(f, email).filter((o) => o.problem === null).map((o) => o.provider);
+
+  it("offers only what is switched on", () => {
+    expect(usable(facts({ microsoft: { enabled: false } }), "a@example.org")).toEqual(["google"]);
+    expect(externalSignInOptions(facts({ google: { enabled: false }, microsoft: { enabled: false } }), "a@example.org")).toEqual([]);
+  });
+
+  it("holds a domain-locked Google to its workspace, and not one that admits outsiders", () => {
+    const locked = facts({ google: { workspaceDomain: "Church.example" }, microsoft: { enabled: false } });
+    expect(usable(locked, "a@church.example")).toEqual(["google"]);
+    expect(usable(locked, "a@gmail.com")).toEqual([]);
+    const open = facts({ google: { workspaceDomain: "church.example", allowExternalWithApproval: true }, microsoft: { enabled: false } });
+    expect(usable(open, "a@gmail.com")).toEqual(["google"]);
+  });
+
+  it("offers Microsoft only for one named tenant, within its allowed domains", () => {
+    expect(usable(facts({ google: { enabled: false }, microsoft: { tenant: "common", allowedDomains: ["example.org"] } }), "a@example.org")).toEqual([]);
+    const one = facts({ google: { enabled: false }, microsoft: { allowedDomains: ["example.org"] } });
+    expect(usable(one, "a@example.org")).toEqual(["microsoft-entra-id"]);
+    expect(usable(one, "a@other.org")).toEqual([]);
+  });
+
+  it("does not judge the domain of a half-typed address", () => {
+    expect(usable(facts({ google: { workspaceDomain: "church.example" }, microsoft: { enabled: false } }), "a@chu")).toEqual(["google"]);
   });
 });

@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
+import { externalSignInOptions, type ExternalProviderFacts } from "@lampstand/shared";
 import {
   ChevronDown,
   KeyRound,
@@ -363,7 +364,27 @@ function CreateDrawer({
 }) {
   const [email, setEmail] = useState("");
   const [displayName, setDisplayName] = useState("");
-  const [mode, setMode] = useState<"invite" | "password">("invite");
+  const [mode, setMode] = useState<"invite" | "password" | "external">("invite");
+  // Which external providers are on; null until read (or if it could not be).
+  const [providers, setProviders] = useState<ExternalProviderFacts | null>(null);
+  const [providersFailed, setProvidersFailed] = useState(false);
+  useEffect(() => {
+    let cancelled = false;
+    fetch("/api/users/external-providers", { credentials: "same-origin", cache: "no-store" })
+      .then(async (r) => {
+        if (!r.ok) throw new Error(String(r.status));
+        const facts = (await r.json()) as ExternalProviderFacts;
+        if (!cancelled) setProviders(facts);
+      })
+      .catch(() => {
+        if (!cancelled) setProvidersFailed(true);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+  const options = providers ? externalSignInOptions(providers, email) : [];
+  const usable = options.filter((o) => o.problem === null).map((o) => o.label);
   const [password, setPassword] = useState("");
   const [groupNames, setGroupNames] = useState<string[]>([]);
   const [mustChangePassword, setMustChangePassword] = useState(true);
@@ -394,6 +415,7 @@ function CreateDrawer({
           groupNames: groupNames.length ? groupNames : undefined,
           sendInvite: mode === "invite",
           ...(mode === "password" ? { password, mustChangePassword, sendWelcomeEmail } : {}),
+          ...(mode === "external" ? { externalSignIn: true, sendWelcomeEmail } : {}),
           appOrigin: typeof window !== "undefined" ? window.location.origin : undefined,
         }),
       });
@@ -436,11 +458,12 @@ function CreateDrawer({
         </label>
         <div className="mb-4">
           <span className="mb-1 block text-xs text-slate-500 dark:text-slate-400">How they get access</span>
-          <div className="grid grid-cols-2 gap-2">
-            {(["invite", "password"] as const).map((m) => (
+          <div className="grid grid-cols-3 gap-2">
+            {(["invite", "password", "external"] as const).map((m) => (
               <button
                 key={m}
                 type="button"
+                aria-pressed={mode === m}
                 onClick={() => setMode(m)}
                 className={`rounded-md border px-2 py-1.5 text-xs font-medium ${
                   mode === m
@@ -448,7 +471,7 @@ function CreateDrawer({
                     : "border-slate-300 text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
                 }`}
               >
-                {m === "invite" ? "Email an invite" : "Set a password"}
+                {m === "invite" ? "Email an invite" : m === "password" ? "Set a password" : "External sign-in"}
               </button>
             ))}
           </div>
@@ -460,6 +483,47 @@ function CreateDrawer({
             password and sign in — nothing to share by hand. Needs SMTP configured under
             Admin &gt; Settings; the link expires after a few days.
           </p>
+        ) : mode === "external" ? (
+          <>
+            <div className="mb-3 rounded-md border border-brand-500/40 bg-brand-50 px-3 py-2 text-[11px] text-slate-600 dark:border-brand-500/30 dark:bg-brand-500/10 dark:text-slate-300">
+              {providers === null ? (
+                <p>{providersFailed ? "Could not check which sign-in providers are on." : "Checking which sign-in providers are on…"}</p>
+              ) : options.length === 0 ? (
+                <p>No external sign-in provider is switched on. Set up Google or Microsoft under Admin &gt; Settings.</p>
+              ) : (
+                <>
+                  {usable.length > 0 ? (
+                    <p>
+                      No password is set. {email.trim() || "The user"} signs in with {usable.join(" or ")} using this email address, and
+                      that sign-in is linked to the account the first time.
+                    </p>
+                  ) : null}
+                  {options
+                    .filter((o) => o.problem !== null)
+                    .map((o) => (
+                      <p key={o.provider} className={usable.length > 0 ? "mt-1" : undefined}>
+                        {o.problem}
+                      </p>
+                    ))}
+                </>
+              )}
+            </div>
+            <label className="mb-4 flex items-start gap-2 text-xs">
+              <input
+                type="checkbox"
+                checked={sendWelcomeEmail}
+                onChange={(e) => setSendWelcomeEmail(e.target.checked)}
+                className="mt-0.5"
+              />
+              <span>
+                <span className="font-medium">Send welcome email</span>
+                <span className="block text-[10px] text-slate-500 dark:text-slate-400">
+                  Emails the new user a sign-in link and says which provider to choose. Needs SMTP configured under
+                  Admin &gt; Settings; otherwise it is silently skipped.
+                </span>
+              </span>
+            </label>
+          </>
         ) : (
           <>
             <label className="mb-4 block text-xs">
@@ -565,7 +629,7 @@ function CreateDrawer({
           </button>
           <button
             type="submit"
-            disabled={busy}
+            disabled={busy || (mode === "external" && usable.length === 0)}
             className="rounded-md bg-brand-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-brand-700 disabled:opacity-50"
           >
             {busy ? "Creating…" : "Create user"}

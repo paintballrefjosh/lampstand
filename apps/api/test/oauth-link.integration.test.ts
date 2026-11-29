@@ -15,7 +15,8 @@ import * as schema from "../src/db/schema";
  */
 const url = process.env.TEST_DATABASE_URL;
 const EMAILS = ["link-pw@test.local", "link-two@test.local", "link-one@test.local", "link-race@test.local", "link-other@test.local", "link-owner@test.local",
-  "link-pre@test.local", "link-gone@test.local", "link-off@test.local", "link-nogroup@test.local", "link-new@test.local"];
+  "link-pre@test.local", "link-gone@test.local", "link-off@test.local", "link-nogroup@test.local", "link-new@test.local",
+  "link-ext@test.local", "link-ext-refused@test.local"];
 const RANDOM_ID = "11111111-2222-4333-8444-555555555555";
 
 describe.skipIf(!url)("linking external sign-ins against a real database", () => {
@@ -138,6 +139,27 @@ describe.skipIf(!url)("linking external sign-ins against a real database", () =>
       expect(r.status).toBe("approved");
       const memberships = (await q(`SELECT 1 FROM group_memberships WHERE user_id = $1`, [u])).rows;
       expect(memberships).toHaveLength(0);
+    });
+  });
+
+  describe("an admin making an account for external sign-in", () => {
+    const googleOn = { "google.oauth.client_id": "id", "google.oauth.client_secret": "secret" };
+
+    it("has no password, gets the default group, and is approved on the first sign-in", async () => {
+      // Domain-less approval mode: without a group, an unknown address would be held as pending.
+      settingsValues = { ...googleOn, "google.allow_external_with_approval": true };
+      await q(`INSERT INTO groups (name) VALUES ('user') ON CONFLICT DO NOTHING`);
+      const made = await provisioning.create({ email: "Link-Ext@test.local", displayName: "Ext", externalSignIn: true });
+      expect((await identities.list(made.id)).hasPassword).toBe(false);
+      const { rows } = await q(`SELECT g.name FROM group_memberships m JOIN groups g ON g.id = m.group_id WHERE m.user_id = $1`, [made.id]);
+      expect(rows.map((r) => r.name)).toEqual(["user"]);
+      await expect(provisioning.provisionOAuthUser({ userId: RANDOM_ID, email: "link-ext@test.local", provider: "google" })).resolves.toEqual({ status: "approved" });
+    });
+
+    it("is refused, with nothing made, when no provider could open it", async () => {
+      settingsValues = { ...googleOn, "google.workspace_domain": "church.example" };
+      await expect(provisioning.create({ email: "link-ext-refused@test.local", displayName: "No", externalSignIn: true })).rejects.toThrow(/limited to @church\.example/);
+      expect((await q(`SELECT 1 FROM users WHERE email = 'link-ext-refused@test.local'`)).rows).toHaveLength(0);
     });
   });
 });

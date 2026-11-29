@@ -238,7 +238,10 @@ decision stands" applies; that lookup is for the DECISION only, every write stay
 audit (replacing that call's route row). (3) `IdentitiesService.unlink` (`GET /me/identities`, `DELETE /me/identities/:provider?id=`, `@SessionOnly`, MCP-excluded) is ONE
 conditional DELETE that only runs while a password or another identity would remain, so two racing removals cannot lock a person out (409 otherwise, 404 when it is not theirs).
 Unlinking does not end sessions made through that identity. (4) The approval rules are unchanged and differ by provider: Google can hold an outsider `pending`, Microsoft
-admits whoever its tenant or allowed-domain list admits straight into the default group. Tests: `oauth-policy.test.ts` (`mayLinkByEmail`), `oauth-link.integration.test.ts`
+admits whoever its tenant or allowed-domain list admits straight into the default group. **The admin's New user form has three ways in** (invite, password, external sign-in: `externalSignIn` on `POST /users` makes no password and no invite). Whether a
+provider can take an address is `externalSignInOptions` (same file), used by the form (`GET /users/external-providers`, no secrets) and enforced by `create`, which
+refuses an account nothing could open; a new provider or sign-in limit is added there too. `create` gives an account with no chosen group the default one.
+Tests: `oauth-policy.test.ts` (`mayLinkByEmail`, `externalSignInOptions`), `oauth-link.integration.test.ts`
 (CockroachDB and YugabyteDB).
 
 **Soft delete:** `DELETE /users/:id` tombstones the row (`deleted_at`,

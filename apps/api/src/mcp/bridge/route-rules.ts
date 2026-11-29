@@ -51,6 +51,7 @@ export const ROUTE_RULES: RouteRule[] = [
   { pattern: "* /me/push/**", status: "excluded", reason: `browser push subscriptions send the owner's notices to a device: ${SESSION_ONLY}` },
   { pattern: "* /me/identities/**", status: "excluded", reason: `the external sign-ins linked to the account, and removing them: ${SESSION_ONLY}` },
   { pattern: "* /me/sessions/**", status: "excluded", reason: `the list of signed-in browsers and ending them: ${SESSION_ONLY}` },
+  { pattern: "GET /users/external-providers", status: "excluded", reason: "only feeds the New user form in the admin web app" },
   { pattern: "GET /users/:id/sessions", status: "excluded", reason: "another person's signed-in browsers (addresses and devices) stay in the admin web app" },
   { pattern: "GET /admin/security-posture", status: "excluded", reason: `a map of the site's weak spots: ${SESSION_ONLY}` },
   { pattern: "* /auth/**", status: "excluded", reason: "sign-in, 2FA, invites and password resets are the web app's business" },
