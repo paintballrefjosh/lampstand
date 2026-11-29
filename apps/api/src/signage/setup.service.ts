@@ -502,14 +502,16 @@ export class SignageSetup implements OnModuleInit {
       const conn = (await s.exec('printf "%s\\n" "$SSH_CONNECTION"', { timeoutMs: 10_000 })).stdout.toString();
       const source = parseSshConnection(conn);
       const sources = [...new Set([...(d.dashboardSources ?? []), ...(source ? [`${source}/32`] : [])])].sort();
-      // sudo: passwordless (Imager's default), or the password piped to `sudo -S` for each command.
+      // sudo: passwordless (older images), or the password piped to `sudo -S` for each command (Raspberry Pi OS 6.2+).
+      // `-k` ignores sudo's remembered password: a sudo that does not ask leaves the password line on stdin, where the
+      // command reads it ahead of its own input ("bad settings: Expecting value").
       let sudo = "sudo -n";
       let sudoIn = "";
       if ((await s.exec("sudo -n true", { timeoutMs: 15_000 })).code !== 0) {
         const pw = secrets.sudoPassword || password;
-        const r = await s.exec("sudo -S -p '' true", { stdin: `${pw}\n`, timeoutMs: 15_000 });
+        const r = await s.exec("sudo -k -S -p '' true", { stdin: `${pw}\n`, timeoutMs: 15_000 });
         if (r.code !== 0) throw new NeedsSudo(/not in the sudoers|not allowed/i.test(r.stderr) ? `${username} may not use sudo on this Pi: log in on the Pi and add it to the sudo group.` : "sudo asked for a password and the one given did not work: enter the sudo password for this Pi.");
-        sudo = "sudo -S -p ''";
+        sudo = "sudo -k -S -p ''";
         sudoIn = `${pw}\n`;
       }
       await log.step("copy");
@@ -529,7 +531,9 @@ export class SignageSetup implements OnModuleInit {
       config = await this.devices.applyConfig(d);
       const json = canonicalJson(config);
       log.line("applying the Signage settings (packages, accounts, system, SSH lock-down); this can take several minutes");
-      const r = await s.exec(`${sudo} /usr/local/bin/signage-ctl apply`, { stdin: sudoIn + json, timeoutMs: 45 * 60_000, onStderr: log.stderr });
+      // Through `sh`: an earlier setup may have left a NOPASSWD rule for signage-ctl itself, and sudo would then not read
+      // the password line either.
+      const r = await s.exec(`${sudo} sh -c 'exec /usr/local/bin/signage-ctl apply'`, { stdin: sudoIn + json, timeoutMs: 45 * 60_000, onStderr: log.stderr });
       applied = parseLast(r.stdout.toString());
       if (r.code !== 0 || applied.ok !== true) throw new CtlError(String(applied.error ?? (r.stderr.trim().slice(-500) || `apply exited ${r.code}`)));
       token = typeof applied.token === "string" ? applied.token : null;

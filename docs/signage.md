@@ -73,8 +73,10 @@ are covered by the integration test only.
 ```
 
 SSH code is reused from infra (`apps/api/src/infra/collectors/ssh.ts`: `sshExec`, key or password, trust-on-first-use host-key
-pinning) and the sudo handling of infra update runs (`sudo-access.ts`). Pi OS gives Imager's user passwordless sudo, so
-normally no sudo password is needed; when one is, the same terminal-style dialog is shown.
+pinning) and the sudo handling of infra update runs (`sudo-access.ts`). Raspberry Pi OS before 6.2 gives Imager's user passwordless sudo; from
+6.2 (April 2026) new images ask for the password and remember it for five minutes. Setup tries the login's password first and
+shows the same terminal-style dialog when that does not work. A piped password is always sent with `sudo -k -S`: without
+`-k`, a remembered password leaves the line on stdin, ahead of the settings `apply` reads.
 
 ## 2. Finding Pis
 

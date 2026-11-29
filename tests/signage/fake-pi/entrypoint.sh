@@ -11,7 +11,8 @@ if ! id "$user" >/dev/null 2>&1; then
     chmod 440 /etc/sudoers.d/010_pi-nopasswd
   elif [ "${FAKE_PI_SUDO}" = rootpw ]; then
     printf 'root:%s\n' "${FAKE_PI_ROOT_PASSWORD:?}" | chpasswd
-    printf 'Defaults:%s rootpw\n' "$user" > /etc/sudoers.d/010_pi-rootpw
+    # timestamp_type=global: sudo remembers the password across SSH commands, so one that is piped in again is not read.
+    printf 'Defaults:%s rootpw, timestamp_type=global\n' "$user" > /etc/sudoers.d/010_pi-rootpw
     chmod 440 /etc/sudoers.d/010_pi-rootpw
   fi
 fi
