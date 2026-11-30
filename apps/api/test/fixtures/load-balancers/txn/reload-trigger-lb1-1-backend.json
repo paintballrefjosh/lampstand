@@ -1,0 +1,5 @@
+# POST /v3/services/haproxy/configuration/backends?transaction_id=35d1257c-6a91-4968-99f0-b5e2e06a5bc0 (node lb1, 2026-11-30T04:22:34Z)
+# request body: {"name":"trial_r1","balance":{"algorithm":"roundrobin"}}
+{"code":409,"message":"object already exists: backend trial_r1 already exists"}
+
+HTTP 409

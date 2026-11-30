@@ -1,0 +1,4 @@
+# GET /v3/services/haproxy/storage/maps (node lb1, 2026-11-30T04:22:27Z)
+[{"description":"managed map file","file":"/etc/haproxy/maps/acme.map","storage_name":"acme.map"}]
+
+HTTP 200

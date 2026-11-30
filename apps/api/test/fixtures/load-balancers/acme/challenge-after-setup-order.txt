@@ -1,0 +1,18 @@
+# GET /.well-known/acme-challenge/e1token on node lb1, challenge rule first, entry added at runtime after the commit
+HTTP/1.1 200 OK
+content-length: 15
+content-type: text/plain
+
+e1token.keyauth
+# GET /.well-known/acme-challenge/nosuchtoken (no map entry)
+HTTP/1.1 404 Not Found
+content-length: 8
+content-type: text/plain
+
+notfound
+# GET / (plain request: redirect still applies)
+HTTP/1.1 301 Moved Permanently
+content-length: 0
+location: https://x/
+
+

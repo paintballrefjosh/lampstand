@@ -5,6 +5,7 @@ import { ATTACHMENT_TOOLS } from "./attachments.tools";
 import { CHECKLIST_TOOLS } from "./checklists.tools";
 import { CHURCH_TOOLS } from "./church.tools";
 import { GENERAL_TOOLS } from "./general.tools";
+import { LOADBALANCER_TOOLS } from "./loadbalancers.tools";
 import { MONITORING_TOOLS } from "./monitoring.tools";
 import { NETWORK_TOOLS } from "./network.tools";
 import { SIGNAGE_TOOLS } from "./signage.tools";
@@ -32,4 +33,5 @@ export const BRIDGE_TOOLS: BridgeTool[] = [
   ...ATTACHMENT_TOOLS,
   ...ASSET_TOOLS,
   ...SIGNAGE_TOOLS,
+  ...LOADBALANCER_TOOLS,
 ];

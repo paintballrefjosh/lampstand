@@ -1,0 +1,5 @@
+# PUT /v3/services/haproxy/runtime/maps/acme.map/entries/no-such-key (node lb1, 2026-11-30T04:22:28Z)
+# request body: {"key":"no-such-key","value":"x"}
+{"code":404,"message":"/run/haproxy/master.sock [3]  entry not found. [set map /etc/haproxy/maps/acme.map no-such-key x] not found"}
+
+HTTP 404

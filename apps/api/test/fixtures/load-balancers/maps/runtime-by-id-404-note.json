@@ -1,0 +1,5 @@
+# POST /v3/services/haproxy/runtime/maps/2/entries (node lb1, 2026-11-30T04:22:28Z)
+# request body: {"key":"x","value":"y"}
+{"code":400,"message":"/run/haproxy/master.sock [3]  Unknown map identifier. Please use #\u003cid\u003e or \u003cfile\u003e. [add map /etc/haproxy/maps/2.map x y] general error"}
+
+HTTP 400

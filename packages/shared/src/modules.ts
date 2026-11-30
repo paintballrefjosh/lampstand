@@ -189,6 +189,18 @@ export const MODULES: readonly ModuleDefinition[] = [
     },
   },
   {
+    key: "loadbalancers",
+    label: "Load balancers",
+    description: "HAProxy clusters: their nodes, configuration and health.",
+    tiers: ["user", "moderator", "admin"],
+    permissionsByTier: {
+      user: [PERMISSIONS.LOADBALANCERS_READ_ANY],
+      // Draining and enabling servers (phase 4).
+      moderator: [PERMISSIONS.LOADBALANCERS_OPERATE],
+      admin: [PERMISSIONS.LOADBALANCERS_ADMIN],
+    },
+  },
+  {
     key: "admin",
     label: "Administration",
     description: "Site settings, users and groups, audit log, sign-in providers, SMTP, backups.",
@@ -267,6 +279,7 @@ export const DEFAULT_GROUP_MODULE_ACCESS: Record<string, Record<string, ModuleTi
     assets: "admin",
     livestreams: "admin",
     signage: "admin",
+    loadbalancers: "admin",
     admin: "admin",
   },
   support_engineer: {

@@ -116,6 +116,14 @@ const KIND_LABELS: Record<string, { title: string; hint: string }> = {
     title: "Assistant budget",
     hint: "The assistant has spent 80% of this month's budget, or all of it. (Admins only.)",
   },
+  "loadbalancers.certificate": {
+    title: "Load balancer certificate",
+    hint: "A certificate keeps failing to renew, is close to expiry, or a load balancer node serves a different certificate. (Load balancer admins.)",
+  },
+  "loadbalancer.drift": {
+    title: "Load balancer changed by hand",
+    hint: "A node no longer matches what Lampstand last applied to it. (Load balancer admins.)",
+  },
   "assistant.provider_down": {
     title: "Assistant model not answering",
     hint: "The assistant's answers keep failing on its model or provider (and when it answers again). (Admins only.)",

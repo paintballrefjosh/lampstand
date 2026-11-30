@@ -35,6 +35,8 @@ export const NOTIFICATION_KINDS = [
   "signage.pi_found",
   "assistant.budget",
   "assistant.provider_down",
+  "loadbalancers.certificate",
+  "loadbalancer.drift",
 ] as const;
 export type NotificationKind = (typeof NOTIFICATION_KINDS)[number];
 

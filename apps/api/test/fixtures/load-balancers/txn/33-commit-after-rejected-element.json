@@ -1,0 +1,4 @@
+# PUT transactions/<id> (commit), response as the API returned it
+{"_version":3,"id":"670debd5-f2ae-48fb-abdb-a24a13f0c9b9","status":"success"}
+
+HTTP 202

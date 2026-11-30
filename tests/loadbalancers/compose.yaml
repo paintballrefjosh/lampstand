@@ -1,0 +1,127 @@
+# Phase 0 trial harness for the load balancer plan (docs/load-balancers.md).
+# Every host port, the project name and the subnet come from the environment with the trial's values as defaults;
+# scripts/env.sh computes them for a second copy (LBTRIAL_PROJECT, LBTRIAL_SUBNET_PREFIX, LBTRIAL_PORT_OFFSET).
+# Throwaway: own project name, own network, ports only on 127.0.0.1.
+# Never point this at the real HAProxy nodes, Cloudflare or Let's Encrypt.
+name: ${LBTRIAL_PROJECT:-lbtrial}
+
+networks:
+  lbnet:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: ${LBTRIAL_SUBNET_PREFIX:-10.211.77}.0/24
+
+services:
+  # Test DNS (also serves TXT records for DNS-01) and management API on 8055.
+  challtestsrv:
+    image: ghcr.io/letsencrypt/pebble-challtestsrv:latest
+    command: >
+      -management :8055 -dnsserver :8053 -http01 "" -https01 "" -tlsalpn01 ""
+      -doh "" -defaultIPv4 ${LBTRIAL_SUBNET_PREFIX:-10.211.77}.99 -defaultIPv6 ""
+    networks:
+      lbnet:
+        ipv4_address: ${LBTRIAL_SUBNET_PREFIX:-10.211.77}.53
+    restart: "no"
+
+  # Let's Encrypt test CA. Validation goes to port 80 (see images/pebble/pebble-config.json).
+  pebble:
+    build: ./images/pebble
+    # The image's entrypoint is /app itself, so the command starts with the flags.
+    command: ["-config", "/test/config/pebble-config.json", "-dnsserver", "${LBTRIAL_SUBNET_PREFIX:-10.211.77}.53:8053"]
+    environment:
+      PEBBLE_VA_NOSLEEP: "1"
+      PEBBLE_WFE_NONCEREJECT: "0"
+    depends_on: [challtestsrv]
+    networks:
+      lbnet:
+        ipv4_address: ${LBTRIAL_SUBNET_PREFIX:-10.211.77}.20
+    ports:
+      - "127.0.0.1:${LBTRIAL_PORT_PEBBLE_API:-14000}:14000"
+      - "127.0.0.1:${LBTRIAL_PORT_PEBBLE_MGMT:-15000}:15000"
+    restart: "no"
+
+  # Fake Cloudflare API (Node, no dependencies). Writes records into challtestsrv.
+  cloudflare:
+    build: ./images/cloudflare
+    environment:
+      CF_TOKEN: trial-cf-token-not-a-secret
+      CF_ZONE_NAME: lbtrial.test
+      CHALL_MGMT: http://challtestsrv:8055
+    depends_on: [challtestsrv]
+    networks:
+      lbnet:
+        ipv4_address: ${LBTRIAL_SUBNET_PREFIX:-10.211.77}.30
+    ports:
+      - "127.0.0.1:${LBTRIAL_PORT_CLOUDFLARE:-18787}:8787"
+    restart: "no"
+
+  web1:
+    build: ./images/web
+    environment:
+      WEB_NAME: web1
+    networks:
+      lbnet:
+        ipv4_address: ${LBTRIAL_SUBNET_PREFIX:-10.211.77}.31
+    restart: "no"
+
+  web2:
+    build: ./images/web
+    environment:
+      WEB_NAME: web2
+    networks:
+      lbnet:
+        ipv4_address: ${LBTRIAL_SUBNET_PREFIX:-10.211.77}.32
+    restart: "no"
+
+  # Two HAProxy 3.2 nodes (Ubuntu 26.04, apt haproxy, Data Plane API 3.2.21 .deb verified by SHA-256).
+  lb1:
+    build: ./images/node
+    cap_add: [NET_ADMIN]
+    environment:
+      NODE_NAME: lb1
+      KA_STATE: MASTER
+      KA_PRIORITY: "150"
+      KA_VIP: ${LBTRIAL_SUBNET_PREFIX:-10.211.77}.100
+    networks:
+      lbnet:
+        ipv4_address: ${LBTRIAL_SUBNET_PREFIX:-10.211.77}.11
+    ports:
+      - "127.0.0.1:${LBTRIAL_PORT_LB1_API:-15551}:5555"
+      - "127.0.0.1:${LBTRIAL_PORT_LB1_HTTP:-18081}:80"
+      - "127.0.0.1:${LBTRIAL_PORT_LB1_HTTPS:-18441}:443"
+    restart: "no"
+
+  lb2:
+    build: ./images/node
+    cap_add: [NET_ADMIN]
+    environment:
+      NODE_NAME: lb2
+      KA_STATE: BACKUP
+      KA_PRIORITY: "100"
+      KA_VIP: ${LBTRIAL_SUBNET_PREFIX:-10.211.77}.100
+    networks:
+      lbnet:
+        ipv4_address: ${LBTRIAL_SUBNET_PREFIX:-10.211.77}.12
+    ports:
+      - "127.0.0.1:${LBTRIAL_PORT_LB2_API:-15552}:5555"
+      - "127.0.0.1:${LBTRIAL_PORT_LB2_HTTP:-18082}:80"
+      - "127.0.0.1:${LBTRIAL_PORT_LB2_HTTPS:-18442}:443"
+    restart: "no"
+
+  # Client with acme-client installed (only inside this harness).
+  client:
+    build: ./images/client
+    environment:
+      DIRECTORY_URL: https://pebble:14000/dir
+      LB1_ADDR: ${LBTRIAL_SUBNET_PREFIX:-10.211.77}.11
+      LB2_ADDR: ${LBTRIAL_SUBNET_PREFIX:-10.211.77}.12
+      TEST_DNS: ${LBTRIAL_SUBNET_PREFIX:-10.211.77}.53:8053
+      CF_URL: http://cloudflare:8787/client/v4
+      CF_TOKEN: trial-cf-token-not-a-secret
+    networks:
+      lbnet:
+        ipv4_address: ${LBTRIAL_SUBNET_PREFIX:-10.211.77}.40
+    volumes:
+      - ${LBTRIAL_RUN_DIR:-./run}:/run/lbtrial
+    restart: "no"

@@ -1,0 +1,10 @@
+# GET /v3/services/haproxy/configuration/version with a wrong password (node lb1)
+HTTP/2 401 
+configuration-version: 1
+content-type: application/json
+vary: Origin
+www-authenticate: Basic realm="API"
+content-length: 37
+date: Mon, 30 Nov 2026 04:22:07 GMT
+
+{"code":401,"message":"unauthorized"}

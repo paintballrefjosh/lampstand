@@ -1,0 +1,9 @@
+# GET dns_records (after the runs, expect none left by the client)
+HTTP/1.1 200 OK
+content-type: application/json
+content-length: 136
+Date: Mon, 30 Nov 2026 04:22:43 GMT
+Connection: keep-alive
+Keep-Alive: timeout=5
+
+{"success":true,"errors":[],"messages":[],"result":[],"result_info":{"page":1,"per_page":100,"count":0,"total_count":0,"total_pages":1}}

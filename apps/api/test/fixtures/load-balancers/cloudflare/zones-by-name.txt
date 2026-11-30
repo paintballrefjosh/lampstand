@@ -1,0 +1,9 @@
+# GET /client/v4/zones?name=lbtrial.test
+HTTP/1.1 200 OK
+content-type: application/json
+content-length: 246
+Date: Mon, 30 Nov 2026 04:22:42 GMT
+Connection: keep-alive
+Keep-Alive: timeout=5
+
+{"success":true,"errors":[],"messages":[],"result":[{"id":"5950f1110794abd0e078de464ae23d2b","name":"lbtrial.test","status":"active","paused":false,"type":"full"}],"result_info":{"page":1,"per_page":100,"count":1,"total_count":1,"total_pages":1}}

@@ -1,0 +1,6 @@
+# challenge for a deleted token, with the 404 rule in place
+HTTP/1.1 404 Not Found
+content-length: 8
+content-type: text/plain
+
+notfound

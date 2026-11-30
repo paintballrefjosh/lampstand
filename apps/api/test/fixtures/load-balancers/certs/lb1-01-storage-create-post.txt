@@ -1,0 +1,10 @@
+# POST storage certificate, name asked http01.lbtrial.test.pem (node lb1) (2026-11-30T04:22:32Z)
+HTTP/2 201 
+configuration-version: 10
+content-type: application/json
+vary: Origin
+content-length: 345
+date: Mon, 30 Nov 2026 04:22:32 GMT
+
+{"description":"managed SSL file","domains":"http01.lbtrial.test","file":"/etc/haproxy/ssl/http01_lbtrial_test.pem","issuers":"Pebble Intermediate CA 13dece, Pebble Root CA 2a6687","not_after":"2026-12-06T04:21:04.000Z","not_before":"2026-11-30T04:21:05.000Z","serial":"7363025241943341639","size":3251,"storage_name":"http01_lbtrial_test.pem"}
+

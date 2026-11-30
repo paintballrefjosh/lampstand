@@ -1,0 +1,5 @@
+# POST /v3/services/haproxy/configuration/backends?transaction_id=1ad97466-58a0-4781-85ae-84540083ad2d (node lb1, 2026-11-30T04:22:07Z)
+# request body: {"name":"trial_test","balance":{"algorithm":"roundrobin"}}
+{"balance":{"algorithm":"roundrobin"},"name":"trial_test"}
+
+HTTP 202

@@ -1,0 +1,6 @@
+# GET /.well-known/acme-challenge/e1token on node lb1, unguarded redirect ahead of the challenge (no entry needed to see the redirect)
+HTTP/1.1 301 Moved Permanently
+content-length: 0
+location: https://x/.well-known/acme-challenge/e1token
+
+

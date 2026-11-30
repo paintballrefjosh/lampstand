@@ -26,8 +26,12 @@ import {
   signagePlaylists,
   signagePlaylistItems,
   signageMedia,
+  lbBackends,
+  lbClusters,
+  lbEndpoints,
 } from "../db/schema";
 import { searchDocId, type ContentKind, type SearchDoc } from "./search-types";
+import { lbBackendDoc, lbClusterDoc, lbEndpointDoc } from "../load-balancers/search/lb-search-docs";
 
 /**
  * Where the search service gets the documents it indexes from. Everything the
@@ -46,6 +50,8 @@ export interface SearchSources {
   loadAssetDocs(): Promise<SearchDoc[]>;
   /** Every signage screen, playlist and media file (never devices). */
   loadSignageDocs(): Promise<SearchDoc[]>;
+  /** Load balancer clusters, backends and endpoints (never passwords, addresses of nodes, or certificates). */
+  loadLoadBalancerDocs(): Promise<SearchDoc[]>;
 }
 
 export const SEARCH_SOURCES = Symbol("SEARCH_SOURCES");
@@ -143,6 +149,36 @@ export class DbSearchSources implements SearchSources {
   }
 
   /** Equipment: tag and name as the title; make, model, serial, room and category to search by. Cost is never indexed. */
+  async loadLoadBalancerDocs(): Promise<SearchDoc[]> {
+    const [clusters, backends, endpoints] = await Promise.all([
+      this.db.select().from(lbClusters),
+      this.db.select().from(lbBackends),
+      this.db.select().from(lbEndpoints),
+    ]);
+    const clusterName = new Map(clusters.map((c) => [c.id, c.name]));
+    const backendName = new Map(backends.map((b) => [b.id, b.name]));
+    return [
+      ...clusters.map((c) =>
+        lbClusterDoc({ id: c.id, name: c.name, virtualIp: c.virtualIp, publicAddress: c.publicAddress, notes: c.notes, updatedAt: c.updatedAt }),
+      ),
+      ...backends.map((b) =>
+        lbBackendDoc({ id: b.id, clusterId: b.clusterId, clusterName: clusterName.get(b.clusterId) ?? "", name: b.name, servers: b.servers, updatedAt: b.updatedAt }),
+      ),
+      ...endpoints.map((e) =>
+        lbEndpointDoc({
+          id: e.id,
+          clusterId: e.clusterId,
+          clusterName: clusterName.get(e.clusterId) ?? "",
+          domain: e.domain,
+          pathPrefix: e.pathPrefix,
+          backendName: backendName.get(e.backendId) ?? "",
+          https: e.https,
+          updatedAt: e.updatedAt,
+        }),
+      ),
+    ];
+  }
+
   async loadAssetDocs(): Promise<SearchDoc[]> {
     const rows = await this.db
       .select({

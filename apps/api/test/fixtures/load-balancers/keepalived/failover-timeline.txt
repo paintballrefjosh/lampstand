@@ -1,0 +1,21 @@
+# VIP holder, per second (ip -br addr on each node)
+# stopped: 1 453 
+t+1s lb1_has_vip=1 lb2_has_vip=0
+t+2s lb1_has_vip=1 lb2_has_vip=0
+t+3s lb1_has_vip=1 lb2_has_vip=0
+t+5s lb1_has_vip=1 lb2_has_vip=0
+t+6s lb1_has_vip=1 lb2_has_vip=0
+t+7s lb1_has_vip=1 lb2_has_vip=0
+t+8s lb1_has_vip=1 lb2_has_vip=0
+t+9s lb1_has_vip=1 lb2_has_vip=0
+t+11s lb1_has_vip=1 lb2_has_vip=0
+t+12s lb1_has_vip=0 lb2_has_vip=1
+# client request to the VIP while lb2 holds it (node fetch, redirects not followed)
+HTTP 301 https://10.211.77.100/
+resumed t+1s lb1_has_vip=0
+resumed t+2s lb1_has_vip=0
+resumed t+3s lb1_has_vip=0
+resumed t+4s lb1_has_vip=0
+resumed t+5s lb1_has_vip=0
+resumed t+6s lb1_has_vip=0
+resumed t+7s lb1_has_vip=1
