@@ -26,7 +26,10 @@ export type SearchKind =
   | "asset"
   | "signage_screen"
   | "signage_playlist"
-  | "signage_media";
+  | "signage_media"
+  | "lb_cluster"
+  | "lb_backend"
+  | "lb_endpoint";
 
 /**
  * Monitoring kinds visible to anyone with `monitors:read:any` (the `monitoring`
@@ -61,6 +64,11 @@ export const ASSET_KINDS: SearchKind[] = ["asset"];
  * Devices are the module's admin tier and are never indexed, so a Pi's address cannot be found through search.
  */
 export const SIGNAGE_KINDS: SearchKind[] = ["signage_screen", "signage_playlist", "signage_media"];
+/**
+ * Load balancers (HAProxy): clusters, their backends and endpoints. Rebuilt from the database like equipment, gated on
+ * `loadbalancers:read:any` (the module's read tier).
+ */
+export const LB_KINDS: SearchKind[] = ["lb_cluster", "lb_backend", "lb_endpoint"];
 
 /**
  * Build a Meilisearch document id from a kind + resource id.

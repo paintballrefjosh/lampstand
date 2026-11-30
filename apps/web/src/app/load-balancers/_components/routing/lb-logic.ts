@@ -1,0 +1,130 @@
+import type { LbApply, LbCertMethod, LbCertificate, LbDnsResult, LbPlan } from "@lampstand/shared";
+
+/**
+ * Pure rules for the load balancer pages (no React, no fetch), unit-tested in lb-logic.test.ts. The API enforces the
+ * same rules; these only decide what the page offers and what it says.
+ */
+
+/** Names typed by a person: commas, spaces or new lines between them. Lower-cased, duplicates dropped, order kept. */
+export function parseNames(text: string): string[] {
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const raw of text.split(/[\s,]+/)) {
+    const n = raw.trim().toLowerCase();
+    if (!n || seen.has(n)) continue;
+    seen.add(n);
+    out.push(n);
+  }
+  return out;
+}
+
+/** True when a wildcard name is requested with HTTP validation, which the API refuses. */
+export function wildcardWithHttp(names: readonly string[], method: LbCertMethod): boolean {
+  return method === "http-01" && names.some((n) => n.startsWith("*."));
+}
+
+/** Whether a certificate's names cover a domain (a wildcard covers exactly one more label). */
+export function certCovers(names: readonly string[], domain: string): boolean {
+  const d = domain.toLowerCase();
+  return names.some((n) => {
+    const name = n.toLowerCase();
+    if (name === d) return true;
+    if (!name.startsWith("*.")) return false;
+    const suffix = name.slice(1);
+    return d.endsWith(suffix) && d.length > suffix.length && !d.slice(0, d.length - suffix.length).includes(".");
+  });
+}
+
+/** Why "Apply" is disabled, or null when it may be pressed. */
+export function applyBlockReason(plan: LbPlan | null, canChange: boolean): string | null {
+  if (!canChange) return "Only a load balancer admin can apply changes.";
+  if (!plan) return "Review the changes first.";
+  if (plan.blockers.length > 0) return "Resolve the blockers below before applying.";
+  const unreachable = plan.nodes.some((n) => !n.reachable);
+  if (unreachable) return "A node could not be read. Fix it before applying.";
+  const count = plan.nodes.reduce((sum, n) => sum + n.changes.length, 0);
+  if (count === 0) return "Nothing to change.";
+  return null;
+}
+
+export function planChangeCount(plan: LbPlan): number {
+  return plan.nodes.reduce((sum, n) => sum + n.changes.length, 0);
+}
+
+export function planDriftCount(plan: LbPlan): number {
+  return plan.nodes.reduce((sum, n) => sum + n.drift.length, 0);
+}
+
+/** Plain words for the final state of an apply. */
+export function applyOutcome(apply: Pick<LbApply, "status">): { tone: "ok" | "warn" | "bad" | "busy"; text: string } {
+  switch (apply.status) {
+    case "running":
+      return { tone: "busy", text: "Applying. Each node is changed in turn." };
+    case "succeeded":
+      return { tone: "ok", text: "Applied to every node." };
+    case "reverted":
+      return { tone: "warn", text: "A node failed. The nodes changed so far were put back to their previous configuration." };
+    case "revert_failed":
+      return {
+        tone: "bad",
+        text: "A node failed and putting the nodes back did not finish. Check the log and the nodes before changing anything else.",
+      };
+    case "failed":
+      return { tone: "bad", text: "The apply failed. Nothing was left changed." };
+  }
+}
+
+/** Status text for one DNS result. `existing` is what is there now when the status is "exists". */
+export function dnsResultText(r: LbDnsResult["results"][number]): string {
+  switch (r.status) {
+    case "created":
+      return "Record created.";
+    case "replaced":
+      return "Existing record replaced.";
+    case "exists":
+      return r.existing ? `A record already exists: ${r.existing}. It was left alone.` : "A record already exists and was left alone.";
+    case "error":
+      return r.message ?? "The record could not be created.";
+  }
+}
+
+/** Providers whose existing record can be replaced after the person has confirmed it. */
+export function replaceableProviders(results: LbDnsResult["results"]): ("cloudflare" | "technitium")[] {
+  return results.filter((r) => r.status === "exists").map((r) => r.provider);
+}
+
+/** Whole days until a certificate expires (negative once expired), or null when it has no expiry yet. */
+export function daysUntil(iso: string | null, now: Date): number | null {
+  if (!iso) return null;
+  const t = Date.parse(iso);
+  if (Number.isNaN(t)) return null;
+  return Math.floor((t - now.getTime()) / 86_400_000);
+}
+
+export function certExpiryText(cert: Pick<LbCertificate, "notAfter" | "status">, now: Date): string {
+  if (cert.status !== "issued") return "Not issued yet";
+  const days = daysUntil(cert.notAfter, now);
+  if (days === null) return "Unknown";
+  if (days < 0) return `Expired ${-days} day${-days === 1 ? "" : "s"} ago`;
+  return `${days} day${days === 1 ? "" : "s"} left`;
+}
+
+/** Certificates still being worked on, so the page keeps polling. */
+export function certsBusy(certs: readonly Pick<LbCertificate, "status">[]): boolean {
+  return certs.some((c) => c.status === "pending" || c.status === "issuing");
+}
+
+/** The text of a `{ message }` or `{ error }` body from the API, with a fallback that names the status. */
+export function apiMessage(body: unknown, status: number): string {
+  if (typeof body === "object" && body !== null) {
+    const rec = body as Record<string, unknown>;
+    const m = rec.message;
+    if (typeof m === "string" && m) return m;
+    if (Array.isArray(m)) {
+      const parts = m.filter((x): x is string => typeof x === "string");
+      if (parts.length) return parts.join(" ");
+    }
+    if (typeof rec.error === "string" && rec.error) return rec.error;
+  }
+  return `Request failed (HTTP ${status})`;
+}

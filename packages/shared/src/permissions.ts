@@ -92,6 +92,10 @@ export const PERMISSIONS = {
   // (controller URL, API key, site id) — not pushing device config.
   UNIFI_READ_ANY: "unifi:read:any",
   UNIFI_ADMIN: "unifi:admin",
+  // Load balancers (HAProxy), docs/load-balancers.md
+  LOADBALANCERS_READ_ANY: "loadbalancers:read:any",
+  LOADBALANCERS_OPERATE: "loadbalancers:operate",
+  LOADBALANCERS_ADMIN: "loadbalancers:admin",
 
   // ProPresenter live remote. Read = see current slide/state; ADMIN = control
   // (next/prev/clear) and configuration.

@@ -79,9 +79,10 @@ describe("MCP tool catalogue", () => {
     }
   });
 
-  it("classes a tool by its method: reads are GET, anything else is not a read", () => {
+  it("classes a tool by its method: a read is a GET, an operational tool may be a GET that reaches live equipment, and a non-GET is never a read", () => {
     for (const t of BRIDGE_TOOLS) {
-      expect(t.cls === "read", `${t.name}`).toBe(t.method === "GET");
+      if (t.method === "GET") expect(["read", "operational"], `${t.name}`).toContain(t.cls);
+      else expect(t.cls, `${t.name}`).not.toBe("read");
     }
   });
 

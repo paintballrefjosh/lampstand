@@ -90,6 +90,9 @@ class FakeSources implements SearchSources {
   async loadAssetDocs() {
     return this.assets;
   }
+  async loadLoadBalancerDocs() {
+    return [];
+  }
   put(kind: "ticket" | "note" | "wiki", id: string, title: string, over: Partial<SearchDoc> = {}) {
     this.map(kind).set(id, {
       id: searchDocId(kind, id),

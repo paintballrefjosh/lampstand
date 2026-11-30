@@ -1,0 +1,48 @@
+# Data Plane API 3.2.21 configuration for a trial node (verified in tests/loadbalancers).
+# HTTPS only: there is no plain HTTP listener. Basic auth comes from the haproxy.cfg userlist.
+dataplaneapi:
+  host: 0.0.0.0
+  scheme:
+    - https
+  tls:
+    tls_host: 0.0.0.0
+    tls_port: 5555
+    tls_certificate: /etc/dataplaneapi/tls/server.pem
+    tls_key: /etc/dataplaneapi/tls/server.key
+  userlist:
+    userlist: dataplaneapi
+  resources:
+    maps_dir: /etc/haproxy/maps
+    ssl_certs_dir: /etc/haproxy/ssl
+    general_storage_dir: /etc/haproxy/general
+    spoe_dir: /etc/haproxy/spoe
+    dataplane_storage_dir: /etc/haproxy/dataplane
+    # Runtime map entries are copied into their map files every period, so they survive a reload.
+    update_map_files: true
+    update_map_files_period: 5
+  transaction:
+    transaction_dir: /var/lib/dataplaneapi/transactions
+    backups_dir: /var/lib/dataplaneapi/backups
+    backups_number: 10
+    max_open_transactions: 20
+haproxy:
+  config_file: /etc/haproxy/haproxy.cfg
+  haproxy_bin: /usr/sbin/haproxy
+  # master_worker_mode makes the API talk to the master CLI socket (-S) for runtime work and reloads.
+  master_worker_mode: true
+  master_runtime: /run/haproxy/master.sock
+  reload:
+    reload_strategy: custom
+    # Observed: NOT executed in master-worker mode (no marker file was written). Kept for the record.
+    reload_cmd: "kill -s USR2 $(cat /run/haproxy.pid)"
+    restart_cmd: "kill -s USR2 $(cat /run/haproxy.pid)"
+    # Health (GET /v3/health) runs this without a shell: a bare path, exit 0 when HAProxy answers.
+    status_cmd: /usr/local/bin/chk_haproxy.sh
+    reload_delay: 1
+    reload_retention: 1
+log_targets:
+  - log_to: stdout
+    log_level: info
+    log_types:
+      - access
+      - app

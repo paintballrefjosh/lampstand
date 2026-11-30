@@ -1,0 +1,4 @@
+# POST /v3/services/haproxy/transactions?version=2 (node lb1, 2026-11-30T04:22:09Z)
+{"_version":2,"id":"a159d904-1d04-4342-8a0d-96cb9cf5aacb","status":"in_progress"}
+
+HTTP 201

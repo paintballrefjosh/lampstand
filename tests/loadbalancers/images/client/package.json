@@ -1,0 +1,10 @@
+{
+  "name": "lbtrial-client",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Trial ACME client for the load balancer phase 0 harness. Not part of the app's workspace.",
+  "type": "module",
+  "dependencies": {
+    "acme-client": "5.4.0"
+  }
+}

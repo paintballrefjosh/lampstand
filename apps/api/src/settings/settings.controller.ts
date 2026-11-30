@@ -14,11 +14,15 @@ import {
   findKnownSetting,
   settingCategory,
   categoryManagePermission,
+  LOADBALANCER_KEYS,
 } from "@lampstand/shared";
 import { Public } from "../auth/public.decorator";
 import { Audited } from "../audit/audit.decorator";
 import { CurrentUser, type AuthenticatedUser } from "../auth/current-user.decorator";
 import { SettingsService } from "./settings.service";
+
+/** Written and read only by the load balancer ACME service, never through these routes (docs/load-balancers.md, section 6). */
+const SYSTEM_ONLY_KEYS: ReadonlySet<string> = new Set([LOADBALANCER_KEYS.acmeAccountKey]);
 
 const setBody = z.object({ value: z.unknown() });
 const keyRe = /^[a-z][a-z0-9._-]{0,127}$/;
@@ -53,6 +57,7 @@ function canReadCategory(user: AuthenticatedUser, category: string | null): bool
  */
 const SECRET_PLACEHOLDER = "********";
 function presentValue(user: AuthenticatedUser, key: string, value: unknown): unknown {
+  if (SYSTEM_ONLY_KEYS.has(key)) return value === null || value === undefined || value === "" ? null : SECRET_PLACEHOLDER;
   if (findKnownSetting(key)?.type !== "secret") return value;
   if (canWriteCategory(user, settingCategory(key))) return value;
   if (value === null || value === undefined || value === "") return null;
@@ -111,6 +116,7 @@ export class SettingsController {
   @Audited({ action: "setting.set", resourceType: "setting", resourceIdFromParams: (p) => p.key ?? null })
   async set(@Param("key") key: string, @Body() body: unknown, @CurrentUser() user: AuthenticatedUser) {
     if (!keyRe.test(key)) throw new BadRequestException("invalid key");
+    if (SYSTEM_ONLY_KEYS.has(key)) throw new ForbiddenException("This setting is kept by the system and cannot be set here.");
     if (!canWriteCategory(user, settingCategory(key))) {
       throw new ForbiddenException("You don't have permission to change this setting.");
     }
@@ -124,6 +130,7 @@ export class SettingsController {
   @Audited({ action: "setting.delete", resourceType: "setting", resourceIdFromParams: (p) => p.key ?? null })
   async remove(@Param("key") key: string, @CurrentUser() user: AuthenticatedUser) {
     if (!keyRe.test(key)) throw new BadRequestException("invalid key");
+    if (SYSTEM_ONLY_KEYS.has(key)) throw new ForbiddenException("This setting is kept by the system and cannot be deleted here.");
     if (!canWriteCategory(user, settingCategory(key))) {
       throw new ForbiddenException("You don't have permission to delete this setting.");
     }

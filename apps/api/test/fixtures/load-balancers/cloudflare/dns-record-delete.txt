@@ -1,0 +1,9 @@
+# DELETE dns_records/<id>
+HTTP/1.1 200 OK
+content-type: application/json
+content-length: 93
+Date: Mon, 30 Nov 2026 04:22:43 GMT
+Connection: keep-alive
+Keep-Alive: timeout=5
+
+{"success":true,"errors":[],"messages":[],"result":{"id":"1fd7d1d14b07a7cbcc59eb387e8d06c0"}}

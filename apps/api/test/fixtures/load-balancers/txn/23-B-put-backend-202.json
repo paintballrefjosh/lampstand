@@ -1,0 +1,5 @@
+# PUT /v3/services/haproxy/configuration/backends/trial_test?transaction_id=a1cb3b9e-b5e4-4179-b3a5-803597bf4225 (node lb1, 2026-11-30T04:22:09Z)
+# request body: {"name":"trial_test","balance":{"algorithm":"source"}}
+{"balance":{"algorithm":"source"},"name":"trial_test"}
+
+HTTP 202

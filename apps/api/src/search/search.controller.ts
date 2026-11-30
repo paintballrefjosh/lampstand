@@ -29,6 +29,9 @@ export const SEARCH_KINDS: SearchKind[] = [
   "signage_screen",
   "signage_playlist",
   "signage_media",
+  "lb_cluster",
+  "lb_backend",
+  "lb_endpoint",
 ];
 
 @Controller("search")
@@ -62,6 +65,7 @@ export class SearchController {
       canSeeUnifi: user.permissions.includes(PERMISSIONS.UNIFI_READ_ANY),
       canSeeAssets: user.permissions.includes(PERMISSIONS.ASSETS_READ_ANY),
       canSeeSignage: user.permissions.includes(PERMISSIONS.SIGNAGE_READ_ANY),
+      canSeeLoadBalancers: user.permissions.includes(PERMISSIONS.LOADBALANCERS_READ_ANY),
       kinds,
       limit: Math.max(1, Math.min(50, parseInt(limit ?? "20", 10) || 20)),
     });

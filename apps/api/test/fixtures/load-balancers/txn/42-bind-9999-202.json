@@ -1,0 +1,5 @@
+# POST /v3/services/haproxy/configuration/frontends/trial_9999/binds?transaction_id=080b48d0-7812-412e-aca8-78d8fa7d7d8c (node lb1, 2026-11-30T04:22:12Z)
+# request body: {"name":"p9999","address":"*","port":9999}
+{"name":"p9999","address":"*","port":9999}
+
+HTTP 202

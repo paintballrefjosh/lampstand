@@ -1,0 +1,4 @@
+# PUT a list of rules where element 2 is invalid, then commit (node lb1): what is applied?
+{"code":400,"message":"validation error: invalid return content \"two words\": multi-word values must be quoted"}
+
+HTTP 400

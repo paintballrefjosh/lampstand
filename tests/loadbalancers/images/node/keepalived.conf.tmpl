@@ -1,0 +1,33 @@
+# keepalived example for the trial (VRRP between two nodes, HAProxy check).
+# Rendered by entrypoint.sh from KA_STATE, KA_PRIORITY and KA_VIP.
+global_defs {
+    router_id LBTRIAL
+    enable_script_security
+    script_user root
+}
+
+vrrp_script chk_haproxy {
+    script "/usr/local/bin/chk_haproxy.sh"
+    interval 2
+    fall 2
+    rise 2
+    weight -60
+}
+
+vrrp_instance VI_1 {
+    state __STATE__
+    interface eth0
+    virtual_router_id 77
+    priority __PRIORITY__
+    advert_int 1
+    authentication {
+        auth_type PASS
+        auth_pass trial77
+    }
+    virtual_ipaddress {
+        __VIP__/24
+    }
+    track_script {
+        chk_haproxy
+    }
+}

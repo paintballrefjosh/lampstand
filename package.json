@@ -51,7 +51,8 @@
       "cookie@^0": "0.7.2",
       "@types/node": "20.16.10",
       "@fastify/busboy@^3": "3.2.3",
-      "dompurify@^3": "3.4.17"
+      "dompurify@^3": "3.4.17",
+      "node-forge@^1": "1.4.3"
     },
     "patchedDependencies": {
       "@fastify/busboy@3.2.3": "patches/@fastify__busboy@3.2.3.patch",

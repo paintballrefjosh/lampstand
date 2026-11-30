@@ -3,6 +3,7 @@ import {
   BookOpen,
   Boxes,
   Cable,
+  GitBranch,
   Globe,
   Image,
   Layers,
@@ -11,6 +12,8 @@ import {
   Monitor,
   Network,
   Package,
+  Route,
+  Scale,
   Server,
   StickyNote,
   Tag,
@@ -45,7 +48,10 @@ export type SearchKind =
   | "asset"
   | "signage_screen"
   | "signage_playlist"
-  | "signage_media";
+  | "signage_media"
+  | "lb_cluster"
+  | "lb_backend"
+  | "lb_endpoint";
 
 export interface SearchHit {
   id: string;
@@ -75,7 +81,7 @@ interface KindMeta {
 // UniFi = cyan, Cisco = teal, so a glance tells you which subsystem a hit is in.
 // Class strings must be written out in full — Tailwind's JIT can't see values
 // assembled by interpolation, so a `bg-${c}-100` template would never generate.
-type Colour = "sky" | "amber" | "emerald" | "rose" | "indigo" | "cyan" | "teal" | "violet";
+type Colour = "sky" | "amber" | "emerald" | "rose" | "indigo" | "cyan" | "teal" | "violet" | "orange";
 const PILL: Record<Colour, string> = {
   sky: "bg-sky-100 text-sky-800 dark:bg-sky-900/40 dark:text-sky-200",
   amber: "bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-200",
@@ -85,6 +91,7 @@ const PILL: Record<Colour, string> = {
   cyan: "bg-cyan-100 text-cyan-800 dark:bg-cyan-900/40 dark:text-cyan-200",
   teal: "bg-teal-100 text-teal-800 dark:bg-teal-900/40 dark:text-teal-200",
   violet: "bg-violet-100 text-violet-800 dark:bg-violet-900/40 dark:text-violet-200",
+  orange: "bg-orange-100 text-orange-800 dark:bg-orange-900/40 dark:text-orange-200",
 };
 const BAR: Record<Colour, string> = {
   sky: "border-sky-500",
@@ -95,6 +102,7 @@ const BAR: Record<Colour, string> = {
   cyan: "border-cyan-500",
   teal: "border-teal-500",
   violet: "border-violet-500",
+  orange: "border-orange-500",
 };
 function meta(label: string, Icon: LucideIcon, colour: Colour): KindMeta {
   return { label, Icon, pill: PILL[colour], bar: BAR[colour] };
@@ -123,6 +131,9 @@ export const KIND_META: Record<SearchKind, KindMeta> = {
   signage_screen: meta("Screen", Monitor, "violet"),
   signage_playlist: meta("Playlist", ListVideo, "violet"),
   signage_media: meta("Signage file", Image, "violet"),
+  lb_cluster: meta("Load balancer", Scale, "orange"),
+  lb_backend: meta("LB backend", GitBranch, "orange"),
+  lb_endpoint: meta("LB route", Route, "orange"),
 };
 
 /** Deep link for a hit: the indexer-provided URL, else a kind-based fallback. */
@@ -169,6 +180,11 @@ export function hrefForHit(h: SearchHit): string {
       return `/signage/playlists/${h.resourceId}`;
     case "signage_media":
       return `/signage/media`;
+    case "lb_cluster":
+      return `/load-balancers/${h.resourceId}`;
+    case "lb_backend":
+    case "lb_endpoint":
+      return `/load-balancers`;
     default:
       return `/`;
   }

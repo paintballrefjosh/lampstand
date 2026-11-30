@@ -38,3 +38,4 @@ export * from "./assets";
 export * from "./livestreams";
 export * from "./service-monitoring";
 export * from "./signage";
+export * from "./load-balancers";

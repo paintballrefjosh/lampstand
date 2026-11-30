@@ -8,6 +8,7 @@ import { SEARCH_SOURCES, type SearchSources } from "./search-sources";
 import {
   ASSET_KINDS,
   SIGNAGE_KINDS,
+  LB_KINDS,
   CONTENT_KINDS,
   DNS_KINDS,
   LIVE_KINDS,
@@ -70,7 +71,7 @@ const CONTENT_RECONCILE_MS = Math.max(
 /** A search waits at most this long for the start-up reconcile before answering anyway. */
 const READY_WAIT_MS = 8_000;
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const ALL_KINDS = new Set<string>([...CONTENT_KINDS, ...MONITORING_KINDS, ...ASSET_KINDS, ...SIGNAGE_KINDS, ...LIVE_KINDS]);
+const ALL_KINDS = new Set<string>([...CONTENT_KINDS, ...MONITORING_KINDS, ...ASSET_KINDS, ...SIGNAGE_KINDS, ...LB_KINDS, ...LIVE_KINDS]);
 const DELETE_CHUNK = 1_000;
 
 @Injectable()
@@ -296,6 +297,7 @@ export class SearchService implements OnModuleInit, OnModuleDestroy {
       const monitoring = await this.reconcileKinds(MONITORING_KINDS, await this.sources.loadMonitoringDocs());
       await this.reconcileKinds(ASSET_KINDS, await this.sources.loadAssetDocs());
       await this.reconcileKinds(SIGNAGE_KINDS, await this.sources.loadSignageDocs());
+      await this.reconcileKinds(LB_KINDS, await this.sources.loadLoadBalancerDocs());
       const live = await this.reconcileKinds(LIVE_KINDS, await this.live.load(LIVE_KINDS));
       const n = (r: { upserted: number; deleted: number }) => `${r.upserted} written, ${r.deleted} removed`;
       this.logger.log(`search index reconciled: content ${n(content)}; monitoring ${n(monitoring)}; live ${n(live)}`);
@@ -321,6 +323,7 @@ export class SearchService implements OnModuleInit, OnModuleDestroy {
       await this.reconcileKinds(MONITORING_KINDS, docs);
       await this.reconcileKinds(ASSET_KINDS, await this.sources.loadAssetDocs());
       await this.reconcileKinds(SIGNAGE_KINDS, await this.sources.loadSignageDocs());
+      await this.reconcileKinds(LB_KINDS, await this.sources.loadLoadBalancerDocs());
       return { total: docs.length, monitors: docs.filter((d) => d.kind === "monitor").length };
     });
   }
@@ -334,6 +337,17 @@ export class SearchService implements OnModuleInit, OnModuleDestroy {
       if (!(await this.indexOrNull())) return;
       await this.reconcileKinds(ASSET_KINDS, await this.sources.loadAssetDocs());
     }).catch((err: unknown) => this.logger.warn(`search: equipment refresh failed: ${(err as Error).message}`));
+  }
+
+  /**
+   * A load balancer cluster, backend or endpoint was added, changed or removed: bring this node's documents in line now
+   * (other nodes on their next timed sync). Best effort. Nothing calls this yet; the timed sync covers the kinds on its own.
+   */
+  loadBalancersChanged(): void {
+    void this.serial(async () => {
+      if (!(await this.indexOrNull())) return;
+      await this.reconcileKinds(LB_KINDS, await this.sources.loadLoadBalancerDocs());
+    }).catch((err: unknown) => this.logger.warn(`search: load balancer refresh failed: ${(err as Error).message}`));
   }
 
   /**
@@ -405,6 +419,8 @@ export class SearchService implements OnModuleInit, OnModuleDestroy {
     canSeeAssets?: boolean;
     /** Holds `signage:read:any` — sees signage screens, playlists and media. */
     canSeeSignage?: boolean;
+    /** Holds `loadbalancers:read:any` — sees load balancer clusters, backends and endpoints. */
+    canSeeLoadBalancers?: boolean;
     kinds?: SearchKind[];
     tagIds?: string[];
     limit?: number;
@@ -462,6 +478,9 @@ export class SearchService implements OnModuleInit, OnModuleDestroy {
     }
     if (opts.canSeeSignage) {
       orParts.push(`kind IN [${quoted(SIGNAGE_KINDS)}]`);
+    }
+    if (opts.canSeeLoadBalancers) {
+      orParts.push(`kind IN [${quoted(LB_KINDS)}]`);
     }
 
     let filter = `(${orParts.join(" OR ")})`;
@@ -523,6 +542,7 @@ export class SearchService implements OnModuleInit, OnModuleDestroy {
       await this.upsertMany(monitoring);
       await this.upsertMany(await this.sources.loadAssetDocs());
       await this.upsertMany(await this.sources.loadSignageDocs());
+      await this.upsertMany(await this.sources.loadLoadBalancerDocs());
       counts.monitoring = monitoring.length;
       counts.monitors = monitoring.filter((d) => d.kind === "monitor").length;
       // UniFi and DNS documents come back from their table, not from waiting for the next poll.

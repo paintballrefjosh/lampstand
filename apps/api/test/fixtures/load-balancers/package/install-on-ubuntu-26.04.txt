@@ -1,0 +1,72 @@
+### route A: dpkg -i BEFORE haproxy, then apt install haproxy
+OS: Ubuntu 26.04.1 LTS
+apt-get update exit=0
+Selecting previously unselected package dataplaneapi.
+(Reading database ... 7789 files and directories currently installed.)
+Preparing to unpack /root/dp.deb ...
+Unpacking dataplaneapi (3.2.21) ...
+dpkg: dependency problems prevent configuration of dataplaneapi:
+ dataplaneapi depends on haproxy; however:
+  Package haproxy is not installed.
+
+dpkg: error processing package dataplaneapi (--install):
+ dependency problems - leaving unconfigured
+Errors were encountered while processing:
+ dataplaneapi
+dpkg -i exit=1
+apt install haproxy exit=100
+E: Unmet dependencies. Try 'apt --fix-broken install' with no packages (or specify a solution).
+Status: install ok unpacked
+Version: 3.2.21
+
+### route B (recommended): apt install haproxy, then dpkg -i
+OS: Ubuntu 26.04.1 LTS
+apt-get update exit=0
+apt install haproxy exit=0
+HAProxy version 3.2.25-0ubuntu0.26.04.2 2026/10/27 - https://haproxy.org/
+Selecting previously unselected package dataplaneapi.
+(Reading database ... 7978 files and directories currently installed.)
+Preparing to unpack /root/dp.deb ...
+Unpacking dataplaneapi (3.2.21) ...
+Setting up dataplaneapi (3.2.21) ...
+/var/lib/dpkg/info/dataplaneapi.postinst: 3: systemctl: not found
+/var/lib/dpkg/info/dataplaneapi.postinst: 4: systemctl: not found
+dpkg -i exit=0
+Status: install ok installed
+Version: 3.2.21
+Depends: haproxy
+HAProxy Data Plane API v3.2.21 b1330f53
+
+Build from: https://github.com/haproxytech/dataplaneapi
+Build date: 2026-11-27T12:35:07Z
+
+id: 'dataplaneapi': no such user
+-rw-r----- 1 root root 343 Nov 27 12:34 /etc/systemd/system/dataplaneapi.service
+
+/etc/dataplaneapi/:
+total 4
+-rw-r----- 1 root root 665 Nov 27 12:34 dataplaneapi.yml
+
+/var/lib/dataplaneapi:
+total 0
+apt install systemd exit=0
+systemd-analyze verify exit=0
+
+### route C: apt install ./deb (apt resolves haproxy itself)
+OS: Ubuntu 26.04.1 LTS
+apt-get update exit=0
+apt install ./deb exit=0
+/var/lib/dpkg/info/dataplaneapi.postinst: 4: systemctl: not found
+Processing triggers for libc-bin (2.43-2ubuntu2.4) ...
+Status: install ok installed
+Version: 3.2.21
+HAProxy version 3.2.25-0ubuntu0.26.04.2 2026/10/27 - https://haproxy.org/
+
+### route D: after route A (dpkg left half-configured): can apt still run?
+OS: Ubuntu 26.04.1 LTS
+apt-get update exit=0
+dpkg -i exit=1
+apt install haproxy after failed dpkg exit=100
+apt-get install -f exit=0
+Status: install ok installed
+

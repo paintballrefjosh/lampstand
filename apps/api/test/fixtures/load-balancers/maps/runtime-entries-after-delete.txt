@@ -1,0 +1,5 @@
+# DELETE runtime entry by key tok-2 (node lb1): 204 expected
+[{"id":"0x7705986b9a00","key":"mapfile-1","value":"mapfile-1.value"}]
+
+HTTP 200
+
