@@ -8,7 +8,9 @@ import {
   deviceProblems,
   identifyCodes,
   isPrivateUnicast,
+  TEMPERATURE_UNIT_KEY,
   manifestPowerAt,
+  parseTemperatureUnit,
   readSignageSecurity,
   signagePiStatusSchema,
   type SignageApplyConfig,
@@ -177,6 +179,7 @@ export class SignageDevices {
     const playing = await this.playingFor(rows);
     const current = bundledAgent()?.version ?? null;
     const now = new Date();
+    const temperatureUnit = parseTemperatureUnit(await this.settings.get(TEMPERATURE_UNIT_KEY));
     const out: SignageDevice[] = [];
     for (const d of rows) {
       const s = d.screenId ? byScreen.get(d.screenId) : undefined;
@@ -205,6 +208,7 @@ export class SignageDevices {
           currentAgent: current,
         },
         now,
+        temperatureUnit,
       );
       out.push({
         id: d.id,

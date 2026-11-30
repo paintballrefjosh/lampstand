@@ -23,6 +23,8 @@ export interface ServiceMember {
   name: string;
   ok: boolean | null;
   columns: Record<string, ExprValue>;
+  /** Listed at an earlier good poll, not listed now (only with `members.gone`). */
+  missing?: boolean;
 }
 
 export interface ServiceCheckResult {
@@ -86,6 +88,8 @@ export function evaluateService(
   inputs: Record<string, ExprValue>,
   prevCounters: Record<string, CounterReading>,
   nowMs: number,
+  /** The members the last good poll kept (persisted by the caller), for `members.gone`. */
+  previousMembers: ServiceMember[] = [],
 ): EngineResult {
   const errors: Record<string, string> = {};
   let down = false;
@@ -101,16 +105,19 @@ export function evaluateService(
   // Members first: metrics and checks may count them.
   const members: ServiceMember[] = [];
   let membersOmitted = 0;
+  let gone = 0;
   if (body.members) {
     const m = body.members;
     const rows = rowsOf(m.from) ?? [];
     const where = m.where ? compiled(m.where) : null;
     const okExpr = m.ok ? compiled(m.ok) : null;
     const limit = m.limit ?? 100;
+    const listed = new Set<string>();
     for (const row of rows) {
       const look = rowLookup(row, inputs);
       if (where && !exprTruthy(evalExpr(where, look))) continue;
       const key = formatServiceValue(scalar(rowField(row, m.key)));
+      listed.add(key);
       const ok = okExpr ? exprTruthy(evalExpr(okExpr, look)) : null;
       if (members.length >= limit) {
         membersOmitted++;
@@ -119,6 +126,14 @@ export function evaluateService(
       const columns: Record<string, ExprValue> = {};
       for (const [col, src] of Object.entries(m.columns ?? {})) columns[col] = evalExpr(compiled(src), look);
       members.push({ key, name: m.name ? formatServiceValue(scalar(rowField(row, m.name))) : key, ok, columns });
+    }
+    // A member listed at the last good poll and not now stays on the list as missing, until it is listed again.
+    if (m.gone && !down) {
+      for (const p of previousMembers) {
+        if (listed.has(p.key)) continue;
+        gone++;
+        members.push({ key: p.key, name: p.name, ok: false, columns: {}, missing: true });
+      }
     }
     // Problems first, so a cut-off list still shows what is wrong.
     members.sort((a, b) => Number(a.ok !== false) - Number(b.ok !== false));
@@ -131,6 +146,7 @@ export function evaluateService(
     if (name.startsWith("inputs.")) return inputs[name.slice(7)] ?? null;
     if (name === "members_down") return body.members ? members.filter((x) => x.ok === false).length + 0 : null;
     if (name === "members_total") return body.members ? members.length + membersOmitted : null;
+    if (name === "gone") return body.members?.gone ? gone : null;
     if (name in values) return values[name]!;
     if (name in states) return states[name]!;
     return null;

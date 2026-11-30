@@ -162,7 +162,7 @@ export const ROUTE_RULES: RouteRule[] = [
   { pattern: "POST|DELETE /planning-center/me/link", status: "excluded", reason: "linking a login to a Planning Center person is a personal account setting, done in the web app" },
   { pattern: "POST /planning-center/links", status: "excluded", reason: ADMIN_WRITES },
   { pattern: "DELETE /planning-center/links/*", status: "excluded", reason: ADMIN_WRITES },
-  { pattern: "* /dashboard/**", status: "excluded", reason: "the home page's draggable layout and look are personal UI state, set in the web app; dashboard_get_home gives the data" },
+  { pattern: "* /dashboard/**", status: "excluded", reason: "the home page's and the infra host page's draggable layouts and the home look are personal UI state, set in the web app; dashboard_get_home gives the data" },
   { pattern: "POST|PUT|PATCH|DELETE /users/**", status: "excluded", reason: ADMIN_WRITES },
   { pattern: "POST|PUT|PATCH|DELETE /groups/**", status: "excluded", reason: ADMIN_WRITES },
   { pattern: "PUT|DELETE /settings/**", status: "excluded", reason: ADMIN_WRITES },

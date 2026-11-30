@@ -8,6 +8,7 @@ import {
   type CheckAlertState,
   type CounterReading,
   type ServiceInputValue,
+  type ServiceMember,
 } from "@lampstand/shared";
 import { DB, type Db } from "../db/db.module";
 import { infraTargets, monitorIncidents, serviceInstances, serviceMetricSamples } from "../db/schema";
@@ -117,7 +118,8 @@ export class ServicePoller implements OnModuleInit {
     const { ctx, exprInputs } = await this.services.runContext(target, body, (row.inputs ?? {}) as Record<string, ServiceInputValue>, row.secretsEnc ?? {});
     const { outcomes } = await this.services.collect(body, ctx, false);
     const now = new Date();
-    const result = evaluateService(body, outcomes, exprInputs, (row.counters as Record<string, CounterReading> | null) ?? {}, now.getTime());
+    const previousMembers = (row.members as ServiceMember[] | null) ?? [];
+    const result = evaluateService(body, outcomes, exprInputs, (row.counters as Record<string, CounterReading> | null) ?? {}, now.getTime(), previousMembers);
     const prevAlerts = (row.alertState as Record<string, CheckAlertState> | null) ?? {};
     const step = stepCheckAlerts(body, result, prevAlerts, now);
     const state = step.state;

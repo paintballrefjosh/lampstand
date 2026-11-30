@@ -32,3 +32,16 @@ export const dashboardPrefs = pgTable("dashboard_prefs", {
   sections: jsonb("sections").notNull().default({}),
   updatedAt: timestamp("updated_at").notNull().defaultNow(),
 });
+
+/**
+ * Per-user layout of the infra host page's cards (monitoring/infra/[id]). One row per user, one layout for
+ * every host. The layout is an array of card placements (see `infraLayoutSchema` in packages/shared); cards a
+ * host has no data for keep their saved entry, so saving from one host never moves another host's cards.
+ */
+export const infraLayouts = pgTable("infra_layouts", {
+  userId: uuid("user_id")
+    .primaryKey()
+    .references(() => users.id, { onDelete: "cascade" }),
+  layout: jsonb("layout").notNull(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+});

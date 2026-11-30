@@ -19,6 +19,7 @@ import {
 } from "@lampstand/shared";
 import { DialogFrame } from "@/components/modal";
 import { errorText } from "@/components/assets-ui";
+import { filterServiceTemplates } from "@/lib/service-template-filter";
 import { inputCls } from "../../network-cisco/cisco-ui";
 
 /**
@@ -270,6 +271,28 @@ export function ServiceFormModal({
   const body = template?.body ?? null;
   const commands = useMemo(() => (body && templateRunsCommands(body) ? templateCommands(body) : []), [body]);
 
+  // The template search: the popup list is open while the field has focus (an edit cannot change the template).
+  const [tplQuery, setTplQuery] = useState("");
+  const [tplOpen, setTplOpen] = useState(false);
+  const [tplActive, setTplActive] = useState(0);
+  const listId = `${baseId}-tpl-list`;
+  const optId = (i: number) => `${baseId}-tpl-opt-${i}`;
+  const searchable = useMemo(() => (templates ?? []).map((t) => ({ ...t, name: t.body.name, description: t.body.description })), [templates]);
+  const shown = useMemo(() => filterServiceTemplates(searchable, tplQuery), [searchable, tplQuery]);
+  const listShown = !instance && tplOpen && templates !== null;
+  const activeIdx = Math.min(tplActive, Math.max(shown.length - 1, 0));
+
+  // Keep the highlighted template in view while the arrow keys move it.
+  useEffect(() => {
+    if (listShown) document.getElementById(optId(activeIdx))?.scrollIntoView?.({ block: "nearest" });
+  }, [activeIdx, listShown]);
+
+  function pickTemplate(key: string) {
+    pick(key);
+    setTplOpen(false);
+    setTplQuery("");
+  }
+
   function pick(key: string) {
     setTemplateKey(key);
     setTest(null);
@@ -358,30 +381,94 @@ export function ServiceFormModal({
       >
         <div className="space-y-1">
           <label htmlFor={`${baseId}-tpl`} className={labelCls}>
-            Template
+            {instance ? "Template" : "Find a template"}
           </label>
           <div className="flex flex-wrap gap-2">
-            <select
+            <input
               id={`${baseId}-tpl`}
-              value={templateKey}
+              role="combobox"
+              type="text"
+              autoComplete="off"
               disabled={!!instance || templates === null}
-              onChange={(e) => pick(e.target.value)}
+              value={tplOpen ? tplQuery : (body?.name ?? "")}
+              placeholder={templates === null ? "Loading…" : "Type to search by name or what it checks"}
+              aria-autocomplete="list"
+              aria-expanded={listShown}
+              aria-controls={listShown ? listId : undefined}
+              aria-activedescendant={listShown && shown.length ? optId(activeIdx) : undefined}
+              onFocus={() => {
+                if (instance) return;
+                setTplQuery("");
+                setTplActive(0);
+                setTplOpen(true);
+              }}
+              onBlur={() => {
+                setTplOpen(false);
+                setTplQuery("");
+              }}
+              onChange={(e) => {
+                setTplQuery(e.target.value);
+                setTplActive(0);
+                setTplOpen(true);
+              }}
+              onKeyDown={(e) => {
+                if (instance) return;
+                if (e.key === "ArrowDown") {
+                  e.preventDefault();
+                  if (!tplOpen) setTplOpen(true);
+                  else setTplActive((a) => Math.min(a + 1, Math.max(shown.length - 1, 0)));
+                } else if (e.key === "ArrowUp") {
+                  e.preventDefault();
+                  setTplActive((a) => Math.max(a - 1, 0));
+                } else if (e.key === "Enter") {
+                  // Enter picks the highlighted template; it must never submit the form (that would add the service).
+                  e.preventDefault();
+                  const t = listShown ? shown[activeIdx] : undefined;
+                  if (t) pickTemplate(t.key);
+                  else setTplOpen(true);
+                }
+              }}
               className={`${inputCls} min-w-0 flex-1`}
-            >
-              <option value="">{templates === null ? "Loading…" : "Choose…"}</option>
-              {templates?.map((t) => (
-                <option key={t.key} value={t.key}>
-                  {t.body.name}
-                  {t.source === "custom" ? " (custom)" : ""}
-                </option>
-              ))}
-            </select>
+            />
             {!instance ? (
               <button type="button" onClick={() => void suggest()} disabled={suggesting} className={btnCls}>
                 {suggesting ? <Loader2 className="h-4 w-4 motion-safe:animate-spin" aria-hidden /> : <Search className="h-4 w-4" aria-hidden />} What runs on this host?
               </button>
             ) : null}
           </div>
+          {listShown ? (
+            shown.length ? (
+              <ul
+                id={listId}
+                role="listbox"
+                aria-label="Templates"
+                onMouseDown={(e) => e.preventDefault()}
+                className="max-h-64 overflow-y-auto rounded-md border border-slate-300 dark:border-slate-700"
+              >
+                {shown.map((t, i) => (
+                  <li
+                    key={t.key}
+                    id={optId(i)}
+                    role="option"
+                    aria-selected={t.key === templateKey}
+                    onClick={() => pickTemplate(t.key)}
+                    onMouseEnter={() => setTplActive(i)}
+                    className={`cursor-pointer px-3 py-2 text-sm ${i === activeIdx ? "bg-brand-50 dark:bg-slate-800" : ""} ${t.key === templateKey ? "font-medium" : ""}`}
+                  >
+                    <span>
+                      {t.body.name}
+                      {t.source === "custom" ? " (custom)" : ""}
+                    </span>
+                    {t.body.description ? <span className="block truncate text-xs text-slate-600 dark:text-slate-300">{t.body.description}</span> : null}
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p role="status" className={`rounded-md border border-slate-300 px-3 py-2 dark:border-slate-700 ${helpCls}`}>
+                No template matches &ldquo;{tplQuery.trim()}&rdquo;. Try a word from its name or from what it checks.
+              </p>
+            )
+          ) : null}
           {suggestions ? (
             suggestions.length ? (
               <ul className="flex flex-wrap gap-2 pt-1" aria-label="Templates that match this host">

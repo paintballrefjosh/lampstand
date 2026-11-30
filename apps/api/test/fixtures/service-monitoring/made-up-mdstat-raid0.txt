@@ -1,0 +1,8 @@
+Personalities : [raid0] [linear] [raid1]
+md2 : active raid0 sdf1[0] sdg1[1]
+      1953260032 blocks super 1.2 512k chunks
+
+md3 : active linear sdh1[0] sdi1[1]
+      976630336 blocks super 1.2 0k rounding
+
+unused devices: <none>

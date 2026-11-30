@@ -31,7 +31,7 @@ try { await pool.query("SELECT 1"); console.log("OK"); } catch (e) { console.log
 await pool.end().catch(() => {});
 process.exit(0);
 JS
-probe() { docker run --rm -v "$REPO":/w -v "$W/probe.mjs":/probe.mjs:ro -w /w -e URL="postgresql://postgres:pw@$HOST:$PORT/postgres?sslmode=$1" -e NODE_NO_WARNINGS=1 node:20-alpine node /probe.mjs 2>&1 | tail -1; }
+probe() { docker run --rm -v "$REPO":/w -v "$W/probe.mjs":/probe.mjs:ro -w /w -e URL="postgresql://postgres:pw@$HOST:$PORT/postgres?sslmode=$1" -e NODE_NO_WARNINGS=1 node:22-alpine node /probe.mjs 2>&1 | tail -1; }
 echo "== what the app does with each sslmode against a self-signed certificate"
 check "no-verify connects (encrypted, not checked)" bash -c "[ \"$(probe no-verify)\" = OK ]"
 r=$(probe require); check "require is refused: it means verify-full here ($r)" bash -c "[[ '$r' =~ ^FAIL\ (DEPTH_ZERO_SELF_SIGNED_CERT|SELF_SIGNED_CERT_IN_CHAIN)$ ]]"

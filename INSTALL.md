@@ -1545,13 +1545,13 @@ Every `make` target below can also be run via a one-off node container:
 
 ```bash
 # install / lockfile
-docker run --rm -v "$PWD":/w -w /w node:20-alpine sh -c 'corepack enable && pnpm install'
+docker run --rm -v "$PWD":/w -w /w node:22-alpine sh -c 'corepack enable && pnpm install'
 
 # typecheck
-docker run --rm -v "$PWD":/w -w /w node:20-alpine sh -c 'corepack enable && pnpm typecheck'
+docker run --rm -v "$PWD":/w -w /w node:22-alpine sh -c 'corepack enable && pnpm typecheck'
 
 # unit tests
-docker run --rm -v "$PWD":/w -w /w node:20-alpine sh -c 'corepack enable && pnpm test'
+docker run --rm -v "$PWD":/w -w /w node:22-alpine sh -c 'corepack enable && pnpm test'
 ```
 
 The `Makefile` wraps these so you can just `make install`, `make typecheck`, `make test`.

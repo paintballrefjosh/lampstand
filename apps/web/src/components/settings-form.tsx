@@ -10,6 +10,7 @@ type Known = {
   description: string;
   defaultValue: unknown;
   category: string;
+  choices?: ReadonlyArray<{ value: string; label: string }>;
 };
 
 /**
@@ -436,6 +437,20 @@ function SettingField({
               </p>
             ) : null}
           </div>
+        ) : setting.choices ? (
+          <select
+            id={inputId}
+            aria-describedby={descId}
+            value={typeof value === "string" && setting.choices.some((c) => c.value === value) ? value : String(setting.defaultValue)}
+            onChange={(e) => onChange(e.target.value)}
+            className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-950"
+          >
+            {setting.choices.map((c) => (
+              <option key={c.value} value={c.value}>
+                {c.label}
+              </option>
+            ))}
+          </select>
         ) : setting.type === "json" ? (
           <textarea
             id={inputId}

@@ -1,5 +1,5 @@
 import { Agent, fetch as undiciFetch } from "undici";
-import { type CollectContext, type CollectResult, type CollectedEntity, emptyResult } from "./types";
+import { type BusiestFs, type CollectContext, type CollectResult, type CollectedEntity, emptyResult } from "./types";
 
 /**
  * Proxmox VE collection over its REST API using an API token
@@ -84,6 +84,9 @@ export async function collectProxmox(ctx: CollectContext): Promise<CollectResult
   let maxNodeCpu: number | null = null;
   let maxNodeMem: number | null = null;
   let maxDisk: number | null = null;
+  // Bytes behind the busiest node's memory and the busiest disk or pool (the headline figures).
+  let busiestMem: { node: string; usedBytes: number; totalBytes: number; usedPct: number } | null = null;
+  let busiestDisk: BusiestFs | null = null;
   let guestsRunning = 0;
   let guestsStopped = 0;
   let blindNodes = 0;
@@ -106,8 +109,14 @@ export async function collectProxmox(ctx: CollectContext): Promise<CollectResult
     const rootUsed = detail.rootfs?.used ?? 0;
     const rootPct = rootTotal > 0 ? Math.round((rootUsed / rootTotal) * 1000) / 10 : null;
     if (cpuPct !== null && (maxNodeCpu === null || cpuPct > maxNodeCpu)) maxNodeCpu = cpuPct;
-    if (memPct !== null && (maxNodeMem === null || memPct > maxNodeMem)) maxNodeMem = memPct;
-    if (rootPct !== null && (maxDisk === null || rootPct > maxDisk)) maxDisk = rootPct;
+    if (memPct !== null && (maxNodeMem === null || memPct > maxNodeMem)) {
+      maxNodeMem = memPct;
+      busiestMem = { node: nodeName, usedBytes: r.mem!, totalBytes: r.maxmem!, usedPct: memPct };
+    }
+    if (rootPct !== null && (maxDisk === null || rootPct > maxDisk)) {
+      maxDisk = rootPct;
+      busiestDisk = { mount: `${nodeName}:/`, usedBytes: rootUsed, totalBytes: rootTotal, pct: rootPct };
+    }
     entities.push({
       entityKind: "node",
       externalId: nodeName,
@@ -171,7 +180,15 @@ export async function collectProxmox(ctx: CollectContext): Promise<CollectResult
   for (const r of resources.filter((x) => x.type === "storage")) {
     if (!wantNode(r.node)) continue;
     const usedPct = r.disk != null && r.maxdisk ? Math.round((r.disk / r.maxdisk) * 1000) / 10 : null;
-    if (usedPct !== null && (maxDisk === null || usedPct > maxDisk)) maxDisk = usedPct;
+    if (usedPct !== null && (maxDisk === null || usedPct > maxDisk)) {
+      maxDisk = usedPct;
+      busiestDisk = {
+        mount: `${r.node ?? "?"}:${r.storage ?? r.id ?? "storage"}`,
+        usedBytes: r.disk ?? 0,
+        totalBytes: r.maxdisk ?? 0,
+        pct: usedPct,
+      };
+    }
     entities.push({
       entityKind: "storage",
       externalId: r.id ?? `${r.node}/${r.storage}`,
@@ -189,6 +206,15 @@ export async function collectProxmox(ctx: CollectContext): Promise<CollectResult
   const nodeCount = entities.filter((e) => e.entityKind === "node").length;
   const metrics: Record<string, unknown> = {
     quorate,
+    memory: busiestMem
+      ? {
+          totalBytes: busiestMem.totalBytes,
+          usedBytes: busiestMem.usedBytes,
+          usedPct: busiestMem.usedPct,
+          node: busiestMem.node,
+        }
+      : null,
+    busiestFs: busiestDisk,
     counts: {
       nodes: nodeCount,
       guests: guestsRunning + guestsStopped,

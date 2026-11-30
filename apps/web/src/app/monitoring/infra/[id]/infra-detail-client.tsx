@@ -3,9 +3,16 @@
 import { useRouter } from "next/navigation";
 import { createPortal } from "react-dom";
 import Link from "next/link";
-import { Fragment, useCallback, useEffect, useState, type FormEvent } from "react";
+import { Fragment, useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Pencil, Power, Trash2, AlertTriangle, CircleCheck, Download, KeyRound, Loader2, RefreshCw, X } from "lucide-react";
-import { DEFAULT_INFRA_UPDATE_RUN_OPTIONS } from "@lampstand/shared";
+import {
+  DEFAULT_INFRA_UPDATE_RUN_OPTIONS,
+  type InfraCardPlacement,
+  formatTemperature,
+  temperatureUnitSymbol,
+  toDisplayTemperature,
+  type TemperatureUnit,
+} from "@lampstand/shared";
 import type {
   InfraUpdateRunOptions,
   InfraTarget,
@@ -18,6 +25,8 @@ import type {
 import { OS_META, StatusPill, Gauge, Stat, formatBytes, formatBps, formatUptime } from "../infra-ui";
 import { MetricChart, MultiSeriesChart } from "../charts";
 import { useRealtimeRoom } from "@/lib/use-realtime";
+import { diskBytesFrom, memBytesFrom, type Bytes, type DiskBytes } from "@/lib/infra-bytes";
+import { InfraCardGrid, useScrollable, type CardSpec } from "./infra-grid";
 import { useCanWrite } from "../../network-cisco/cisco-ui";
 import { MONITORING_HEALTH_REFRESH } from "../../section-tabs";
 import { AcknowledgeButton } from "../../acknowledge-button";
@@ -46,6 +55,20 @@ const num = (o: Rec | null | undefined, k: string): number | null => {
 // scalars (metrics.loadOne.avg, metrics.temperatureC.avg) and no per-device
 // arrays — so network/disk populate at short ranges only.
 const metricsOf = (p: InfraMetricPoint): Rec => (p.metrics ?? {}) as Rec;
+
+// Text for the memory and disk figures: "3.1 GB of 8.0 GB", with the mount for disk. Points from rollups are
+// averages over their bucket, so they say so; points from before bytes were recorded get no text.
+function bytesText(b: Bytes | null, rolled: boolean): string | null {
+  if (!b) return null;
+  return `${formatBytes(b.used)} of ${formatBytes(b.total)}${rolled ? " (average)" : ""}`;
+}
+const isRolled = (p: InfraMetricPoint): boolean => !("memory" in metricsOf(p)) && !("busiestFs" in metricsOf(p));
+const memDetailOf = (p: InfraMetricPoint): string | null => bytesText(memBytesFrom(metricsOf(p)), isRolled(p));
+function diskText(d: DiskBytes | null, rolled: boolean): string | null {
+  const text = bytesText(d, rolled);
+  return d && text ? `${d.mount ? `${d.mount}: ` : ""}${text}` : null;
+}
+const diskDetailOf = (p: InfraMetricPoint): string | null => diskText(diskBytesFrom(metricsOf(p)), isRolled(p));
 
 function loadAt(p: InfraMetricPoint, which: "one" | "five" | "fifteen"): number | null {
   const m = metricsOf(p);
@@ -84,11 +107,17 @@ export function InfraDetailClient({
   initialEntities,
   initialIncidents,
   initialUpdateRuns,
+  temperatureUnit,
+  initialLayout,
 }: {
   initialTarget: InfraTarget;
   initialEntities: InfraEntity[];
   initialIncidents: MonitorIncident[];
   initialUpdateRuns: InfraUpdateRun[];
+  /** The site's unit (Admin > Settings > Site). Readings arrive in Celsius and are converted where shown. */
+  temperatureUnit: TemperatureUnit;
+  /** The caller's saved card layout for this page (empty when never saved). */
+  initialLayout: InfraCardPlacement[];
 }) {
   const router = useRouter();
   const [target, setTarget] = useState(initialTarget);
@@ -354,6 +383,196 @@ export function InfraDetailClient({
   // arrives, so the card doesn't flash away then back for a bare-metal host.
   const showTemp = sampleMetrics ? sampleMetrics.isVirtual !== true && num(sampleMetrics, "temperatureC") !== null : true;
 
+  const hypervisor = target.capabilities.includes("hypervisor");
+  const hasContainers = entities.some((e) => e.entityKind === "container");
+  const rangeControls: ReactNode = (
+    <div className="flex items-center gap-1">
+      <span className="mr-2 text-xs uppercase tracking-wide text-slate-500 dark:text-slate-400">History</span>
+      {RANGES.map((r) => (
+        <button
+          key={r.key}
+          type="button"
+          onClick={() => setRange(r.key)}
+          className={`rounded-md px-2 py-1 text-xs ${
+            range === r.key
+              ? "bg-brand-600 text-white"
+              : "border border-slate-300 hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-slate-900"
+          }`}
+        >
+          {r.label}
+        </button>
+      ))}
+    </div>
+  );
+  // Each card the host page can show. A card is passed only when this host has data for it, so a host without
+  // that data leaves it out and the gap closes (its saved place is kept; see infra-layout in packages/shared).
+  const cards: CardSpec[] = [
+    {
+      id: "headline",
+      node: (
+        <Card title="Current">
+          <div className="grid gap-3 sm:grid-cols-4">
+            <div className="rounded-md border border-slate-300 p-3 dark:border-slate-800">
+              <Gauge label="CPU" pct={num(sample, "cpuPct")} />
+            </div>
+            <div className="rounded-md border border-slate-300 p-3 dark:border-slate-800">
+              <Gauge label="Memory" pct={num(sample, "memPct")} detail={bytesText(memBytesFrom(sampleMetrics), false)} />
+            </div>
+            <div className="rounded-md border border-slate-300 p-3 dark:border-slate-800">
+              <Gauge label="Disk (max)" pct={num(sample, "diskPctMax")} detail={diskText(diskBytesFrom(sampleMetrics), false)} />
+            </div>
+            <Stat
+              label="Last poll"
+              value={target.lastPolledAt ? new Date(target.lastPolledAt).toLocaleTimeString() : "—"}
+            />
+          </div>
+        </Card>
+      ),
+    },
+    { id: "history.cpu", node: <MetricChart fill points={points} field="cpuPct" color="#10b981" title="CPU %" domainMax={100} /> },
+    {
+      id: "history.memory",
+      node: <MetricChart fill points={points} field="memPct" color="#0ea5e9" title="Memory %" domainMax={100} detail={memDetailOf} />,
+    },
+    {
+      id: "history.disk",
+      node: <MetricChart fill points={points} field="diskPctMax" color="#f59e0b" title="Disk % (max)" domainMax={100} detail={diskDetailOf} />,
+    },
+    ...(!hypervisor && target.capabilities.includes("load")
+      ? [
+          {
+            id: "history.load",
+            node: (
+              <MultiSeriesChart
+                fill
+                points={points}
+                title="Load average"
+                series={[
+                  { name: "1m", color: "#10b981", valueOf: (p: InfraMetricPoint) => loadAt(p, "one") },
+                  { name: "5m", color: "#0ea5e9", valueOf: (p: InfraMetricPoint) => loadAt(p, "five") },
+                  { name: "15m", color: "#a78bfa", valueOf: (p: InfraMetricPoint) => loadAt(p, "fifteen") },
+                ]}
+              />
+            ),
+          },
+        ]
+      : []),
+    ...(!hypervisor && showTemp
+      ? [
+          {
+            id: "history.temp",
+            node: (
+              <MultiSeriesChart
+                fill
+                points={points}
+                title="Temperature"
+                format={(v) => `${Math.round(v)}${temperatureUnitSymbol(temperatureUnit)}`}
+                series={[
+                  {
+                    name: "temp",
+                    color: "#f97316",
+                    valueOf: (p: InfraMetricPoint) => {
+                      const c = tempAt(p);
+                      return c === null ? null : toDisplayTemperature(c, temperatureUnit);
+                    },
+                  },
+                ]}
+              />
+            ),
+          },
+        ]
+      : []),
+    ...(!hypervisor
+      ? [
+          {
+            id: "history.net",
+            node: (
+              <MultiSeriesChart
+                fill
+                points={points}
+                title="Network throughput (recent)"
+                format={(v) => formatBps(v)}
+                series={[
+                  { name: "Rx", color: "#0ea5e9", valueOf: (p: InfraMetricPoint) => flowAgg(p, "interfaces", "rxBytesPerSec") },
+                  { name: "Tx", color: "#f59e0b", valueOf: (p: InfraMetricPoint) => flowAgg(p, "interfaces", "txBytesPerSec") },
+                ]}
+              />
+            ),
+          },
+          {
+            id: "history.diskio",
+            node: (
+              <MultiSeriesChart
+                fill
+                points={points}
+                title="Disk I/O (recent)"
+                format={(v) => formatBps(v)}
+                series={[
+                  { name: "read", color: "#10b981", valueOf: (p: InfraMetricPoint) => flowAgg(p, "disks", "readBytesPerSec") },
+                  { name: "write", color: "#ef4444", valueOf: (p: InfraMetricPoint) => flowAgg(p, "disks", "writeBytesPerSec") },
+                ]}
+              />
+            ),
+          },
+        ]
+      : []),
+    ...(hypervisor
+      ? proxmoxCards(entities, sampleMetrics)
+      : linuxCards({
+          metrics: sampleMetrics,
+          target,
+          updateRuns,
+          onRunUpdates: () => void openRunModal(),
+          checkingUpdates,
+          onCheckForUpdates: () => void checkForUpdates(),
+          onResolveSudo: (run) => setSudoRun(run),
+          showTemp,
+          temperatureUnit,
+          onToggleIgnoredMount: toggleIgnoredMount,
+          onAddWatchedService: addWatchedService,
+          onRemoveWatchedService: removeWatchedService,
+        })),
+    ...(!hypervisor && target.capabilities.includes("docker") && hasContainers
+      ? [{ id: "docker", node: <DockerDetail entities={entities} /> }]
+      : []),
+    { id: "alerts", node: (
+      <Card title="Alert history">
+        {incidents.length === 0 ? (
+          <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">No alerts recorded.</p>
+        ) : (
+          <ul className="mt-2 divide-y divide-slate-200 text-xs dark:divide-slate-800">
+            {incidents.map((i) => (
+              <li key={i.id} className="flex items-center gap-3 py-2">
+                {i.resolvedAt ? (
+                  <CircleCheck className="h-4 w-4 shrink-0 text-emerald-700 dark:text-emerald-400" aria-hidden />
+                ) : (
+                  <AlertTriangle className="h-4 w-4 shrink-0 text-rose-600 dark:text-rose-400" aria-hidden />
+                )}
+                <div className="min-w-0 flex-1">
+                  <div className="font-medium">
+                    {i.resolvedAt ? "Resolved" : "Open"}
+                    {i.reason ? ` — ${i.reason}` : ""}
+                  </div>
+                  <div className="text-slate-500 dark:text-slate-400">
+                    started {new Date(i.startedAt).toLocaleString()}
+                    {i.resolvedAt ? ` · resolved ${new Date(i.resolvedAt).toLocaleString()}` : ""}
+                    {i.acknowledgedAt ? ` · acknowledged ${new Date(i.acknowledgedAt).toLocaleString()}` : ""}
+                  </div>
+                </div>
+                {!i.resolvedAt && !i.acknowledgedAt ? (
+                  <AcknowledgeButton
+                    incidentId={i.id}
+                    onAcknowledged={(at) => setIncidents((list) => list.map((x) => (x.id === i.id ? { ...x, acknowledgedAt: at } : x)))}
+                  />
+                ) : null}
+              </li>
+            ))}
+          </ul>
+        )}
+      </Card>
+  ) },
+  ];
+
   return (
     <div className="space-y-5 text-sm">
       {/* Header */}
@@ -437,112 +656,8 @@ export function InfraDetailClient({
       ) : null}
 
       {/* Everything below is the last reading; greyed out while monitoring is off. */}
-      <div className={target.enabled ? "space-y-5" : "space-y-5 grayscale"}>
-      {/* Headline stats */}
-      <section className="grid gap-3 sm:grid-cols-4">
-        <div className="rounded-md border border-slate-300 p-3 dark:border-slate-800">
-          <Gauge label="CPU" pct={num(sample, "cpuPct")} />
-        </div>
-        <div className="rounded-md border border-slate-300 p-3 dark:border-slate-800">
-          <Gauge label="Memory" pct={num(sample, "memPct")} />
-        </div>
-        <div className="rounded-md border border-slate-300 p-3 dark:border-slate-800">
-          <Gauge label="Disk (max)" pct={num(sample, "diskPctMax")} />
-        </div>
-        <Stat
-          label="Last poll"
-          value={target.lastPolledAt ? new Date(target.lastPolledAt).toLocaleTimeString() : "—"}
-        />
-      </section>
-
-      {/* Time-series charts */}
-      <section className="space-y-3">
-        <div className="flex items-center gap-1">
-          <span className="mr-2 text-xs uppercase tracking-wide text-slate-500 dark:text-slate-400">History</span>
-          {RANGES.map((r) => (
-            <button
-              key={r.key}
-              type="button"
-              onClick={() => setRange(r.key)}
-              className={`rounded-md px-2 py-1 text-xs ${
-                range === r.key
-                  ? "bg-brand-600 text-white"
-                  : "border border-slate-300 hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-slate-900"
-              }`}
-            >
-              {r.label}
-            </button>
-          ))}
-        </div>
-        <div className="grid gap-3 lg:grid-cols-3">
-          <MetricChart points={points} field="cpuPct" color="#10b981" title="CPU %" domainMax={100} />
-          <MetricChart points={points} field="memPct" color="#0ea5e9" title="Memory %" domainMax={100} />
-          <MetricChart points={points} field="diskPctMax" color="#f59e0b" title="Disk % (max)" domainMax={100} />
-        </div>
-        {!target.capabilities.includes("hypervisor") ? (
-          <div className="grid gap-3 lg:grid-cols-2">
-            {target.capabilities.includes("load") ? (
-              <MultiSeriesChart
-                points={points}
-                title="Load average"
-                series={[
-                  { name: "1m", color: "#10b981", valueOf: (p) => loadAt(p, "one") },
-                  { name: "5m", color: "#0ea5e9", valueOf: (p) => loadAt(p, "five") },
-                  { name: "15m", color: "#a78bfa", valueOf: (p) => loadAt(p, "fifteen") },
-                ]}
-              />
-            ) : null}
-            {showTemp ? (
-              <MultiSeriesChart
-                points={points}
-                title="Temperature"
-                format={(v) => `${Math.round(v)}°`}
-                series={[{ name: "temp", color: "#f97316", valueOf: tempAt }]}
-              />
-            ) : null}
-            <MultiSeriesChart
-              points={points}
-              title="Network throughput (recent)"
-              format={(v) => formatBps(v)}
-              series={[
-                { name: "Rx", color: "#0ea5e9", valueOf: (p) => flowAgg(p, "interfaces", "rxBytesPerSec") },
-                { name: "Tx", color: "#f59e0b", valueOf: (p) => flowAgg(p, "interfaces", "txBytesPerSec") },
-              ]}
-            />
-            <MultiSeriesChart
-              points={points}
-              title="Disk I/O (recent)"
-              format={(v) => formatBps(v)}
-              series={[
-                { name: "read", color: "#10b981", valueOf: (p) => flowAgg(p, "disks", "readBytesPerSec") },
-                { name: "write", color: "#ef4444", valueOf: (p) => flowAgg(p, "disks", "writeBytesPerSec") },
-              ]}
-            />
-          </div>
-        ) : null}
-      </section>
-
-      {/* Capability-specific current detail */}
-      {target.capabilities.includes("hypervisor") ? (
-        <ProxmoxDetail entities={entities} metrics={sampleMetrics} />
-      ) : (
-        <>
-          <LinuxDetail
-            metrics={sampleMetrics}
-            target={target}
-            updateRuns={updateRuns}
-            onRunUpdates={() => void openRunModal()}
-            checkingUpdates={checkingUpdates}
-            onCheckForUpdates={() => void checkForUpdates()}
-            onResolveSudo={(run) => setSudoRun(run)}
-            showTemp={showTemp}
-            onToggleIgnoredMount={toggleIgnoredMount}
-            onAddWatchedService={addWatchedService}
-            onRemoveWatchedService={removeWatchedService}
-          />
-          {target.capabilities.includes("docker") ? <DockerDetail entities={entities} /> : null}
-        </>
-      )}
+      <div className={target.enabled ? "" : "grayscale"}>
+        <InfraCardGrid cards={cards} initialLayout={initialLayout} controls={rangeControls} />
       </div>
 
       {runDefaults ? (
@@ -577,43 +692,6 @@ export function InfraDetailClient({
 
       <ServicesSection targetId={target.id} canWrite={canWrite} />
 
-      {/* Incidents */}
-      <section className="rounded-md border border-slate-300 p-4 dark:border-slate-800">
-        <h2 className="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">Alert history</h2>
-        {incidents.length === 0 ? (
-          <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">No alerts recorded.</p>
-        ) : (
-          <ul className="mt-2 divide-y divide-slate-200 text-xs dark:divide-slate-800">
-            {incidents.map((i) => (
-              <li key={i.id} className="flex items-center gap-3 py-2">
-                {i.resolvedAt ? (
-                  <CircleCheck className="h-4 w-4 shrink-0 text-emerald-700 dark:text-emerald-400" aria-hidden />
-                ) : (
-                  <AlertTriangle className="h-4 w-4 shrink-0 text-rose-600 dark:text-rose-400" aria-hidden />
-                )}
-                <div className="min-w-0 flex-1">
-                  <div className="font-medium">
-                    {i.resolvedAt ? "Resolved" : "Open"}
-                    {i.reason ? ` — ${i.reason}` : ""}
-                  </div>
-                  <div className="text-slate-500 dark:text-slate-400">
-                    started {new Date(i.startedAt).toLocaleString()}
-                    {i.resolvedAt ? ` · resolved ${new Date(i.resolvedAt).toLocaleString()}` : ""}
-                    {i.acknowledgedAt ? ` · acknowledged ${new Date(i.acknowledgedAt).toLocaleString()}` : ""}
-                  </div>
-                </div>
-                {!i.resolvedAt && !i.acknowledgedAt ? (
-                  <AcknowledgeButton
-                    incidentId={i.id}
-                    onAcknowledged={(at) => setIncidents((list) => list.map((x) => (x.id === i.id ? { ...x, acknowledgedAt: at } : x)))}
-                  />
-                ) : null}
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
-
       {/* Danger zone */}
       <section className="flex items-center justify-between rounded-md border border-rose-200 p-4 text-xs dark:border-rose-900/50">
         <div>
@@ -635,7 +713,7 @@ export function InfraDetailClient({
   );
 }
 
-function LinuxDetail({
+function linuxCards({
   metrics,
   target,
   updateRuns,
@@ -644,6 +722,7 @@ function LinuxDetail({
   onCheckForUpdates,
   onResolveSudo,
   showTemp,
+  temperatureUnit,
   onToggleIgnoredMount,
   onAddWatchedService,
   onRemoveWatchedService,
@@ -656,10 +735,11 @@ function LinuxDetail({
   onCheckForUpdates: () => void;
   onResolveSudo: (run: InfraUpdateRun) => void;
   showTemp: boolean;
+  temperatureUnit: TemperatureUnit;
   onToggleIgnoredMount: (mount: string, ignore: boolean) => void;
   onAddWatchedService: (name: string) => void;
   onRemoveWatchedService: (name: string) => void;
-}) {
+}): CardSpec[] {
   const fs = (metrics?.filesystems as Array<Rec> | undefined) ?? [];
   const ifaces = (metrics?.interfaces as Array<Rec> | undefined) ?? [];
   const svc = (metrics?.services as Array<Rec> | undefined) ?? [];
@@ -670,48 +750,77 @@ function LinuxDetail({
   // A host with monitoring off is left alone: no checking and no running updates.
   const canCheck = target.capabilities.includes("updates") && target.enabled;
   const canRun = target.os === "linux" && canCheck;
-  return (
-    <>
-      <section className={`grid gap-3 ${showTemp ? "sm:grid-cols-4" : "sm:grid-cols-3"}`}>
-        <Stat label="Load (1m)" value={num(load, "one") ?? "—"} />
-        <Stat label="Uptime" value={formatUptime(num(metrics, "uptimeSec"))} />
-        <Stat label="Processes" value={num(metrics, "processes") ?? "—"} />
-        {showTemp ? (
-          <Stat
-            label="Temp"
-            value={num(metrics, "temperatureC") !== null ? `${Math.round(num(metrics, "temperatureC")!)}°C` : "—"}
-          />
-        ) : null}
-      </section>
-      <UpdatesCard
-        updates={updates}
-        canCheck={canCheck}
-        canRun={canRun}
-        runs={updateRuns}
-        onRunUpdates={onRunUpdates}
-        checking={checkingUpdates}
-        onCheckForUpdates={onCheckForUpdates}
-        onResolveSudo={onResolveSudo}
-      />
-      <div className="grid gap-3 lg:grid-cols-2">
-        <FilesystemsCard
-          fs={fs}
-          ignoredMounts={(target.options.ignoredMounts as string[] | undefined) ?? []}
-          onToggleIgnore={onToggleIgnoredMount}
-        />
-        <InterfacesCard ifaces={ifaces} />
-        {target.capabilities.includes("services") ? (
-          <ServicesCard
-            targetId={target.id}
-            watched={(target.options.watchedServices as string[] | undefined) ?? []}
-            services={svc}
-            onAdd={onAddWatchedService}
-            onRemove={onRemoveWatchedService}
-          />
-        ) : null}
-      </div>
-    </>
-  );
+  const hasUpdates = Boolean(updates) || canCheck;
+  return [
+    {
+      id: "system",
+      node: (
+        <Card title="System">
+          <div className={`grid gap-3 ${showTemp ? "sm:grid-cols-4" : "sm:grid-cols-3"}`}>
+            <Stat label="Load (1m)" value={num(load, "one") ?? "—"} />
+            <Stat label="Uptime" value={formatUptime(num(metrics, "uptimeSec"))} />
+            <Stat label="Processes" value={num(metrics, "processes") ?? "—"} />
+            {showTemp ? (
+              <Stat
+                label="Temp"
+                value={num(metrics, "temperatureC") !== null ? formatTemperature(num(metrics, "temperatureC")!, temperatureUnit) : "—"}
+              />
+            ) : null}
+          </div>
+        </Card>
+      ),
+    },
+    ...(hasUpdates
+      ? [
+          {
+            id: "updates",
+            node: (
+              <UpdatesCard
+                updates={updates}
+                canCheck={canCheck}
+                canRun={canRun}
+                runs={updateRuns}
+                onRunUpdates={onRunUpdates}
+                checking={checkingUpdates}
+                onCheckForUpdates={onCheckForUpdates}
+                onResolveSudo={onResolveSudo}
+              />
+            ),
+          },
+        ]
+      : []),
+    ...(fs.length > 0
+      ? [
+          {
+            id: "filesystems",
+            node: (
+              <FilesystemsCard
+                fs={fs}
+                ignoredMounts={(target.options.ignoredMounts as string[] | undefined) ?? []}
+                onToggleIgnore={onToggleIgnoredMount}
+              />
+            ),
+          },
+        ]
+      : []),
+    ...(ifaces.length > 0 ? [{ id: "interfaces", node: <InterfacesCard ifaces={ifaces} /> }] : []),
+    ...(target.capabilities.includes("services")
+      ? [
+          {
+            id: "services",
+            node: (
+              <ServicesCard
+                targetId={target.id}
+                watched={(target.options.watchedServices as string[] | undefined) ?? []}
+                services={svc}
+                onAdd={onAddWatchedService}
+                onRemove={onRemoveWatchedService}
+              />
+            ),
+          },
+        ]
+      : []),
+  ];
 }
 
 /**
@@ -1651,23 +1760,25 @@ function DockerDetail({ entities }: { entities: InfraEntity[] }) {
   );
 }
 
-function ProxmoxDetail({ entities, metrics }: { entities: InfraEntity[]; metrics: Rec | null }) {
+function proxmoxCards(entities: InfraEntity[], metrics: Rec | null): CardSpec[] {
   const nodes = entities.filter((e) => e.entityKind === "node");
   const guests = entities.filter((e) => e.entityKind === "guest");
   const storage = entities.filter((e) => e.entityKind === "storage");
   const quorate = (metrics?.quorate as boolean | null | undefined) ?? null;
-  return (
-    <>
-      {quorate !== null ? (
-        <div className="text-xs">
-          Cluster quorum:{" "}
-          <span className={quorate ? "text-emerald-700 dark:text-emerald-400" : "text-rose-600 dark:text-rose-400"}>
-            {quorate ? "quorate" : "no quorum"}
-          </span>
-        </div>
-      ) : null}
-      <div className="grid gap-3 lg:grid-cols-2">
+  const out: CardSpec[] = [];
+  if (nodes.length > 0 || quorate !== null) {
+    out.push({
+      id: "proxmox.nodes",
+      node: (
         <Card title={`Nodes (${nodes.length})`}>
+          {quorate !== null ? (
+            <div className="mb-2 text-xs">
+              Cluster quorum:{" "}
+              <span className={quorate ? "text-emerald-700 dark:text-emerald-400" : "text-rose-600 dark:text-rose-400"}>
+                {quorate ? "quorate" : "no quorum"}
+              </span>
+            </div>
+          ) : null}
           {nodes.length === 0 ? (
             <Empty />
           ) : (
@@ -1693,38 +1804,46 @@ function ProxmoxDetail({ entities, metrics }: { entities: InfraEntity[]; metrics
             </table>
           )}
         </Card>
+      ),
+    });
+  }
+  if (guests.length > 0) {
+    out.push({
+      id: "proxmox.guests",
+      node: (
         <Card title={`Guests (${guests.length})`}>
-          {guests.length === 0 ? (
-            <Empty />
-          ) : (
-            <table className="w-full text-xs">
-              <thead>
-                <tr className="text-left text-slate-500 dark:text-slate-400">
-                  <th className="py-1 font-medium">Guest</th>
-                  <th className="py-1 font-medium">Type</th>
-                  <th className="py-1 font-medium">Status</th>
-                  <th className="py-1 text-right font-medium">CPU</th>
+          <table className="w-full text-xs">
+            <thead>
+              <tr className="text-left text-slate-500 dark:text-slate-400">
+                <th className="py-1 font-medium">Guest</th>
+                <th className="py-1 font-medium">Type</th>
+                <th className="py-1 font-medium">Status</th>
+                <th className="py-1 text-right font-medium">CPU</th>
+              </tr>
+            </thead>
+            <tbody>
+              {guests.map((g) => (
+                <tr key={g.id} className="border-t border-slate-100 dark:border-slate-800">
+                  <td className="py-1.5 font-medium">{g.name}</td>
+                  <td className="py-1.5 uppercase text-slate-500 dark:text-slate-400">{String(g.state.guestType ?? "")}</td>
+                  <td className="py-1.5">
+                    <ContainerState status={g.status} health={null} />
+                  </td>
+                  <td className="py-1.5 text-right tabular-nums">
+                    {g.status === "running" ? fmtPct(num(g.state, "cpuPct")) : "—"}
+                  </td>
                 </tr>
-              </thead>
-              <tbody>
-                {guests.map((g) => (
-                  <tr key={g.id} className="border-t border-slate-100 dark:border-slate-800">
-                    <td className="py-1.5 font-medium">{g.name}</td>
-                    <td className="py-1.5 uppercase text-slate-500 dark:text-slate-400">{String(g.state.guestType ?? "")}</td>
-                    <td className="py-1.5">
-                      <ContainerState status={g.status} health={null} />
-                    </td>
-                    <td className="py-1.5 text-right tabular-nums">
-                      {g.status === "running" ? fmtPct(num(g.state, "cpuPct")) : "—"}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          )}
+              ))}
+            </tbody>
+          </table>
         </Card>
-      </div>
-      {storage.length > 0 ? (
+      ),
+    });
+  }
+  if (storage.length > 0) {
+    out.push({
+      id: "proxmox.storage",
+      node: (
         <Card title="Storage pools">
           <div className="space-y-2">
             {storage.map((s) => (
@@ -1734,9 +1853,10 @@ function ProxmoxDetail({ entities, metrics }: { entities: InfraEntity[]; metrics
             ))}
           </div>
         </Card>
-      ) : null}
-    </>
-  );
+      ),
+    });
+  }
+  return out;
 }
 
 function ContainerState({ status, health }: { status: string; health: string | null }) {
@@ -1764,13 +1884,25 @@ function Card({
   action?: React.ReactNode;
   children: React.ReactNode;
 }) {
+  // The card's height comes from the grid. Content that does not fit scrolls inside the body, and the body
+  // is then a keyboard stop with a name, so nothing is out of reach.
+  const bodyRef = useRef<HTMLDivElement>(null);
+  const scrollable = useScrollable(bodyRef);
   return (
-    <section className="rounded-md border border-slate-300 p-4 dark:border-slate-800">
-      <div className="mb-2 flex items-center justify-between gap-2">
+    <section className="flex h-full min-h-0 flex-col rounded-md border border-slate-300 p-4 dark:border-slate-800">
+      <div className="mb-2 flex shrink-0 items-center justify-between gap-2">
         <h2 className="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">{title}</h2>
         {action}
       </div>
-      {children}
+      <div
+        ref={bodyRef}
+        tabIndex={scrollable ? 0 : undefined}
+        role={scrollable ? "region" : undefined}
+        aria-label={scrollable ? `${title} (scrolls)` : undefined}
+        className="min-h-0 flex-1 overflow-auto"
+      >
+        {children}
+      </div>
     </section>
   );
 }

@@ -77,7 +77,7 @@ case "${1:-}" in
     echo "e2e: single node installed in $d (http://localhost:$(ext_port 1)); running the smoke suite"
     (cd "$d" && COMPOSE_PROJECT_NAME=wiz1 bash scripts/compose.sh exec -T api node dist/scripts/reset-test-user.js >/dev/null)
     (cd "$d" && docker run --rm --network=host -v "$PWD":/w -w /w -u "$(id -u):$(id -g)" -e HOME=/tmp \
-      -e BASE="http://localhost:$(ext_port 1)" node:20-alpine node tests/smoke/run.mjs | tail -n 3)
+      -e BASE="http://localhost:$(ext_port 1)" node:22-alpine node tests/smoke/run.mjs | tail -n 3)
     ;;
 
   external)
@@ -97,7 +97,7 @@ case "${1:-}" in
     echo "e2e: installed against an external database; running the smoke suite"
     (cd "$d" && COMPOSE_PROJECT_NAME=wiz1 bash scripts/compose.sh --prod exec -T api node dist/scripts/reset-test-user.js >/dev/null)
     (cd "$d" && docker run --rm --network=host -v "$PWD":/w -w /w -u "$(id -u):$(id -g)" -e HOME=/tmp \
-      -e BASE="http://localhost:$(ext_port 1)" node:20-alpine node tests/smoke/run.mjs | tail -n 3)
+      -e BASE="http://localhost:$(ext_port 1)" node:22-alpine node tests/smoke/run.mjs | tail -n 3)
     ;;
 
   external-cluster)
@@ -125,7 +125,7 @@ case "${1:-}" in
     } >"$d/answers"
     (cd "$d" && NO_COLOR=1 ./install.sh --answers answers)
     smoke() { (cd "$d" && docker run --rm --network=host -v "$PWD":/w -w /w -u "$(id -u):$(id -g)" -e HOME=/tmp \
-      -e BASE="http://localhost:$(ext_port 1)" node:20-alpine node tests/smoke/run.mjs | tail -n 3); }
+      -e BASE="http://localhost:$(ext_port 1)" node:22-alpine node tests/smoke/run.mjs | tail -n 3); }
     (cd "$d" && COMPOSE_PROJECT_NAME=wiz1 bash scripts/compose.sh --prod exec -T api node dist/scripts/reset-test-user.js >/dev/null)
     echo "e2e: installed against a three node YugabyteDB; smoke with all nodes up"; smoke
     echo "e2e: stopping one database node (wizyb2) and running the smoke suite again"
@@ -182,7 +182,7 @@ CFG
     (cd "$d" && COMPOSE_PROJECT_NAME=wiz1 bash scripts/compose.sh --prod exec -T api node dist/scripts/reset-test-user.js >/dev/null)
     nodes="http://$WIZ_HOST:$(ext_port 1),http://$WIZ_HOST:$(ext_port 2),http://$WIZ_HOST:$(ext_port 3)"
     (cd "$d" && docker run --rm --network=host -v "$PWD":/w -w /w -u "$(id -u):$(id -g)" -e HOME=/tmp \
-      -e NODES="$nodes" node:20-alpine node tests/cluster/cross-node.mjs | tail -n 8)
+      -e NODES="$nodes" node:22-alpine node tests/cluster/cross-node.mjs | tail -n 8)
     ;;
 
   cluster)
@@ -215,7 +215,7 @@ CFG
     (cd "$(ndir 1)" && COMPOSE_PROJECT_NAME=wiz1 bash scripts/compose.sh --prod exec -T api node dist/scripts/reset-test-user.js >/dev/null)
     nodes="http://$WIZ_HOST:$(ext_port 1),http://$WIZ_HOST:$(ext_port 2),http://$WIZ_HOST:$(ext_port 3)"
     (cd "$(ndir 1)" && docker run --rm --network=host -v "$PWD":/w -w /w -u "$(id -u):$(id -g)" -e HOME=/tmp \
-      -e NODES="$nodes" node:20-alpine node tests/cluster/cross-node.mjs | tail -n 8)
+      -e NODES="$nodes" node:22-alpine node tests/cluster/cross-node.mjs | tail -n 8)
     ;;
 
   down)

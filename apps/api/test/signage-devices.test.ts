@@ -165,6 +165,14 @@ describe("signage needs attention", () => {
     expect(deviceProblems({ ...base, lastSeenAt: null, shouldBeOn: false }, now)[0]).toMatchObject({ code: "offline", severity: "warning" });
   });
 
+  it("states a hot Pi in the site's temperature unit", () => {
+    const hot = { ...base, latest: { ...base.latest, cpuTempC: 85 } };
+    expect(deviceProblems(hot, now).find((p) => p.code === "temperature")!.message).toBe("Running hot (85°C)");
+    expect(deviceProblems(hot, now, "C").find((p) => p.code === "temperature")!.message).toBe("Running hot (85°C)");
+    expect(deviceProblems(hot, now, "F").find((p) => p.code === "temperature")!.message).toBe("Running hot (185°F)");
+    expect(deviceProblems({ ...base, latest: { ...base.latest, cpuTempC: 60 } }, now, "F").some((p) => p.code === "temperature")).toBe(false);
+  });
+
   it("lists drift, content behind, hardware and TV problems, most serious first", () => {
     const p = deviceProblems(
       {

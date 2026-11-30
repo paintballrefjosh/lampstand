@@ -18,7 +18,7 @@ xnode() {
   local mode="$1"; shift
   local nodes=""; for n in "$@"; do nodes+="${nodes:+,}$(url "$n")"; done
   docker run --rm --network=host -v "$PWD":/w -v "$SIM_DIR":/sim -w /w -u "$(id -u):$(id -g)" -e HOME=/tmp \
-    -e NODES="$nodes" -e MODE="$mode" -e STATE_FILE=/sim/state.json node:20-alpine node tests/cluster/cross-node.mjs
+    -e NODES="$nodes" -e MODE="$mode" -e STATE_FILE=/sim/state.json node:22-alpine node tests/cluster/cross-node.mjs
 }
 healthy() { [[ "$(curl -s -m 3 -o /dev/null -w '%{http_code}' "$(url "$1")/healthz")" == 200 ]]; }
 in_node() { local n="$1"; shift; (cd "$SIM_DIR/node$n" && COMPOSE_PROJECT_NAME="sim$n" "$@"); }

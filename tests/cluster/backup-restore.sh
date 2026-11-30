@@ -12,4 +12,4 @@ url() { echo "http://$HOST:$((8200 + $1))"; }
 tests/cluster/sim.sh in 1 bash scripts/compose.sh --prod exec -T api node dist/scripts/reset-test-user.js >/dev/null 2>&1 \
   || { echo "backup-restore: the simulated cluster is not running (tests/cluster/sim.sh up 3)" >&2; exit 2; }
 docker run --rm --network=host -v "$PWD":/w -w /w -u "$(id -u):$(id -g)" -e HOME=/tmp \
-  -e NODES="$(url 1),$(url 2),$(url 3)" -e SCHEDULER="${SCHEDULER:-1}" node:20-alpine node tests/cluster/backup-restore.mjs
+  -e NODES="$(url 1),$(url 2),$(url 3)" -e SCHEDULER="${SCHEDULER:-1}" node:22-alpine node tests/cluster/backup-restore.mjs

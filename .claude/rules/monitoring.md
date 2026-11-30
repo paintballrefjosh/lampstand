@@ -8,7 +8,7 @@ paths:
   - "apps/web/src/app/{status,public-status,renewals}/**"
   - "apps/web/src/app/api/{monitors,infra,alert-channels,service-monitoring,renewals,status}/**"
   - "apps/web/src/components/{runbook-link,gone-notice}.tsx"
-  - "apps/web/src/lib/{host-filter,targets-up-tone}*"
+  - "apps/web/src/lib/{host-filter,targets-up-tone,infra-bytes}*"
   - "packages/shared/src/{alert-channels,alert-rules,maintenance,monitor-schedule}.ts"
   - "packages/shared/src/service-monitoring/**"
   - "packages/shared/src/schemas/{monitor,infra,renewal}.ts"
@@ -71,6 +71,13 @@ overview greys the card and says "Disabled"; the host page greys its last readin
 down, disabled and up hosts, a tile on the summary row, remembered in this browser. They filter the host cards only, never the summary
 tiles. Degraded and unknown hosts have no switch and always show. The "Targets up" figure is green when all are up, amber while at
 most 3 are down (degraded or unread alone is amber) and red beyond that (`lib/targets-up-tone.ts`).
+
+**Infra memory and disk bytes** (decided 2026-11-28): every collector reads used and total BYTES, and the percentage is derived from them.
+Target `metrics.memory` (`usedBytes`, `totalBytes`) and `metrics.busiestFs` (`mount`, `usedBytes`, `totalBytes`, `pct`: the fullest
+filesystem not in `ignoredMounts`, `busiestFilesystem` in `collectors/types.ts`; Proxmox uses the busiest node's memory and the busiest
+node root or storage pool) are stored in the raw sample's jsonb. Rollups carry `memUsedBytes`, `memTotalBytes`, `diskUsedBytes`,
+`diskTotalBytes` (min/avg/max) and `diskMount` (the latest sample's). Rows from before this have percentages only: the page says so
+(`apps/web/src/lib/infra-bytes.ts`). Docker has bytes per container only, not for the host. Alert thresholds still read the percentages.
 
 **Maintenance mode:** the `monitoring.maintenance_mode` boolean setting silences
 alert *notifications* across infra thresholds, service up/down, UniFi
@@ -200,6 +207,7 @@ neither `monitor_id` nor `target_id` (escalation, week, meters and the assistant
 `services` area (`AREA_KEYS`) only when a service or group exists. (9) Wave two built-ins (`BUILTIN_TEMPLATE_VERSION` 2): Redis/Valkey, nginx,
 RabbitMQ, chrony, Postfix, mdadm, ZFS, systemd failed units, Garage, Meilisearch. The `tcp` transport has `parse` and `redisAuth` (sent as RESP
 `AUTH`, length-prefixed: never splice a secret into `send`), and unescapes the template's `\r\n` BEFORE filling values.
+(10) **`members.gone`** (template members option, `evaluateService`'s `previousMembers`, persisted in `service_instances.members`): a member listed at the last good poll and not listed now stays on the list marked `missing` and counts in the `gone` check name, until it is listed again; a poll that failed to read does not count anything as gone. mdadm uses it for an array that vanishes from /proc/mdstat. The mdadm built-in reads only `cat /proc/mdstat` (no root); its `--detail` view is not built.
 Tests: `service-monitoring.test.ts`, `service-monitoring.integration.test.ts` (CockroachDB and YugabyteDB), opt-in `service-sql-transport.test.ts`
 (real PostgreSQL/MariaDB, `TEST_SVC_POSTGRES`/`TEST_SVC_MYSQL`), `service-groups.test.ts`, `service-groups.integration.test.ts` (both engines),
 `service-templates-wave2.test.ts` (opt-in `TEST_SVC_REDIS`, `TEST_SVC_YUGABYTE`), smoke `tests/smoke/service-monitoring.mjs`, e2e `service-monitoring.spec.ts`.

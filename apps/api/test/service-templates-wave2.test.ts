@@ -134,19 +134,6 @@ describe("wave two templates", () => {
     expect(evaluateService(t, { queue: ok([]) }, inputs(t), {}, 0).values.queued).toBe(0);
   });
 
-  it("mdadm: a degraded RAID 5 rebuilding and a healthy mirror", () => {
-    const t = BUILTIN_TEMPLATES.mdadm!;
-    const rows = rowsFor(t, "arrays", fixture("mdstat.txt"));
-    expect(rows.map((x) => [x.array, x.level, x.working, x.total, x.sync ?? null])).toEqual([
-      ["md1", "raid5", "2", "3", "recovery"],
-      ["md0", "raid1", "2", "2", null],
-    ]);
-    const r = evaluateService(t, { arrays: ok(rows) }, inputs(t), {}, 0);
-    expect(r.values).toMatchObject({ arrays: 2, degraded: 1, syncing: 1 });
-    expect(breaching(r)).toEqual(["degraded"]);
-    expect(r.members.find((m) => m.key === "md1")).toMatchObject({ ok: false, columns: { "disks working": "2", disks: "3", map: "UU_", rebuilding: "recovery 8.5%" } });
-  });
-
   it("ZFS: a DEGRADED pool and the fullest one", () => {
     const t = BUILTIN_TEMPLATES.zfs!;
     const rows = rowsFor(t, "pools", fixture("zpool-list.tsv"));

@@ -1,4 +1,5 @@
 import { SIGNAGE_LIMITS, type SignageDeviceProblem, type SignageDeviceStatus, type SignageEvidence, type SignagePiStatus } from "./schemas";
+import { formatTemperature, type TemperatureUnit } from "../temperature";
 
 /**
  * Pure rules about Pis (docs/signage.md sections 2, 5, 6): recognising one during discovery, what "needs attention" means,
@@ -245,7 +246,7 @@ export interface DeviceProblemInput {
 }
 
 /** Everything about one device that needs a person, most serious first (`[]` = all fine). */
-export function deviceProblems(d: DeviceProblemInput, now: Date): SignageDeviceProblem[] {
+export function deviceProblems(d: DeviceProblemInput, now: Date, temperatureUnit: TemperatureUnit = "C"): SignageDeviceProblem[] {
   if (!d.enabled || d.status === "disabled") return [];
   const out: SignageDeviceProblem[] = [];
   if (d.status === "failed") {
@@ -276,7 +277,7 @@ export function deviceProblems(d: DeviceProblemInput, now: Date): SignageDeviceP
     if (s.underVoltage) out.push({ code: "power", severity: "warning", message: "Under-voltage: use the official power supply, not the TV's USB port" });
     if (s.diskFreeMb !== null && s.diskFreeMb !== undefined && s.diskTotalMb && s.diskFreeMb / s.diskTotalMb < 0.15) out.push({ code: "disk", severity: "warning", message: `Disk ${Math.round((1 - s.diskFreeMb / s.diskTotalMb) * 100)}% full` });
     if (s.clockSynced === false) out.push({ code: "clock", severity: "warning", message: "Its clock is not synced: it plays the fallback and skips power times until it is" });
-    if (s.cpuTempC !== null && s.cpuTempC !== undefined && s.cpuTempC >= 80) out.push({ code: "temperature", severity: "warning", message: `Running hot (${Math.round(s.cpuTempC)} C)` });
+    if (s.cpuTempC !== null && s.cpuTempC !== undefined && s.cpuTempC >= 80) out.push({ code: "temperature", severity: "warning", message: `Running hot (${formatTemperature(s.cpuTempC, temperatureUnit)})` });
     if ((s.osUpdatesPending ?? 0) > 0) out.push({ code: "os_updates", severity: "info", message: `${s.osUpdatesPending} OS update${s.osUpdatesPending === 1 ? "" : "s"} waiting for the update window` });
   }
   if (d.agentOutOfDate) out.push({ code: "agent", severity: "info", message: `Agent ${s?.agentVersion ?? "unknown"} (current is ${d.currentAgent})` });

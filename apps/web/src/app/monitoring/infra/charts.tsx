@@ -27,6 +27,8 @@ export function MetricChart({
   unit = "%",
   domainMax,
   height = 180,
+  fill = false,
+  detail,
 }: {
   points: InfraMetricPoint[];
   field: "cpuPct" | "memPct" | "diskPctMax";
@@ -35,22 +37,34 @@ export function MetricChart({
   unit?: string;
   domainMax?: number;
   height?: number;
+  /** Fill the card it sits in (its height comes from the grid) instead of using `height`. */
+  fill?: boolean;
+  /**
+   * Optional line for the hover popup under the time, e.g. the bytes behind a
+   * percentage. Returns null for points that have no such figure (rows from
+   * before bytes were recorded); the popup then says so.
+   */
+  detail?: (p: InfraMetricPoint) => string | null;
 }) {
   const [mounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);
 
   const data = points.map((p) => ({ t: Date.parse(p.ts), v: p[field] }));
   const hasData = data.some((d) => d.v !== null && d.v !== undefined);
+  const detailAt = new Map<number, string>();
+  if (detail) {
+    for (const p of points) detailAt.set(Date.parse(p.ts), detail(p) ?? "no byte figures recorded for this point");
+  }
 
   return (
-    <div className="rounded-md border border-slate-300 p-3 dark:border-slate-800">
+    <div className={`rounded-md border border-slate-300 p-3 dark:border-slate-800 ${fill ? "flex h-full min-h-0 flex-col" : ""}`}>
       <div className="mb-2 flex items-center justify-between">
         <h2 className="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">{title}</h2>
         <span className="text-xs text-slate-500 dark:text-slate-400">
           {hasData ? `${round(data[data.length - 1]?.v)}${unit}` : "—"}
         </span>
       </div>
-      <div style={{ height }}>
+      <div className={fill ? "min-h-0 flex-1" : undefined} style={fill ? undefined : { height }}>
         {mounted && hasData ? (
           <ResponsiveContainer width="100%" height="100%">
             <LineChart data={data} margin={{ top: 4, right: 8, bottom: 0, left: -10 }} accessibilityLayer={false}>
@@ -80,7 +94,11 @@ export function MetricChart({
                   background: "#0f172a",
                   color: "#e2e8f0",
                 }}
-                labelFormatter={(t) => new Date(Number(t)).toLocaleString()}
+                labelFormatter={(t) => {
+                  const when = new Date(Number(t)).toLocaleString();
+                  const extra = detailAt.get(Number(t));
+                  return extra ? `${when} · ${extra}` : when;
+                }}
                 formatter={(v) => [`${round(typeof v === "number" ? v : null)}${unit}`, title]}
               />
               <Line
@@ -126,6 +144,7 @@ export function MultiSeriesChart({
   format = (v) => String(Math.round(v * 10) / 10),
   domainMax,
   height = 180,
+  fill = false,
 }: {
   points: InfraMetricPoint[];
   series: Series[];
@@ -133,6 +152,7 @@ export function MultiSeriesChart({
   format?: (v: number) => string;
   domainMax?: number;
   height?: number;
+  fill?: boolean;
 }) {
   const [mounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);
@@ -147,11 +167,11 @@ export function MultiSeriesChart({
   const seriesOrder = (name: string) => series.findIndex((s) => s.name === name);
 
   return (
-    <div className="rounded-md border border-slate-300 p-3 dark:border-slate-800">
+    <div className={`rounded-md border border-slate-300 p-3 dark:border-slate-800 ${fill ? "flex h-full min-h-0 flex-col" : ""}`}>
       <div className="mb-2 flex items-center justify-between">
         <h2 className="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">{title}</h2>
       </div>
-      <div style={{ height }}>
+      <div className={fill ? "min-h-0 flex-1" : undefined} style={fill ? undefined : { height }}>
         {mounted && hasData ? (
           <ResponsiveContainer width="100%" height="100%">
             <LineChart data={data} margin={{ top: 4, right: 8, bottom: 0, left: -10 }} accessibilityLayer={false}>

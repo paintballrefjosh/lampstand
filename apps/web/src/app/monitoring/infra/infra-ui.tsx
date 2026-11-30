@@ -47,8 +47,11 @@ export function StatusPill({ status, enabled }: { status: InfraStatus; enabled?:
   );
 }
 
-/** Horizontal utilization bar with a value label; colour ramps green→amber→rose. */
-export function Gauge({ label, pct }: { label: string; pct: number | null | undefined }) {
+/**
+ * Horizontal utilization bar with a value label; colour ramps green→amber→rose.
+ * `detail` is an optional line of text under the label (e.g. "3.1 GB of 8.0 GB").
+ */
+export function Gauge({ label, pct, detail }: { label: string; pct: number | null | undefined; detail?: string | null }) {
   const v = pct === null || pct === undefined ? null : Math.max(0, Math.min(100, pct));
   const colour =
     v === null ? "bg-slate-300 dark:bg-slate-700" : v >= 90 ? "bg-rose-500" : v >= 75 ? "bg-amber-500" : "bg-emerald-500";
@@ -58,6 +61,7 @@ export function Gauge({ label, pct }: { label: string; pct: number | null | unde
         <span className="text-slate-500 dark:text-slate-400">{label}</span>
         <span className="font-medium tabular-nums">{v === null ? "—" : `${Math.round(v)}%`}</span>
       </div>
+      {detail ? <div className="mt-0.5 text-xs tabular-nums text-slate-500 dark:text-slate-400">{detail}</div> : null}
       <div className="mt-1 h-1.5 w-full overflow-hidden rounded-full bg-slate-200 dark:bg-slate-800">
         <div className={`h-full rounded-full ${colour}`} style={{ width: `${v ?? 0}%` }} />
       </div>

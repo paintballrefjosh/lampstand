@@ -12,6 +12,7 @@ import { PERMISSIONS, type PermissionString } from "./permissions";
 import { DEFAULT_LOOK, LOOK_IDS } from "./dashboard/themes";
 import { INBOUND_AUTH_MODES, INBOUND_KEYS } from "./inbound-mail";
 import { contactHostProblem, contactUrlProblem } from "./contact-host";
+import { TEMPERATURE_UNIT_KEY, TEMPERATURE_UNITS } from "./temperature";
 import { CLIENT_IP_KEYS, trustedProxiesProblem } from "./client-ip";
 import { WIKI_REVIEW_DAYS_KEY, WIKI_REVIEW_DEFAULT_DAYS, WIKI_REVIEW_MAX_DAYS } from "./wiki-pages";
 import {
@@ -44,6 +45,8 @@ export interface KnownSetting<T = unknown> {
   label: string;
   description: string;
   defaultValue: T;
+  /** For a string setting with a fixed list of values: the form shows a drop-down instead of a text box. */
+  choices?: ReadonlyArray<{ value: string; label: string }>;
   category:
     | "site"
     | "auth"
@@ -171,6 +174,19 @@ export const KNOWN_SETTINGS: ReadonlyArray<KnownSetting> = [
     description:
       "IANA time zone of the church, for example Europe/London. Sets the home page's day boundaries and greeting. Defaults to UTC.",
     defaultValue: "UTC",
+    category: "site",
+  },
+  {
+    key: TEMPERATURE_UNIT_KEY,
+    type: "string",
+    label: "Temperature unit",
+    description:
+      "Unit for every temperature shown: host and signage readings, their charts and warnings. Readings are stored in Celsius whatever this is set to, so changing it loses nothing.",
+    defaultValue: "C",
+    choices: [
+      { value: "C", label: "Celsius (°C)" },
+      { value: "F", label: "Fahrenheit (°F)" },
+    ],
     category: "site",
   },
   {
@@ -1576,6 +1592,8 @@ export function validateSettingValue(key: string, value: unknown): string | null
       }
       return null;
     }
+    case TEMPERATURE_UNIT_KEY:
+      return (TEMPERATURE_UNITS as readonly unknown[]).includes(value) ? null : "Choose Celsius or Fahrenheit.";
     case "attachments.allowed_types":
       return Array.isArray(value) && value.every((v) => typeof v === "string" && findAttachmentType(v))
         ? null

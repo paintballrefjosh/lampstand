@@ -26,7 +26,7 @@ xnode() {
   local mode="$1"; shift
   local nodes=""; for n in "$@"; do nodes+="${nodes:+,}$(url "$n")"; done
   docker run --rm --network=host -v "$PWD":/w -v "$SIM_DIR":/sim -w /w -u "$(id -u):$(id -g)" -e HOME=/tmp \
-    -e NODES="$nodes" -e MODE="$mode" -e STATE_FILE=/sim/state.json node:20-alpine node tests/cluster/cross-node.mjs
+    -e NODES="$nodes" -e MODE="$mode" -e STATE_FILE=/sim/state.json node:22-alpine node tests/cluster/cross-node.mjs
 }
 sql() { # <node> <statement> -> one value
   (cd "$SIM_DIR/node$1" && COMPOSE_PROJECT_NAME="sim$1" bash scripts/cluster.sh sql --database=lampstand --format=csv -e "$2" 2>/dev/null | tail -n 1)

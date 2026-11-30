@@ -26,7 +26,7 @@ xnode() {
   local mode="$1"; shift
   local nodes=""; for n in "$@"; do nodes+="${nodes:+,}$(url "$n")"; done
   docker run --rm --network=host -v "$PWD":/w -v "$SIM_DIR":/sim -w /w -u "$(id -u):$(id -g)" -e HOME=/tmp \
-    -e NODES="$nodes" -e MODE="$mode" -e STATE_FILE=/sim/state.json node:20-alpine node tests/cluster/cross-node.mjs
+    -e NODES="$nodes" -e MODE="$mode" -e STATE_FILE=/sim/state.json node:22-alpine node tests/cluster/cross-node.mjs
 }
 
 step "seed: a note with a 6 MB upload, kept for the checks below"

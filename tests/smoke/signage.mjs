@@ -8,7 +8,7 @@
  */
 import { deflateSync } from "node:zlib";
 
-/** CRC-32 as PNG wants it (zlib.crc32 is Node 22+; the smoke image is Node 20). */
+/** CRC-32 as PNG wants it (kept by hand, so the check does not depend on the Node version). */
 function crc32(buf) {
   let c = ~0;
   for (const byte of buf) {

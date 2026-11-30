@@ -9,10 +9,12 @@ import {
   isLookId,
   type LookId,
   type TilePlacement,
+  infraLayoutSchema,
+  type InfraCardPlacement,
   type UpdateDashboardPrefs,
 } from "@lampstand/shared";
 import { DB, type Db } from "../db/db.module";
-import { dashboardLayouts, dashboardPrefs } from "../db/schema";
+import { dashboardLayouts, dashboardPrefs, infraLayouts } from "../db/schema";
 import { SettingsService } from "../settings/settings.service";
 
 export interface DashboardPrefsView {
@@ -131,5 +133,30 @@ export class DashboardService {
 
   async reset(userId: string): Promise<void> {
     await this.db.delete(dashboardLayouts).where(eq(dashboardLayouts.userId, userId));
+  }
+
+  /**
+   * The caller's infra host page layout (one for every host). Empty when they have never saved one: the page
+   * then shows its default arrangement. A stored value that no longer validates is treated as absent.
+   */
+  async getInfraLayout(userId: string): Promise<InfraCardPlacement[]> {
+    const [row] = await this.db.select().from(infraLayouts).where(eq(infraLayouts.userId, userId)).limit(1);
+    if (!row) return [];
+    const parsed = infraLayoutSchema.safeParse({ layout: row.layout });
+    return parsed.success ? parsed.data.layout : [];
+  }
+
+  async saveInfraLayout(userId: string, layout: InfraCardPlacement[]): Promise<void> {
+    await this.db
+      .insert(infraLayouts)
+      .values({ userId, layout: layout as never, updatedAt: new Date() })
+      .onConflictDoUpdate({
+        target: infraLayouts.userId,
+        set: { layout: layout as never, updatedAt: new Date() },
+      });
+  }
+
+  async resetInfraLayout(userId: string): Promise<void> {
+    await this.db.delete(infraLayouts).where(eq(infraLayouts.userId, userId));
   }
 }

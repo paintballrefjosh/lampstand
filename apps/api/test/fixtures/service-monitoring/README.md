@@ -36,3 +36,7 @@ Written from the vendor's documentation (no server was run):
 
 - `kea-stat-lease4-get.json`: the shape of `stat-lease4-get` from the Kea ARM (stat_cmds hook), numbers made up.
 - `technitium-dashboard-stats.json`: the shape of `/api/dashboard/stats/get` from Technitium's API docs, numbers made up.
+- `made-up-mdstat-*.txt` (mdadm built-in, `service-mdadm.test.ts`): MADE-UP `/proc/mdstat` text, written by hand in the
+  kernel's format. None of them was produced by mdadm on any machine. `degraded` (a RAID 5 missing a disk), `rebuilding`
+  (recovery line with speed and time left), `spare` (a disk marked (F) with a spare that took over), `failed` (two (F)
+  disks), `inactive` (an inactive array with no level and no [n/m] figures), `raid0` (RAID 0 and linear, no [n/m] figures).

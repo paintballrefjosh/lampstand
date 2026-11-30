@@ -167,6 +167,7 @@ export default async function AdminSettingsCategoryPage({
               description: s.description,
               defaultValue: s.defaultValue,
               category: s.category,
+              choices: s.choices,
             }))}
             current={current}
             category={slug}

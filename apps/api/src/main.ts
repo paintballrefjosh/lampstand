@@ -9,6 +9,7 @@ import { MAX_ATTACHMENT_BYTES } from "@lampstand/shared";
 import { AppModule } from "./app.module";
 import { IoAdapter } from "@nestjs/platform-socket.io";
 import { RateLimitService } from "./cluster/rate-limit.service";
+import { rateLimitError } from "./cluster/rate-limit-error";
 import { ClusterBus } from "./cluster/cluster-bus.service";
 import { registerReadYourWrites } from "./cluster/read-your-writes";
 import { SettingsService } from "./settings/settings.service";
@@ -117,6 +118,7 @@ async function bootstrap() {
     store: app.get(RateLimitService).storeClass(),
     // Allow per-route overrides via @nestjs route config.
     skipOnError: true,
+    errorResponseBuilder: rateLimitError,
   });
 
   // Socket.IO's default in-process adapter: events for browsers on other nodes
