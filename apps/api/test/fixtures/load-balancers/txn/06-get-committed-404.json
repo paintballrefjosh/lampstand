@@ -1,0 +1,4 @@
+# GET /v3/services/haproxy/transactions/1ad97466-58a0-4781-85ae-84540083ad2d (node lb1, 2026-11-30T04:22:08Z)
+{"code":404,"message":"transaction does not exist: transaction 1ad97466-58a0-4781-85ae-84540083ad2d does not exist"}
+
+HTTP 404

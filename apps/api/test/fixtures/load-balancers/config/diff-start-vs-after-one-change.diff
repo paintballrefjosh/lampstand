@@ -1,0 +1,111 @@
+0a1,4
+> # _md5hash=8d36f56b92eb4e709c21750df1f3f38d
+> # _version=2
+> # Dataplaneapi managed File
+> # changing file directly can cause a conflict if dataplaneapi is running
+7,24c11,28
+<     log stdout format raw local0 info   # log to stdout (docker logs)
+<     maxconn    2000
+<     master-worker
+<     stats socket /run/haproxy/admin.sock mode 660 group haproxy level admin expose-fd listeners
+<     stats timeout 30s
+<     tune.ssl.default-dh-param 2048
+<     ssl-default-bind-options ssl-min-ver TLSv1.2 no-tls-tickets
+<     ssl-default-bind-ciphers ECDHE-ECDSA-AES128-GCM-SHA256:ECDHE-RSA-AES128-GCM-SHA256
+< 
+< defaults
+<     mode http
+<     log global
+<     option httplog
+<     option dontlognull
+<     timeout connect 5s
+<     timeout client  30s
+<     timeout server  30s
+<     timeout http-request 10s
+---
+>   master-worker
+>   maxconn 2000
+>   stats socket /run/haproxy/admin.sock mode 660 group haproxy level admin expose-fd listeners
+>   stats timeout 30s
+>   tune.ssl.default-dh-param 2048
+>   ssl-default-bind-options ssl-min-ver TLSv1.2 no-tls-tickets
+>   ssl-default-bind-ciphers ECDHE-ECDSA-AES128-GCM-SHA256:ECDHE-RSA-AES128-GCM-SHA256
+>   log stdout format raw local0 info # log to stdout (docker logs)
+> 
+> defaults unnamed_defaults_1
+>   mode http
+>   log global
+>   option httplog
+>   option dontlognull
+>   timeout http-request 10s
+>   timeout connect 5s
+>   timeout client 30s
+>   timeout server 30s
+28c32,59
+<     user admin password $6$trialsalt1$QG46lsEaaSZj.uz3UCtYKJWTn39uFb8KFDaqBP2E/6ho/LAffOtqVEyMYPaLFFcjcBF5cEZ1nqGd6oJzLO2h00
+---
+>   user admin password $6$trialsalt1$QG46lsEaaSZj.uz3UCtYKJWTn39uFb8KFDaqBP2E/6ho/LAffOtqVEyMYPaLFFcjcBF5cEZ1nqGd6oJzLO2h00
+> 
+> frontend http-in from unnamed_defaults_1
+>   bind *:80
+>   # Host-based routing with an ACL; default goes to the web pool.
+>   acl host_app1 hdr(host) -i app1.lbtrial.test
+>   acl host_app2 hdr(host) -i app2.lbtrial.test
+>   use_backend web_app1 if host_app1
+>   use_backend web_app2 if host_app2
+>   default_backend web_default
+> 
+> backend trial_test
+>   balance roundrobin
+>   server web1 web1:8080 check
+> 
+> backend web_app1 from unnamed_defaults_1
+>   balance roundrobin
+>   server web1 web1:8080 check
+> 
+> backend web_app2 from unnamed_defaults_1
+>   balance roundrobin
+>   server web2 web2:8080 check
+> 
+> backend web_default from unnamed_defaults_1
+>   balance roundrobin
+>   option httpchk GET /
+>   server web1 web1:8080 check
+>   server web2 web2:8080 check
+31,59c62,67
+< listen stats
+<     bind *:8404
+<     stats enable
+<     stats uri /stats
+<     stats refresh 10s
+<     stats auth admin:trial-api-pass-2026
+< 
+< frontend http-in
+<     bind *:80
+<     # Host-based routing with an ACL; default goes to the web pool.
+<     acl host_app1 hdr(host) -i app1.lbtrial.test
+<     acl host_app2 hdr(host) -i app2.lbtrial.test
+<     use_backend web_app1 if host_app1
+<     use_backend web_app2 if host_app2
+<     default_backend web_default
+< 
+< backend web_default
+<     balance roundrobin
+<     option httpchk GET /
+<     server web1 web1:8080 check
+<     server web2 web2:8080 check
+< 
+< backend web_app1
+<     balance roundrobin
+<     server web1 web1:8080 check
+< 
+< backend web_app2
+<     balance roundrobin
+<     server web2 web2:8080 check
+---
+> listen stats from unnamed_defaults_1
+>   bind *:8404
+>   stats enable
+>   stats uri /stats
+>   stats refresh 10s
+>   stats auth admin:trial-api-pass-2026

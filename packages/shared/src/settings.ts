@@ -68,8 +68,22 @@ export interface KnownSetting<T = unknown> {
     | "assistant"
     | "livestreams"
     | "signage"
+    | "loadbalancers"
     | "experimental";
 }
+
+/**
+ * Load balancers (docs/load-balancers.md): the ACME account and the Cloudflare token for DNS-01. Managed on
+ * /load-balancers/settings by the module's admin tier; the token is a secret (encrypted, answered "[saved]").
+ */
+export const LOADBALANCER_KEYS = {
+  acmeEmail: "loadbalancers.acme_email",
+  acmeDirectory: "loadbalancers.acme_directory",
+  acmeCustomUrl: "loadbalancers.acme_custom_url",
+  cloudflareToken: "loadbalancers.cloudflare_token",
+  /** The ACME account's private key (PEM), generated once. Never returned by any route. */
+  acmeAccountKey: "loadbalancers.acme_account_key",
+} as const;
 
 export const KNOWN_SETTINGS: ReadonlyArray<KnownSetting> = [
   // Assistant (docs/assistant.md). Managed by the Assistant admin tier (and site admins). Turning it on needs the readiness checklist (assistant.ts) all green.
@@ -1076,6 +1090,46 @@ export const KNOWN_SETTINGS: ReadonlyArray<KnownSetting> = [
     defaultValue: 2,
     category: "livestreams",
   },
+  {
+    key: LOADBALANCER_KEYS.acmeEmail,
+    type: "string",
+    label: "ACME account e-mail",
+    description: "The address the certificate authority sends expiry and account notices to. Optional for Let's Encrypt, but recommended.",
+    defaultValue: "",
+    category: "loadbalancers",
+  },
+  {
+    key: LOADBALANCER_KEYS.acmeDirectory,
+    type: "string",
+    label: "Certificate authority",
+    description: "production (Let's Encrypt, trusted, rate limited), staging (for tests, not trusted) or custom (the address below).",
+    defaultValue: "production",
+    category: "loadbalancers",
+  },
+  {
+    key: LOADBALANCER_KEYS.acmeCustomUrl,
+    type: "string",
+    label: "Custom ACME directory address",
+    description: "Used only when the authority is custom. An https address, such as the directory of a test authority.",
+    defaultValue: "",
+    category: "loadbalancers",
+  },
+  {
+    key: LOADBALANCER_KEYS.cloudflareToken,
+    type: "secret",
+    label: "Cloudflare API token",
+    description: "For DNS-01 certificates and Cloudflare DNS records. Needs Zone Read and DNS Edit on the zones used. Stored encrypted.",
+    defaultValue: "",
+    category: "loadbalancers",
+  },
+  {
+    key: LOADBALANCER_KEYS.acmeAccountKey,
+    type: "secret",
+    label: "ACME account key",
+    description: "The private key of the certificate authority account. Created the first time a certificate is issued; never shown.",
+    defaultValue: "",
+    category: "loadbalancers",
+  },
   // Signage (docs/signage.md section 6). Managed by the Signage admin tier on the module's own pages (/signage/settings),
   // not under Admin > Settings. Applied to every Pi by setup and "Apply again", and checked on every poll.
   {
@@ -1479,6 +1533,7 @@ export const SETTING_CATEGORY_MANAGE_PERMISSION: Record<string, PermissionString
   ups: PERMISSIONS.MONITORS_WRITE_ANY,
   livestreams: PERMISSIONS.LIVESTREAMS_ADMIN,
   signage: PERMISSIONS.SIGNAGE_ADMIN,
+  loadbalancers: PERMISSIONS.LOADBALANCERS_ADMIN,
 };
 
 /** Category of a known setting key, or null when the key isn't in the catalogue. */
@@ -1564,6 +1619,13 @@ export function findTogglePrerequisite(key: string): TogglePrerequisite | undefi
 export function validateSettingValue(key: string, value: unknown): string | null {
   const isLook = (v: unknown) => typeof v === "string" && (LOOK_IDS as readonly string[]).includes(v);
   switch (key) {
+    case LOADBALANCER_KEYS.acmeDirectory:
+      return value === "production" || value === "staging" || value === "custom" ? null : "Choose production, staging or custom.";
+    case LOADBALANCER_KEYS.acmeCustomUrl:
+      // An address the dashboard connects to: the same rules as the other connectors (no loopback, link-local or stack names).
+      if (typeof value !== "string") return "Enter a web address, like https://acme.example.org/directory.";
+      if (value.trim() !== "" && !/^https:\/\//i.test(value.trim())) return "Use an https address, such as https://acme.example.org/directory.";
+      return contactUrlProblem(value, { allowShortNames: true });
     case SIGNAGE_KEYS.loginAccount:
       return value === "dedicated" || value === "setup" ? null : "Enter dedicated or setup.";
     case SIGNAGE_KEYS.setupUsername:

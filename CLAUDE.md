@@ -18,6 +18,7 @@ A "## Name" reference to a section that has no heading in this file is in one of
 |---|---|
 | Cisco switches, switch view and device profiles, UniFi, IPAM, DNS, UPS, cabinets and port sheets | [.claude/rules/network.md](.claude/rules/network.md) |
 | Infra hosts and update runs, maintenance mode, alerting, escalation, status pages, AV probes, service monitoring, renewals | [.claude/rules/monitoring.md](.claude/rules/monitoring.md) |
+| HAProxy load balancers: nodes, routing, certificates, adoption | [.claude/rules/load-balancers.md](.claude/rules/load-balancers.md) |
 | Rooms and equipment, livestreams, signage | [.claude/rules/church-apps.md](.claude/rules/church-apps.md) |
 | Tickets and email-in, wiki (upkeep, access, archive, file import) | [.claude/rules/helpdesk-wiki.md](.claude/rules/helpdesk-wiki.md) |
 | Notification delivery and push, command palette, home page looks | [.claude/rules/ui.md](.claude/rules/ui.md) |
@@ -157,7 +158,7 @@ migrations 0022/0024). Access is granted as **(module, tier)** per **group**:
 
 Modules are defined in `packages/shared/src/modules.ts`: `notes`, `tickets`,
 `wiki`, `monitoring`, `printers`, `propresenter`, `planning_center`,
-`checklists`, `assets`, `admin` (among others). Default per-group grants live in
+`checklists`, `assets`, `loadbalancers`, `admin` (among others). Default per-group grants live in
 `DEFAULT_GROUP_MODULE_ACCESS` and are applied by the seed.
 
 Four groups ship by default: `admin` (everything), `support_engineer`

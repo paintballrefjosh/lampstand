@@ -1,0 +1,80 @@
+# ACME harness for the load balancer code (apps/api/src/load-balancers/acme). Separate from compose.yaml (project "lbtrial"):
+# its own project name, network and addresses. Nothing is published to the host; the test runs in the "runner" service,
+# inside the network, and reaches everything by name or by these addresses. Driven by acme-run.sh.
+name: lbacme
+
+networks:
+  acmenet:
+    ipam:
+      config:
+        - subnet: 10.211.78.0/24
+
+services:
+  # DNS for the test zone (lbacme.test), written to by the fake Cloudflare; also what Pebble validates against.
+  challtestsrv:
+    image: ghcr.io/letsencrypt/pebble-challtestsrv:latest
+    command: >
+      -management :8055 -dnsserver :8053 -http01 "" -https01 "" -tlsalpn01 "" -doh "" -defaultIPv4 10.211.78.99 -defaultIPv6 ""
+    networks:
+      acmenet:
+        ipv4_address: 10.211.78.53
+    restart: "no"
+
+  # Let's Encrypt test CA (the directory is https://pebble:14000/dir). HTTP-01 is answered on port 80 of the address DNS gives.
+  pebble:
+    build: ./images/pebble
+    command: ["-config", "/test/config/pebble-config.json", "-dnsserver", "10.211.78.53:8053"]
+    environment:
+      PEBBLE_VA_NOSLEEP: "1"
+      PEBBLE_WFE_NONCEREJECT: "0"
+    depends_on: [challtestsrv]
+    networks:
+      acmenet:
+        ipv4_address: 10.211.78.20
+    restart: "no"
+
+  # Fake Cloudflare API (the same image as the trial). Writes its records into challtestsrv.
+  cloudflare:
+    build: ./images/cloudflare
+    environment:
+      CF_TOKEN: lbacme-token-not-a-secret
+      CF_ZONE_NAME: lbacme.test
+      CHALL_MGMT: http://challtestsrv:8055
+    depends_on: [challtestsrv]
+    networks:
+      acmenet:
+        ipv4_address: 10.211.78.30
+    restart: "no"
+
+  # One stand-in load balancer node for HTTP-01: port 80 answers the challenge, port 8080 is the test's management API.
+  challenge:
+    build: ./images/acme-challenge
+    networks:
+      acmenet:
+        ipv4_address: 10.211.78.60
+    restart: "no"
+
+  # Runs the harness test (LB_HARNESS=1) against the services above. Started by acme-run.sh, not by "up".
+  runner:
+    image: node:22
+    profiles: ["run"]
+    user: "1000:1000"
+    working_dir: /repo/apps/api
+    command: ["npx", "vitest", "run", "test/load-balancers-acme.harness.test.ts"]
+    environment:
+      LB_HARNESS: "1"
+      NODE_EXTRA_CA_CERTS: /run/lbacme/pebble.minica.pem
+      LB_PEBBLE_DIRECTORY: https://pebble:14000/dir
+      LB_CF_URL: http://10.211.78.30:8787/client/v4
+      LB_CF_TOKEN: lbacme-token-not-a-secret
+      LB_CHALL_MGMT: http://10.211.78.60:8080
+      LB_CHALL_IP: 10.211.78.60
+      LB_DNS_SERVER: 10.211.78.53:8053
+      HOME: /tmp
+    volumes:
+      - ../..:/repo
+      - ./run-acme:/run/lbacme:ro
+    networks:
+      acmenet:
+        ipv4_address: 10.211.78.40
+    restart: "no"

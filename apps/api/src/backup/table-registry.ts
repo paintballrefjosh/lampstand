@@ -210,6 +210,17 @@ export const TABLE_REGISTRY: Record<string, TableInfo> = {
   signage_setup_runs: runtime("Signage setup runs", "Logs of setup and update runs, kept 90 days."),
   signage_status_samples: runtime("Signage device readings", "Temperature, CPU use and Wi-Fi readings kept 7 days, written by the poller."),
   signage_screenshots: runtime("Signage screenshots", "The latest picture of each screen; the next one replaces it."),
+  // ---- load balancers (docs/load-balancers.md) ----
+  lb_clusters: { policy: "data", group: MONITORING, title: "Load balancer clusters", label: ["name"], volatile: ["claimed_by", "claimed_until", "applied_at", "applied_state", "drift_summary"] },
+  lb_nodes: { policy: "data", group: MONITORING, title: "Load balancer nodes", label: ["name"], sensitive: ["password_enc"], volatile: ["last_check", "degraded"] },
+  lb_backends: { policy: "data", group: MONITORING, title: "Load balancer backends", label: ["name"] },
+  lb_certificates: {
+    policy: "data", group: MONITORING, title: "Load balancer certificates", label: ["names"], sensitive: ["key_enc"],
+    volatile: ["status", "last_error", "attempts", "next_attempt_at", "claimed_until", "node_state", "alerted_problem"],
+  },
+  lb_endpoints: { policy: "data", group: MONITORING, title: "Load balancer endpoints", label: ["domain", "path_prefix"], volatile: ["state", "last_error"] },
+  lb_dns_records: { policy: "data", group: MONITORING, title: "Load balancer DNS records", label: ["name"] },
+  lb_applies: runtime("Load balancer apply history", "What each apply did, kept 180 days."),
   // ---- service monitoring (templates on infra hosts) ----
   service_templates: { policy: "data", group: MONITORING, title: "Service templates", label: ["key"] },
   service_groups: {

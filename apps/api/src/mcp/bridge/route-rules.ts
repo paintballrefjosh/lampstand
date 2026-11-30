@@ -166,6 +166,32 @@ export const ROUTE_RULES: RouteRule[] = [
   { pattern: "POST|PUT|PATCH|DELETE /users/**", status: "excluded", reason: ADMIN_WRITES },
   { pattern: "POST|PUT|PATCH|DELETE /groups/**", status: "excluded", reason: ADMIN_WRITES },
   { pattern: "PUT|DELETE /settings/**", status: "excluded", reason: ADMIN_WRITES },
+  // ---- Load balancers (docs/load-balancers.md): reads are tools (catalogue/loadbalancers.tools.ts); every write is a person's, in the web app ----
+  { pattern: "POST /load-balancers/clusters", status: "excluded", reason: `a cluster is created with its nodes and their logins: set up in the web app (${ADMIN_WRITES})` },
+  { pattern: "PATCH /load-balancers/clusters/*", status: "excluded", reason: `a cluster's name and addresses are set in the web app (${ADMIN_WRITES})` },
+  { pattern: "DELETE /load-balancers/clusters/*", status: "excluded", reason: NO_DELETE },
+  { pattern: "POST /load-balancers/probe-certificate", status: "excluded", reason: "connects to an address a person types and pins the certificate it shows: a person does it in the web app" },
+  { pattern: "POST /load-balancers/clusters/*/nodes", status: "excluded", reason: DEVICE_CREDENTIALS },
+  { pattern: "PATCH /load-balancers/nodes/*", status: "excluded", reason: DEVICE_CREDENTIALS },
+  { pattern: "DELETE /load-balancers/nodes/*", status: "excluded", reason: NO_DELETE },
+  { pattern: "POST /load-balancers/nodes/*/check", status: "excluded", reason: "a check logs in to the node and stores its result; the checks run daily, and a person starts one from the node's page" },
+  { pattern: "GET /load-balancers/settings", status: "excluded", reason: "the ACME account and the DNS token are site settings for admins, read and changed in the web app" },
+  { pattern: "PUT /load-balancers/settings", status: "excluded", reason: SESSION_ONLY },
+  { pattern: "POST /load-balancers/clusters/*/servers/state", status: "excluded", reason: "drains or takes a live server out of service on every node: an operator does it from the cluster page" },
+  { pattern: "POST /load-balancers/clusters/*/adopt", status: "excluded", reason: "adoption decides which existing objects Lampstand manages from now on: a person picks them on the cluster's adopt page" },
+  { pattern: "POST /load-balancers/clusters/*/backends", status: "excluded", reason: "a backend's servers and health checks are routing changes a person makes and applies in the web app" },
+  { pattern: "PUT /load-balancers/backends/*", status: "excluded", reason: "a backend's servers and health checks are routing changes a person makes and applies in the web app" },
+  { pattern: "DELETE /load-balancers/backends/*", status: "excluded", reason: NO_DELETE },
+  { pattern: "POST /load-balancers/clusters/*/endpoints", status: "excluded", reason: "a published domain is routing a person decides and applies in the web app" },
+  { pattern: "PUT /load-balancers/endpoints/*", status: "excluded", reason: "a published domain is routing a person decides and applies in the web app" },
+  { pattern: "DELETE /load-balancers/endpoints/*", status: "excluded", reason: NO_DELETE },
+  { pattern: "POST /load-balancers/clusters/*/apply", status: "excluded", reason: "an apply changes the live nodes: a person reads the plan and starts the apply in the web app" },
+  { pattern: "POST /load-balancers/clusters/*/certificates", status: "excluded", reason: "issuing a certificate contacts the certificate authority and the nodes: a person starts it in the web app" },
+  { pattern: "POST /load-balancers/certificates/*/renew", status: "excluded", reason: "renewing a certificate contacts the certificate authority and the nodes: a person starts it in the web app" },
+  { pattern: "DELETE /load-balancers/certificates/*", status: "excluded", reason: NO_DELETE },
+  { pattern: "POST /load-balancers/endpoints/*/dns", status: "excluded", reason: "creating DNS records is a change to public or internal DNS: a person does it in the web app" },
+  { pattern: "DELETE /load-balancers/dns-records/*", status: "excluded", reason: NO_DELETE },
+  // ---- Operational reads that are tools (catalogue/loadbalancers.tools.ts): the rule above is only for what has no tool ----
 ];
 
 function compile(pattern: string): { methods: Set<string> | null; path: RegExp } {

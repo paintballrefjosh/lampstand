@@ -1,0 +1,9 @@
+# token verify
+HTTP/1.1 200 OK
+content-type: application/json
+content-length: 126
+Date: Mon, 30 Nov 2026 04:22:43 GMT
+Connection: keep-alive
+Keep-Alive: timeout=5
+
+{"success":true,"errors":[],"messages":[],"result":{"id":"trial-token","status":"active","not_before":null,"expires_on":null}}

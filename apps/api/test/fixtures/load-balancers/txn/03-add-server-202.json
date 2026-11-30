@@ -1,0 +1,5 @@
+# POST /v3/services/haproxy/configuration/backends/trial_test/servers?transaction_id=1ad97466-58a0-4781-85ae-84540083ad2d (node lb1, 2026-11-30T04:22:07Z)
+# request body: {"name":"web1","address":"web1","port":8080,"check":"enabled"}
+{"check":"enabled","address":"web1","name":"web1","port":8080}
+
+HTTP 202

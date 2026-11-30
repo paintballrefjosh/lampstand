@@ -1,0 +1,99 @@
++ . /etc/os-release
+++ PRETTY_NAME='Ubuntu 26.04.1 LTS'
+++ NAME=Ubuntu
+++ VERSION_ID=26.04
+++ VERSION='26.04.1 LTS (Resolute Raccoon)'
+++ VERSION_CODENAME=resolute
+++ ID=ubuntu
+++ ID_LIKE=debian
+++ HOME_URL=https://www.ubuntu.com/
+++ SUPPORT_URL=https://help.ubuntu.com/
+++ BUG_REPORT_URL=https://bugs.launchpad.net/ubuntu/
+++ PRIVACY_POLICY_URL=https://www.ubuntu.com/legal/terms-and-policies/privacy-policy
+++ UBUNTU_CODENAME=resolute
+++ LOGO=ubuntu-logo
++ echo 'OS: Ubuntu 26.04.1 LTS'
+OS: Ubuntu 26.04.1 LTS
+### 1. dpkg -i before haproxy is installed (expected: dependency error)
++ echo '### 1. dpkg -i before haproxy is installed (expected: dependency error)'
++ dpkg -i /root/dp.deb
+Selecting previously unselected package dataplaneapi.
+(Reading database ... 7789 files and directories currently installed.)
+Preparing to unpack /root/dp.deb ...
+Unpacking dataplaneapi (3.2.21) ...
+dpkg: dependency problems prevent configuration of dataplaneapi:
+ dataplaneapi depends on haproxy; however:
+  Package haproxy is not installed.
+
+dpkg: error processing package dataplaneapi (--install):
+ dependency problems - leaving unconfigured
+Errors were encountered while processing:
+ dataplaneapi
+exit=1
+### 2. apt install haproxy
++ echo exit=1
++ echo '### 2. apt install haproxy'
++ apt-get update -qq
+apt update exit=0
++ echo 'apt update exit=0'
++ DEBIAN_FRONTEND=noninteractive
++ apt-get install -y -qq haproxy
+apt install haproxy exit=100
++ echo 'apt install haproxy exit=100'
++ haproxy -v
+bash: line 9: haproxy: command not found
++ head -1
+### 3. dpkg -i after haproxy is installed
++ echo '### 3. dpkg -i after haproxy is installed'
++ dpkg -i /root/dp.deb
+(Reading database ... 7797 files and directories currently installed.)
+Preparing to unpack /root/dp.deb ...
+Unpacking dataplaneapi (3.2.21) over (3.2.21) ...
+/var/lib/dpkg/info/dataplaneapi.postrm: 3: systemctl: not found
+dpkg: dependency problems prevent configuration of dataplaneapi:
+ dataplaneapi depends on haproxy; however:
+  Package haproxy is not installed.
+
+dpkg: error processing package dataplaneapi (--install):
+ dependency problems - leaving unconfigured
+Errors were encountered while processing:
+ dataplaneapi
++ echo exit=1
+exit=1
++ dpkg -s dataplaneapi
++ grep -E '^(Status|Version|Depends)'
+Status: install ok unpacked
+Version: 3.2.21
+Depends: haproxy
++ echo '### 4. version and user'
+### 4. version and user
++ dataplaneapi --version
++ grep -v maxprocs
+HAProxy Data Plane API v3.2.21 b1330f53
+
+Build from: https://github.com/haproxytech/dataplaneapi
+Build date: 2026-11-27T12:35:07Z
+
++ id dataplaneapi
+id: 'dataplaneapi': no such user
++ true
++ ls -l /etc/dataplaneapi/ /etc/systemd/system/dataplaneapi.service /var/lib/dataplaneapi
+ls: cannot access '/etc/systemd/system/dataplaneapi.service': No such file or directory
+/etc/dataplaneapi/:
+total 4
+-rw-r----- 1 root root 665 Nov 27 12:34 dataplaneapi.yml.dpkg-new
+
+/var/lib/dataplaneapi:
+total 0
++ echo '### 5. systemd: verify the packaged unit'
++ DEBIAN_FRONTEND=noninteractive
++ apt-get install -y -qq systemd
+### 5. systemd: verify the packaged unit
+apt install systemd exit=100
++ echo 'apt install systemd exit=100'
++ systemd-analyze verify /etc/systemd/system/dataplaneapi.service
+bash: line 19: systemd-analyze: command not found
+verify exit=127
++ echo 'verify exit=127'
++ systemd-analyze cat-config dataplaneapi.service
++ head -20

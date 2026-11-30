@@ -1,0 +1,5 @@
+# PUT /v3/services/haproxy/runtime/maps/acme.map/entries/tok-1 (node lb1, 2026-11-30T04:22:27Z)
+# request body: {"key":"tok-1","value":"tok-1.keyauth-2"}
+{"key":"tok-1","value":"tok-1.keyauth-2"}
+
+HTTP 200

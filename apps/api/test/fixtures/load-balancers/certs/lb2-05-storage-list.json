@@ -1,0 +1,4 @@
+# GET /v3/services/haproxy/storage/ssl_certificates (node lb2, 2026-11-30T04:22:37Z)
+[{"description":"managed SSL file","file":"/etc/haproxy/ssl/http01_lbtrial_test.pem","storage_name":"http01_lbtrial_test.pem"},{"description":"managed SSL file","file":"/etc/haproxy/ssl/trial-default.pem","storage_name":"trial-default.pem"}]
+
+HTTP 200

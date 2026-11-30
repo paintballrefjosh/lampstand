@@ -1,0 +1,3 @@
+# SNI checks per node (serial and SAN of the certificate served)
+lb1 serial=0C71C64EFB4893768C1E95A93CDC1B7F35BCF005 
+lb2 serial=6D398A74E3E1B1DF525C13592E97C00D6D7670B4 

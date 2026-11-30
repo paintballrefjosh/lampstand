@@ -1,0 +1,9 @@
+# POST dns_records TXT (token from the client account)
+HTTP/1.1 200 OK
+content-type: application/json
+content-length: 499
+Date: Mon, 30 Nov 2026 04:22:43 GMT
+Connection: keep-alive
+Keep-Alive: timeout=5
+
+{"success":true,"errors":[],"messages":[],"result":{"id":"1fd7d1d14b07a7cbcc59eb387e8d06c0","zone_id":"5950f1110794abd0e078de464ae23d2b","zone_name":"lbtrial.test","name":"_acme-challenge.capture.lbtrial.test","type":"TXT","content":"trial-txt-value","proxiable":false,"proxied":false,"ttl":60,"locked":false,"meta":{"auto_added":false,"managed_by_apps":false,"managed_by_argo_tunnel":false},"comment":null,"tags":[],"created_on":"2026-11-30T04:22:43.020Z","modified_on":"2026-11-30T04:22:43.020Z"}}

@@ -26,6 +26,7 @@
     "@nestjs/platform-fastify": "12.5.0",
     "@nestjs/platform-socket.io": "12.5.0",
     "@nestjs/websockets": "12.5.0",
+    "acme-client": "5.4.0",
     "argon2": "0.45.2",
     "drizzle-orm": "0.45.4",
     "fastify": "5.12.8",

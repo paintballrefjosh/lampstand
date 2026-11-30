@@ -1,0 +1,14 @@
+# runtime-only entry tok-2 added, then a reload, no update_map_files sync yet
+# after the periodic sync (update_map_files_period 5; observed about every 15 s): map file on the node:
+mapfile-1 mapfile-1.value
+tok-2 tok-2.keyauth
+# after the reload: runtime entries and the challenge answer for tok-2
+[{"id":"0x7705986b9a00","key":"mapfile-1","value":"mapfile-1.value"},{"id":"0x77059869ce40","key":"tok-2","value":"tok-2.keyauth"}]
+
+HTTP 200
+
+HTTP/1.1 200 OK
+content-length: 13
+content-type: text/plain
+
+tok-2.keyauth

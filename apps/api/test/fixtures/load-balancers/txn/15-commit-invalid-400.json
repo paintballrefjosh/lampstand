@@ -1,0 +1,4 @@
+# PUT transactions/<id> (commit), response as the API returned it
+{"code":400,"message":"validation error: exit status 1: err transactionId=6c60f8f6-8762-4344-894f-2cce5b95d664 \nmsg=\"Proxy 'http-in': unable to find required use_backend: 'does_not_exist'.\"\nmsg=\"Fatal errors found in configuration.\""}
+
+HTTP 400

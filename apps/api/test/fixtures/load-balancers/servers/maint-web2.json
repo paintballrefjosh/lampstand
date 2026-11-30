@@ -1,0 +1,5 @@
+# PUT /v3/services/haproxy/runtime/backends/web_default/servers/web2 (node lb1, 2026-11-30T04:22:43Z)
+# request body: {"name":"web2","admin_state":"maint"}
+{"address":"10.211.77.32","admin_state":"maint","id":"2","name":"web2","operational_state":"down","port":8080}
+
+HTTP 200

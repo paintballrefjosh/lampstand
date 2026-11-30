@@ -2,7 +2,7 @@
 
 ## Upgrade NestJS to version 12
 
-Built 2026-11-30 on branch `todo-items` (not yet committed or merged). NestJS 12 turned rate-limit refusals into 500s; fixed in
+Built 2026-11-30 on branch `todo-items` (not yet merged). NestJS 12 turned rate-limit refusals into 500s; fixed in
 `apps/api/src/cluster/rate-limit-error.ts`. Smoke suite passed on a fresh throwaway install. Left: signed-in realtime
 check, the full integration suite and a stack on YugabyteDB, closing PR #30 after merge.
 
@@ -37,7 +37,7 @@ On a copy of `master` at 29e4430: the six libraries at 12.5.0, `cli` and `schema
 
 ## Infra host detail page: movable, resizable cards
 
-Built 2026-11-30 on branch `todo-items` (not yet committed or merged). Cards hide, and the layout is saved per person (migration 0098). Cards have fixed
+Built 2026-11-30 on branch `todo-items` (not yet merged). Cards hide, and the layout is saved per person (migration 0098). Cards have fixed
 heights on desktop, so a short card keeps empty space. Service monitoring and the delete box stay below the cards.
 
 Added 2026-11-28. Page: `apps/web/src/app/monitoring/infra/[id]/infra-detail-client.tsx`. Today the fixed
@@ -53,7 +53,7 @@ layout leaves awkward gaps.
 
 ## Temperature unit as a site setting
 
-Built 2026-11-30 on branch `todo-items` (not yet committed or merged). The signage device page showed Fahrenheit before; with the Celsius default it changes.
+Built 2026-11-30 on branch `todo-items` (not yet merged). The signage device page showed Fahrenheit before; with the Celsius default it changes.
 
 Added 2026-11-28. Temperatures show in Celsius only, which is not useful in North America.
 
@@ -64,7 +64,7 @@ Added 2026-11-28. Temperatures show in Celsius only, which is not useful in Nort
 
 ## Infra host detail page: real memory and disk figures
 
-Built 2026-11-30 on branch `todo-items` (not yet committed or merged). Docker hosts still have no host-level memory or disk figures (per container only).
+Built 2026-11-30 on branch `todo-items` (not yet merged). Docker hosts still have no host-level memory or disk figures (per container only).
 
 Added 2026-11-28. A percentage alone is hard to judge, especially for memory.
 
@@ -80,7 +80,7 @@ Added 2026-11-28. A percentage alone is hard to judge, especially for memory.
 
 ## Monitor mdadm software RAID in more detail
 
-Built 2026-11-30 on branch `todo-items` (not yet committed or merged). Only the `/proc/mdstat` part. The `mdadm --detail` view is NOT built: sudo commands run as
+Built 2026-11-30 on branch `todo-items` (not yet merged). Only the `/proc/mdstat` part. The `mdadm --detail` view is NOT built: sudo commands run as
 `sudo -n sh -c ...`, so any sudoers rule for them grants full root, and the page shows one members table per service.
 Also found: a changed built-in command would run on existing services without confirmation. A missing array alerts until
 the service is removed and added again or the array returns (not verified in the interface).
@@ -118,7 +118,7 @@ Gaps. The first two were seen by running the template's pattern (in Python) over
 
 ## Search the templates in "Add a service to monitor"
 
-Built 2026-11-30 on branch `todo-items` (not yet committed or merged).
+Built 2026-11-30 on branch `todo-items` (not yet merged).
 
 Added 2026-11-28. Finding a template in the drop-down is hard. The popup is in
 `apps/web/src/app/monitoring/infra/services/services-ui.tsx`.
