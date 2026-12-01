@@ -127,7 +127,8 @@ sudo apt install -y socat`;
 
 /** Step 2i: start HAProxy, then the Data Plane API, then ask the API. curl asks for the API password (it is not echoed). */
 export const START_AND_TEST = `sudo systemctl restart haproxy
-sudo /usr/local/bin/chk_haproxy.sh && echo "HAProxy answers on its master socket"
+# the check script prints nothing itself: this line reports its result
+sudo /usr/local/bin/chk_haproxy.sh && echo "OK: HAProxy answers on its master socket" || echo "FAILED: no answer on the master socket (see step 2d)"
 sudo systemctl enable --now dataplaneapi
 curl -sS -u admin --cacert /etc/dataplaneapi/tls/server.pem https://$NODE_ADDR:5555/v3/info
 curl -sS -u admin --cacert /etc/dataplaneapi/tls/server.pem https://$NODE_ADDR:5555/v3/health

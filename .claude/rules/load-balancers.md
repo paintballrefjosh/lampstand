@@ -28,6 +28,10 @@ over older text) and [docs/load-balancers-trial.md](../../docs/load-balancers-tr
 
 ## Rules
 
+- **Two Data Plane API series are tested, 3.2 and 3.4**, and they answer differently: the raw configuration is a JSON string in
+  3.2 and `text/plain` in 3.4, and 3.4 sends `null` for some empty lists. Read lists through the client's `list()`. Run the
+  harness against both (`LBTRIAL_DPAPI_VERSION`, tests/loadbalancers/README.md).
+
 - **An object is managed only when it has a database row.** Everything else on a node is kept as it is, in its order.
 - **Do not assume Lampstand's frontend names.** A node already in use keeps its own frontend on port 80 or 443 and the managed
   rules are added to it: find a frontend by its bind (`chooseFrontend`, the challenge publisher).

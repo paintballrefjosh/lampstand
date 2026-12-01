@@ -195,11 +195,12 @@ sudo chmod 0755 /usr/local/bin/chk_haproxy.sh
 sudo apt install -y socat
 ```
 
-**2h. Start and test.** Checked in a container with the processes started by hand. Not yet tested on a real server: the `systemctl` lines.
+**2h. Start and test.** The check script prints nothing itself, so its line prints OK or FAILED; do not continue past FAILED. Checked in a container with the processes started by hand. Not yet tested on a real server: the `systemctl` lines.
 
 ```sh
 sudo systemctl restart haproxy
-sudo /usr/local/bin/chk_haproxy.sh && echo "HAProxy answers on its master socket"
+# the check script prints nothing itself: this line reports its result
+sudo /usr/local/bin/chk_haproxy.sh && echo "OK: HAProxy answers on its master socket" || echo "FAILED: no answer on the master socket (see step 2d)"
 sudo systemctl enable --now dataplaneapi
 curl -sS -u admin --cacert /etc/dataplaneapi/tls/server.pem https://$NODE_ADDR:5555/v3/info
 curl -sS -u admin --cacert /etc/dataplaneapi/tls/server.pem https://$NODE_ADDR:5555/v3/health
@@ -339,7 +340,7 @@ on a real server.
 | Connection | Fail: the node cannot be reached |
 | Certificate | Fail: the TLS certificate is not the pinned one |
 | Credentials | Fail: user name or password refused (401 or 403) |
-| HAProxy version | Fail below 3.2, with the version found; warn above the newest tested series (3.2): it works but is not tested |
+| HAProxy version | Fail below 3.2, with the version found; warn above the newest tested series (HAProxy 3.2, Data Plane API 3.4): it works but is not tested |
 | Data Plane API | Fail: missing, below 3.2, or not answering as expected |
 | Runtime socket | Fail: HAProxy does not answer through the master socket |
 | Certificate and map storage | Fail: the folders in 2e are not usable; the message names `maps_dir` or `ssl_certs_dir` |
@@ -535,6 +536,8 @@ direct LAN address still works.
    repeated failed reloads. That check script has not been run yet.
 9. **The Data Plane API runs as root** (as packaged). Running it as its own user is untested, so the firewall rule and
    a strong password are essential.
-10. Install HAProxy **before** the Data Plane API package. Tested versions: HAProxy 3.2.25, Data Plane API 3.2.21.
+10. Install HAProxy **before** the Data Plane API package. Tested versions: HAProxy 3.2.25, Data Plane API 3.2.21 and
+    3.4.8. 3.4 answers `GET configuration/raw` with `text/plain` (3.2: a JSON string) and `null` for some empty lists (a frontend with no rules); the client
+    accepts both.
 11. `acme-client` 5.4.0 works against the test authority but has had no release since 2024-07: usable pinned, to be
     reviewed.

@@ -169,7 +169,7 @@ export default function LoadBalancerGuidePage() {
         <div className="space-y-2">
           <h3 className="text-base font-medium">2h. Start both services and test the API</h3>
           <p className="text-sm">
-            HAProxy is restarted first, then the API. curl asks for the API password; it is not shown. The version should read {DPAPI_VERSION}, the health should read
+            HAProxy is restarted first, then the API. The check script prints nothing itself, so its line prints OK or FAILED; do not continue past FAILED. curl asks for the API password; it is not shown. The version should read {DPAPI_VERSION}, the health should read
             up, and the last line is the fingerprint to compare in Lampstand. The commands use <code className="font-mono text-xs">$NODE_ADDR</code> from step 2b, so run
             them in the same shell session.
           </p>
@@ -344,6 +344,7 @@ const CHECKS: { check: string; result: string }[] = [
   { check: "HAProxy version: older than 3.2", result: "Failed, with the version found." },
   { check: "HAProxy version: newer than the newest tested series (3.2)", result: "Warning. It works, but it is not tested." },
   { check: "Data Plane API: missing, older than 3.2, or not answering", result: "Failed, with the version needed." },
+  { check: "Data Plane API: newer than the newest tested series (3.4)", result: "Warning. It works, but it is not tested." },
   { check: "Runtime socket: HAProxy does not answer through the master socket", result: "Failed." },
   { check: "Certificate and map storage: the folders in step 2e are not usable", result: "Failed, naming the setting (maps_dir or ssl_certs_dir)." },
   { check: "Versions across the cluster: the nodes run different versions", result: "Warning." },

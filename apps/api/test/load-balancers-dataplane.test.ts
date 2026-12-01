@@ -130,6 +130,21 @@ describe("reading the node", () => {
     expect(await c.rawConfig()).toContain("backend trial_test");
   });
 
+  it("reads the configuration text from Data Plane API 3.4, which answers text/plain", async () => {
+    const text = "global\n  master-worker\n";
+    const node = new FakeNode();
+    node.on("GET", /\/configuration\/raw$/, () => ({ status: 200, contentType: "text/plain", headers: {}, text }));
+    const { client: c } = client(node);
+    expect(await c.rawConfig()).toBe(text);
+  });
+
+  it("reads a null list (Data Plane API 3.4, nothing there) as an empty one", async () => {
+    const node = new FakeNode();
+    node.on("GET", /\/http_request_rules$/, () => json(200, null));
+    const { client: c } = client(node);
+    expect(await c.httpRequestRules("http-in")).toEqual([]);
+  });
+
   it("sends the password only as basic auth, to the node's own path, and never in an error", async () => {
     const node = new FakeNode();
     node.on("GET", /\/v3\/info$/, () => json(401, { code: 401, message: `unauthorized for admin with ${SECRET}` }));

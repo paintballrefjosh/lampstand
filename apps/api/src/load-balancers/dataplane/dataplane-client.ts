@@ -97,6 +97,14 @@ export class DataplaneClient {
     return this.parse<T>(await this.ok(method, path, options));
   }
 
+  /** A list. Data Plane API 3.4 answers `null` instead of `[]` for some empty ones (a frontend with no rules). */
+  private async list<T>(path: string): Promise<T[]> {
+    const body = await this.json<unknown>("GET", path);
+    if (body === null) return [];
+    if (!Array.isArray(body)) throw new DataplaneError(200, null, "The node's answer is not a list.");
+    return body as T[];
+  }
+
   private parse<T>(res: NodeResponse): T {
     try {
       return JSON.parse(res.text) as T;
@@ -160,9 +168,14 @@ export class DataplaneClient {
     return version;
   }
 
-  /** `haproxy.cfg` as the API holds it, as text. Secrets are in it: callers that show it must redact it. */
+  /**
+   * `haproxy.cfg` as the API holds it, as text. Secrets are in it: callers that show it must redact it.
+   * Data Plane API 3.2 answers with a JSON string, 3.4 with the file itself as text/plain.
+   */
   async rawConfig(): Promise<string> {
-    const text = await this.json<unknown>("GET", `${CONFIG}/raw`);
+    const res = await this.ok("GET", `${CONFIG}/raw`);
+    const plain = /^text\/plain\b/i.test(res.contentType ?? "");
+    const text = plain ? res.text : this.parse<unknown>(res);
     if (typeof text !== "string") throw new DataplaneError(200, null, "The node's answer is not the configuration text.");
     return text;
   }
@@ -175,43 +188,43 @@ export class DataplaneClient {
   }
 
   defaults(): Promise<DpNamed[]> {
-    return this.json<DpNamed[]>("GET", `${CONFIG}/defaults`);
+    return this.list<DpNamed>(`${CONFIG}/defaults`);
   }
 
   frontends(): Promise<DpFrontend[]> {
-    return this.json<DpFrontend[]>("GET", `${CONFIG}/frontends`);
+    return this.list<DpFrontend>(`${CONFIG}/frontends`);
   }
 
   backends(): Promise<DpBackend[]> {
-    return this.json<DpBackend[]>("GET", `${CONFIG}/backends`);
+    return this.list<DpBackend>(`${CONFIG}/backends`);
   }
 
   servers(backend: string): Promise<DpServer[]> {
-    return this.json<DpServer[]>("GET", `${CONFIG}/backends/${enc(backend)}/servers`);
+    return this.list<DpServer>(`${CONFIG}/backends/${enc(backend)}/servers`);
   }
 
   binds(frontend: string): Promise<DpBind[]> {
-    return this.json<DpBind[]>("GET", `${CONFIG}/frontends/${enc(frontend)}/binds`);
+    return this.list<DpBind>(`${CONFIG}/frontends/${enc(frontend)}/binds`);
   }
 
   httpRequestRules(frontend: string): Promise<DpHttpRule[]> {
-    return this.json<DpHttpRule[]>("GET", `${CONFIG}/frontends/${enc(frontend)}/http_request_rules`);
+    return this.list<DpHttpRule>(`${CONFIG}/frontends/${enc(frontend)}/http_request_rules`);
   }
 
   backendSwitchingRules(frontend: string): Promise<DpSwitchingRule[]> {
-    return this.json<DpSwitchingRule[]>("GET", `${CONFIG}/frontends/${enc(frontend)}/backend_switching_rules`);
+    return this.list<DpSwitchingRule>(`${CONFIG}/frontends/${enc(frontend)}/backend_switching_rules`);
   }
 
   /** The named ACLs of a frontend: `criterion` and `value` as the API has them (the `-i` flag is part of `value`). */
   frontendAcls(frontend: string): Promise<{ acl_name: string; criterion: string; value: string }[]> {
-    return this.json<{ acl_name: string; criterion: string; value: string }[]>("GET", `${CONFIG}/frontends/${enc(frontend)}/acls`);
+    return this.list<{ acl_name: string; criterion: string; value: string }>(`${CONFIG}/frontends/${enc(frontend)}/acls`);
   }
 
   // ---- reloads -----------------------------------------------------------------------------------------------------
 
   /** The reloads the API still lists. It keeps every failure and only the newest success, so keep your own record. */
   listReloads(): Promise<DpReload[]> {
-    return this.json<DpReload[]>("GET", `${SERVICES}/reloads`);
+    return this.list<DpReload>(`${SERVICES}/reloads`);
   }
 
   reloadStatus(id: string): Promise<DpReload> {
@@ -334,7 +347,7 @@ export class DataplaneClient {
 
   /** Transactions the node still holds: failed and outdated ones stay until they are deleted. */
   listTransactions(): Promise<{ id: string; status: string }[]> {
-    return this.json<{ id: string; status: string }[]>("GET", `${SERVICES}/transactions`);
+    return this.list<{ id: string; status: string }>(`${SERVICES}/transactions`);
   }
 
   /** Deletes a transaction. Best effort: an unreachable node expires it on its own. */
@@ -357,7 +370,7 @@ export class DataplaneClient {
   // ---- storage (files the node keeps: maps and certificates) -------------------------------------------------------
 
   listStorageMaps(): Promise<DpStorageFile[]> {
-    return this.json<DpStorageFile[]>("GET", `${SERVICES}/storage/maps`);
+    return this.list<DpStorageFile>(`${SERVICES}/storage/maps`);
   }
 
   /** Stores a new map file. It is not read until a reload: a rule that uses it needs the file first. */
@@ -380,7 +393,7 @@ export class DataplaneClient {
   }
 
   listCertificates(): Promise<DpStorageFile[]> {
-    return this.json<DpStorageFile[]>("GET", `${SERVICES}/storage/ssl_certificates`);
+    return this.list<DpStorageFile>(`${SERVICES}/storage/ssl_certificates`);
   }
 
   /**
@@ -409,11 +422,11 @@ export class DataplaneClient {
   // ---- runtime (the running process: no reload needed) -------------------------------------------------------------
 
   listRuntimeMaps(): Promise<DpRuntimeMap[]> {
-    return this.json<DpRuntimeMap[]>("GET", `${SERVICES}/runtime/maps`);
+    return this.list<DpRuntimeMap>(`${SERVICES}/runtime/maps`);
   }
 
   listRuntimeMapEntries(map: string): Promise<DpMapEntry[]> {
-    return this.json<DpMapEntry[]>("GET", `${SERVICES}/runtime/maps/${enc(map)}/entries`);
+    return this.list<DpMapEntry>(`${SERVICES}/runtime/maps/${enc(map)}/entries`);
   }
 
   getRuntimeMapEntry(map: string, key: string): Promise<DpMapEntry> {
@@ -436,7 +449,7 @@ export class DataplaneClient {
   }
 
   listRuntimeServers(backend: string): Promise<DpRuntimeServer[]> {
-    return this.json<DpRuntimeServer[]>("GET", `${SERVICES}/runtime/backends/${enc(backend)}/servers`);
+    return this.list<DpRuntimeServer>(`${SERVICES}/runtime/backends/${enc(backend)}/servers`);
   }
 
   /** Drain, maint or ready. Takes effect at once and is not kept across a restart of HAProxy. */
