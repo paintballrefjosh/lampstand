@@ -1,6 +1,7 @@
-import { Body, Controller, Get, Post, BadRequestException } from "@nestjs/common";
+import { Body, Controller, Get, Param, ParseIntPipe, Post, Res, BadRequestException } from "@nestjs/common";
+import type { FastifyReply } from "fastify";
 import { z } from "zod";
-import { PERMISSIONS } from "@lampstand/shared";
+import { PERMISSIONS, propresenterTriggerSchema } from "@lampstand/shared";
 import { RequirePermissions } from "../auth/permissions.decorator";
 import { OperationalOnly } from "../auth/operational-only.decorator";
 import { Audited } from "../audit/audit.decorator";
@@ -26,6 +27,36 @@ export class PropresenterController {
   @RequirePermissions(PERMISSIONS.PROPRESENTER_READ_ANY)
   status() {
     return this.pp.status();
+  }
+
+  @Get("position")
+  @RequirePermissions(PERMISSIONS.PROPRESENTER_READ_ANY)
+  position() {
+    return this.pp.position();
+  }
+
+  @Get("deck")
+  @RequirePermissions(PERMISSIONS.PROPRESENTER_READ_ANY)
+  async deck() {
+    return { deck: await this.pp.deck() };
+  }
+
+  @Get("thumbnail/:uuid/:index")
+  @RequirePermissions(PERMISSIONS.PROPRESENTER_READ_ANY)
+  async thumbnail(@Param("uuid") uuid: string, @Param("index", ParseIntPipe) index: number, @Res() reply: FastifyReply) {
+    const t = await this.pp.thumbnail(uuid, index);
+    return reply.header("content-type", t.type).header("cache-control", "private, max-age=60").header("x-content-type-options", "nosniff").send(t.data);
+  }
+
+  /** Show one slide. */
+  @Post("trigger")
+  @OperationalOnly()
+  @RequirePermissions(PERMISSIONS.PROPRESENTER_ADMIN)
+  @Audited({ action: "propresenter.trigger", resourceType: "propresenter" })
+  trigger(@Body() body: unknown) {
+    const parsed = propresenterTriggerSchema.safeParse(body ?? {});
+    if (!parsed.success) throw new BadRequestException(parsed.error.flatten());
+    return this.pp.triggerCue(parsed.data.uuid, parsed.data.index, parsed.data.version);
   }
 
   @Post("next")

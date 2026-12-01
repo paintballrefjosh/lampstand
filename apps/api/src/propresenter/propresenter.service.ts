@@ -1,5 +1,15 @@
-import { Injectable, Logger, ServiceUnavailableException } from "@nestjs/common";
-import { contactHostProblem, parseProPresenterTimers, type SignageLiveTimers } from "@lampstand/shared";
+import { ConflictException, Injectable, Logger, NotFoundException, ServiceUnavailableException } from "@nestjs/common";
+import {
+  PROPRESENTER_MAX_CUES,
+  PROPRESENTER_UUID,
+  contactHostProblem,
+  parseProPresenterTimers,
+  propresenterDeck,
+  propresenterSlideIndex,
+  type ProPresenterDeck,
+  type ProPresenterPosition,
+  type SignageLiveTimers,
+} from "@lampstand/shared";
 import { SettingsService } from "../settings/settings.service";
 import { outboundBlockedMessage, outboundFetch } from "../net/outbound";
 
@@ -13,6 +23,9 @@ export function propresenterUrl(host: string, port: number, path: string): strin
 
 /** Every layer `/v1/clear/layer/{layer}` accepts. "Clear output" clears each, whatever clear groups the operator has set up. */
 export const PROPRESENTER_LAYERS = ["audio", "props", "messages", "announcements", "slide", "media", "video_input"] as const;
+
+const THUMBNAIL_WIDTH = 400;
+const MAX_THUMBNAIL_BYTES = 2 * 1024 * 1024;
 
 interface PpConfig {
   host: string;
@@ -28,6 +41,9 @@ interface PpConfig {
  * Endpoints used:
  *   GET  /v1/status/slide                — current slide info
  *   GET  /v1/presentation/active         — active presentation
+ *   GET  /v1/presentation/slide_index    — which cue is showing
+ *   GET  /v1/presentation/{uuid}/thumbnail/{index} — a slide's picture
+ *   GET  /v1/presentation/active/{index}/trigger   — show a slide
  *   GET  /v1/timers/current              — timers and whether each runs (Signage live feed)
  *   GET  /v1/trigger/next                — advance one slide
  *   GET  /v1/trigger/previous            — back one slide
@@ -56,6 +72,7 @@ export class PropresenterService {
   private async request<T = unknown>(
     method: "GET" | "POST",
     path: string,
+    read?: (res: Response) => Promise<T>,
   ): Promise<T> {
     const cfg = await this.config();
     if (!cfg) {
@@ -63,7 +80,7 @@ export class PropresenterService {
     }
     const url = propresenterUrl(cfg.host, cfg.port, path);
     if (!url) throw new ServiceUnavailableException("The ProPresenter host or port in the settings is not valid");
-    const headers: Record<string, string> = { accept: "application/json" };
+    const headers: Record<string, string> = { accept: read ? "image/*" : "application/json" };
     if (cfg.password) {
       headers["authorization"] = `Basic ${Buffer.from(`:${cfg.password}`).toString("base64")}`;
     }
@@ -74,6 +91,7 @@ export class PropresenterService {
       if (!res.ok) {
         throw new ServiceUnavailableException(`ProPresenter ${res.status} ${res.statusText}`);
       }
+      if (read) return await read(res);
       const ct = res.headers.get("content-type") ?? "";
       if (ct.includes("application/json")) return (await res.json()) as T;
       return (await res.text()) as unknown as T;
@@ -172,6 +190,67 @@ export class PropresenterService {
       slide: slide.status === "fulfilled" ? slide.value : null,
       presentation: presentation.status === "fulfilled" ? presentation.value : null,
     };
+  }
+
+  /** The active presentation's slides in the order they play, or null when nothing is active. */
+  async deck(): Promise<ProPresenterDeck | null> {
+    return (await this.playing()).deck;
+  }
+
+  private async playing() {
+    const [active, slideIndex, playlist] = await Promise.all([
+      this.request("GET", "/v1/presentation/active"),
+      this.request("GET", "/v1/presentation/slide_index"),
+      // undefined = could not be asked: the slides can still be listed, but not clicked.
+      this.request("GET", "/v1/playlist/active").catch(() => undefined),
+    ]);
+    return { deck: propresenterDeck(active, slideIndex, playlist), position: propresenterSlideIndex(slideIndex), playlistKnown: playlist !== undefined };
+  }
+
+  /** Asked every second by an open page, so it is one small call that also answers "is it there?". Never throws. */
+  async position(): Promise<ProPresenterPosition> {
+    const none = { presentationUuid: null, index: null, totalCues: null };
+    if (!(await this.config())) return { configured: false, reachable: false, error: null, ...none };
+    try {
+      return { configured: true, reachable: true, error: null, ...propresenterSlideIndex(await this.request("GET", "/v1/presentation/slide_index")) };
+    } catch (err) {
+      return { configured: true, reachable: false, error: (err as Error).message, ...none };
+    }
+  }
+
+  async thumbnail(uuid: string, index: number): Promise<{ data: Buffer; type: string }> {
+    if (!PROPRESENTER_UUID.test(uuid) || !Number.isInteger(index) || index < 0 || index >= PROPRESENTER_MAX_CUES) throw new NotFoundException("No such slide");
+    return this.request("GET", `/v1/presentation/${uuid}/thumbnail/${index}?quality=${THUMBNAIL_WIDTH}`, async (res) => {
+      const type = (res.headers.get("content-type") ?? "").split(";")[0]!.trim();
+      // Passed on to browsers from our own origin: only ever a picture.
+      if (type !== "image/jpeg" && type !== "image/png") throw new ServiceUnavailableException("ProPresenter did not answer with a picture");
+      const chunks: Buffer[] = [];
+      let size = 0;
+      for await (const chunk of res.body as unknown as AsyncIterable<Uint8Array>) {
+        size += chunk.length;
+        if (size > MAX_THUMBNAIL_BYTES) throw new ServiceUnavailableException("The slide picture is too large");
+        chunks.push(Buffer.from(chunk));
+      }
+      return { data: Buffer.concat(chunks), type };
+    });
+  }
+
+  /**
+   * Show a slide of the active presentation. Refused while it plays from a playlist: every cue trigger in ProPresenter's API
+   * switches to the library copy, losing the playlist and its arrangement. Also refused unless it is still the presentation,
+   * with the same slides in the same order, as the person clicked in, and ProPresenter counts as many: otherwise the same
+   * number would show something else.
+   */
+  async triggerCue(uuid: string, index: number, version: string): Promise<{ ok: true }> {
+    const { deck, position, playlistKnown } = await this.playing();
+    if (!deck || deck.uuid !== uuid) throw new ConflictException("ProPresenter has moved to another presentation, so nothing was sent.");
+    if (deck.version !== version || index >= deck.cues.length) throw new ConflictException("The slides have changed in ProPresenter, so nothing was sent.");
+    if (!playlistKnown) throw new ConflictException("ProPresenter did not say whether a playlist is playing, so nothing was sent.");
+    if (deck.playlist !== null) throw new ConflictException("ProPresenter is playing from a playlist, which a slide click would leave, so nothing was sent.");
+    if (position.presentationUuid === uuid && position.totalCues !== null && position.totalCues !== deck.cues.length) {
+      throw new ConflictException("ProPresenter counts a different number of slides, so nothing was sent.");
+    }
+    return this.command(`/v1/presentation/active/${index}/trigger`);
   }
 
   /** Every timer and its state. Never throws: the answer says why there is none. */

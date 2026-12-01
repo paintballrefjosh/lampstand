@@ -28,7 +28,7 @@ export default async function PropresenterPage() {
             </Link>
           ) : null}
         </header>
-        <PropresenterClient />
+        <PropresenterClient canControl={canAdmin} />
       </main>
     </>
   );

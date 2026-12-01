@@ -15,10 +15,14 @@ paths:
   - "tests/signage/**"
   - "tests/smoke/{assets,livestreams,signage}.mjs"
   - "tests/e2e/tests/{assets,livestreams,signage}*"
+  - "apps/api/src/propresenter/**"
+  - "apps/web/src/app/{propresenter,api/propresenter}/**"
+  - "packages/shared/src/propresenter.ts"
+  - "apps/api/test/propresenter*"
   - "apps/web/src/components/guide.tsx"
 ---
 
-# Rooms and equipment, livestreams, signage
+# Rooms and equipment, livestreams, signage, ProPresenter
 
 Binding rules for this area, as binding as [CLAUDE.md](../../CLAUDE.md). Keep this current, and keep `paths` above covering the area's files.
 A reference such as "see ## Search" means the section of that name in CLAUDE.md or in the rules file its index lists.
@@ -91,3 +95,22 @@ screen carries decisions out (`seq`/`applied_seq`); a TV in standby is never swi
 Tests: `signage.integration.test.ts` (CockroachDB and YugabyteDB), `tests/signage/fake-pi.sh` (real setup, lock-down, sync and key rotation
 against two Debian containers over SSH; run by hand, not in `make regression`), the agent's pytest suite (`services/signage-agent/tests`),
 smoke `tests/smoke/signage.mjs` (never reaches a Pi), e2e `signage.spec.ts`.
+
+## ProPresenter
+
+- **The commands are GETs** in ProPresenter's API (openapi.propresenter.com): trigger next/previous/cue and clear layer change the
+  screens. There is no "clear all" layer; `clearAll` clears each of `PROPRESENTER_LAYERS`.
+- **Cue numbers follow the arrangement being played**, which repeats and reorders groups and is not always the presentation's
+  `current_arrangement` (a playlist item has its own; a current one can be listed with no groups). `propresenterDeck` picks the
+  candidate matching the count in `/v1/presentation/slide_index` (`total_cues` of `/v1/presentation/active` is not it).
+  **Thumbnails are numbered by the presentation's arrangement**, not the playlist's: use `cue.thumbnail`. The page switches
+  clicking off when its grid and ProPresenter's count differ, and `triggerCue` refuses unless presentation, slides and order
+  are what the person clicked in.
+- The slide page is view-only until "Unlock controls" is pressed, every visit. Triggering needs `propresenter:admin`,
+  `@OperationalOnly`; no MCP tool shows a chosen slide.
+- Never send a command to the configured ProPresenter from a test or a check: use the stand-in server
+  (`propresenter-commands.test.ts`), and block POSTs when driving the real page in a browser.
+- **No slide click while a playlist is playing** (21.4.2, checked 2026-11-30): the `active`, `focused` and `{uuid}` cue triggers all
+  switch ProPresenter to the library copy (`/v1/playlist/active` turns null, its highlight border goes, the playlist's arrangement is
+  lost, so Next skips repeats). The API has no cue trigger inside a playlist item, and the legacy `/remote` socket answers "Remote
+  not enabled" even with Remote on. `triggerCue` refuses when a playlist is active or cannot be asked; next and previous keep it.
