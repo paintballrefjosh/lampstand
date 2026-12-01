@@ -110,3 +110,21 @@ Added 2026-11-28. Finding a template in the drop-down is hard. The popup is in
 - [ ] Keep custom templates marked, and keep the "What runs on this host?" suggestions
 - [ ] Works from the keyboard with a labelled field (see the accessibility rules); update the browser test
       `service-monitoring.spec.ts`
+
+## ProPresenter: playlist view
+
+Added 2026-11-30, to tackle later. The ProPresenter page shows the active presentation's slides
+(`apps/web/src/app/propresenter/`); the next stage shows the whole playlist, as if sitting at ProPresenter.
+
+- [ ] Playlist picker (playlists sit in folders), with every item in order: headers, media and audio items listed
+- [ ] Each presentation's slides inline, in the arrangement that playlist item uses (`presentation_info`), following
+      the live position
+- [ ] Slides stay unclickable inside a playlist: every cue trigger in the API switches to the library copy and
+      loses the arrangement (see the ProPresenter rules in `.claude/rules/church-apps.md`)
+- [ ] Test first, with someone watching: does triggering a playlist item
+      (`/v1/playlist/{playlist}/{index}/trigger`) keep ProPresenter in the playlist? If so, offer jumping to the
+      start of an item
+- [ ] Pictures for an item that is not active: thumbnails follow the presentation's own arrangement, so check the
+      playlist thumbnail address (`/v1/playlist/{playlist}/{index}/thumbnail/{cue}`)
+- [ ] Decide about remote extras, proposed with it: clear single layers, timers, macros, looks, stage messages
+- Seen on ProPresenter 21.4.2; commands there are GETs, so never try one without the operator's go-ahead
