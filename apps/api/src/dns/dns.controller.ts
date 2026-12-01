@@ -9,6 +9,7 @@ import {
   dnsPtrQuerySchema,
   dnsSyncRunSchema,
   dnsReverseZoneCreateSchema,
+  dnsZoneCreateSchema,
   dnsHealthMonitorsSchema,
   type DnsStatsRange,
 } from "@lampstand/shared";
@@ -160,6 +161,16 @@ export class DnsController {
     const res = await this.sync.release(id);
     this.indexer.requestSync();
     return res;
+  }
+
+  @Post("zones")
+  @OperationalOnly()
+  @RequirePermissions(WRITE)
+  @Audited({ action: "dns.zone.create", resourceType: "dns_zone" })
+  createZone(@Body() body: unknown) {
+    const parsed = dnsZoneCreateSchema.safeParse(body ?? {});
+    if (!parsed.success) throw new BadRequestException(parsed.error.flatten());
+    return this.sync.createZone(parsed.data.zone);
   }
 
   @Post("reverse-zones")

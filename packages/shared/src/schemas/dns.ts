@@ -397,6 +397,19 @@ export const dnsReverseZoneCreateSchema = z.object({
     .toLowerCase()
     .regex(/^(\d{1,3}\.){1,3}in-addr\.arpa$/, "Expected an IPv4 reverse zone like 10.0.10.in-addr.arpa"),
 });
+/** A new primary zone (forward or reverse) on the DNS primary. */
+export const dnsZoneCreateSchema = z.object({
+  zone: z
+    .string()
+    .trim()
+    .toLowerCase()
+    .max(253)
+    .regex(
+      /^(?=.{1,253}$)([a-z0-9_]([a-z0-9_-]{0,61}[a-z0-9_])?\.)*[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$/,
+      "Expected a domain name like example.org (letters, digits and hyphens, dots between labels)",
+    ),
+});
+export type DnsZoneCreateInput = z.infer<typeof dnsZoneCreateSchema>;
 export type DnsReverseZoneCreateInput = z.infer<typeof dnsReverseZoneCreateSchema>;
 
 // ---- health monitors ----
