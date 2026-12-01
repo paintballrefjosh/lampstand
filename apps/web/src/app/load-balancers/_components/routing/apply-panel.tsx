@@ -1,10 +1,10 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { LbApply, LbChange, LbPlan } from "@lampstand/shared";
 import { usePoll } from "@/lib/use-poll";
 import { lbCall } from "./lb-client";
-import { applyBlockReason, applyOutcome, planChangeCount, planDriftCount } from "./lb-logic";
+import { applyBlockReason, applyOutcome, nextStep, planChangeCount, planDriftCount } from "./lb-logic";
 import { lbBtnPrimary, lbBtnSecondary, lbCard, lbError, lbMuted, lbOk, lbTable, lbTableWrap, lbTd, lbTh, lbWarn } from "./lb-ui";
 
 const TONE_CLASS = {
@@ -46,12 +46,15 @@ export function ApplyPanel({
   clusterId,
   nodeNames,
   canChange,
+  configured,
   version,
   onApplied,
 }: {
   clusterId: string;
   nodeNames: Record<string, string>;
   canChange: boolean;
+  /** Whether any backend or endpoint is saved. With none, and nothing ever applied, no change is waiting on anyone. */
+  configured: boolean;
   /** Changes whenever the desired state is edited; a plan from before it is dropped. */
   version: number;
   onApplied: () => void;
@@ -81,6 +84,22 @@ export function ApplyPanel({
 
   const running = active !== null && active.status === "running";
 
+  // Whether the saved routing differs from the nodes, found by planning quietly: only a plan sees deletions and hand edits.
+  const [pending, setPending] = useState(false);
+  const checkSeq = useRef(0);
+  const checkPending = useCallback(async () => {
+    const seq = ++checkSeq.current;
+    const res = await lbCall<LbPlan>("GET", `clusters/${clusterId}/plan`);
+    // A failed check leaves the last answer; a slow one never overwrites a newer one.
+    if (res.ok && seq === checkSeq.current) setPending(planChangeCount(res.data) > 0);
+  }, [clusterId]);
+
+  usePoll(checkPending, 60_000, { enabled: canChange && !running });
+
+  useEffect(() => {
+    if (canChange && version > 0) void checkPending();
+  }, [canChange, version, checkPending]);
+
   // While an apply runs, read its log and status until it finishes.
   const follow = useCallback(async () => {
     if (!active) return;
@@ -106,6 +125,9 @@ export function ApplyPanel({
       setPlan(null);
       return;
     }
+    setApplyError(null);
+    checkSeq.current++;
+    setPending(planChangeCount(res.data) > 0);
     setPlan(res.data);
   }
 
@@ -122,11 +144,15 @@ export function ApplyPanel({
     setActive(res.data);
     setShown(res.data);
     setPlan(null);
+    checkSeq.current++;
+    setPending(false);
   }
 
   const blockReason = applyBlockReason(plan, canChange);
   const changes = plan ? planChangeCount(plan) : 0;
   const drift = plan ? planDriftCount(plan) : 0;
+  const waiting = pending && (configured || history.length > 0);
+  const next = nextStep({ plan, pending: waiting, canChange, busy: reviewing || applying || running, applyFailed: applyError !== null });
 
   return (
     <section aria-labelledby="lb-apply-title" className="space-y-4">
@@ -140,16 +166,18 @@ export function ApplyPanel({
       </div>
 
       <div className="flex flex-wrap items-center gap-3">
-        <button type="button" className={lbBtnSecondary} disabled={reviewing || running} onClick={() => void review()}>
+        <button type="button" className={next === "review" ? `${lbBtnPrimary} lb-next` : lbBtnSecondary} disabled={reviewing || running} onClick={() => void review()}>
           {reviewing ? "Reviewing..." : "Review changes"}
         </button>
         {canChange ? (
           <>
-            <button type="button" className={lbBtnPrimary} disabled={blockReason !== null || applying || running} aria-describedby="lb-apply-reason" onClick={() => void apply()}>
+            <button type="button" className={next === "apply" ? `${lbBtnPrimary} lb-next` : lbBtnPrimary} disabled={blockReason !== null || applying || running} aria-describedby="lb-apply-reason" onClick={() => void apply()}>
               {applying ? "Starting..." : "Apply"}
             </button>
             <span id="lb-apply-reason" className={lbMuted}>
-              {blockReason ?? `Ready: ${changes} change${changes === 1 ? "" : "s"} on the nodes.`}
+              {next === "review" && !plan
+                ? "Saved changes are not on the nodes yet. Review them next."
+                : (blockReason ?? `Ready: ${changes} change${changes === 1 ? "" : "s"} on the nodes. Apply them next.`)}
             </span>
           </>
         ) : (

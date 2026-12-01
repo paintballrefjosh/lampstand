@@ -1,9 +1,10 @@
 "use client";
 
 import { useCallback, useState } from "react";
-import type { LbBackend, LbCertificate, LbCluster, LbEndpoint } from "@lampstand/shared";
+import type { LbBackend, LbCertificate, LbCluster, LbEndpoint, LbNodeStatus } from "@lampstand/shared";
 import { usePoll } from "@/lib/use-poll";
 import { lbCall } from "./lb-client";
+import type { NodeHealth } from "./lb-logic";
 import { lbError } from "./lb-ui";
 import { BackendsPanel } from "./backends-panel";
 import { EndpointsPanel } from "./endpoints-panel";
@@ -21,6 +22,7 @@ export function RoutingClient({ clusterId, canChange, canOperate }: { clusterId:
   const [nodeNames, setNodeNames] = useState<Record<string, string>>({});
   const [loadError, setLoadError] = useState<string | null>(null);
   const [version, setVersion] = useState(0);
+  const [health, setHealth] = useState<NodeHealth[] | null>(null);
 
   const load = useCallback(async () => {
     const [b, e, c, cl] = await Promise.all([
@@ -43,10 +45,30 @@ export function RoutingClient({ clusterId, canChange, canOperate }: { clusterId:
 
   usePoll(load, 30_000);
 
+  // Read apart from the lists: a node that does not answer must not hold them back.
+  const loadHealth = useCallback(async () => {
+    const cluster = await lbCall<LbCluster>("GET", `clusters/${clusterId}`);
+    if (!cluster.ok) {
+      setHealth(null);
+      return;
+    }
+    setHealth(
+      await Promise.all(
+        cluster.data.nodes.map(async (n) => {
+          const res = await lbCall<LbNodeStatus>("GET", `nodes/${n.id}/status`);
+          return { name: n.name, status: res.ok ? res.data : null };
+        }),
+      ),
+    );
+  }, [clusterId]);
+
+  usePoll(loadHealth, 30_000);
+
   const changed = useCallback(() => {
     setVersion((v) => v + 1);
     void load();
-  }, [load]);
+    void loadHealth();
+  }, [load, loadHealth]);
 
   return (
     <div className="space-y-10">
@@ -55,9 +77,12 @@ export function RoutingClient({ clusterId, canChange, canOperate }: { clusterId:
           {loadError}
         </p>
       ) : null}
-      <BackendsPanel clusterId={clusterId} backends={backends} canChange={canChange} canOperate={canOperate} onChanged={changed} />
+      <BackendsPanel clusterId={clusterId} backends={backends} health={health} canChange={canChange} canOperate={canOperate} onChanged={changed} />
       <EndpointsPanel clusterId={clusterId} endpoints={endpoints} backends={backends} certificates={certificates} canChange={canChange} onChanged={changed} />
-      <ApplyPanel clusterId={clusterId} nodeNames={nodeNames} canChange={canChange} version={version} onApplied={() => void load()} />
+      <ApplyPanel clusterId={clusterId} nodeNames={nodeNames} canChange={canChange} configured={backends.length + endpoints.length > 0} version={version} onApplied={() => {
+        void load();
+        void loadHealth();
+      }} />
     </div>
   );
 }

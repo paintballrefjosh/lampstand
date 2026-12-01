@@ -1,10 +1,11 @@
 "use client";
 
 import { useState } from "react";
-import { Pencil, Plus, Trash2 } from "lucide-react";
+import { CircleCheck, CircleHelp, CircleMinus, CircleX, Pencil, Plus, Trash2 } from "lucide-react";
 import type { LbBackend, LbServerStateResult } from "@lampstand/shared";
 import { lbCall } from "./lb-client";
 import { BackendDialog } from "./backend-dialog";
+import { backendHealth, type BackendHealth, type NodeHealth } from "./lb-logic";
 import { lbBtnPrimary, lbBtnSecondary, lbError, lbIconBtn, lbMuted, lbOk, lbTable, lbTableWrap, lbTd, lbTh } from "./lb-ui";
 
 const BALANCE_LABEL: Record<string, string> = {
@@ -16,15 +17,36 @@ const BALANCE_LABEL: Record<string, string> = {
 
 const STATE_LABEL = { ready: "Ready", drain: "Drain", maint: "Maintenance" } as const;
 
+const HEALTH_ICON = {
+  up: { Icon: CircleCheck, color: "text-emerald-600 dark:text-emerald-400" },
+  down: { Icon: CircleX, color: "text-rose-600 dark:text-rose-400" },
+  unchecked: { Icon: CircleMinus, color: "text-slate-500 dark:text-slate-400" },
+  unknown: { Icon: CircleHelp, color: "text-slate-500 dark:text-slate-400" },
+} as const;
+
+/** The mark and, beside it, the same thing in words (the colour is never the only signal). */
+function HealthLine({ health }: { health: BackendHealth }) {
+  const { Icon, color } = HEALTH_ICON[health.state];
+  return (
+    <div className="mt-1 flex items-start gap-1.5">
+      <Icon className={`mt-0.5 h-4 w-4 shrink-0 ${color}`} aria-hidden />
+      <span className={lbMuted}>{health.text}</span>
+    </div>
+  );
+}
+
 export function BackendsPanel({
   clusterId,
   backends,
+  health,
   canChange,
   canOperate,
   onChanged,
 }: {
   clusterId: string;
   backends: LbBackend[];
+  /** null until the nodes have answered. */
+  health: NodeHealth[] | null;
   canChange: boolean;
   canOperate: boolean;
   onChanged: () => void;
@@ -125,6 +147,7 @@ export function BackendsPanel({
                 <tr key={b.id}>
                   <td className={lbTd}>
                     <span className="font-medium">{b.name}</span>
+                    <HealthLine health={health ? backendHealth(b, health) : { state: "unknown", text: "Checking…" }} />
                     {b.tls.enabled ? <div className={lbMuted}>HTTPS to servers{b.tls.verify ? "" : ", not verified"}</div> : null}
                   </td>
                   <td className={lbTd}>

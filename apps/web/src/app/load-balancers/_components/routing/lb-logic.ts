@@ -1,4 +1,4 @@
-import type { LbApply, LbCertMethod, LbCertificate, LbDnsResult, LbPlan } from "@lampstand/shared";
+import type { LbApply, LbBackend, LbCertMethod, LbCertificate, LbDnsResult, LbNodeStatus, LbPlan } from "@lampstand/shared";
 
 /**
  * Pure rules for the load balancer pages (no React, no fetch), unit-tested in lb-logic.test.ts. The API enforces the
@@ -45,6 +45,17 @@ export function applyBlockReason(plan: LbPlan | null, canChange: boolean): strin
   const count = plan.nodes.reduce((sum, n) => sum + n.changes.length, 0);
   if (count === 0) return "Nothing to change.";
   return null;
+}
+
+/**
+ * The button to draw attention to, or null. `pending` says the saved routing differs from the nodes. A reviewed plan that
+ * may be applied points at Apply; after a refused apply the way forward is to review again.
+ */
+export function nextStep(s: { plan: LbPlan | null; pending: boolean; canChange: boolean; busy: boolean; applyFailed: boolean }): "review" | "apply" | null {
+  if (!s.canChange || s.busy) return null;
+  if (s.applyFailed) return "review";
+  if (s.plan) return applyBlockReason(s.plan, s.canChange) === null ? "apply" : null;
+  return s.pending ? "review" : null;
 }
 
 export function planChangeCount(plan: LbPlan): number {
@@ -127,4 +138,44 @@ export function apiMessage(body: unknown, status: number): string {
     if (typeof rec.error === "string" && rec.error) return rec.error;
   }
   return `Request failed (HTTP ${status})`;
+}
+
+/** What one node reports now; `status` is null when it could not be read. */
+export interface NodeHealth {
+  name: string;
+  status: LbNodeStatus | null;
+}
+
+export interface BackendHealth {
+  state: "up" | "down" | "unchecked" | "unknown";
+  text: string;
+}
+
+/**
+ * A backend's health across the cluster's nodes, as their health checks report it. "down" when any node has the backend or
+ * one of its servers down (a server set to drain or maintenance is not a failure, unless that leaves the backend down).
+ * "up" only when every node was read, has the backend and reports nothing down.
+ */
+export function backendHealth(backend: Pick<LbBackend, "name" | "healthCheck">, nodes: readonly NodeHealth[]): BackendHealth {
+  if (backend.healthCheck.type === "none") return { state: "unchecked", text: "Not checked" };
+  const down: string[] = [];
+  const unknown: string[] = [];
+  for (const node of nodes) {
+    if (!node.status) {
+      unknown.push(`${node.name} could not be read`);
+      continue;
+    }
+    const found = node.status.backends.find((b) => b.name === backend.name);
+    if (!found) {
+      unknown.push(`not on ${node.name}`);
+      continue;
+    }
+    const servers = found.servers.filter((s) => s.status.toLowerCase().startsWith("down")).map((s) => s.name);
+    if (!found.status.toLowerCase().startsWith("up")) down.push(`backend down on ${node.name}`);
+    else if (servers.length) down.push(`${servers.join(", ")} down on ${node.name}`);
+  }
+  if (down.length) return { state: "down", text: down.join("; ") };
+  if (unknown.length) return { state: "unknown", text: unknown.join("; ") };
+  if (!nodes.length) return { state: "unknown", text: "No nodes" };
+  return { state: "up", text: "Healthy" };
 }

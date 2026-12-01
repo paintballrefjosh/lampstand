@@ -609,6 +609,23 @@ html[data-page-width="custom"] :is(.max-w-sm, .max-w-md, .max-w-lg, .max-w-xl, .
   background-image: linear-gradient(theme("colors.brand.300 / 0.32"), theme("colors.brand.300 / 0.32"));
 }
 
+/* The next step the person has to take (load balancer review and apply): a ring that spreads from the button. The button
+   itself does not fade, so its text keeps its contrast. With reduced motion the ring stays, still. */
+@keyframes lb-next {
+  0% { box-shadow: 0 0 0 0 theme("colors.brand.500"); }
+  70%, 100% { box-shadow: 0 0 0 0.65rem transparent; }
+}
+.lb-next {
+  animation: lb-next 1.6s ease-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .lb-next {
+    animation: none;
+    outline: 2px solid theme("colors.brand.500");
+    outline-offset: 3px;
+  }
+}
+
 /* The skip link moves focus to <main> (tabindex -1); the page itself needs no ring. */
 main:focus {
   outline: none;

@@ -5,6 +5,7 @@ import { dbErrorCode } from "@lampstand/shared/db";
 import { DB, type Db } from "../../db/db.module";
 import { lbBackends, lbCertificates, lbClusters, lbEndpoints } from "../../db/schema";
 import { LoadBalancerDnsRecords } from "../extras/dns-records.service";
+import { LB_HTTP_FRONTEND, LB_HTTPS_FRONTEND } from "../shared/node-layout";
 import { certificateCovers } from "./routing-desired";
 
 type BackendRow = typeof lbBackends.$inferSelect;
@@ -42,7 +43,8 @@ export function toEndpoint(row: EndpointRow, backendName: string): LbEndpoint {
   };
 }
 
-const RESERVED_PREFIX = "lampstand";
+/** The frontends Lampstand adds to a node. HAProxy does not let a backend share a frontend's name. */
+const RESERVED_NAMES: readonly string[] = [LB_HTTP_FRONTEND, LB_HTTPS_FRONTEND];
 const BACKEND_TAKEN = "A backend with that name already exists in this cluster.";
 const ENDPOINT_TAKEN = "An endpoint for that host name and path already exists in this cluster.";
 
@@ -224,7 +226,7 @@ export class LoadBalancerRouting {
 }
 
 function assertNotReserved(name: string): void {
-  if (name.toLowerCase().startsWith(RESERVED_PREFIX)) {
-    throw new BadRequestException(`Backend names starting with "${RESERVED_PREFIX}" are reserved for Lampstand.`);
+  if (RESERVED_NAMES.includes(name.toLowerCase())) {
+    throw new BadRequestException(`The name "${name}" is reserved for a frontend Lampstand creates.`);
   }
 }

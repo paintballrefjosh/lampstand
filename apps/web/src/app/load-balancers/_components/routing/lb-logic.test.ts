@@ -4,10 +4,12 @@ import {
   apiMessage,
   applyBlockReason,
   applyOutcome,
+  backendHealth,
   certCovers,
   certExpiryText,
   certsBusy,
   daysUntil,
+  nextStep,
   parseNames,
   replaceableProviders,
   wildcardWithHttp,
@@ -115,5 +117,54 @@ describe("apiMessage", () => {
     expect(apiMessage({ message: ["a", "b"] }, 400)).toBe("a b");
     expect(apiMessage({ error: "Conflict" }, 409)).toBe("Conflict");
     expect(apiMessage(null, 500)).toBe("Request failed (HTTP 500)");
+  });
+});
+
+describe("backendHealth", () => {
+  const backend = { name: "web", healthCheck: { type: "tcp" as const, path: "/", intervalSec: 5, expectStatus: null } };
+  const node = (name: string, status: string, servers: string[]) => ({
+    name,
+    status: {
+      fetchedAt: "2026-12-01T00:00:00Z",
+      frontends: [],
+      backends: [{ name: "web", status, servers: servers.map((s, i) => ({ name: `web${i + 1}`, address: "10.0.0.1", port: 80, status: s })) }],
+    },
+  });
+
+  it("is up when every node reports it up", () => {
+    expect(backendHealth(backend, [node("lb1", "UP", ["up", "drain"]), node("lb2", "UP", ["up", "maint"])]).state).toBe("up");
+  });
+
+  it("is down when a server or the backend is down on any node", () => {
+    expect(backendHealth(backend, [node("lb1", "UP", ["up", "up"]), node("lb2", "UP", ["up", "down"])])).toEqual({ state: "down", text: "web2 down on lb2" });
+    expect(backendHealth(backend, [node("lb1", "DOWN", ["maint"])]).state).toBe("down");
+  });
+
+  it("is unknown when a node cannot be read or lacks the backend, or there are no nodes", () => {
+    expect(backendHealth(backend, [node("lb1", "UP", ["up"]), { name: "lb2", status: null }]).state).toBe("unknown");
+    expect(backendHealth({ ...backend, name: "other" }, [node("lb1", "UP", ["up"])]).state).toBe("unknown");
+    expect(backendHealth(backend, []).state).toBe("unknown");
+  });
+
+  it("gives no mark without a health check", () => {
+    expect(backendHealth({ ...backend, healthCheck: { ...backend.healthCheck, type: "none" } }, []).state).toBe("unchecked");
+  });
+});
+
+describe("nextStep", () => {
+  const base = { plan: null, pending: true, canChange: true, busy: false, applyFailed: false };
+  const ready = plan({ blockers: [], nodes: [{ nodeId: "n1", name: "lb1", reachable: true, error: null, drift: [], changes: [{ action: "add", object: "backend web", before: null, after: null }] }] });
+
+  it("points at review while changes wait, then at apply", () => {
+    expect(nextStep(base)).toBe("review");
+    expect(nextStep({ ...base, plan: ready })).toBe("apply");
+    expect(nextStep({ ...base, plan: ready, applyFailed: true })).toBe("review");
+  });
+
+  it("points nowhere with nothing to do, a blocked plan, work in progress or no right to apply", () => {
+    expect(nextStep({ ...base, pending: false })).toBeNull();
+    expect(nextStep({ ...base, plan: { ...ready, blockers: ["no"] } })).toBeNull();
+    expect(nextStep({ ...base, busy: true })).toBeNull();
+    expect(nextStep({ ...base, canChange: false })).toBeNull();
   });
 });
