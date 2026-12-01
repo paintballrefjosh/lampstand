@@ -1,5 +1,6 @@
 import { Inject, Injectable, Logger, type OnModuleInit, type OnModuleDestroy } from "@nestjs/common";
 import { eq, sql } from "drizzle-orm";
+import { APP_VERSION } from "@lampstand/shared";
 import { DB, type Db } from "../db/db.module";
 import { clusterNodes } from "../db/schema";
 import { nodeIdentityFromEnv, type NodeIdentity } from "./node-identity";
@@ -52,6 +53,7 @@ export class NodeService implements OnModuleInit, OnModuleDestroy {
           role: id.role,
           addr: id.addr,
           version: process.env.BUILD_ID ?? null,
+          appVersion: APP_VERSION,
         })
         .onConflictDoUpdate({
           target: clusterNodes.id,
@@ -61,6 +63,7 @@ export class NodeService implements OnModuleInit, OnModuleDestroy {
             role: id.role,
             addr: id.addr,
             version: process.env.BUILD_ID ?? null,
+            appVersion: APP_VERSION,
             lastSeen: sql`now()`,
           },
         });

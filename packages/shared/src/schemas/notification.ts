@@ -38,6 +38,7 @@ export const NOTIFICATION_KINDS = [
   "assistant.provider_down",
   "loadbalancers.certificate",
   "loadbalancer.drift",
+  "system.update_available",
 ] as const;
 export type NotificationKind = (typeof NOTIFICATION_KINDS)[number];
 

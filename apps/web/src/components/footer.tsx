@@ -1,5 +1,5 @@
 import { apiFetch } from "@/lib/api";
-import { APP_VERSION } from "@/lib/version";
+import { APP_VERSION } from "@lampstand/shared";
 
 interface PublicChrome {
   siteName: string;

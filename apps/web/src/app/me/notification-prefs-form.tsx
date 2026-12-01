@@ -128,6 +128,10 @@ const KIND_LABELS: Record<string, { title: string; hint: string }> = {
     title: "Load balancer changed by hand",
     hint: "A node no longer matches what Lampstand last applied to it. (Load balancer admins.)",
   },
+  "system.update_available": {
+    title: "New version available",
+    hint: "A newer version of the dashboard has been published. (Admins only.)",
+  },
   "assistant.provider_down": {
     title: "Assistant model not answering",
     hint: "The assistant's answers keep failing on its model or provider (and when it answers again). (Admins only.)",

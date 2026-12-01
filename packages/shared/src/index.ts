@@ -1,5 +1,7 @@
 export * from "./permissions";
 export * from "./roles";
+export * from "./version";
+export * from "./updates";
 export * from "./modules";
 export * from "./settings";
 export * from "./schemas/user";

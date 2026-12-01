@@ -83,6 +83,7 @@ export class ClusterAdminService implements OnModuleInit {
       role: n.role === "data" ? "data" : "full",
       addr: n.addr,
       version: n.version,
+      appVersion: n.appVersion,
       startedAt: n.startedAt.toISOString(),
       lastSeen: n.lastSeen.toISOString(),
       ageSec: Math.max(0, Math.round(Number(age))),

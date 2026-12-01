@@ -49,7 +49,7 @@ const ROUTES = [
   "/monitoring/network-cisco/lookup", "/monitoring/network-cisco/topology", "/monitoring/network-cisco/vlans",
   "/me", "/me/security", "/me/api-tokens",
   "/admin", "/admin/users", "/admin/groups", "/admin/permissions", "/admin/tags", "/tickets/categories", "/tickets/settings", "/wiki/settings", "/admin/api-tokens",
-  "/admin/audit", "/admin/backups", "/admin/cluster", "/admin/security", "/assistant/usage", "/assistant/settings", "/admin/settings",
+  "/admin/audit", "/admin/backups", "/admin/cluster", "/admin/updates", "/admin/security", "/assistant/usage", "/assistant/settings", "/admin/settings",
   "/checklists/manage", "/checklists/manage/stations", "/checklists/manage/services", "/checklists/manage/reports",
 ];
 

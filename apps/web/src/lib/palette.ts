@@ -183,6 +183,7 @@ const DESTINATIONS: Array<{ module?: string; admin?: boolean; cmd: GoCommand }> 
   { admin: true, cmd: go("go:security", "Go to", "Security overview", "/admin/security", ShieldCheck, "two-factor posture") },
   { admin: true, cmd: go("go:backups", "Go to", "Backups", "/admin/backups", Archive, "restore") },
   { admin: true, cmd: go("go:cluster", "Go to", "Cluster", "/admin/cluster", Cloud, "nodes") },
+  { admin: true, cmd: go("go:updates", "Go to", "Updates", "/admin/updates", Cloud, "version upgrade changelog") },
   { admin: true, cmd: go("go:audit", "Go to", "Audit log", "/admin/audit", ScrollText, "history who changed") },
   { admin: true, cmd: go("go:permissions", "Go to", "Permission matrix", "/admin/permissions", KeyRound) },
   { admin: true, cmd: go("go:admin-tokens", "Go to", "API tokens (everyone's)", "/admin/api-tokens", KeyRound) },

@@ -346,6 +346,18 @@ is typed, so a mixed-case row could never be matched.
   (`scripts/check-ignored.sh`, also run by `tests/installer/dry-run.sh`) fails if any source file is ignored. Before saying a
   feature is pushed, `git status` must show it tracked; tests run on a working copy do not prove a fresh clone has it.
 
+## Version
+
+The footer shows `APP_VERSION` (`packages/shared/src/version.ts`, `vMAJOR.MINOR`), and each node reports it to Admin > Cluster
+(`cluster_nodes.app_version`). **Every commit raises it.**
+
+- **Minor: automatic.** `.githooks/pre-commit` runs `scripts/bump-version.sh`. Run `make hooks` once in each clone, and check
+  `git config core.hooksPath` says `.githooks` before committing. Do not skip it (`--no-verify`). Commit what is staged, not
+  `git commit <paths>`. Amending raises the number again.
+- **Major: by hand,** for a larger improvement (a new module, a major feature or redesign, a change that needs operator
+  action to upgrade). Set `vN.0` in the same commit and the hook leaves it. Say so when proposing the commit; if it is
+  unclear whether a change is that large, ask.
+
 ## Conventions
 
 - **Type-safe everywhere.** No `any` in committed code. Use Zod schemas from

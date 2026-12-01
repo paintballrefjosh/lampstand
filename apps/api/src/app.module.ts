@@ -54,6 +54,7 @@ import { ApiTokensModule } from "./api-tokens/api-tokens.module";
 import { McpModule } from "./mcp/mcp.module";
 import { BackupModule } from "./backup/backup.module";
 import { ClusterAdminModule } from "./cluster-admin/cluster-admin.module";
+import { UpdatesModule } from "./updates/updates.module";
 import { AvailabilityModule } from "./availability/availability.module";
 import { LoadBalancersModule } from "./load-balancers/load-balancers.module";
 import { SessionGuard } from "./auth/session.guard";
@@ -123,6 +124,7 @@ import { AuditInterceptor } from "./audit/audit.interceptor";
     McpModule,
     BackupModule,
     ClusterAdminModule,
+    UpdatesModule,
     AvailabilityModule,
     LoadBalancersModule,
   ],

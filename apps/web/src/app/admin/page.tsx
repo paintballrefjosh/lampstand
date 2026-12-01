@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import {
+  ArrowUpCircle,
   Shield,
   Globe,
   Mail,
@@ -117,6 +118,14 @@ const CARDS: AdminCard[] = [
     Icon: DatabaseBackup,
     description: "Back up all site data on a schedule or on demand, download copies, and restore (roll back) with a report of what would change.",
     section: "admin",
+    perm: "site:admin",
+  },
+  {
+    href: "/admin/updates",
+    label: "Updates",
+    Icon: ArrowUpCircle,
+    description: "Whether a newer version has been published, and the changes it contains.",
+    section: "reporting",
     perm: "site:admin",
   },
   {

@@ -687,6 +687,13 @@
       "when": 1793128020977,
       "tag": "0097_signage_live",
       "breakpoints": true
+    },
+    {
+      "idx": 98,
+      "version": "7",
+      "when": 1793128021977,
+      "tag": "0098_node_app_version",
+      "breakpoints": true
     }
   ]
 }

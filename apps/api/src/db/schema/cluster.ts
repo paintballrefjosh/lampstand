@@ -20,7 +20,10 @@ export const clusterNodes = pgTable("cluster_nodes", {
   role: text("role").notNull().default("full"),
   /** Address other nodes use to reach this one, when configured. */
   addr: text("addr"),
+  /** The build id (`BUILD_ID`). */
   version: text("version"),
+  /** The release number the footer shows (`APP_VERSION`); null from a node older than the column. */
+  appVersion: text("app_version"),
   startedAt: timestamp("started_at", { withTimezone: true }).notNull().defaultNow(),
   lastSeen: timestamp("last_seen", { withTimezone: true }).notNull().defaultNow(),
 });

@@ -4,7 +4,7 @@ import { findProblems, NODE_STALE_SEC, type ProblemInput } from "../src/cluster-
 import { parseGarageStatus } from "../src/cluster-admin/garage-status";
 
 const node = (id: string, over: Partial<ClusterNodeInfo> = {}): ClusterNodeInfo => ({
-  id, role: "full", addr: null, version: "b1", startedAt: "2026-10-05T00:00:00Z", lastSeen: "2026-10-05T00:00:00Z", ageSec: 3, live: true, self: false, ...over,
+  id, role: "full", addr: null, version: "b1", appVersion: "v1.1", startedAt: "2026-10-05T00:00:00Z", lastSeen: "2026-10-05T00:00:00Z", ageSec: 3, live: true, self: false, ...over,
 });
 const job = (name: string, nodeId: string | null, held = true): ClusterJobInfo => ({ name, node: nodeId, epoch: 1, expiresInSec: held ? 20 : -5, held });
 const db: ClusterDatabaseInfo = { engine: "cockroachdb", label: "CockroachDB v24.2.0", latencyMs: 4, ok: true };

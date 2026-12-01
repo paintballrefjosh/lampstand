@@ -82,6 +82,7 @@ export const ROUTE_RULES: RouteRule[] = [
   { pattern: "GET /infra/update-run-defaults", status: "excluded", reason: "pre-ticks the web's Run updates dialog; starting a run is not a tool" },
   { pattern: "GET /audit/export.csv", status: "excluded", reason: "a file download; the audit log is read through GET /audit" },
   { pattern: "DELETE /admin/cluster/nodes/:id", status: "excluded", reason: ADMIN_WRITES },
+  { pattern: "POST /admin/updates/check", status: "excluded", reason: "asks GitHub now; the last result is read with updates_get_status" },
   { pattern: "POST /users/:id/hard-delete", status: "excluded", reason: "permanent removal of an account" },
   { pattern: "POST /users/:id/password", status: "excluded", reason: "sets another person's password" },
   { pattern: "DELETE /*/*/attachments/*", status: "excluded", reason: `${NO_DELETE}; list, read and add are tools` },
