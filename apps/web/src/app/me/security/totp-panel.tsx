@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { copyText } from "@/lib/clipboard";
 
 type EnrollResponse = { otpauth: string; qr: string; recoveryCodes: string[] };
 
@@ -13,6 +14,7 @@ export function TotpPanel({ initialEnabled }: { initialEnabled: boolean }) {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [ok, setOk] = useState<string | null>(null);
+  const [codesCopied, setCodesCopied] = useState<boolean | null>(null);
 
   async function startEnroll() {
     setBusy(true);
@@ -31,6 +33,7 @@ export function TotpPanel({ initialEnabled }: { initialEnabled: boolean }) {
       setQr(body.qr);
       setOtpauth(body.otpauth);
       setRecoveryCodes(body.recoveryCodes ?? null);
+      setCodesCopied(null);
     } finally {
       setBusy(false);
     }
@@ -159,11 +162,14 @@ export function TotpPanel({ initialEnabled }: { initialEnabled: boolean }) {
             </ul>
             <button
               type="button"
-              onClick={() => navigator.clipboard.writeText(recoveryCodes.join("\n"))}
+              onClick={() => void copyText(recoveryCodes.join("\n")).then(setCodesCopied)}
               className="mt-2 text-xs text-amber-800 underline hover:no-underline dark:text-amber-200"
             >
               Copy all to clipboard
             </button>
+            <p role="status" className="mt-1 text-xs text-amber-800 dark:text-amber-200">
+              {codesCopied === true ? "Copied." : codesCopied === false ? "Copying is not available here. Select the codes and copy them." : ""}
+            </p>
           </div>
         ) : null}
         <div className="flex items-center gap-2">

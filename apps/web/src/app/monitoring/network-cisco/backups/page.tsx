@@ -5,6 +5,7 @@ import { Check, Copy, Download, Loader2, Trash2 } from "lucide-react";
 import type { CiscoBackupRow, CiscoBackupDiffLine } from "@lampstand/shared";
 import { useCanWrite, fmtBytes, fmtTime, BigModal } from "../cisco-ui";
 import { DataTable, type Column } from "@/components/data-table";
+import { copyText } from "@/lib/clipboard";
 
 type Sel = { id: string; switchId: string };
 
@@ -92,13 +93,10 @@ export default function CiscoBackupsPage() {
 
   async function copyConfig() {
     if (!viewing?.text) return;
-    try {
-      await navigator.clipboard.writeText(viewing.text);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 1800);
-    } catch {
-      /* clipboard unavailable (not a secure context): the text is selectable */
-    }
+    // If the browser refuses, the text stays selectable and the button does not say "Copied".
+    if (!(await copyText(viewing.text))) return;
+    setCopied(true);
+    setTimeout(() => setCopied(false), 1800);
   }
 
   function downloadConfig() {
