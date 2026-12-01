@@ -75,6 +75,28 @@ test("signage: every page of the module, its forms and its own settings pages", 
     await expect(page.getByText(/every rule that applies has nothing to play/i)).toBeVisible();
     await axe(page);
 
+    // Live feed: a CEC screen with a live input and no Pi. The panel and form are walked; NO switch button is pressed.
+    const liveRes = await api.patch(`/api/signage/screens/${screen.id}`, { data: { tvControl: "cec", hdmiInput: "InputHDMI1", liveInput: "InputHDMI2" } });
+    expect(liveRes.status()).toBe(200);
+    const same = await api.patch(`/api/signage/screens/${screen.id}`, { data: { liveInput: "InputHDMI1" } });
+    expect(same.status()).toBe(400);
+    await page.reload();
+    await expect(page.getByRole("heading", { name: "Live feed" })).toBeVisible();
+    await expect(page.getByText(/follows no timer/i)).toBeVisible();
+    await expect(page.getByText(/no working pi drives this screen/i)).toBeVisible();
+    await expect(page.getByRole("button", { name: "Go live" })).toBeVisible();
+    await axe(page);
+    await page.getByRole("button", { name: "Edit", exact: true }).click();
+    await expect(page.getByLabel("Live feed input")).toHaveValue("InputHDMI2");
+    await expect(page.getByLabel("Follow a ProPresenter timer")).toBeVisible();
+    await expect(page.getByText(/asking propresenter/i)).toHaveCount(0, { timeout: 15_000 });
+    await axe(page);
+    await page.keyboard.press("Escape");
+    await page.goto("/signage");
+    await expect(page.getByRole("region", { name: "Live feed on every screen" })).toBeVisible();
+    await axe(page);
+    await api.patch(`/api/signage/screens/${screen.id}`, { data: { tvControl: "none", hdmiInput: null, liveInput: null } });
+
     // Schedule: a month calendar by default; the add form offers the group and the screen, one time or repeating.
     await page.goto("/signage/schedules");
     await expect(page.getByRole("button", { name: "Month" })).toHaveAttribute("aria-pressed", "true");

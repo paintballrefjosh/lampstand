@@ -8,6 +8,7 @@ import {
   CircleCheck,
   AlertTriangle,
 } from "lucide-react";
+import { propresenterNowShowing } from "@lampstand/shared";
 import { usePoll } from "@/lib/use-poll";
 
 interface Health {
@@ -16,18 +17,10 @@ interface Health {
   error: string | null;
 }
 
-// PP7's response shapes vary by version; we render best-effort and treat
-// missing fields as "unknown".
+/** ProPresenter's own answers, passed through; `propresenterNowShowing` reads them. */
 interface Status {
-  slide: {
-    presentation_index?: { presentation_path?: string };
-    text?: string;
-    notes?: string;
-  } | null;
-  presentation: {
-    name?: string;
-    presentation?: { name?: string };
-  } | null;
+  slide: unknown;
+  presentation: unknown;
 }
 
 export function PropresenterClient() {
@@ -77,9 +70,9 @@ export function PropresenterClient() {
     );
   }
 
-  const slideText = status?.slide?.text ?? "(no slide)";
-  const presentationName =
-    status?.presentation?.name ?? status?.presentation?.presentation?.name ?? "(no active presentation)";
+  const now = propresenterNowShowing(status);
+  const slideText = now.slideText === null ? "(no slide)" : now.slideText.trim() || "(this slide has no text)";
+  const presentationName = now.presentation ?? "(no active presentation)";
 
   return (
     <div className="space-y-4">

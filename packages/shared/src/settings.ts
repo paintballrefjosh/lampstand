@@ -1261,6 +1261,14 @@ export const KNOWN_SETTINGS: ReadonlyArray<KnownSetting> = [
     category: "signage",
   },
   {
+    key: SIGNAGE_KEYS.liveMaxMinutes,
+    type: "number",
+    label: "Live feed time limit (minutes)",
+    description: "A TV left on the live feed goes back to the slides after this long, in case the timer is never stopped. 0 = no limit.",
+    defaultValue: 90,
+    category: "signage",
+  },
+  {
     key: SIGNAGE_KEYS.keyGeneration,
     type: "number",
     label: "Dashboard key generation",
@@ -1625,6 +1633,8 @@ export function validateSettingValue(key: string, value: unknown): string | null
       return typeof value === "string" && parseBulkWindow(value) ? null : "Enter a time range like 00:00-05:00.";
     case SIGNAGE_KEYS.ntpServer:
       return typeof value === "string" && /^[A-Za-z0-9.:-]{0,253}$/.test(value.trim()) ? null : "Enter just a host name or address.";
+    case SIGNAGE_KEYS.liveMaxMinutes:
+      return typeof value === "number" && Number.isInteger(value) && value >= 0 && value <= 1440 ? null : "A whole number of minutes from 0 (no limit) to 1440.";
     case SIGNAGE_KEYS.keyGeneration:
       return typeof value === "number" && Number.isInteger(value) && value >= 1 ? null : "A whole number, 1 or more.";
     case "site.timezone": {

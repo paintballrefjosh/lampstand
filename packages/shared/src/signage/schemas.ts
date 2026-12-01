@@ -156,6 +156,10 @@ export const createSignageScreenSchema = z
     tvControl: z.enum(SIGNAGE_TV_CONTROLS).default("none"),
     rokuIp: z.string().ip({ version: "v4" }).nullable().default(null),
     hdmiInput: z.enum(SIGNAGE_TV_INPUTS).nullable().default(null),
+    /** The TV input carrying the live feed (null = no live feed), and the ProPresenter timer that switches to it. */
+    liveInput: z.enum(SIGNAGE_TV_INPUTS).nullable().optional(),
+    liveTimerUuid: z.string().max(100).nullable().optional(),
+    liveTimerName: z.string().max(200).nullable().optional(),
     fallbackPlaylistId: uuid.nullable().default(null),
     groupIds: z.array(uuid).max(50).default([]),
     notes: description.default(""),
@@ -172,6 +176,9 @@ export const updateSignageScreenSchema = z
     tvControl: z.enum(SIGNAGE_TV_CONTROLS).optional(),
     rokuIp: z.string().ip({ version: "v4" }).nullable().optional(),
     hdmiInput: z.enum(SIGNAGE_TV_INPUTS).nullable().optional(),
+    liveInput: z.enum(SIGNAGE_TV_INPUTS).nullable().optional(),
+    liveTimerUuid: z.string().max(100).nullable().optional(),
+    liveTimerName: z.string().max(200).nullable().optional(),
     fallbackPlaylistId: uuid.nullable().optional(),
     groupIds: z.array(uuid).max(50).optional(),
     notes: description.optional(),
@@ -208,6 +215,9 @@ export interface SignageScreen {
   rokuIp: string | null;
   rokuSerial: string | null;
   hdmiInput: SignageTvInput | null;
+  liveInput: SignageTvInput | null;
+  liveTimerUuid: string | null;
+  liveTimerName: string | null;
   fallbackPlaylistId: string | null;
   groupIds: string[];
   notes: string;

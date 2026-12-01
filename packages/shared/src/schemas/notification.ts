@@ -33,6 +33,7 @@ export const NOTIFICATION_KINDS = [
   "livestream.problem",
   "signage.device_offline",
   "signage.pi_found",
+  "signage.live_failed",
   "assistant.budget",
   "assistant.provider_down",
   "loadbalancers.certificate",

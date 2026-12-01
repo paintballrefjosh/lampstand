@@ -5,5 +5,6 @@ import { PropresenterService } from "./propresenter.service";
 @Module({
   controllers: [PropresenterController],
   providers: [PropresenterService],
+  exports: [PropresenterService],
 })
 export class PropresenterModule {}

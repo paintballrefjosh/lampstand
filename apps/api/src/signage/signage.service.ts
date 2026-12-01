@@ -31,6 +31,7 @@ import {
   type UpdateSignagePowerScheduleInput,
   type UpdateSignageScheduleInput,
   type UpdateSignageScreenInput,
+  signageLiveProblem,
 } from "@lampstand/shared";
 import { DB, type Db } from "../db/db.module";
 import {
@@ -43,6 +44,7 @@ import {
   signageMedia,
   signageOverrides,
   signagePlaylistItems,
+  signageLiveStates,
   signagePlaylists,
   signagePowerSchedules,
   signageSchedules,
@@ -266,6 +268,7 @@ export class SignageService {
 
   async createScreen(input: CreateSignageScreenInput): Promise<ScreenRow> {
     await this.checkScreenLinks(input);
+    this.checkLive({ tvControl: input.tvControl, hdmiInput: input.hdmiInput, liveInput: input.liveInput ?? null, liveTimerUuid: input.liveTimerUuid ?? null });
     const { groupIds, ...rest } = input;
     const [r] = await this.db.insert(signageScreens).values({ ...rest, manifestDirtyAt: new Date() }).returning();
     await this.setGroups(r!.id, groupIds);
@@ -274,13 +277,29 @@ export class SignageService {
   }
 
   async updateScreen(id: string, input: UpdateSignageScreenInput): Promise<ScreenRow> {
-    await this.screenRow(id);
+    const before = await this.screenRow(id);
     await this.checkScreenLinks(input);
+    const merged = {
+      tvControl: input.tvControl ?? before.tvControl,
+      hdmiInput: input.hdmiInput === undefined ? before.hdmiInput : input.hdmiInput,
+      liveInput: input.liveInput === undefined ? before.liveInput : input.liveInput,
+      liveTimerUuid: input.liveTimerUuid === undefined ? before.liveTimerUuid : input.liveTimerUuid,
+    };
+    this.checkLive(merged);
     const { groupIds, ...rest } = input;
+    // A different feed or timer starts afresh: what was seen of the old one says nothing about it.
+    if (merged.liveInput !== before.liveInput || merged.liveTimerUuid !== before.liveTimerUuid) {
+      await this.db.delete(signageLiveStates).where(eq(signageLiveStates.screenId, id));
+    }
     await this.db.update(signageScreens).set({ ...rest, updatedAt: new Date(), manifestDirtyAt: new Date() }).where(eq(signageScreens.id, id));
     if (groupIds) await this.setGroups(id, groupIds);
     this.searchChanged();
     return this.screenRow(id);
+  }
+
+  private checkLive(s: Parameters<typeof signageLiveProblem>[0]): void {
+    const problem = signageLiveProblem(s);
+    if (problem) throw new BadRequestException(problem);
   }
 
   async deleteScreen(id: string): Promise<void> {

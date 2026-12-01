@@ -108,6 +108,10 @@ const KIND_LABELS: Record<string, { title: string; hint: string }> = {
     title: "Signage Pi offline",
     hint: "A signage Pi has not answered for 5 minutes while its screen should be on (and when it answers again). (Signage admins.)",
   },
+  "signage.live_failed": {
+    title: "Signage live feed switch failed",
+    hint: "A TV could not be switched to or from the live feed. (People with Signage access.)",
+  },
   "signage.pi_found": {
     title: "New Pi found",
     hint: "Continuous discovery found a Raspberry Pi that is not set up yet, when that notice is switched on in Signage settings. (Signage admins.)",

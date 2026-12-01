@@ -25,6 +25,7 @@ export default async function SignageGuidePage() {
     { id: "overview", title: "What Signage does" },
     ...(admin ? [{ id: "quick-start", title: "Quick start" }, { id: "provisioning", title: "Adopting a Raspberry Pi" }] : []),
     { id: "day-to-day", title: "Day to day" },
+    { id: "live-feed", title: "Switching to the live feed" },
     ...(admin ? [{ id: "device-buttons", title: "The device page buttons" }] : []),
     { id: "troubleshooting", title: "When something is wrong" },
     ...(admin ? [{ id: "settings", title: "Settings reference" }] : []),
@@ -166,6 +167,32 @@ export default async function SignageGuidePage() {
           </li>
         </Bullets>
         {!write ? <p>You can look at all of this; changing it needs the moderator level on Signage.</p> : null}
+      </GuideSection>
+
+      <GuideSection id="live-feed" title="Switching to the live feed">
+        <p>
+          A TV with the live feed on one HDMI input and its Pi on another can switch between them by itself, following a ProPresenter timer, or from the <em>Go live</em> and <em>Back to slides</em> buttons (moderator level) on the screen&apos;s page and, for several screens at once, on the Screens page.
+        </p>
+        {admin ? (
+          <Steps>
+            <li>
+              In ProPresenter, turn on the network setting, and set up the connection on the <Link href="/propresenter/settings" className={lk}>ProPresenter settings</Link> page.
+            </li>
+            <li>
+              In ProPresenter, make an <strong>elapsed time</strong> timer used for nothing else (for example <em>Lobby TV Live Feed</em>), a macro that starts it and a macro that stops it. Put the first macro on the slide where the TVs should go live and the second where they should come back.
+            </li>
+            <li>
+              Edit each screen: set <em>TV control</em>, the <em>TV input the Pi is plugged into</em>, the <em>Live feed input</em>, and choose the timer under <em>Follow a ProPresenter timer</em>.
+            </li>
+            <li>Before a service, try both buttons on each screen and watch the TV, then start and stop the timer.</li>
+          </Steps>
+        ) : null}
+        <Bullets>
+          <li>Starting the timer switches the TV to the live feed; stopping it switches back. Only a change switches, so someone using the remote is left alone.</li>
+          <li>A TV that is off is not switched, and never turned on.</li>
+          <li>If the timer is never stopped, or ProPresenter goes away, the TV still goes back to the slides after the live feed time limit (90 minutes unless changed).</li>
+          <li>A switch that fails is tried three times, then everyone with Signage access is notified: use the TV remote. The screen&apos;s page shows the last switch and anything that would stop the next one.</li>
+        </Bullets>
       </GuideSection>
 
       {admin ? (

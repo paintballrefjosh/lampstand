@@ -1,0 +1,150 @@
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { Pool } from "pg";
+import { drizzle } from "drizzle-orm/node-postgres";
+import type { SignageLiveTimers } from "@lampstand/shared";
+import * as schema from "../src/db/schema";
+import { SignageService } from "../src/signage/signage.service";
+import { LIVE_MAX_ATTEMPTS, SignageLive } from "../src/signage/live.service";
+
+/**
+ * Live feed switching against a real database (docs/signage.md "Live feed switching"): the watcher with a fake ProPresenter, and
+ * the claimed worker with stand-in TVs. Nothing reaches a TV or ProPresenter. Run on CockroachDB and YugabyteDB; it empties
+ * the signage screen tables.
+ */
+const url = process.env.TEST_DATABASE_URL;
+
+describe.skipIf(!url)("signage live feed against a real database", () => {
+  let pool: Pool;
+  let db: ReturnType<typeof drizzle<typeof schema>>;
+  let content: SignageService;
+  let live: SignageLive;
+
+  let timers: SignageLiveTimers;
+  let power = "on";
+  let fail = false;
+  let sent: string[] = [];
+  let notices: Array<{ kind: string; title: string }> = [];
+  let onSend: (() => Promise<void>) | null = null;
+
+  const timer = (state: string): SignageLiveTimers => ({ configured: true, reachable: true, error: null, timers: [{ uuid: "t1", name: "Lobby TV Live Feed", state }] });
+  const at = (s: number) => new Date(Date.now() + s * 1000);
+
+  beforeAll(() => {
+    pool = new Pool({ connectionString: url, max: 6 });
+    db = drizzle(pool, { schema });
+    content = new SignageService(db as never, { check: async () => undefined } as never, { zone: async () => "UTC" } as never);
+    content.recipientIds = async () => ["00000000-0000-0000-0000-000000000001"];
+    const devices = {
+      screenTv: async (_id: string, action: string, input?: string) => {
+        if (action === "state") return { ok: true, message: "", via: "pi", output: { power } };
+        sent.push(input!);
+        if (onSend) await onSend();
+        return fail ? { ok: false, message: "the Pi did not answer", via: "pi" } : { ok: true, message: `TV input set to ${input}.`, via: "pi" };
+      },
+    };
+    const notifications = { createMany: async (n: Array<{ kind: string; title: string }>) => void notices.push(...n) };
+    live = new SignageLive(db as never, { register: () => undefined } as never, { get: async () => undefined } as never, notifications as never, content, devices as never, { timers: async () => timers } as never);
+  });
+  afterAll(async () => {
+    await pool?.end();
+  });
+  beforeEach(async () => {
+    for (const table of ["signage_live_states", "signage_devices", "signage_screen_groups", "signage_screens"]) await pool.query(`DELETE FROM ${table}`);
+    timers = timer("stopped");
+    power = "on";
+    fail = false;
+    sent = [];
+    notices = [];
+    onSend = null;
+  });
+
+  const base = { name: "Lobby", locationId: null, orientation: "landscape" as const, tvControl: "cec" as const, rokuIp: null, hdmiInput: "InputHDMI1" as const, liveInput: "InputHDMI2" as const, liveTimerUuid: "t1", liveTimerName: "Lobby TV Live Feed", fallbackPlaylistId: null, groupIds: [], notes: "", enabled: true };
+
+  async function cycle(now = new Date()) {
+    for (const id of await live.watch(now)) await live.apply(id, () => now);
+  }
+
+  it("switches when the timer starts and back when it stops, once each", async () => {
+    const s = await content.createScreen(base);
+    await cycle();
+    expect(sent).toEqual([]);
+    timers = timer("running");
+    await cycle();
+    await cycle();
+    expect(sent).toEqual(["InputHDMI2"]);
+    timers = timer("stopped");
+    await cycle();
+    await cycle();
+    expect(sent).toEqual(["InputHDMI2", "InputHDMI1"]);
+    expect((await live.status(s.id)).last).toMatchObject({ target: "slides", ok: true });
+  });
+
+  it("changes nothing while ProPresenter is away, and returns at the time limit", async () => {
+    const s = await content.createScreen(base);
+    timers = timer("running");
+    await cycle();
+    timers = { configured: true, reachable: false, error: "timed out", timers: [] };
+    await cycle(at(60));
+    expect(sent).toEqual(["InputHDMI2"]);
+    expect((await live.status(s.id)).problems.join()).toMatch(/cannot be reached/);
+    await cycle(at(91 * 60));
+    expect(sent).toEqual(["InputHDMI2", "InputHDMI1"]);
+  });
+
+  it("leaves a TV in standby alone", async () => {
+    const s = await content.createScreen(base);
+    power = "standby";
+    timers = timer("running");
+    await cycle();
+    expect(sent).toEqual([]);
+    expect((await live.status(s.id)).last).toMatchObject({ ok: true, message: expect.stringMatching(/off/) });
+  });
+
+  it("tries a failing switch three times, then says so once", async () => {
+    await content.createScreen(base);
+    fail = true;
+    timers = timer("running");
+    for (let i = 0; i < LIVE_MAX_ATTEMPTS + 3; i++) await cycle(at(i * 10));
+    expect(sent).toHaveLength(LIVE_MAX_ATTEMPTS);
+    expect(notices).toHaveLength(1);
+    expect(notices[0]).toMatchObject({ kind: "signage.live_failed", title: "Lobby did not switch to the live feed" });
+  });
+
+  it("sends a decision made during a switch after it, from one worker", async () => {
+    const s = await content.createScreen(base);
+    let second: unknown = "unset";
+    onSend = async () => {
+      onSend = null;
+      timers = timer("stopped");
+      await live.watch(); // the stop is decided here, while the start is still being sent
+      second = await live.apply(s.id); // claimed: a second worker gets nothing
+    };
+    timers = timer("running");
+    await cycle();
+    expect(second).toBeNull();
+    expect(sent).toEqual(["InputHDMI2", "InputHDMI1"]);
+    expect((await live.status(s.id)).pending).toBe(false);
+  });
+
+  it("does what the buttons say, and the unchanged timer does not undo it", async () => {
+    const s = await content.createScreen(base);
+    await cycle();
+    expect(await live.switchScreen(s.id, "live")).toMatchObject({ ok: true });
+    await cycle();
+    expect(sent).toEqual(["InputHDMI2"]);
+    expect((await live.switchAll("slides", null)).results).toEqual([expect.objectContaining({ ok: true })]);
+    expect(sent).toEqual(["InputHDMI2", "InputHDMI1"]);
+  });
+
+  it("refuses a live input that cannot work, and starts afresh when the timer is changed", async () => {
+    await expect(content.createScreen({ ...base, hdmiInput: null })).rejects.toThrow(/Pi is plugged into/);
+    const s = await content.createScreen(base);
+    await expect(content.updateScreen(s.id, { tvControl: "none" })).rejects.toThrow(/TV control/);
+    timers = timer("running");
+    await cycle();
+    await content.updateScreen(s.id, { liveTimerUuid: null, liveTimerName: null });
+    expect((await pool.query("SELECT 1 FROM signage_live_states")).rowCount).toBe(0);
+    await cycle();
+    expect(sent).toEqual(["InputHDMI2"]);
+  });
+});

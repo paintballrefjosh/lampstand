@@ -327,6 +327,33 @@ from the schedule, so it can differ from "Playing" while the Pi is behind or off
 its name struck through and the word "off" beside it (the day panel says "Switched off"), so it can be found and switched back on instead of
 vanishing. Only the display changed: `compileManifest` and the Pis still ignore a disabled entry, as before. Test: `schedule-model.test.ts`.
 
+## Live feed switching (2026-11-30)
+
+A screen may have a **live input** (`live_input`; needs TV control and a different Pi input, `signageLiveProblem`) and may
+**follow a ProPresenter timer** (`live_timer_uuid`, with the name kept for display; matched by uuid, so a rename is safe and a
+deleted-and-remade timer must be chosen again). Migration 0097. The macro-and-timer design is because no documented way was found
+for ProPresenter to report that a macro fired; `GET /v1/timers/current` was checked against a real install by hand (states
+`running` and `stopped` for an elapsed-time timer). The rest has run only against a fake ProPresenter and stand-in TVs.
+
+- **Rules** are the pure `liveStep` (`packages/shared/src/signage/live.ts`): only a change of the timer switches (so the remote and
+  the buttons are not overridden); a first sight of a stopped timer switches nothing; an unreachable ProPresenter, a missing timer
+  or an unknown state changes nothing; the time limit (`signage.live_max_minutes`, 90, 0 = none) returns a live TV to the slides
+  even then, and a still-running timer does not take it back. `complete` counts as stopped, `overrunning` as running.
+- **Watcher**: cluster job `signage-live`, every second while any enabled screen has a live input, else every 10 s. State per screen
+  in `signage_live_states` (runtime, not backed up), so a restart switches only if the timer differs from what was last seen.
+- **Carrying out**: a decision raises `seq`; one worker per screen (claimed) sends until `applied_seq` catches up, so a stop that
+  arrives while a start is still being sent follows it. The TV is asked for its state first and left alone in `standby`; then
+  `tv input` (through the Pi, or straight to a Roku). Three tries 5 s apart, then `signage.live_failed` (urgent, to everyone with
+  Signage access, silent in maintenance mode). A switch not carried out within 5 minutes is dropped.
+- **Routes**: `GET /signage/live/timers` (admin), `GET /signage/screens/:id/live` (read), `POST /signage/screens/:id/live` and
+  `POST /signage/live` (`{target, groupId?}`), both **moderator** tier and `@OperationalOnly`: volunteers can only move a TV between
+  the two inputs an admin chose. Not MCP tools.
+- **Still to check on real hardware**: that each TV takes the input command (CEC especially), the delay (two SSH commands per
+  switch), and that asking a TV in standby for its state does not wake it.
+
+Tests: `signage-live.test.ts` (rules), `signage-live.integration.test.ts` (watcher, claims, retries against a database with a fake
+ProPresenter and stand-in TVs).
+
 ## 5. The Devices page and "needs attention"
 
 Tabs: **Needs attention** (default when not empty), **All**, **Found** (not set up), **Disabled**. The Find Pis panel (section 2) sits above them. Each problem is a badge with

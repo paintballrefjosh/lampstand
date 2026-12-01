@@ -79,6 +79,9 @@ export const signageScreens = pgTable("signage_screens", {
   rokuIp: text("roku_ip"),
   rokuSerial: text("roku_serial"),
   hdmiInput: text("hdmi_input"),
+  liveInput: text("live_input"),
+  liveTimerUuid: text("live_timer_uuid"),
+  liveTimerName: text("live_timer_name"),
   fallbackPlaylistId: uuid("fallback_playlist_id").references(() => signagePlaylists.id, { onDelete: "set null" }),
   notes: text("notes").notNull().default(""),
   enabled: boolean("enabled").notNull().default(true),
@@ -325,4 +328,29 @@ export const signageAgentReleases = pgTable("signage_agent_releases", {
   isCurrent: boolean("is_current").notNull().default(false),
   createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
   createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+/**
+ * Where a screen's live feed stands (runtime, not backed up). `seq` rises with every decision to switch; the worker that holds
+ * `claimed_until` carries decisions out until `applied_seq` catches up, so two switches of one TV never run at once.
+ */
+export const signageLiveStates = pgTable("signage_live_states", {
+  screenId: uuid("screen_id")
+    .primaryKey()
+    .references(() => signageScreens.id, { onDelete: "cascade" }),
+  target: text("target").notNull().default("slides"),
+  reason: text("reason").notNull().default(""),
+  timerRunning: boolean("timer_running"),
+  liveSince: timestamp("live_since"),
+  seq: integer("seq").notNull().default(0),
+  appliedSeq: integer("applied_seq").notNull().default(0),
+  decidedAt: timestamp("decided_at").notNull().defaultNow(),
+  attempts: integer("attempts").notNull().default(0),
+  retryAt: timestamp("retry_at"),
+  claimedUntil: timestamp("claimed_until"),
+  lastAt: timestamp("last_at"),
+  lastTarget: text("last_target"),
+  lastReason: text("last_reason"),
+  lastOk: boolean("last_ok"),
+  lastMessage: text("last_message"),
 });

@@ -9,6 +9,7 @@ import { PageTitle } from "@/components/page-title";
 import { GoneNotice } from "@/components/gone-notice";
 import { sendJson } from "@/components/assets-ui";
 import { ScreenFormModal } from "../../screen-form";
+import { LivePanel } from "../../live-panel";
 import { ScreenCalendar } from "../../schedules/schedule-calendar";
 import { PreviewDetail } from "../../screen-preview";
 import { ErrorLine, Forbidden, Label, TvFrame, btnCls, dangerCls, inputCls, useSignageJson, useSignagePerms, when } from "../../signage-ui";
@@ -89,6 +90,7 @@ export default function SignageScreenPage({ params }: { params: Promise<{ id: st
         <NowAndWhy screen={screen} />
         <div className="space-y-4">
           <DeviceCard screen={screen} admin={perms.admin} />
+          {screen.liveInput ? <LivePanel key={`${screen.id}-${screen.updatedAt}`} screen={screen} write={perms.write} /> : null}
           {perms.admin && screen.tvControl !== "none" ? <TvControls screen={screen} /> : null}
         </div>
       </div>

@@ -24,6 +24,7 @@ export const SIGNAGE_KEYS = {
   discoverNamePattern: "signage.discover_name_pattern",
   notifyNewPis: "signage.notify_new_pis",
   bulkWindow: "signage.bulk_window",
+  liveMaxMinutes: "signage.live_max_minutes",
 } as const;
 
 /** Keys shown on the Security settings page (the rest are on the general Signage settings page or managed by actions). */
@@ -49,6 +50,7 @@ export const SIGNAGE_GENERAL_KEYS: readonly string[] = [
   SIGNAGE_KEYS.discoverNamePattern,
   SIGNAGE_KEYS.notifyNewPis,
   SIGNAGE_KEYS.bulkWindow,
+  SIGNAGE_KEYS.liveMaxMinutes,
 ];
 
 type Getter = (key: string) => unknown;
