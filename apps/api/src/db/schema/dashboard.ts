@@ -32,3 +32,15 @@ export const dashboardPrefs = pgTable("dashboard_prefs", {
   sections: jsonb("sections").notNull().default({}),
   updatedAt: timestamp("updated_at").notNull().defaultNow(),
 });
+
+/**
+ * Per-user arrangement of the cards on an infra host's detail page (movable, resizable, hideable). One row per user, the
+ * same arrangement for every host: { cards: [{ id, x, y, w, h }], hidden: [id] }. Ids are the HOST_CARDS in packages/shared.
+ */
+export const infraHostLayouts = pgTable("infra_host_layouts", {
+  userId: uuid("user_id")
+    .primaryKey()
+    .references(() => users.id, { onDelete: "cascade" }),
+  layout: jsonb("layout").notNull(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+});

@@ -204,11 +204,11 @@ export function BackendDialog({
 
         <fieldset className="space-y-2">
           <legend className="text-sm font-semibold text-slate-800 dark:text-slate-200">TLS to the servers</legend>
-          <label className="inline-flex items-center gap-2 text-sm">
+          <label className="flex items-center gap-2 text-sm">
             <input type="checkbox" checked={d.tlsEnabled} onChange={(e) => set("tlsEnabled", e.target.checked)} />
             Connect to the servers over HTTPS
           </label>
-          <label className="inline-flex items-center gap-2 text-sm">
+          <label className="flex items-center gap-2 text-sm">
             <input type="checkbox" checked={d.tlsVerify} disabled={!d.tlsEnabled} onChange={(e) => set("tlsVerify", e.target.checked)} />
             Check the servers' certificates
           </label>

@@ -4,6 +4,10 @@ import {
   DASHBOARD_LOOKS,
   DEFAULT_DASHBOARD_LAYOUT,
   DEFAULT_LOOK,
+  EMPTY_HOST_LAYOUT,
+  cleanHostLayout,
+  hostLayoutSchema,
+  type HostLayout,
   cleanLookSections,
   LOOK_IDS,
   isLookId,
@@ -12,7 +16,7 @@ import {
   type UpdateDashboardPrefs,
 } from "@lampstand/shared";
 import { DB, type Db } from "../db/db.module";
-import { dashboardLayouts, dashboardPrefs } from "../db/schema";
+import { dashboardLayouts, dashboardPrefs, infraHostLayouts } from "../db/schema";
 import { SettingsService } from "../settings/settings.service";
 
 export interface DashboardPrefsView {
@@ -131,5 +135,25 @@ export class DashboardService {
 
   async reset(userId: string): Promise<void> {
     await this.db.delete(dashboardLayouts).where(eq(dashboardLayouts.userId, userId));
+  }
+
+  /** The person's arrangement of the host page's cards; empty (every card where the page puts it) until they save one. */
+  async getHostLayout(userId: string): Promise<HostLayout> {
+    const [row] = await this.db.select().from(infraHostLayouts).where(eq(infraHostLayouts.userId, userId)).limit(1);
+    const parsed = hostLayoutSchema.safeParse(row?.layout);
+    return parsed.success ? cleanHostLayout(parsed.data) : EMPTY_HOST_LAYOUT;
+  }
+
+  async saveHostLayout(userId: string, layout: HostLayout): Promise<HostLayout> {
+    const clean = cleanHostLayout(layout);
+    await this.db
+      .insert(infraHostLayouts)
+      .values({ userId, layout: clean as never, updatedAt: new Date() })
+      .onConflictDoUpdate({ target: infraHostLayouts.userId, set: { layout: clean as never, updatedAt: new Date() } });
+    return clean;
+  }
+
+  async resetHostLayout(userId: string): Promise<void> {
+    await this.db.delete(infraHostLayouts).where(eq(infraHostLayouts.userId, userId));
   }
 }

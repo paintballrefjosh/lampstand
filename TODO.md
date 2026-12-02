@@ -33,15 +33,15 @@ On a copy of `master` at 29e4430: the six libraries at 12.5.0, `cli` and `schema
 
 ## Infra host detail page: movable, resizable cards
 
-Added 2026-11-28. Page: `apps/web/src/app/monitoring/infra/[id]/infra-detail-client.tsx`. Today the fixed
+Added 2026-11-28, built 2026-12-02 (see "Host page cards" in `.claude/rules/monitoring.md`; hiding was confirmed by building it, one layout per person for all hosts, kept in `infra_host_layouts`). Page: `apps/web/src/app/monitoring/infra/[id]/infra-detail-client.tsx`. Today the fixed
 layout leaves awkward gaps.
 
-- [ ] Let each person move cards and change their sizes; close the gaps automatically
-- [ ] Hide cards (proposed, not yet confirmed): a list to bring hidden cards back and a "Reset layout";
+- [x] Let each person move cards and change their sizes; close the gaps automatically
+- [x] Hide cards (proposed, not yet confirmed): a list to bring hidden cards back and a "Reset layout";
       hiding never changes what is collected or alerted on
-- [ ] Decide where the layout is kept. Proposed: per person, saved in the database, one layout for all hosts
+- [x] Decide where the layout is kept. Proposed: per person, saved in the database, one layout for all hosts
       (a host without a card's data leaves it out)
-- [ ] Single column on phones; moving, resizing and hiding must also work from the keyboard
+- [x] Single column on phones; moving, resizing and hiding must also work from the keyboard
 - Starting point: the home tiles already use `react-grid-layout` 1.5.4 (`apps/web/src/app/dashboard-tiles/`)
 
 ## Temperature unit as a site setting

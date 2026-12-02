@@ -4,7 +4,7 @@ import { ArrowLeft } from "lucide-react";
 import { auth } from "@/lib/auth";
 import { apiJson } from "@/lib/api";
 import { TopBar } from "@/components/topbar";
-import type { InfraTarget, InfraEntity, MonitorIncident, InfraUpdateRun } from "@lampstand/shared";
+import { EMPTY_HOST_LAYOUT, type InfraTarget, type InfraEntity, type MonitorIncident, type InfraUpdateRun, type HostLayout } from "@lampstand/shared";
 import { InfraDetailClient } from "./infra-detail-client";
 
 export const dynamic = "force-dynamic";
@@ -16,10 +16,11 @@ export default async function InfraDetailPage({ params }: { params: Promise<{ id
 
   const target = await apiJson<InfraTarget>(`/api/v1/infra/targets/${encodeURIComponent(id)}`).catch(() => null);
   if (!target) notFound();
-  const [entities, incidents, updateRuns] = await Promise.all([
+  const [entities, incidents, updateRuns, hostLayout] = await Promise.all([
     apiJson<InfraEntity[]>(`/api/v1/infra/targets/${encodeURIComponent(id)}/entities`).catch(() => [] as InfraEntity[]),
     apiJson<MonitorIncident[]>(`/api/v1/infra/targets/${encodeURIComponent(id)}/incidents`).catch(() => [] as MonitorIncident[]),
     apiJson<InfraUpdateRun[]>(`/api/v1/infra/targets/${encodeURIComponent(id)}/update-runs`).catch(() => [] as InfraUpdateRun[]),
+    apiJson<HostLayout>("/api/v1/dashboard/host-layout").catch(() => EMPTY_HOST_LAYOUT),
   ]);
 
   return (
@@ -37,6 +38,7 @@ export default async function InfraDetailPage({ params }: { params: Promise<{ id
           initialEntities={entities}
           initialIncidents={incidents}
           initialUpdateRuns={updateRuns}
+          initialHostLayout={hostLayout}
         />
       </main>
     </>

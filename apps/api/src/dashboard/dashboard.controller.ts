@@ -1,5 +1,5 @@
 import { Body, Controller, Delete, Get, Put, BadRequestException } from "@nestjs/common";
-import { dashboardLayoutSchema, TILE_CATALOGUE, updateDashboardPrefsSchema } from "@lampstand/shared";
+import { dashboardLayoutSchema, hostLayoutSchema, TILE_CATALOGUE, updateDashboardPrefsSchema } from "@lampstand/shared";
 import { CurrentUser, type AuthenticatedUser } from "../auth/current-user.decorator";
 import { DashboardService } from "./dashboard.service";
 import { Audited, SkipAudit } from "../audit/audit.decorator";
@@ -49,6 +49,28 @@ export class DashboardController {
   @SkipAudit()
   async reset(@CurrentUser() user: AuthenticatedUser) {
     await this.dashboard.reset(user.id);
+    return { ok: true };
+  }
+
+  /** How this person arranged the cards on a host's detail page (the same for every host). */
+  @Get("host-layout")
+  async getHostLayout(@CurrentUser() user: AuthenticatedUser) {
+    return this.dashboard.getHostLayout(user.id);
+  }
+
+  // Saved on every move or resize: personal UI state, like the home layout, so it is not audited.
+  @Put("host-layout")
+  @SkipAudit()
+  async saveHostLayout(@CurrentUser() user: AuthenticatedUser, @Body() body: unknown) {
+    const parsed = hostLayoutSchema.safeParse(body ?? {});
+    if (!parsed.success) throw new BadRequestException(parsed.error.flatten());
+    return this.dashboard.saveHostLayout(user.id, parsed.data);
+  }
+
+  @Delete("host-layout")
+  @SkipAudit()
+  async resetHostLayout(@CurrentUser() user: AuthenticatedUser) {
+    await this.dashboard.resetHostLayout(user.id);
     return { ok: true };
   }
 }

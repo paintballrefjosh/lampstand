@@ -79,6 +79,7 @@ export const TABLE_REGISTRY: Record<string, TableInfo> = {
   settings: { policy: "data", group: SETTINGS, title: "Settings", label: ["key"] },
   dashboard_layouts: { policy: "data", group: SETTINGS, title: "Dashboard layouts" },
   dashboard_prefs: { policy: "data", group: SETTINGS, title: "Dashboard look preferences" },
+  infra_host_layouts: { policy: "data", group: SETTINGS, title: "Host page card arrangements" },
   saved_views: { policy: "data", group: SETTINGS, title: "Saved views", label: ["name"] },
   notification_prefs: { policy: "data", group: SETTINGS, title: "Notification preferences", label: ["kind"] },
   notification_delivery: { policy: "data", group: SETTINGS, title: "Notification delivery (quiet hours, summary)", label: ["user_id"] },
