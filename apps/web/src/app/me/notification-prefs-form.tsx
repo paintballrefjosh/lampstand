@@ -52,6 +52,10 @@ const KIND_LABELS: Record<string, { title: string; hint: string }> = {
     title: "Unstable service",
     hint: "A service keeps going down and up, and when it has settled.",
   },
+  "infra.update_run": {
+    title: "Host update runs",
+    hint: "The result of an update run on a monitored host, one notice per host. (Monitoring staff, and whoever started the run.)",
+  },
   mention: {
     title: "Mentions",
     hint: "Someone @mentions you in a comment or note.",

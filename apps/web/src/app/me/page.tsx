@@ -111,7 +111,12 @@ export default async function ProfilePage() {
           </div>
         </section>
 
-        <section className="mt-6 rounded-md border border-slate-300 p-5 dark:border-slate-800">
+        {/* min-h-screen: the forms inside load after the jump to #notifications, and until they do the page would be
+            too short to scroll this section to the top. */}
+        <section
+          id="notifications"
+          className="mt-6 min-h-screen scroll-mt-4 rounded-md border border-slate-300 p-5 dark:border-slate-800"
+        >
           <h2 className="flex items-center gap-2 text-lg font-medium">
             <Bell className="h-5 w-5 text-brand-600 dark:text-brand-400" aria-hidden />
             Notifications

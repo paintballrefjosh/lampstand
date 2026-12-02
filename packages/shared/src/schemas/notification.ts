@@ -18,6 +18,7 @@ export const NOTIFICATION_KINDS = [
   "monitor.incident.resolved",
   "monitor.incident.escalated",
   "monitor.flapping",
+  "infra.update_run",
   "mention",
   "checklist.assigned",
   "user.approval_pending",
