@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState, type ComponentType } from "react";
+import { useEffect, useRef, useState, type ComponentType, type FocusEvent } from "react";
 import { ChevronDown } from "lucide-react";
 
 type IconType = ComponentType<{ className?: string; "aria-hidden"?: boolean }>;
@@ -71,6 +71,98 @@ export function sumAlerts(items: NavDropdownEntry[]): AlertCounts {
   return total;
 }
 
+/**
+ * Hover and focus state for an alert popover. It stays open for a moment after the pointer leaves, so the pointer can
+ * travel into the popover to reach a Dismiss button, and while focus is anywhere inside `container`.
+ */
+function useAlertTip() {
+  const [hover, setHover] = useState(false);
+  const [focus, setFocus] = useState(false);
+  const timer = useRef<number | undefined>(undefined);
+  useEffect(() => () => window.clearTimeout(timer.current), []);
+  const bind = {
+    onMouseEnter: () => {
+      window.clearTimeout(timer.current);
+      setHover(true);
+    },
+    onMouseLeave: () => {
+      timer.current = window.setTimeout(() => setHover(false), 200);
+    },
+  };
+  const container = {
+    onFocus: () => setFocus(true),
+    onBlur: (e: FocusEvent<HTMLElement>) => {
+      if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setFocus(false);
+    },
+  };
+  return { show: hover || focus, bind, container };
+}
+
+/** One page's alerts: the text on one line where it fits, and a button to dismiss it (or bring it back) when it may be. */
+function AlertRows({
+  items,
+  onDismiss,
+  onRestore,
+}: {
+  items: AlertItem[];
+  onDismiss?: (id: string) => void;
+  onRestore?: (id: string) => void;
+}) {
+  return (
+    <>
+      {items.map((a) => (
+        <div key={a.id} className={`flex items-start gap-2 text-sm ${a.dismissed ? "text-slate-500 dark:text-slate-400" : "text-slate-800 dark:text-slate-100"}`}>
+          <span
+            aria-hidden
+            className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${a.dismissed ? "bg-slate-300 dark:bg-slate-600" : a.severity === "critical" ? "bg-rose-700" : "bg-amber-400"}`}
+          />
+          <span className={`min-w-0 flex-1 break-words ${a.dismissed ? "line-through" : ""}`}>
+            <span className="sr-only">{a.severity === "critical" ? "Critical: " : "Warning: "}</span>
+            {a.text}
+          </span>
+          {a.dismissible && (a.dismissed ? onRestore : onDismiss) ? (
+            <button
+              type="button"
+              onClick={() => (a.dismissed ? onRestore : onDismiss)?.(a.id)}
+              aria-label={`${a.dismissed ? "Show again" : "Dismiss"}: ${a.text}`}
+              className="shrink-0 rounded px-1 text-xs text-blue-700 underline hover:bg-slate-100 dark:text-blue-300 dark:hover:bg-slate-800"
+            >
+              {a.dismissed ? "Undo" : "Dismiss"}
+            </button>
+          ) : null}
+        </div>
+      ))}
+    </>
+  );
+}
+
+/** The popover box. Wide, so one alert is one line rather than a column of broken words; narrower only on a small screen. */
+function AlertPopover({
+  groups,
+  onDismiss,
+  onRestore,
+  bind,
+}: {
+  groups: { label: string; items: AlertItem[] }[];
+  onDismiss?: (id: string) => void;
+  onRestore?: (id: string) => void;
+  bind: ReturnType<typeof useAlertTip>["bind"];
+}) {
+  return (
+    <div
+      {...bind}
+      className="fx-solid w-[34rem] max-w-[calc(100vw-1rem)] space-y-2 rounded-md border border-slate-300 bg-white p-3 shadow-lg dark:border-slate-700 dark:bg-slate-900"
+    >
+      {groups.map((g) => (
+        <div key={g.label} role="group" aria-label={`Alerts on ${g.label}`} className="space-y-1">
+          {groups.length > 1 ? <div className="text-[10px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">{g.label}</div> : null}
+          <AlertRows items={g.items} onDismiss={onDismiss} onRestore={onRestore} />
+        </div>
+      ))}
+    </div>
+  );
+}
+
 /** A non-clickable group heading that visually splits a long dropdown. */
 export interface NavDropdownHeader {
   header: string;
@@ -117,6 +209,11 @@ export function NavDropdown({
 }) {
   const [open, setOpen] = useState(false);
   const wrapRef = useRef<HTMLDivElement>(null);
+  const tip = useAlertTip();
+  const tipGroups = items
+    .filter((i): i is NavDropdownItem => !isHeader(i) && !!i.alerts && i.alerts.items.length > 0)
+    .map((i) => ({ label: i.label, items: i.alerts!.items }));
+  const hasLive = sumAlerts(items).critical + sumAlerts(items).warning > 0;
 
   useEffect(() => {
     if (!open) return;
@@ -155,7 +252,7 @@ export function NavDropdown({
   const t = triggerByTone[tone];
 
   return (
-    <div ref={wrapRef} className="relative">
+    <div ref={wrapRef} className="relative" {...tip.container}>
       <button
         type="button"
         aria-haspopup="menu"
@@ -165,12 +262,20 @@ export function NavDropdown({
       >
         {Icon ? <Icon className={`h-4 w-4 ${t.icon}`} aria-hidden /> : null}
         <span>{label}</span>
-        <AlertDots alerts={sumAlerts(items)} />
+        <span {...tip.bind}>
+          <AlertDots alerts={sumAlerts(items)} />
+        </span>
         <ChevronDown
           className={`h-3.5 w-3.5 transition-transform ${open ? "rotate-180" : ""}`}
           aria-hidden
         />
       </button>
+
+      {!open && tip.show && hasLive && tipGroups.length > 0 ? (
+        <div className={`absolute top-full z-50 pt-1 ${align === "right" ? "right-0" : "left-0"}`}>
+          <AlertPopover groups={tipGroups} onDismiss={onDismiss} onRestore={onRestore} bind={tip.bind} />
+        </div>
+      ) : null}
 
       {open ? (
         <div
@@ -189,6 +294,7 @@ export function NavDropdown({
                 key={item.label}
                 item={item}
                 onNavigate={() => setOpen(false)}
+                align={align}
                 onDismiss={onDismiss}
                 onRestore={onRestore}
               />
@@ -203,66 +309,43 @@ export function NavDropdown({
 function DropdownLinkItem({
   item,
   onNavigate,
+  align,
   onDismiss,
   onRestore,
 }: {
   item: NavDropdownItem;
   onNavigate: () => void;
+  align: "left" | "right";
   onDismiss?: (id: string) => void;
   onRestore?: (id: string) => void;
 }) {
+  const tip = useAlertTip();
+  const items = item.alerts?.items ?? [];
+  const dismissed = items.filter((a) => a.dismissed).length;
   return (
-    <>
-      <DropdownLink item={item} onNavigate={onNavigate} />
-      {item.alerts && item.alerts.items.length > 0 ? (
-        <AlertList label={item.label} items={item.alerts.items} onDismiss={onDismiss} onRestore={onRestore} />
-      ) : null}
-    </>
-  );
-}
-
-/** What is wrong on a page, under its menu entry: the text, and a button to dismiss it (or bring it back) when it may be. */
-function AlertList({
-  label,
-  items,
-  onDismiss,
-  onRestore,
-}: {
-  label: string;
-  items: AlertItem[];
-  onDismiss?: (id: string) => void;
-  onRestore?: (id: string) => void;
-}) {
-  return (
-    <div role="group" aria-label={`Alerts on ${label}`} className="mb-1 ml-8 mr-1 space-y-0.5">
-      {items.map((a) => (
-        <div key={a.id} className={`flex items-start gap-1.5 text-xs ${a.dismissed ? "text-slate-500 dark:text-slate-400" : "text-slate-700 dark:text-slate-200"}`}>
-          <span
-            aria-hidden
-            className={`mt-1 h-2 w-2 shrink-0 rounded-full ${a.dismissed ? "bg-slate-300 dark:bg-slate-600" : a.severity === "critical" ? "bg-rose-700" : "bg-amber-400"}`}
-          />
-          <span className={`min-w-0 flex-1 break-words ${a.dismissed ? "line-through" : ""}`}>
-            <span className="sr-only">{a.severity === "critical" ? "Critical: " : "Warning: "}</span>
-            {a.text}
-          </span>
-          {a.dismissible && (a.dismissed ? onRestore : onDismiss) ? (
-            <button
-              type="button"
-              role="menuitem"
-              onClick={() => (a.dismissed ? onRestore : onDismiss)?.(a.id)}
-              aria-label={`${a.dismissed ? "Show again" : "Dismiss"}: ${a.text}`}
-              className="shrink-0 rounded px-1 text-xs text-blue-700 underline hover:bg-slate-100 dark:text-blue-300 dark:hover:bg-slate-800"
-            >
-              {a.dismissed ? "Undo" : "Dismiss"}
-            </button>
-          ) : null}
+    <div className="relative" {...tip.container}>
+      <DropdownLink item={item} onNavigate={onNavigate} bind={tip.bind} dismissedCount={dismissed} />
+      {tip.show && items.length > 0 ? (
+        <div className={`absolute top-0 z-50 ${align === "right" ? "right-full pr-1" : "left-full pl-1"}`}>
+          <AlertPopover groups={[{ label: item.label, items }]} onDismiss={onDismiss} onRestore={onRestore} bind={tip.bind} />
         </div>
-      ))}
+      ) : null}
     </div>
   );
 }
 
-function DropdownLink({ item, onNavigate }: { item: NavDropdownItem; onNavigate: () => void }) {
+function DropdownLink({
+  item,
+  onNavigate,
+  bind,
+  dismissedCount,
+}: {
+  item: NavDropdownItem;
+  onNavigate: () => void;
+  bind: ReturnType<typeof useAlertTip>["bind"];
+  dismissedCount: number;
+}) {
+  const live = !!item.alerts && item.alerts.critical + item.alerts.warning > 0;
   return (
     <Link
       role="menuitem"
@@ -272,7 +355,13 @@ function DropdownLink({ item, onNavigate }: { item: NavDropdownItem; onNavigate:
     >
       {item.Icon ? <item.Icon className="h-4 w-4 text-slate-500 dark:text-slate-400" aria-hidden /> : null}
       <span className="flex-1 truncate">{item.label}</span>
-      <AlertDots alerts={item.alerts} />
+      <span {...bind}>
+        {live ? (
+          <AlertDots alerts={item.alerts} />
+        ) : dismissedCount > 0 ? (
+          <span className="text-[10px] text-slate-500 dark:text-slate-400">{dismissedCount} dismissed</span>
+        ) : null}
+      </span>
       {item.badge ? (
         <span className="rounded bg-slate-200 px-1.5 py-0.5 text-[10px] uppercase tracking-wide text-slate-700 dark:bg-slate-700 dark:text-slate-200">
           {item.badge}
