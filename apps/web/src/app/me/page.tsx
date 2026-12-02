@@ -78,9 +78,9 @@ export default async function ProfilePage() {
           <div className="mt-4">
             <DisplayForm
               initial={
-                me?.pageWidth && ["fluid", "narrow", "wide", "custom"].includes(me.pageWidth)
+                me?.pageWidth && ["fluid", "narrow", "standard", "wide", "custom"].includes(me.pageWidth)
                   ? me.pageWidth
-                  : "standard"
+                  : "wide"
               }
               initialPx={typeof me?.pageWidthPx === "number" ? me.pageWidthPx : null}
             />

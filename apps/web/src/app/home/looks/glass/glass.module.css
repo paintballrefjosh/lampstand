@@ -95,7 +95,7 @@
 }
 .num { font-variant-numeric: tabular-nums; }
 
-.wrap { max-width: 1240px; margin: 0 auto; padding: 0 24px; }
+.wrap { max-width: var(--page-max-width, 1240px); margin: 0 auto; padding: 0 24px; }
 
 /* Area hues */
 .a_servers { --c: var(--cobalt); }

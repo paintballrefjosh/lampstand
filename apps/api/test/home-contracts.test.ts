@@ -50,6 +50,20 @@ describe("resolveLook", () => {
     });
   });
 
+  it("gives a person who may not use the site default the next look they may use, not Start", () => {
+    // A new account has no monitoring access: Front of House and Glass are refused, Nave is the next look offered.
+    expect(resolveLook({ siteDefault: "front-of-house", enabled: ALL, permissions: [] })).toEqual({ look: "nave", source: "site" });
+    // The admin offers only some looks: the next of those.
+    expect(resolveLook({ siteDefault: "front-of-house", enabled: ["tiles", "toward-sunday", "glass", "front-of-house"], permissions: [] })).toEqual({
+      look: "toward-sunday",
+      source: "site",
+    });
+    // Someone with access still gets the default itself.
+    expect(resolveLook({ siteDefault: "front-of-house", enabled: ALL, permissions: MON })).toEqual({ look: "front-of-house", source: "site" });
+    // Their own saved choice still wins over all of it.
+    expect(resolveLook({ userPref: "start", siteDefault: "front-of-house", enabled: ALL, permissions: [] })).toEqual({ look: "start", source: "user" });
+  });
+
   it("falls back to start even when start is not enabled", () => {
     expect(resolveLook({ enabled: [], permissions: [] })).toEqual({ look: "start", source: "fallback" });
     expect(resolveLook({ urlParam: "glass", siteDefault: "glass", enabled: ["glass"], permissions: [] })).toEqual({

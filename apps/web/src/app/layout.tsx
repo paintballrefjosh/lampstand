@@ -74,7 +74,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
     }
   }
   const pageWidth: PageWidth =
-    width && ["fluid", "narrow", "wide", "custom"].includes(width) ? width : "standard";
+    width && ["fluid", "narrow", "standard", "wide", "custom"].includes(width) ? width : "wide";
   // Inline the px cap as a CSS variable when the user is on "custom" so the
   // override rule in globals.css can read it without a per-value selector.
   const style =

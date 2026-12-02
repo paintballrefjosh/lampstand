@@ -84,7 +84,7 @@ export class MeController {
       ...user,
       mustChangePassword: row?.mustChangePassword ?? false,
       approvalStatus: row?.approvalStatus === "pending" ? "pending" : "approved",
-      pageWidth: row?.pageWidth ?? "standard",
+      pageWidth: row?.pageWidth ?? "wide",
       pageWidthPx: row?.pageWidthPx ?? null,
       mutedNotificationKinds: row?.mutedNotificationKinds ?? [],
       slaTargets,

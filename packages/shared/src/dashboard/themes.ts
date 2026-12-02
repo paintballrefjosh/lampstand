@@ -106,7 +106,8 @@ export type LookSource = "url" | "device" | "user" | "site" | "fallback";
 /**
  * Picks the look to render. Candidates in order: URL parameter, device cookie, the person's saved
  * choice, the site default. The first that is a known id, enabled by the admin, and whose required
- * permissions the person holds wins. `start` is the final fallback and is always allowed.
+ * permissions the person holds wins. If none does, the first other look (not tiles or start) they may use wins, then
+ * `start`, which is the final fallback and is always allowed.
  */
 export function resolveLook(input: ResolveLookInput): { look: LookId; source: LookSource } {
   const candidates: Array<[LookSource, string | null | undefined]> = [
@@ -122,6 +123,14 @@ export function resolveLook(input: ResolveLookInput): { look: LookId; source: Lo
     if (!def) continue;
     if (!def.requires.every((p) => input.permissions.includes(p))) continue;
     return { look: id, source };
+  }
+  // The site default is one this person may not use (Glass and Front of House need monitoring access, which a new account
+  // lacks): they get the next look the site offers them, in catalogue order, and only then Start.
+  for (const def of DASHBOARD_LOOKS) {
+    if (def.id === "tiles" || def.id === "start") continue;
+    if (!input.enabled.includes(def.id)) continue;
+    if (!def.requires.every((p) => input.permissions.includes(p))) continue;
+    return { look: def.id, source: "site" };
   }
   return { look: "start", source: "fallback" };
 }
