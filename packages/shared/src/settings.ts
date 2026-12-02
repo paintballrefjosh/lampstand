@@ -171,6 +171,15 @@ export const KNOWN_SETTINGS: ReadonlyArray<KnownSetting> = [
     category: "site",
   },
   {
+    key: "site.signin_message",
+    type: "string",
+    label: "Sign-in page text",
+    description:
+      "A short line of text, such as a verse or a welcome, shown on the sign-in page (visible to anyone who opens it). Leave blank to hide.",
+    defaultValue: "Nor do people light a lamp and put it under a basket, but on a stand, and it gives light to all in the house. \u2014 Matthew 5:15 (ESV)",
+    category: "site",
+  },
+  {
     key: "site.footer_message",
     type: "string",
     label: "Footer message",

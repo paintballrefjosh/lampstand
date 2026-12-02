@@ -10,6 +10,7 @@ import { ThemeToggle } from "@/components/theme-toggle";
 interface SiteIdentity {
   name: string;
   tagline: string;
+  signinMessage?: string;
 }
 
 export const dynamic = "force-dynamic";
@@ -163,6 +164,15 @@ export default async function SignInPage({
               </p>
             ) : null}
           </div>
+
+          {identity.signinMessage ? (
+            <p
+              className="auth-rise mt-6 border-l-2 border-amber-400/60 pl-4 text-sm italic leading-relaxed text-slate-600 dark:text-slate-400"
+              style={{ animationDelay: "0.2s" }}
+            >
+              {identity.signinMessage}
+            </p>
+          ) : null}
         </div>
       </section>
     </main>

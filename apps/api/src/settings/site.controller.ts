@@ -1,4 +1,5 @@
 import { Controller, Get } from "@nestjs/common";
+import { findKnownSetting } from "@lampstand/shared";
 import { Public } from "../auth/public.decorator";
 import { SettingsService } from "./settings.service";
 
@@ -11,20 +12,28 @@ import { SettingsService } from "./settings.service";
  * If you add more values here, keep them visible-to-everyone things (name,
  * tagline) — not anything secret.
  */
+/** Never saved: the catalogue's text. Saved blank: nothing (an admin hid it). */
+function defaultSigninMessage(): string {
+  const d = findKnownSetting("site.signin_message")?.defaultValue;
+  return typeof d === "string" ? d : "";
+}
+
 @Controller("site")
 export class SiteController {
   constructor(private readonly settings: SettingsService) {}
 
   @Public()
   @Get("identity")
-  async identity(): Promise<{ name: string; tagline: string }> {
-    const [name, tagline] = await Promise.all([
+  async identity(): Promise<{ name: string; tagline: string; signinMessage: string }> {
+    const [name, tagline, signinMessage] = await Promise.all([
       this.settings.get("site.name"),
       this.settings.get("site.tagline"),
+      this.settings.get("site.signin_message"),
     ]);
     return {
       name: typeof name === "string" && name.trim() ? name : "Lampstand",
       tagline: typeof tagline === "string" ? tagline : "",
+      signinMessage: (typeof signinMessage === "string" ? signinMessage : defaultSigninMessage()).trim(),
     };
   }
 }
