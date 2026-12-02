@@ -31,7 +31,9 @@ import {
   DoorOpen,
   Split,
 } from "lucide-react";
-import { NavDropdown, type NavDropdownItem, type NavDropdownEntry } from "./nav-dropdown";
+import { useCallback, useState } from "react";
+import { usePoll } from "@/lib/use-poll";
+import { NavDropdown, type AlertPage, type NavDropdownItem, type NavDropdownEntry } from "./nav-dropdown";
 
 /**
  * Client-side topbar nav. Each nav item is gated on the user's tier for a
@@ -106,10 +108,10 @@ const SITE_ADMIN_REPORTING: NavDropdownItem[] = [
   { href: "/admin/audit", label: "Audit log", Icon: ScrollText },
 ];
 
-function filterByAccess(items: Item[], access: Record<string, string>): NavDropdownItem[] {
+function filterByAccess(items: Item[], access: Record<string, string>, alertsByHref: Record<string, AlertPage> = {}): NavDropdownItem[] {
   return items
     .filter((i) => !i.module || i.module in access || i.disabled)
-    .map(({ module: _m, ...rest }) => rest);
+    .map(({ module: _m, ...rest }) => (alertsByHref[rest.href] ? { ...rest, alerts: alertsByHref[rest.href] } : rest));
 }
 
 /**
@@ -134,22 +136,66 @@ function buildAdminItems(access: Record<string, string>): NavDropdownEntry[] {
   return entries;
 }
 
-export function TopBarNav({ access }: { access: Record<string, "user" | "moderator" | "admin"> }) {
-  const itItems = filterByAccess(IT_ITEMS, access);
-  const docsItems = filterByAccess(DOCS_ITEMS, access);
-  const churchItems = filterByAccess(CHURCH_APPS_ITEMS, access);
+/** How often the badges refresh while the tab is in front; a page change also re-reads them (the server passes fresh counts). */
+const ALERT_POLL_MS = 30_000;
+
+export function TopBarNav({
+  access,
+  alerts = null,
+}: {
+  access: Record<string, "user" | "moderator" | "admin">;
+  /** What each page reports, by page address, as the page was rendered; null when it could not be read. */
+  alerts?: Record<string, AlertPage> | null;
+}) {
+  const [polled, setPolled] = useState<Record<string, AlertPage> | null>(null);
+  const [seen, setSeen] = useState(alerts);
+  // A fresher server render (after a navigation) replaces what the last poll said.
+  if (seen !== alerts) {
+    setSeen(alerts);
+    setPolled(null);
+  }
+  const refresh = useCallback(async () => {
+    try {
+      const res = await fetch("/api/nav-alerts", { cache: "no-store" });
+      if (!res.ok) return;
+      setPolled((await res.json()) as Record<string, AlertPage>);
+    } catch {
+      // Keep the last answer; the next turn tries again.
+    }
+  }, []);
+  usePoll(refresh, ALERT_POLL_MS, { enabled: alerts !== null, immediate: false });
+  const send = useCallback(
+    async (action: "dismiss" | "restore", id: string) => {
+      try {
+        await fetch(`/api/nav-alerts/${action}`, {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ id }),
+        });
+      } finally {
+        await refresh();
+      }
+    },
+    [refresh],
+  );
+  const onDismiss = useCallback((id: string) => void send("dismiss", id), [send]);
+  const onRestore = useCallback((id: string) => void send("restore", id), [send]);
+  const alertsByHref = polled ?? alerts ?? {};
+  const itItems = filterByAccess(IT_ITEMS, access, alertsByHref);
+  const docsItems = filterByAccess(DOCS_ITEMS, access, alertsByHref);
+  const churchItems = filterByAccess(CHURCH_APPS_ITEMS, access, alertsByHref);
   const adminItems = buildAdminItems(access);
 
   return (
     <nav aria-label="Main" className="flex flex-wrap items-center gap-1 text-sm">
       {itItems.length > 0 ? (
-        <NavDropdown label="IT" Icon={Wrench} items={itItems} />
+        <NavDropdown label="IT" Icon={Wrench} items={itItems} onDismiss={onDismiss} onRestore={onRestore} />
       ) : null}
       {docsItems.length > 0 ? (
-        <NavDropdown label="Docs" Icon={FileText} items={docsItems} />
+        <NavDropdown label="Docs" Icon={FileText} items={docsItems} onDismiss={onDismiss} onRestore={onRestore} />
       ) : null}
       {churchItems.length > 0 ? (
-        <NavDropdown label="Church Apps" Icon={Church} items={churchItems} />
+        <NavDropdown label="Church Apps" Icon={Church} items={churchItems} onDismiss={onDismiss} onRestore={onRestore} />
       ) : null}
       {adminItems.length > 0 ? (
         <NavDropdown label="Administration" Icon={Shield} items={adminItems} tone="accent" />

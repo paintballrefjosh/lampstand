@@ -1,4 +1,5 @@
 import { pgTable, text, timestamp, integer, bigint, jsonb, primaryKey, index, uuid } from "drizzle-orm/pg-core";
+import { users } from "./users";
 
 /**
  * Coordination tables for running more than one app node against one database
@@ -172,4 +173,19 @@ export const liveSearchDocs = pgTable(
   (t) => ({
     pk: primaryKey({ columns: [t.kind, t.docId] }),
   }),
+);
+
+/**
+ * Menu alerts a person has dismissed (docs: .claude/rules/ui.md, "Menu alerts"). One row per person and alert id; the
+ * alert id is the source's key plus its own id. A row goes when its alert is no longer raised (so it shows again if the
+ * problem comes back) and after 90 days at the latest.
+ */
+export const navAlertDismissals = pgTable(
+  "nav_alert_dismissals",
+  {
+    userId: uuid("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+    alertId: text("alert_id").notNull(),
+    dismissedAt: timestamp("dismissed_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => ({ pk: primaryKey({ columns: [t.userId, t.alertId] }) }),
 );

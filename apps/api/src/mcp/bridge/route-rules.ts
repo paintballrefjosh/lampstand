@@ -109,6 +109,7 @@ export const ROUTE_RULES: RouteRule[] = [
   { pattern: "PUT /cisco/switches/*/switch-view", status: "excluded", reason: "which picture the switch page draws is display curation for a person in the web app, with the device profiles page" },
   { pattern: "PUT /unifi/devices/*/switch-view", status: "excluded", reason: "which picture a UniFi device is drawn with is display curation for a person in the web app, with the device profiles page" },
   { pattern: "POST /cisco/switches/*/reset-host-key", status: "excluded", reason: "accepting a changed SSH host key is a trust decision for a person to make in the web app" },
+  { pattern: "GET|POST /nav-alerts/**", status: "excluded", reason: "the web app's menu badges and a person's own dismissals; agents read the problems themselves through the module's own tools" },
   { pattern: "DELETE /monitors/*", status: "excluded", reason: NO_DELETE },
   { pattern: "DELETE /ipam/subnets/*", status: "excluded", reason: NO_DELETE },
   { pattern: "DELETE /dns/zones/*/records", status: "excluded", reason: `${NO_DELETE} (it is still operational-only over REST)` },

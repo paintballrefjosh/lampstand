@@ -187,6 +187,8 @@ Short forms of rules whose detail is in the area files.
   it with `decryptStoredSecret`.
 - A new security-relevant setting or policy gets a check in the Security overview (`evaluatePosture`).
 - A new activity event kind is added to `ActivityService`'s `visibleTo`.
+- A page that shows errors or warnings also flags them in the top-bar menu by registering a `NavAlertRegistry` source (see
+  "Menu alerts" in `.claude/rules/ui.md`).
 
 **Data**
 - Every new table gets a `data` or `skip` decision in `backup/table-registry.ts`.

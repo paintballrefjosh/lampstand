@@ -20,6 +20,7 @@ import { DashboardModule } from "./dashboard/dashboard.module";
 import { MailerModule } from "./mailer/mailer.module";
 import { NotificationsModule } from "./notifications/notifications.module";
 import { MonitorsModule } from "./monitors/monitors.module";
+import { NavAlertsModule } from "./nav-alerts/nav-alerts.module";
 import { InfraModule } from "./infra/infra.module";
 import { PrintersModule } from "./printers/printers.module";
 import { UnifiModule } from "./unifi/unifi.module";
@@ -91,6 +92,7 @@ import { AuditInterceptor } from "./audit/audit.interceptor";
     WikiModule,
     DashboardModule,
     MonitorsModule,
+    NavAlertsModule,
     InfraModule,
     PrintersModule,
     UnifiModule,

@@ -273,6 +273,7 @@ export const TABLE_REGISTRY: Record<string, TableInfo> = {
   audit_log: { policy: "skip", group: OTHER, title: "Audit log", reason: "A record of what happened; a restore must not rewrite it." },
   mail_outbox: runtime("Outgoing mail queue", "Mail waiting to be sent must not be lost or re-sent by a restore."),
   job_state: runtime("Background job state", "Per-cluster runtime state."),
+  nav_alert_dismissals: runtime("Dismissed menu alerts", "Per-person view state; a restore must not rewind it, and a dismissal ends when its problem does."),
   notification_held: runtime("Held email", "Email waiting for quiet hours to end or the daily summary; a restore must not send old news."),
   assistant_conversations: runtime("Assistant conversations", "Private to each person and kept only for a few weeks; a restore must not bring back conversations people deleted."),
   assistant_messages: runtime("Assistant messages", "Part of the conversations (see above)."),

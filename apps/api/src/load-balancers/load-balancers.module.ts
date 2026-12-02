@@ -6,6 +6,7 @@ import { LoadBalancerNodes } from "./core/load-balancer-nodes.service";
 import { LoadBalancerSettings } from "./core/load-balancer-settings.service";
 import { CloudflareClientFactory } from "./dns-providers/cloudflare";
 import { AcmeService, SettingsAcmeAccountKeys } from "./acme/acme.service";
+import { LoadBalancersNavAlerts } from "./load-balancers.nav-alerts";
 import { DNS_RECORD_TECHNITIUM, LoadBalancerDnsRecords } from "./extras/dns-records.service";
 import { DrizzleDnsRecordStore } from "./extras/dns-records.store";
 import { LoadBalancerDnsController } from "./extras/dns-records.controller";
@@ -35,6 +36,7 @@ import { ADOPT_CONTROLLERS, ADOPT_PROVIDERS } from "./adopt/adopt.providers";
   ],
   providers: [
     LoadBalancerNodes,
+    LoadBalancersNavAlerts,
     LoadBalancerSettings,
     DataplaneFactory,
     LoadBalancerChecks,

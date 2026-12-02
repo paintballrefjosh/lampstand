@@ -6,6 +6,10 @@ paths:
   - "apps/web/src/app/me/{notification,push,home-look}*"
   - "apps/web/src/app/api/{dashboard,notifications}/**"
   - "apps/web/src/components/command-palette.tsx"
+  - "apps/web/src/components/{topbar,topbar-nav,nav-dropdown}.tsx"
+  - "apps/api/src/nav-alerts/**"
+  - "apps/api/src/**/*.nav-alerts.ts"
+  - "apps/web/src/app/api/nav-alerts/**"
   - "apps/web/src/lib/{palette,push}*"
   - "apps/web/public/sw.js"
   - "apps/web/public/home-looks/**"
@@ -84,9 +88,14 @@ the original concepts: `docs/dashboard-concepts/`): `tiles` (the original dragga
 - **Choosing a look:** `?theme=` (preview, not saved) > the device cookie `lampstand_home_look` ("use on this device only",
   `/api/dashboard/device-look`) > `dashboard_prefs.theme` > setting `dashboard.default_theme`. A look missing from
   `dashboard.enabled_themes`, or whose `requires` the person lacks (Glass and Front of House need `monitors:read:any`), falls
-  through; `start` is the last resort (`resolveLook` in `packages/shared/src/dashboard/themes.ts`). `?kiosk=1` hides the nav for a
+  through to the first other look (not `tiles` or `start`) the person may use, in catalogue order, so a new account without monitoring access gets Nave
+  when the site default is Front of House; `start` is the last resort (`resolveLook` in `packages/shared/src/dashboard/themes.ts`). `?kiosk=1` hides the nav for a
   booth screen. `dashboard_prefs.sections` holds each person's hidden optional sections per look (`optionalSections` in the
   catalogue; unknown ids are dropped).
+- **A look follows the person's page width** (Profile > Display; `html[data-page-width]`): the outer wrapper of each look takes
+  `max-width: var(--page-max-width, <the look's own width>)`, so "standard" keeps the designed width and narrow, wide, fluid and
+  custom apply as on every other page. New accounts default to **wide** (migration 0099, `users.page_width`; existing accounts
+  keep what they have). A new fixed-width wrapper in a look uses the same variable.
 - **Every look ships light and dark:** two complete token sets in its CSS Module (`.root` and `:global(.dark) .root`), WCAG AA
   checked by `scripts/check-look-contrast.mjs` (list new text/background pairs there), fonts via `next/font/google` inside the
   look's folder (only that look's chunk loads them), motion only inside `prefers-reduced-motion: no-preference`, and no
@@ -104,3 +113,21 @@ the original concepts: `docs/dashboard-concepts/`): `tiles` (the original dragga
 - **Adding a look:** a `LOOK_IDS` entry and `DASHBOARD_LOOKS` definition (requires, includes, optionalSections, thumbnails
   `apps/web/public/home-looks/<id>-light|dark.png`), a folder under `looks/` whose root carries `data-look="<id>"`, an entry in
   `home-root.tsx`, and an e2e spec `tests/e2e/tests/home-<id>.spec.ts` that never performs a real action.
+
+## Menu alerts (dots and lists in the top-bar menu)
+
+A page flags its problems in the menu by registering a **source**, never by touching the web app: add a class that
+implements `OnModuleInit`, calls `NavAlertRegistry.register({ key, href, permission, collect })` and is a provider of the
+module (examples: `monitors/monitoring.nav-alerts.ts`, `dns/dns.nav-alerts.ts`, `propresenter/propresenter.nav-alerts.ts`).
+`href` is the menu entry that carries the dots (any entry of `IT_ITEMS`, `DOCS_ITEMS` or `CHURCH_APPS_ITEMS`); its parent menu
+shows the sum. `GET /nav-alerts` answers each person only for the sources whose `permission` they hold.
+
+- `collect` returns `NavAlert`s (`id` stable for the same problem, `severity` warning or critical, one short `text` with no
+  credentials, `dismissible`). Read the database or a cache: the registry keeps an answer 20 s and serves a stale one while
+  it refetches, so a slow device probe (ProPresenter) never delays a page, but a source must not contact a device on every call.
+- **Critical** is down or failing; **warning** is degraded, expiring or "check this". Make an alert `dismissible` unless it has its
+  own acknowledge (incidents do: they are not dismissible here).
+- A dismissal is per person (`nav_alert_dismissals`), is dropped when the source stops raising that id (so a returning problem
+  shows again) and after 90 days. Dismissed alerts leave the counts and show struck through with Undo.
+- An id includes what the problem is about (a subnet's id), not a counter, or a dismissal would hide the next one.
+- Test: `apps/api/test/nav-alert-registry.test.ts`.

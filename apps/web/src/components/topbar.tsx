@@ -5,6 +5,7 @@ import { apiJson } from "@/lib/api";
 import { ThemeToggle } from "./theme-toggle";
 import { SearchBar } from "./search-bar";
 import { TopBarNav } from "./topbar-nav";
+import type { AlertPage } from "./nav-dropdown";
 import { UserMenu } from "./user-menu";
 import { CommandPalette } from "./command-palette";
 import { AssistantPanel } from "./assistant-panel";
@@ -47,6 +48,12 @@ export async function TopBar({
     const me = await apiJson<MePayload>("/api/v1/me").catch(() => null);
     access = me?.access ?? {};
   }
+  // What each page reports for the menu's dots and lists (apps/api/src/nav-alerts): only the pages this person may read;
+  // null when it could not be fetched.
+  let alerts: Record<string, AlertPage> | null = null;
+  if (session?.user && !kiosk) {
+    alerts = await apiJson<Record<string, AlertPage>>("/api/v1/nav-alerts").catch(() => null);
+  }
   const identity =
     (await apiJson<SiteIdentity>("/api/v1/site/identity").catch(() => null)) ?? {
       name: "Lampstand",
@@ -74,7 +81,7 @@ export async function TopBar({
         </Link>
         {session?.user && !kiosk ? (
           <div className="order-3 w-full sm:order-4 md:order-2 md:w-auto">
-            <TopBarNav access={access} />
+            <TopBarNav access={access} alerts={alerts} />
           </div>
         ) : null}
         {session?.user && !kiosk ? (

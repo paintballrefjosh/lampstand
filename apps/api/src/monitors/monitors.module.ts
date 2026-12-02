@@ -5,6 +5,7 @@ import { MaintenanceExpiry } from "./maintenance-expiry";
 import { AlertEscalation } from "./alert-escalation";
 import { StatusController } from "./status.controller";
 import { StatusService } from "./status.service";
+import { MonitoringNavAlerts } from "./monitoring.nav-alerts";
 
 /**
  * Probing itself lives entirely in the dedicated `services/monitor` worker
@@ -21,7 +22,7 @@ import { StatusService } from "./status.service";
 @Global()
 @Module({
   controllers: [MonitorsController, StatusController],
-  providers: [MonitorsService, MaintenanceExpiry, AlertEscalation, StatusService],
+  providers: [MonitorsService, MaintenanceExpiry, AlertEscalation, StatusService, MonitoringNavAlerts],
   exports: [MonitorsService],
 })
 export class MonitorsModule {}
