@@ -13,13 +13,14 @@ import { SignagePoller } from "./poller.service";
 import { SignageReleases } from "./releases.service";
 import { SignageLive } from "./live.service";
 import { SignageLiveController } from "./live.controller";
+import { SignageNavAlerts } from "./signage.nav-alerts";
 import { PropresenterModule } from "../propresenter/propresenter.module";
 
 /** Signage (docs/signage.md). DB, settings, notifications, rooms and cluster jobs come from global modules. */
 @Module({
   imports: [UnifiModule, PropresenterModule],
   controllers: [SignageController, SignageDevicesController, SignageSummaryController, SignageLiveController],
-  providers: [SignageService, SignageCompiler, SignageMediaService, SignageDevices, SignageDiscovery, SignageSetup, SignageSync, SignagePoller, SignageReleases, SignageLive],
+  providers: [SignageService, SignageCompiler, SignageMediaService, SignageDevices, SignageDiscovery, SignageSetup, SignageSync, SignagePoller, SignageReleases, SignageLive, SignageNavAlerts],
   exports: [SignageService, SignageCompiler, SignageMediaService, SignageDevices, SignageDiscovery],
 })
 export class SignageModule {}
