@@ -52,8 +52,8 @@ export function ClusterChrome({ clusterId, children }: { clusterId: string; chil
           </p>
         ) : null}
       </div>
-      <nav aria-label="Cluster sections" className="overflow-x-auto border-b border-slate-300 dark:border-slate-800">
-        <ul className="flex min-w-max gap-1">
+      <nav aria-label="Cluster sections" className="overflow-x-auto overflow-y-hidden border-b border-slate-300 dark:border-slate-800">
+        <ul className="flex min-w-max gap-1 pb-px">
           {TABS.map((t) => {
             const isActive = active(t.href);
             return (
