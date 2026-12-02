@@ -1,14 +1,15 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { FileUp, ImageOff, Pencil, Plus, Trash2 } from "lucide-react";
+import { Download, FileUp, ImageOff, Pencil, Plus, Share2, Trash2 } from "lucide-react";
 import { SWITCH_MODEL_SIDES, type SwitchModel, type SwitchModelKind, type SwitchModelSide } from "@lampstand/shared";
 import { useCanWrite, Modal, Field, inputCls, useToasts, ToastStack } from "@/app/monitoring/network-cisco/cisco-ui";
 import { errorText, useSwitchModels } from "@/lib/use-switch-models";
 import { DataTable, type Column } from "@/components/data-table";
 import { StencilImporter } from "@/components/stencil-importer";
+import { MAX_BUNDLE_BYTES, buildBundle, bundleFileName, importBundle, parseBundle } from "@/lib/profile-share";
 
 interface Form {
   name: string;
@@ -33,6 +34,7 @@ export function SwitchModelsPage({ base: BASE }: { base: string }) {
   const [confirmDel, setConfirmDel] = useState<SwitchModel | null>(null);
   const [importing, setImporting] = useState(false);
   const [busy, setBusy] = useState(false);
+  const shareInput = useRef<HTMLInputElement>(null);
   const { toasts, show: toast, dismiss } = useToasts();
 
   // "Set up a profile for this model" on a switch page arrives here with the model text to match.
@@ -60,6 +62,49 @@ export function SwitchModelsPage({ base: BASE }: { base: string }) {
       window.location.assign(`${BASE}/${m.id}`);
     } finally {
       setBusy(false);
+    }
+  }
+
+  /** Writes the profiles (and the modules they place) to a file the admin can send to someone else. */
+  async function exportProfiles(chosen: SwitchModel[]) {
+    if (!models || chosen.length === 0) return;
+    setBusy(true);
+    try {
+      const bundle = await buildBundle(chosen, models);
+      const blob = new Blob([JSON.stringify(bundle)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = bundleFileName(chosen);
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 10_000);
+      toast(true, `Exported ${bundle.profiles.length} ${bundle.profiles.length === 1 ? "profile" : "profiles"}.`);
+    } catch (e) {
+      toast(false, (e as Error).message || "The export failed.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  /** Reads a shared file and adds its profiles as new ones; nothing that exists is changed. */
+  async function importShared(file: File) {
+    if (file.size > MAX_BUNDLE_BYTES) {
+      toast(false, "That file is too large to be a device profile file.");
+      return;
+    }
+    setBusy(true);
+    try {
+      const bundle = parseBundle(await file.text());
+      const r = await importBundle(bundle, (models ?? []).map((m) => m.name));
+      const renamed = r.created.filter((c) => c.renamedFrom).length;
+      toast(true, `Added ${r.created.length} ${r.created.length === 1 ? "profile" : "profiles"}${renamed ? `; ${renamed} renamed because the name was taken` : ""}.`);
+    } catch (e) {
+      toast(false, (e as Error).message || "The import failed.");
+    } finally {
+      setBusy(false);
+      await reload();
     }
   }
 
@@ -119,6 +164,23 @@ export function SwitchModelsPage({ base: BASE }: { base: string }) {
       sortValue: (m) => Number(Boolean(m.frontImageId)) + Number(Boolean(m.backImageId)),
     },
     { key: "ports", label: "Ports", render: (m) => <span className="text-xs">{m.ports.length}</span>, sortValue: (m) => m.ports.length },
+    {
+      key: "share",
+      label: "",
+      srLabel: "Export",
+      align: "right" as const,
+      render: (m: SwitchModel) => (
+        <button
+          type="button"
+          onClick={() => void exportProfiles([m])}
+          disabled={busy}
+          aria-label={`Export ${m.kind === "module" ? "the module" : "the device profile"} ${m.name} to a file`}
+          className="inline-flex items-center gap-1 rounded-md border border-slate-300 px-2 py-1 text-xs hover:bg-slate-100 disabled:opacity-60 dark:border-slate-700 dark:hover:bg-slate-800"
+        >
+          <Download className="h-3.5 w-3.5" aria-hidden /> Export
+        </button>
+      ),
+    },
     ...(canWrite
       ? [
           {
@@ -152,8 +214,38 @@ export function SwitchModelsPage({ base: BASE }: { base: string }) {
           A device profile is a picture of a kind of device (a switch, an access point, a server) from the front and the back, with its ports marked on it. A Cisco switch or UniFi device whose reported model contains one of a profile&apos;s match strings is drawn with it, unless another profile is chosen on that device&apos;s page; an infrastructure host reports no model, so it uses the profile chosen on its form. A Cisco switch also gets each port as a button on its page, and cabinets and printed port sheets use the pictures for any device.
           An add-on module (a network module such as the C3KX-NM-10G) is the same for a plug-in card: you place it on the profiles that take it, and it appears only on switches that report its ports.
         </p>
-        {canWrite ? (
-          <div className="ml-auto flex flex-wrap items-center gap-2">
+        <div className="ml-auto flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => void exportProfiles(models ?? [])}
+            disabled={busy || !models?.length}
+            className="inline-flex items-center gap-1.5 rounded-md border border-slate-300 px-3 py-1.5 text-sm hover:bg-slate-100 disabled:opacity-60 dark:border-slate-700 dark:hover:bg-slate-800"
+          >
+            <Share2 className="h-4 w-4" aria-hidden /> Export all
+          </button>
+          {canWrite ? (
+            <>
+            <input
+              ref={shareInput}
+              type="file"
+              accept=".json,application/json"
+              className="sr-only"
+              tabIndex={-1}
+              aria-label="Choose a shared device profile file"
+              onChange={(e) => {
+                const f = e.target.files?.[0];
+                e.target.value = "";
+                if (f) void importShared(f);
+              }}
+            />
+            <button
+              type="button"
+              onClick={() => shareInput.current?.click()}
+              disabled={busy}
+              className="inline-flex items-center gap-1.5 rounded-md border border-slate-300 px-3 py-1.5 text-sm hover:bg-slate-100 disabled:opacity-60 dark:border-slate-700 dark:hover:bg-slate-800"
+            >
+              <Download className="h-4 w-4 rotate-180" aria-hidden /> Import shared profiles
+            </button>
             <button
               type="button"
               onClick={() => setImporting(true)}
@@ -175,8 +267,9 @@ export function SwitchModelsPage({ base: BASE }: { base: string }) {
             >
               <Plus className="h-4 w-4" aria-hidden /> New device profile
             </button>
-          </div>
-        ) : null}
+            </>
+          ) : null}
+        </div>
       </div>
       <ToastStack toasts={toasts} onDismiss={dismiss} />
 
