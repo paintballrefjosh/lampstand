@@ -225,7 +225,7 @@ export class AcmeIssuer {
       });
       if (!visible) {
         const seconds = Math.round(this.wait.timeoutMs / 1000);
-        throw new AcmeIssueError(`The TXT record ${host} did not appear on the zone's name servers within ${seconds} seconds, so the authority was not asked.`);
+        throw new AcmeIssueError(`The TXT record ${host} did not appear on the zone's name servers within ${seconds} seconds, so the authority was not asked. If an internal DNS server is authoritative for this name, it must forward ${host} to the public zone (a conditional forwarder for that name).`);
       }
     }
     for (const item of items) await this.complete(acme, item);

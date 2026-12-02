@@ -196,6 +196,7 @@ export const ROUTE_RULES: RouteRule[] = [
   { pattern: "POST /load-balancers/clusters/*/apply", status: "excluded", reason: "an apply changes the live nodes: a person reads the plan and starts the apply in the web app" },
   { pattern: "POST /load-balancers/clusters/*/certificates", status: "excluded", reason: "issuing a certificate contacts the certificate authority and the nodes: a person starts it in the web app" },
   { pattern: "POST /load-balancers/certificates/*/renew", status: "excluded", reason: "renewing a certificate contacts the certificate authority and the nodes: a person starts it in the web app" },
+  { pattern: "POST /load-balancers/certificates/*/recheck", status: "excluded", reason: "re-checking a certificate connects to the nodes and may copy the file to them: a person starts it in the web app" },
   { pattern: "DELETE /load-balancers/certificates/*", status: "excluded", reason: NO_DELETE },
   { pattern: "POST /load-balancers/endpoints/*/dns", status: "excluded", reason: "creating DNS records is a change to public or internal DNS: a person does it in the web app" },
   { pattern: "DELETE /load-balancers/dns-records/*", status: "excluded", reason: NO_DELETE },

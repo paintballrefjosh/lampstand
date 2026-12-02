@@ -47,7 +47,9 @@ const SERVICES = "/v3/services/haproxy";
 const CONFIG = `${SERVICES}/configuration`;
 const RELOAD_POLL_MS = 500;
 const RELOAD_WAIT_MS = 60_000;
-const COMMIT_REPORT_WAIT_MS = 15_000;
+const COMMIT_REPORT_WAIT_MS = 30_000;
+/** How long after the commit the running process is compared with the one seen before it (see `findCommitReload`). */
+const PROCESS_CHECK_AFTER_MS = 3_000;
 const MESSAGE_LIMIT = 300;
 
 const enc = (value: string): string => encodeURIComponent(value);
@@ -68,11 +70,19 @@ function serialise<T>(key: string, task: () => Promise<T>): Promise<T> {
   return run;
 }
 
+interface ReloadSnapshot {
+  seen: Map<string, { timestamp: number; status: string }>;
+  newest: number;
+  process: { pid: number | null; uptime: number | null } | null;
+}
+
 export class DataplaneClient {
   constructor(
     private readonly node: NodeConnection,
     private readonly store: NodeStateStore,
     private readonly transport: NodeTransport = nodeRequest,
+    /** Waits, in milliseconds. Tests shorten them; production uses the defaults. */
+    private readonly timing: { commitReportWaitMs: number; processCheckAfterMs: number } = { commitReportWaitMs: COMMIT_REPORT_WAIT_MS, processCheckAfterMs: PROCESS_CHECK_AFTER_MS },
   ) {}
 
   get nodeId(): string {
@@ -318,31 +328,68 @@ export class DataplaneClient {
         await this.abort(id);
         throw this.errorFrom(commit);
       }
-      // The commit's answer does not name its reload, so it is the first one the list shows that was not there before.
-      const reloadId = await this.findCommitReload(before);
-      await this.awaitReload(reloadId);
+      // Newer Data Plane API builds name the reload in the commit's answer; older ones do not, and then it is the first one
+      // the list shows that was not there before. A node that reloaded without listing it counts when its process is new.
+      const reloadId = commit.headers["reload-id"] || (await this.findCommitReload(before));
+      if (reloadId) await this.awaitReload(reloadId);
       return { result, reloadId };
     });
   }
 
-  private async reloadSnapshot(): Promise<{ ids: Set<string>; newest: number }> {
-    const list = await this.listReloads();
-    return { ids: new Set(list.map((r) => r.id)), newest: Math.max(0, ...list.map((r) => r.reload_timestamp)) };
+  /** The running HAProxy process, as far as the node says (pid and seconds up). Best effort: null when it cannot be read. */
+  private async processMark(): Promise<{ pid: number | null; uptime: number | null } | null> {
+    try {
+      const body = await this.json<{ info?: { pid?: unknown; uptime?: unknown } } | null>("GET", `${SERVICES}/runtime/info`);
+      const pid = typeof body?.info?.pid === "number" ? body.info.pid : null;
+      const uptime = typeof body?.info?.uptime === "number" ? body.info.uptime : null;
+      return pid === null && uptime === null ? null : { pid, uptime };
+    } catch {
+      return null;
+    }
   }
 
-  private async findCommitReload(before: { ids: Set<string>; newest: number }): Promise<string> {
-    const deadline = Date.now() + COMMIT_REPORT_WAIT_MS;
+  private async reloadSnapshot(): Promise<ReloadSnapshot> {
+    const list = await this.listReloads();
+    return {
+      seen: new Map(list.map((r) => [r.id, { timestamp: r.reload_timestamp, status: r.status ?? "" }])),
+      newest: Math.max(0, ...list.map((r) => r.reload_timestamp)),
+      process: await this.processMark(),
+    };
+  }
+
+  /**
+   * The reload the commit started. The list is not enough on its own: the API keeps only the newest success, and a reload that
+   * joined one already queued can carry an id the snapshot had (production, 2026-12-02: HAProxy reloaded one second after the
+   * commit and the list never showed anything new, so a good node was marked degraded). So an entry counts when it is new,
+   * newer, or an old one that changed. When nothing shows, the process itself is asked: a new pid, or less uptime than before,
+   * means the reload happened (returns "" then: there is no reload to wait for). Only when that fails too is the node degraded.
+   */
+  private async findCommitReload(before: ReloadSnapshot): Promise<string> {
+    const started = Date.now();
+    const deadline = started + this.timing.commitReportWaitMs;
     for (;;) {
       const fresh = (await this.listReloads())
-        .filter((r) => !before.ids.has(r.id) || r.reload_timestamp > before.newest)
+        .filter((r) => {
+          const old = before.seen.get(r.id);
+          return !old || r.reload_timestamp > before.newest || r.reload_timestamp !== old.timestamp || (r.status ?? "") !== old.status;
+        })
         .sort((a, b) => b.reload_timestamp - a.reload_timestamp);
       if (fresh[0]) return fresh[0].id;
+      if (Date.now() - started >= this.timing.processCheckAfterMs && (await this.processRestarted(before.process))) return "";
       if (Date.now() > deadline) break;
       await sleep(RELOAD_POLL_MS);
     }
     const message = "The commit was accepted but no reload appeared. The node is marked degraded and is resynced before the next change.";
     await this.store.setDegraded(message);
     throw new ReloadFailedError("", "", message);
+  }
+
+  private async processRestarted(was: ReloadSnapshot["process"]): Promise<boolean> {
+    if (!was) return false;
+    const now = await this.processMark();
+    if (!now) return false;
+    if (was.pid !== null && now.pid !== null && now.pid !== was.pid) return true;
+    return was.uptime !== null && now.uptime !== null && now.uptime < was.uptime;
   }
 
   /** Transactions the node still holds: failed and outdated ones stay until they are deleted. */

@@ -107,5 +107,6 @@ export interface ReloadOutcome {
 /** What a transaction returns: the callback's result and the reload that applied the commit. */
 export interface TransactionResult<T> {
   result: T;
+  /** "" when the node reloaded but never listed the reload (the running process changed instead). */
   reloadId: string;
 }

@@ -47,6 +47,11 @@ over older text) and [docs/load-balancers-trial.md](../../docs/load-balancers-tr
   configuration. A refused operation does not cancel its transaction: delete it.
 - A certificate counts as deployed when every node has it; HTTPS and the redirect stay off until then. Replacing a
   certificate is live, adding or deleting one needs a reload. Use the `storage_name` the node returns.
+- **A commit's reload may not be listed** (the list keeps one success, and a reload can join a queued one: production 2026-12-02).
+  The client takes the commit's `reload-id` header, then any entry that is new or changed, then a changed HAProxy process
+  (`runtime/info` pid or uptime); only when all fail is the node degraded. A certificate node marked "not deployed" is
+  corrected by what the node serves (`CertificateDeployer.rescue`): an apply re-checks the cluster's certificates after it
+  resyncs, and `POST certificates/:id/recheck` does it on demand without asking the authority.
 - HTTP-01 answers come from a runtime map on every node; no wildcards, public names only. DNS-01 is Cloudflare.
 - The Data Plane API runs as root and rewrites `haproxy.cfg` (comments are lost). The guide page says so, and that its port
   must be firewalled. When the manual steps change, update the guide page (`app/load-balancers/guide`) and the docs.

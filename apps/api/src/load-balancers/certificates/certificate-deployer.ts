@@ -106,12 +106,38 @@ export class CertificateDeployer {
     for (const node of nodes) {
       const state = states.find((s) => s.nodeId === node.id) ?? { nodeId: node.id, deployed: false, serving: null, error: null, checkedAt: new Date().toISOString(), storageName: null };
       if (!state.deployed) {
-        out.push({ ...state, serving: null, checkedAt: new Date().toISOString() });
+        out.push(await this.rescue(node, sni, expected, cert, state));
         continue;
       }
       out.push(await this.checkOne(node, sni, expected, state));
     }
     return out;
+  }
+
+  /**
+   * A node marked as not holding the certificate may hold and serve it all the same (a reload the node did not report in time
+   * marked it so, 2026-12-02). What the node serves decides: when it presents this certificate it is deployed, and the stored
+   * file name is looked up so a renewal replaces the same file. Otherwise the state stays as it was.
+   */
+  private async rescue(node: CertNode, sni: string, expected: string, cert: DeployableCertificate, state: NodeCertState): Promise<NodeCertState> {
+    const checkedAt = new Date().toISOString();
+    try {
+      const served = await this.serve(nodeHost(node.apiUrl), sni);
+      if (served.fingerprint256 !== expected) return { ...state, serving: null, checkedAt };
+    } catch {
+      return { ...state, serving: null, checkedAt };
+    }
+    let storageName = state.storageName;
+    if (!storageName) {
+      const requested = storageNameFor(cert.id);
+      try {
+        const files = await (await this.clients.forNode(node.id)).listCertificates();
+        storageName = files.find((f) => f.storage_name === requested)?.storage_name ?? requested;
+      } catch {
+        storageName = requested;
+      }
+    }
+    return { ...state, deployed: true, serving: true, error: null, checkedAt, storageName };
   }
 
   private async checkOne(node: CertNode, sni: string, expected: string, state: NodeCertState): Promise<NodeCertState> {

@@ -42,6 +42,15 @@ export class LoadBalancerCertificatesController {
     return this.certificates.renew(certId);
   }
 
+  /** Checks what every node serves for the certificate and copies it again where it is missing. Does not ask the authority. */
+  @Post("certificates/:certId/recheck")
+  @OperationalOnly()
+  @RequirePermissions(ADMIN)
+  @Audited({ action: "loadbalancers.certificate.recheck", resourceType: "loadbalancer_certificate" })
+  recheck(@Param("certId", ParseUUIDPipe) certId: string) {
+    return this.certificates.recheck(certId);
+  }
+
   @Delete("certificates/:certId")
   @OperationalOnly()
   @RequirePermissions(ADMIN)
