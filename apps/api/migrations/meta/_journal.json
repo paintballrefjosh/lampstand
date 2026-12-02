@@ -698,6 +698,13 @@
     {
       "idx": 99,
       "version": "7",
+      "when": 1793128022977,
+      "tag": "0099_page_width_default_wide",
+      "breakpoints": true
+    },
+    {
+      "idx": 100,
+      "version": "7",
       "when": 1796179530262,
       "tag": "0100_nav_alert_dismissals",
       "breakpoints": true
