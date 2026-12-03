@@ -1640,8 +1640,42 @@ function InterfacesCard({ ifaces }: { ifaces: Rec[] }) {
   );
 }
 
+/** Entities of one kind: those there now, and those that disappeared without a same-named replacement. */
+function splitEntities(entities: InfraEntity[], kind: InfraEntity["entityKind"]) {
+  const key = (e: InfraEntity) => JSON.stringify([e.groupKey, e.name]);
+  const ofKind = entities.filter((e) => e.entityKind === kind);
+  const present = ofKind.filter((e) => e.present);
+  const here = new Set(present.map(key));
+  const gone = new Map<string, InfraEntity>();
+  for (const e of ofKind) {
+    if (e.present || here.has(key(e))) continue;
+    const seen = gone.get(key(e));
+    if (!seen || seen.lastSeenAt < e.lastSeenAt) gone.set(key(e), e);
+  }
+  return { present, gone: [...gone.values()] };
+}
+
+function GoneList({ gone }: { gone: InfraEntity[] }) {
+  if (gone.length === 0) return null;
+  return (
+    <details className="mt-3 text-xs text-slate-500 dark:text-slate-400">
+      <summary className="cursor-pointer">Gone in the last 24 hours ({gone.length})</summary>
+      <ul className="mt-1 space-y-1">
+        {gone.map((e) => (
+          <li key={e.id} className="flex justify-between gap-2">
+            <span className="truncate">{e.groupKey ? `${e.groupKey} / ${e.name}` : e.name}</span>
+            <span className="shrink-0" suppressHydrationWarning>
+              last seen {new Date(e.lastSeenAt).toLocaleString()}
+            </span>
+          </li>
+        ))}
+      </ul>
+    </details>
+  );
+}
+
 function ContainersCard({ entities }: { entities: InfraEntity[] }) {
-  const containers = entities.filter((e) => e.entityKind === "container");
+  const { present: containers, gone } = splitEntities(entities, "container");
   // Group by compose project (groupKey); ungrouped last.
   const groups = new Map<string, InfraEntity[]>();
   for (const c of containers) {
@@ -1704,15 +1738,16 @@ function ContainersCard({ entities }: { entities: InfraEntity[] }) {
           </tbody>
         </table>
       )}
+      <GoneList gone={gone} />
     </Card>
   );
 }
 
 /** The Proxmox cards: nodes, guests, storage pools and (for a cluster) whether it has quorum. */
 function proxmoxCards(entities: InfraEntity[], metrics: Rec | null): Record<"quorum" | "nodes" | "guests" | "storage", React.ReactNode> {
-  const nodes = entities.filter((e) => e.entityKind === "node");
-  const guests = entities.filter((e) => e.entityKind === "guest");
-  const storage = entities.filter((e) => e.entityKind === "storage");
+  const { present: nodes, gone: goneNodes } = splitEntities(entities, "node");
+  const { present: guests, gone: goneGuests } = splitEntities(entities, "guest");
+  const { present: storage, gone: goneStorage } = splitEntities(entities, "storage");
   const quorate = (metrics?.quorate as boolean | null | undefined) ?? null;
   return {
     quorum:
@@ -1750,6 +1785,7 @@ function proxmoxCards(entities: InfraEntity[], metrics: Rec | null): Record<"quo
               </tbody>
             </table>
           )}
+          <GoneList gone={goneNodes} />
         </Card>
     ),
     guests: (
@@ -1782,10 +1818,11 @@ function proxmoxCards(entities: InfraEntity[], metrics: Rec | null): Record<"quo
               </tbody>
             </table>
           )}
+          <GoneList gone={goneGuests} />
         </Card>
     ),
     storage:
-      storage.length > 0 ? (
+      storage.length > 0 || goneStorage.length > 0 ? (
         <Card title="Storage pools">
           <div className="space-y-2">
             {storage.map((s) => (
@@ -1794,6 +1831,7 @@ function proxmoxCards(entities: InfraEntity[], metrics: Rec | null): Record<"quo
               </div>
             ))}
           </div>
+          <GoneList gone={goneStorage} />
         </Card>
       ) : null,
   };

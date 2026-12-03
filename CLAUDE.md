@@ -299,7 +299,7 @@ Portability rules for new SQL (verified against Cockroach 24.2, YugabyteDB
 2024.2 LTS and 2026.1):
 - No CockroachDB row-level TTL (`ttl_expiration_expression`). Retention lives in
   the app: infra metrics are pruned by `InfraCollector.prune()` (raw 7d, 5m
-  rollups 90d, 1h rollups 365d). Migration 0030 originally set Cockroach TTL;
+  rollups 90d, 1h rollups 365d; containers and other entities 7d after last seen). Migration 0030 originally set Cockroach TTL;
   installs that ran it keep it, harmlessly.
 - No `DELETE … LIMIT` (Cockroach-only): batch with
   `WHERE (pk…) IN (SELECT pk… LIMIT n)`.

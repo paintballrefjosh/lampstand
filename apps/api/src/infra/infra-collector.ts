@@ -6,7 +6,7 @@ import {
   BadRequestException,
   type OnModuleInit,
 } from "@nestjs/common";
-import { eq, sql } from "drizzle-orm";
+import { and, eq, lt, notInArray, sql } from "drizzle-orm";
 import { DB, type Db } from "../db/db.module";
 import { infraTargets, infraMetricSamples, infraEntities, monitorIncidents } from "../db/schema";
 import { NotificationsService } from "../notifications/notifications.service";
@@ -31,6 +31,8 @@ const PRUNE_MS = 60 * 60_000;
 const RETAIN_RAW_DAYS = 7;
 const RETAIN_5M_DAYS = 90;
 const RETAIN_1H_DAYS = 365;
+/** A container, guest, node or storage pool not seen for this long is forgotten. */
+const RETAIN_GONE_ENTITY_DAYS = 7;
 // Delete in batches so one pass never holds a huge transaction, and cap the
 // batches per pass so a large backlog (first run after migrating) drains over
 // a few hours instead of hammering the database.
@@ -207,11 +209,8 @@ export class InfraCollector implements OnModuleInit {
         }));
       if (entitySamples.length) await this.db.insert(infraMetricSamples).values(entitySamples);
 
-      // Upsert discovered entities; mark anything not seen this poll absent.
-      await this.db
-        .update(infraEntities)
-        .set({ present: false })
-        .where(eq(infraEntities.targetId, target.id));
+      // Upsert discovered entities, then mark anything not seen this poll absent. In that order, so a reader never
+      // catches everything absent halfway through.
       for (const e of result.entities) {
         await this.db
           .insert(infraEntities)
@@ -240,6 +239,19 @@ export class InfraCollector implements OnModuleInit {
             },
           });
       }
+      // A kind this poll failed to list says nothing about what is gone.
+      const skipped = result.skippedKinds ?? [];
+      await this.db
+        .update(infraEntities)
+        .set({ present: false })
+        .where(
+          and(
+            eq(infraEntities.targetId, target.id),
+            eq(infraEntities.present, true),
+            lt(infraEntities.lastSeenAt, now),
+            skipped.length ? notInArray(infraEntities.entityKind, skipped) : undefined,
+          ),
+        );
     }
 
     // Denormalised current state on the target row.
@@ -385,7 +397,7 @@ export class InfraCollector implements OnModuleInit {
 
   // ---- retention ----
 
-  /** Drop raw samples and rollups past their retention window. */
+  /** Drop raw samples, rollups and long-gone entities past their retention window. */
   async prune(): Promise<void> {
     const day = 86_400_000;
     const now = Date.now();
@@ -410,7 +422,16 @@ export class InfraCollector implements OnModuleInit {
         new Date(now - days * day),
       );
     }
-    if (raw + rollups > 0) this.logger.log(`pruned ${raw} raw samples, ${rollups} rollups`);
+    const gone = await this.pruneBatches(
+      (cutoff) => sql`
+        DELETE FROM infra_entities
+        WHERE id IN (
+          SELECT id FROM infra_entities
+          WHERE present = false AND last_seen_at < ${cutoff} LIMIT ${PRUNE_BATCH}
+        )`,
+      new Date(now - RETAIN_GONE_ENTITY_DAYS * day),
+    );
+    if (raw + rollups + gone > 0) this.logger.log(`pruned ${raw} raw samples, ${rollups} rollups, ${gone} gone entities`);
   }
 
   /**

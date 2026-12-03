@@ -231,7 +231,7 @@ export const MONITORING_TOOLS = [
     name: "infra_list_entities",
     title: "Containers, guests and storage of a host",
     description:
-      "What runs on a host: Docker containers, Proxmox guests, nodes and storage pools. Filter with kind to keep the answer small.",
+      "What runs on a host: Docker containers, Proxmox guests, nodes and storage pools. Rows with present=false no longer exist (they disappeared in the last 24 hours; lastSeenAt says when): leave them out of counts. Filter with kind to keep the answer small.",
     cls: "read",
     method: "GET",
     path: "/infra/targets/:id/entities",
