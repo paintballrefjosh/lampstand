@@ -81,3 +81,21 @@ and `media/page.tsx`; "Media folders" in `docs/signage.md`).
       entry in the list (the warning comes from `apps/api/src/signage/signage.service.ts`)
 - [ ] Playlist page: rename the "Add pictures or videos" button to "Add media from library" (or similar), so it is
       clear what it does; update the Signage Guide and tests that use the old name
+
+## More home page looks
+
+Added 2026-12-03. Six looks exist (`apps/web/src/app/home/looks/`); rules under "Home page looks" in
+`.claude/rules/ui.md`.
+
+- [ ] A neon look
+- [ ] A Matrix-style look
+- [ ] Each needs light and dark versions that pass the contrast check, including these two (decide what a light
+      neon or Matrix look is), with motion only when the person has not asked for reduced motion
+
+Other ideas, suggested and not yet chosen:
+
+- Departure board: split-flap rows for services, tickets and alerts; suits a lobby or office screen
+- Sunday bulletin: a printed order-of-service layout, calm and very readable
+- Blueprint: a floor plan of the building with problems marked in their rooms (needs room positions, so larger)
+- Church year: colours that follow the liturgical season
+
