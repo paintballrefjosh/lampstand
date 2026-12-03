@@ -32,6 +32,10 @@ import {
   type UpdateSignageScheduleInput,
   type UpdateSignageScreenInput,
   signageLiveProblem,
+  expandSignagePlaylistItems,
+  signageFolderMedia,
+  signageFolderPath,
+  type SignageFolder,
 } from "@lampstand/shared";
 import { DB, type Db } from "../db/db.module";
 import {
@@ -40,6 +44,7 @@ import {
   groups,
   locations,
   signageDevices,
+  signageFolders,
   signageGroups,
   signageMedia,
   signageOverrides,
@@ -89,11 +94,21 @@ export class SignageService {
 
   // ------------------------------------------------------------ playlists
 
-  private async checkMediaIds(items: SignagePlaylistItemInput[]): Promise<void> {
-    const ids = [...new Set(items.map((i) => i.mediaId))];
-    if (!ids.length) return;
-    const found = await this.db.select({ id: signageMedia.id }).from(signageMedia).where(inArray(signageMedia.id, ids));
-    if (found.length !== ids.length) throw new BadRequestException("One of the items points at media that no longer exists.");
+  folders(): Promise<SignageFolder[]> {
+    return this.db.select({ id: signageFolders.id, name: signageFolders.name, parentId: signageFolders.parentId }).from(signageFolders);
+  }
+
+  private async checkItemTargets(items: SignagePlaylistItemInput[]): Promise<void> {
+    const ids = [...new Set(items.map((i) => i.mediaId).filter((x): x is string => !!x))];
+    if (ids.length) {
+      const found = await this.db.select({ id: signageMedia.id }).from(signageMedia).where(inArray(signageMedia.id, ids));
+      if (found.length !== ids.length) throw new BadRequestException("One of the items points at media that no longer exists.");
+    }
+    const folderIds = [...new Set(items.map((i) => i.folderId).filter((x): x is string => !!x))];
+    if (folderIds.length) {
+      const found = await this.db.select({ id: signageFolders.id }).from(signageFolders).where(inArray(signageFolders.id, folderIds));
+      if (found.length !== folderIds.length) throw new BadRequestException("One of the items points at a folder that no longer exists.");
+    }
   }
 
   async listPlaylists(): Promise<SignagePlaylist[]> {
@@ -109,22 +124,26 @@ export class SignageService {
 
   private async playlistDtos(rows: Array<typeof signagePlaylists.$inferSelect>): Promise<SignagePlaylist[]> {
     if (!rows.length) return [];
-    const items = await this.db
-      .select({ item: signagePlaylistItems, media: signageMedia })
-      .from(signagePlaylistItems)
-      .innerJoin(signageMedia, eq(signageMedia.id, signagePlaylistItems.mediaId))
-      .where(inArray(signagePlaylistItems.playlistId, rows.map((r) => r.id)))
-      .orderBy(asc(signagePlaylistItems.position));
+    const [items, folders, library] = await Promise.all([
+      this.db
+        .select()
+        .from(signagePlaylistItems)
+        .where(inArray(signagePlaylistItems.playlistId, rows.map((r) => r.id)))
+        .orderBy(asc(signagePlaylistItems.position)),
+      this.folders(),
+      this.db.select().from(signageMedia),
+    ]);
+    const mediaById = new Map(library.map((m) => [m.id, m]));
+    const compileMedia = Object.fromEntries(library.map((m) => [m.id, { id: m.id, sha256: m.sha256, kind: m.kind as SignageMediaKind | null, durationS: m.durationS, sizeBytes: m.sizeBytes, status: m.status as SignageMediaStatus }]));
     const today = localDate(new Date(), await this.zone());
     return rows.map((r) => {
-      const mine = items.filter((x) => x.item.playlistId === r.id);
-      const compiled = compilePlaylist(
-        { id: r.id, name: r.name, defaultImageDurationS: r.defaultImageDurationS, items: mine.map((x) => ({ mediaId: x.item.mediaId, durationS: x.item.durationS, enabled: x.item.enabled, validFrom: x.item.validFrom, validUntil: x.item.validUntil })) },
-        Object.fromEntries(mine.map((x) => [x.media.id, { id: x.media.id, sha256: x.media.sha256, kind: x.media.kind as SignageMediaKind | null, durationS: x.media.durationS, sizeBytes: x.media.sizeBytes, status: x.media.status as SignageMediaStatus }])),
-        today,
-      );
+      const mine = items.filter((x) => x.playlistId === r.id);
+      const compiled = compilePlaylist({ id: r.id, name: r.name, defaultImageDurationS: r.defaultImageDurationS, items: expandSignagePlaylistItems(mine, folders, library) }, compileMedia, today);
       const warnings: string[] = [];
       if (compiled.skipped) warnings.push(`${compiled.skipped} item${compiled.skipped === 1 ? " is" : "s are"} not ready (still converting, failed, or the file is missing) and will be skipped.`);
+      for (const x of mine) {
+        if (x.folderId && !signageFolderMedia(x.folderId, folders, library).length) warnings.push(`The folder ${signageFolderPath(x.folderId, folders)} is empty.`);
+      }
       if (mine.length && !compiled.items.length) warnings.push("Nothing in this playlist plays today: screens fall through to their next rule.");
       return {
         id: r.id,
@@ -132,21 +151,28 @@ export class SignageService {
         description: r.description,
         defaultImageDurationS: r.defaultImageDurationS,
         isAdhoc: r.isAdhoc,
-        items: mine.map((x) => ({
-          id: x.item.id,
-          mediaId: x.item.mediaId,
-          mediaName: x.media.name,
-          mediaKind: x.media.kind as SignageMediaKind | null,
-          mediaStatus: x.media.status as SignageMediaStatus,
-          mediaDurationS: x.media.durationS,
-          hasThumb: !!x.media.thumbKey,
-          position: x.item.position,
-          durationS: x.item.durationS,
-          enabled: x.item.enabled,
-          validFrom: x.item.validFrom,
-          validUntil: x.item.validUntil,
-        })),
-        loopSeconds: Math.round(compiled.items.reduce((s, i) => s + i.dur, 0)),
+        items: mine.map((x) => {
+          const inFolder = x.folderId ? signageFolderMedia(x.folderId, folders, library) : [];
+          const m = x.mediaId ? mediaById.get(x.mediaId) : undefined;
+          return {
+            id: x.id,
+            mediaId: x.mediaId,
+            folderId: x.folderId,
+            folderCount: inFolder.length,
+            thumbMediaId: x.folderId ? (inFolder.find((f) => f.thumbKey)?.id ?? null) : m?.thumbKey ? m.id : null,
+            mediaName: x.folderId ? signageFolderPath(x.folderId, folders) : (m?.name ?? "(deleted)"),
+            mediaKind: (m?.kind ?? null) as SignageMediaKind | null,
+            mediaStatus: (m?.status ?? "ready") as SignageMediaStatus,
+            mediaDurationS: m?.durationS ?? null,
+            hasThumb: x.folderId ? inFolder.some((f) => f.thumbKey) : !!m?.thumbKey,
+            position: x.position,
+            durationS: x.durationS,
+            enabled: x.enabled,
+            validFrom: x.validFrom,
+            validUntil: x.validUntil,
+          };
+        }),
+        loopSeconds: Math.round(compiled.items.reduce((sum, i) => sum + i.dur, 0)),
         warnings,
         createdAt: r.createdAt.toISOString(),
         updatedAt: r.updatedAt.toISOString(),
@@ -157,12 +183,12 @@ export class SignageService {
   private async writeItems(playlistId: string, items: SignagePlaylistItemInput[]): Promise<void> {
     await this.db.delete(signagePlaylistItems).where(eq(signagePlaylistItems.playlistId, playlistId));
     if (items.length) {
-      await this.db.insert(signagePlaylistItems).values(items.map((it, i) => ({ playlistId, mediaId: it.mediaId, position: i, durationS: it.durationS, enabled: it.enabled, validFrom: it.validFrom, validUntil: it.validUntil })));
+      await this.db.insert(signagePlaylistItems).values(items.map((it, i) => ({ playlistId, mediaId: it.mediaId, folderId: it.folderId, position: i, durationS: it.durationS, enabled: it.enabled, validFrom: it.validFrom, validUntil: it.validUntil })));
     }
   }
 
   async createPlaylist(input: CreateSignagePlaylistInput, userId: string | null): Promise<SignagePlaylist> {
-    await this.checkMediaIds(input.items);
+    await this.checkItemTargets(input.items);
     const [r] = await this.db.insert(signagePlaylists).values({ name: input.name, description: input.description, defaultImageDurationS: input.defaultImageDurationS, isAdhoc: input.isAdhoc, createdBy: userId }).returning();
     await this.writeItems(r!.id, input.items);
     await this.markDirty();
@@ -173,7 +199,7 @@ export class SignageService {
   async updatePlaylist(id: string, input: UpdateSignagePlaylistInput): Promise<SignagePlaylist> {
     await this.getPlaylist(id);
     const { items, ...rest } = input;
-    if (items) await this.checkMediaIds(items);
+    if (items) await this.checkItemTargets(items);
     await this.db.update(signagePlaylists).set({ ...rest, updatedAt: new Date() }).where(eq(signagePlaylists.id, id));
     if (items) await this.writeItems(id, items);
     await this.markDirty();

@@ -123,10 +123,12 @@ module (examples: `monitors/monitoring.nav-alerts.ts`, `dns/dns.nav-alerts.ts`, 
 shows the sum. `GET /nav-alerts` answers each person only for the sources whose `permission` they hold.
 
 - `collect` returns `NavAlert`s (`id` stable for the same problem, `severity` warning or critical, one short `text` with no
-  credentials, `dismissible`). Read the database or a cache: the registry keeps an answer 20 s and serves a stale one while
-  it refetches, so a slow device probe (ProPresenter) never delays a page, but a source must not contact a device on every call.
+  credentials, `dismissible`). Read the database or a cache: the registry keeps an answer 5 s; the next reader waits up to 1 s
+  for a new one and otherwise gets the old one, so a slow device probe (ProPresenter) never delays a page, but a source must not contact a device on every call.
 - **Critical** is down or failing; **warning** is degraded, expiring or "check this". Make an alert `dismissible` unless it has its
   own acknowledge (incidents do: they are not dismissible here).
+- The menu re-reads every 30 s, on a page render, and at once on the `monitoring:health-refresh` window event
+  (`MONITORING_HEALTH_REFRESH`): a monitoring page that changes what is wrong dispatches it.
 - A dismissal is per person (`nav_alert_dismissals`), is dropped when the source stops raising that id (so a returning problem
   shows again) and after 90 days. Dismissed alerts leave the counts and show struck through with Undo.
 - The list is a wide popover (34rem, `AlertPopover` in `nav-dropdown.tsx`) that opens on hovering or focusing the dots: on a menu's

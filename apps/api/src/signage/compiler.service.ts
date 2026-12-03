@@ -3,6 +3,7 @@ import { Inject, Injectable, Logger, type OnModuleInit } from "@nestjs/common";
 import { and, desc, eq, inArray, isNotNull, sql } from "drizzle-orm";
 import {
   compileManifest,
+  expandSignagePlaylistItems,
   manifestContent,
   manifestEntryAt,
   manifestPowerAt,
@@ -67,16 +68,17 @@ export class SignageCompiler implements OnModuleInit {
   }
 
   async load(): Promise<LoadedContent> {
-    const [pls, items, media, schedules, power] = await Promise.all([
+    const [pls, items, media, schedules, power, folders] = await Promise.all([
       this.db.select().from(signagePlaylists),
       this.db.select().from(signagePlaylistItems).orderBy(signagePlaylistItems.position),
       this.db.select().from(signageMedia),
       this.db.select().from(signageSchedules),
       this.db.select().from(signagePowerSchedules),
+      this.content.folders(),
     ]);
     const playlists: Record<string, CompilePlaylist> = {};
     for (const p of pls) playlists[p.id] = { id: p.id, name: p.name, defaultImageDurationS: p.defaultImageDurationS, items: [] };
-    for (const it of items) playlists[it.playlistId]?.items.push({ mediaId: it.mediaId, durationS: it.durationS, enabled: it.enabled, validFrom: it.validFrom, validUntil: it.validUntil });
+    for (const it of items) playlists[it.playlistId]?.items.push(...expandSignagePlaylistItems([it], folders, media));
     return {
       playlists,
       media: Object.fromEntries(media.map((m) => [m.id, { id: m.id, sha256: m.sha256, kind: m.kind as SignageMediaKind | null, durationS: m.durationS, sizeBytes: m.sizeBytes, status: m.status as SignageMediaStatus }])),

@@ -153,8 +153,9 @@ migrations 0022/0024). Access is granted as **(module, tier)** per **group**:
   that swallowed the API's 403 (`/monitoring`) drew an empty shell for anyone who typed the address. **A new module section's
   `layout.tsx` wraps what it renders in `<RequireModule module="...">`** (IPAM, DNS, Cabinets, Device profiles, Renewals and the print
   sheets use `monitoring`; Rooms is left open because its API needs only a session). It fails open if `/me` cannot be read (the API
-  still refuses the data). The `user` group's default grants include Assets and Livestreams (`DEFAULT_GROUP_MODULE_ACCESS`, migrations
-  0082/0084), so a plain `user` account sees those menus until an admin removes them in Admin > Groups.
+  still refuses the data). The `user` group's default grants are only Notes, Help Desk and Wiki
+  (`DEFAULT_GROUP_MODULE_ACCESS`, migration 0102); anything else is an admin's grant in Admin > Groups. Do not add a module to that
+  baseline without an explicit ask.
 
 Modules are defined in `packages/shared/src/modules.ts`: `notes`, `tickets`,
 `wiki`, `monitoring`, `printers`, `propresenter`, `planning_center`,

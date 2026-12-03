@@ -83,6 +83,13 @@ export const LOADBALANCER_KEYS = {
   acmeAccountKey: "loadbalancers.acme_account_key",
 } as const;
 
+/** The choices of `site.color_theme`, with their names; "system" follows the device. */
+export const COLOR_THEMES = { dark: "Dark", light: "Light", system: "Follow the device" } as const;
+export type ColorTheme = keyof typeof COLOR_THEMES;
+export function isColorTheme(value: unknown): value is ColorTheme {
+  return typeof value === "string" && Object.hasOwn(COLOR_THEMES, value);
+}
+
 export const KNOWN_SETTINGS: ReadonlyArray<KnownSetting> = [
   // Assistant (docs/assistant.md). Managed by the Assistant admin tier (and site admins). Turning it on needs the readiness checklist (assistant.ts) all green.
   {
@@ -177,6 +184,15 @@ export const KNOWN_SETTINGS: ReadonlyArray<KnownSetting> = [
     description:
       "A short line of text, such as a verse or a welcome, shown on the sign-in page (visible to anyone who opens it). Leave blank to hide.",
     defaultValue: "Nor do people light a lamp and put it under a basket, but on a stand, and it gives light to all in the house. \u2014 Matthew 5:15 (ESV)",
+    category: "site",
+  },
+  {
+    key: "site.color_theme",
+    type: "string",
+    label: "Default colour theme",
+    description:
+      "What a browser shows until someone there switches between light and dark themselves; that choice is kept. Reload to see a change.",
+    defaultValue: "dark",
     category: "site",
   },
   {
@@ -1248,10 +1264,18 @@ export const KNOWN_SETTINGS: ReadonlyArray<KnownSetting> = [
     category: "signage",
   },
   {
+    key: SIGNAGE_KEYS.osUpdates,
+    type: "boolean",
+    label: "Install OS updates automatically",
+    description: "Off: a Pi installs operating system updates only when someone presses Install OS updates on its page. Reaches a Pi when its settings are applied.",
+    defaultValue: true,
+    category: "signage",
+  },
+  {
     key: SIGNAGE_KEYS.osUpdateWindow,
     type: "string",
     label: "OS update window",
-    description: "When each Pi installs its operating system updates, e.g. Tue 02:00-04:00 (the same day-and-time format as monitor schedules).",
+    description: "When each Pi installs its operating system updates, in the site's time zone, e.g. Tue 02:00-04:00 (the same day-and-time format as monitor schedules).",
     defaultValue: "Tue 02:00-04:00",
     category: "signage",
   },
@@ -1676,6 +1700,8 @@ export function validateSettingValue(key: string, value: unknown): string | null
       return updateIntervalMinutes(value) !== null ? null : "Enter a time from 15 minutes to 30 days.";
     case UPDATE_KEYS.repository:
       return typeof value === "string" && (value.trim() === "" || isRepositoryName(value.trim())) ? null : "Enter a GitHub repository as owner/name.";
+    case "site.color_theme":
+      return isColorTheme(value) ? null : `Choose one of: ${Object.keys(COLOR_THEMES).join(", ")}.`;
     case "site.timezone": {
       if (typeof value !== "string" || value.trim() === "") {
         return "Enter an IANA time zone, for example Europe/London.";

@@ -31,8 +31,9 @@ import {
   DoorOpen,
   Split,
 } from "lucide-react";
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { usePoll } from "@/lib/use-poll";
+import { MONITORING_HEALTH_REFRESH } from "@/app/monitoring/section-tabs";
 import { NavDropdown, type AlertPage, type NavDropdownItem, type NavDropdownEntry } from "./nav-dropdown";
 
 /**
@@ -164,6 +165,12 @@ export function TopBarNav({
     }
   }, []);
   usePoll(refresh, ALERT_POLL_MS, { enabled: alerts !== null, immediate: false });
+  // A page that has just changed its problems says so; don't leave the menu behind until the next poll.
+  useEffect(() => {
+    const onChange = () => void refresh();
+    window.addEventListener(MONITORING_HEALTH_REFRESH, onChange);
+    return () => window.removeEventListener(MONITORING_HEALTH_REFRESH, onChange);
+  }, [refresh]);
   const send = useCallback(
     async (action: "dismiss" | "restore", id: string) => {
       try {

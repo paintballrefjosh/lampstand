@@ -214,6 +214,7 @@ def run_release() -> List[str]:
             note("time zone put back")
         remove_file(paths.p("/etc/systemd/timesyncd.conf.d/lampstand-signage.conf"))
         remove_file(paths.p("/etc/NetworkManager/conf.d/lampstand-signage.conf"))
+        remove_file(paths.JOURNALD_DROPIN)
 
     def files() -> None:
         shutil.rmtree(paths.OPT, ignore_errors=True)

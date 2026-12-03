@@ -186,6 +186,7 @@ export class SecurityPostureService {
       rootLogin: false,
       onlyDashboard: sec.onlyDashboard,
       restrictKey: sec.restrictKey,
+      osUpdates: sec.osUpdates,
       setupPasswordSaved: saved,
       staleFound: n(stale?.c),
       hostKeyMismatch: n(dev?.mismatch),

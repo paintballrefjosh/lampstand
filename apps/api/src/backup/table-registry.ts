@@ -186,6 +186,7 @@ export const TABLE_REGISTRY: Record<string, TableInfo> = {
   // ---- signage (docs/signage.md) ----
   // Media rows are always kept; the files themselves only when a backup asks for them ("Include signage media"). A row
   // whose file is gone after a restore shows as "missing" and its items are left out of the screens' playlists.
+  signage_folders: { policy: "data", group: SIGNAGE, title: "Signage media folders", label: ["name"] },
   signage_media: { policy: "data", group: SIGNAGE, title: "Signage media", label: ["name"], volatile: ["claimed_until"] },
   signage_playlists: { policy: "data", group: SIGNAGE, title: "Signage playlists", label: ["name"] },
   signage_playlist_items: { policy: "data", group: SIGNAGE, title: "Signage playlist items", label: ["position"] },

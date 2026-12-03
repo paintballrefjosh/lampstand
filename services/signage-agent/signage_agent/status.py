@@ -117,7 +117,7 @@ def os_updates_pending() -> Optional[int]:
     """Upgradable packages from apt's own lists (refreshed by the OS update job); no network here."""
     if not have("apt-get"):
         return None
-    code, out, _ = run(["apt-get", "-s", "-o", "Debug::NoLocking=1", "upgrade"], timeout=60)
+    code, out, _ = run(["apt-get", "-s", "-o", "Debug::NoLocking=1", "--with-new-pkgs", "upgrade"], timeout=60)
     if code != 0:
         return None
     return len([ln for ln in out.splitlines() if ln.startswith("Inst ")])

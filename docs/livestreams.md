@@ -94,8 +94,9 @@ minute or less often. A stream's page shows the linked monitor (`encoder_monitor
 Module `livestreams`: user = `livestreams:read:any` (see the wall, a stream's page, its picture and history), moderator =
 `livestreams:write:any` (add, edit, check now, the group and monitor pickers, Resi's encoder list), admin = `livestreams:admin`
 (delete, the `livestreams` settings category with the API keys and the key tests). Migration 0084 grants by the tiers groups
-already hold: the `user` group gets user; any other group that moderates Monitoring or Checklists gets moderator; any other
-group with Monitoring gets user.
+already hold: any non-system group that moderates Monitoring or Checklists gets moderator; any other non-system group with
+Monitoring gets user. Livestreams is not a default of the `user` group: 0084 and the seed once granted it, and migration 0102
+removes that grant.
 
 ## Tables and the rest
 

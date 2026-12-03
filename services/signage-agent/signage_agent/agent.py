@@ -1,4 +1,5 @@
-"""The daemon (`signage-agent.service`): plays the manifest, drives the TV, tidies media, runs OS updates in their window.
+"""The daemon (`signage-agent.service`): plays the manifest, drives the TV, tidies media, starts OS updates in their window,
+watches the network.
 
 No network listener. Everything it is told arrives as files written by `signage-ctl` over SSH."""
 
@@ -7,12 +8,11 @@ import signal
 import socket
 import threading
 import time
-from datetime import datetime
 from typing import Dict, Optional
 
 from . import adoption
 from . import manifest as mf
-from . import console, media, osupdate, paths, player, release, schedule, status, tv
+from . import console, media, netwatch, osupdate, paths, player, release, schedule, status, tv
 from .apply import model
 from .util import read_json, write_json
 
@@ -21,6 +21,11 @@ TV_CHECK_S = 60
 TV_RETRY_S = 20
 HOUSEKEEP_S = 3600
 OS_CHECK_S = 300
+CARE_TICK_S = 5
+SUPERVISE_S = 60
+# After a restart, with the TV meant to be off: standby is sent this many seconds apart (some TVs wake late, or only when
+# the Pi's picture arrives), then its state is read once more.
+BOOT_OFF_GAPS_S = (30, 30, 60, 120, 30)
 # A slot boundary passed by less than this is on time (the loop ticks every TICK_S): the next item keeps the clock.
 LATE_TOLERANCE_S = 1.5
 # Further behind than this is a real gap (the agent was stopped, the clock was set): catch up with the wall clock instead.
@@ -123,7 +128,14 @@ class Agent:
         self.tv_retry_at = 0.0
         self.last_housekeep = 0.0
         self.last_os_check = 0.0
+        self.last_supervise = 0.0
         self.last_status = 0.0
+        self.netwatch = netwatch.NetWatch()
+        # The check after a start that a TV meant to be off is off (drive_tv).
+        self.boot_off_done = False
+        self.boot_off_sent = 0
+        self.boot_off_next = 0.0
+        self.tv_note: Optional[str] = None
         self.last_error: Optional[str] = None
         self.stop = False
         self.synced = False
@@ -190,10 +202,20 @@ class Agent:
         if drv is None:
             return
         wanted = mf.power_at(self.manifest, now)
+        if wanted != "off":
+            self.tv_note = None
+        if not self.boot_off_done and self.manifest_current(now):
+            if wanted == "off":
+                self.boot_off(drv, block, now)
+                return
+            # On, or not managed: nothing to put right.
+            self.boot_off_done = True
         try:
             if now >= self.tv_next_check:
                 info = drv.info()
                 self.tv_state.update({"tvPower": info["power"], "tvError": None})
+                if info["power"] == "standby":
+                    self.tv_note = None
                 if isinstance(drv, tv.Roku):
                     self.tv_state["roku"] = {"ip": block.get("rokuIp"), "serial": info.get("serial"), "model": info.get("model")}
                 self.tv_next_check = now + TV_CHECK_S
@@ -218,6 +240,49 @@ class Agent:
                 except tv.TvError:
                     pass
 
+    def manifest_current(self, now: float) -> bool:
+        """The manifest still covers `now` (a Pi that was off for weeks must not act on an old one's power times)."""
+        try:
+            return now < mf.parse_instant(self.manifest["validUntil"])  # type: ignore[index]
+        except (TypeError, KeyError, ValueError, AttributeError):
+            return False
+
+    def boot_off(self, drv, block: dict, now: float) -> None:
+        """A restart or update can wake the TV, and its state may then read "unknown", which the ordinary loop does not act
+        on. So send standby whatever it reports, several times, then check and say what was found."""
+        if now < self.boot_off_next:
+            return
+        if self.boot_off_sent < len(BOOT_OFF_GAPS_S):
+            try:
+                drv.power("off")
+                self.tv_state["tvError"] = None
+            except tv.TvError as e:
+                self.tv_state["tvError"] = str(e)[:300]
+                if block.get("control") == "roku_ecp":
+                    try:
+                        tv.Cec().power("off")
+                    except tv.TvError:
+                        pass
+            print(f"tv: standby sent after the start ({self.boot_off_sent + 1} of {len(BOOT_OFF_GAPS_S)})", flush=True)
+            self.boot_off_next = now + BOOT_OFF_GAPS_S[self.boot_off_sent]
+            self.boot_off_sent += 1
+            return
+        try:
+            power = drv.info()["power"]
+        except tv.TvError:
+            power = "unknown"
+        self.tv_state["tvPower"] = power
+        if power == "standby":
+            self.tv_note = None
+        elif power == "on":
+            self.tv_note = "the TV should be off but was still on after the restart"
+        else:
+            self.tv_note = "standby was sent after the restart, but the TV does not report its state"
+        print(f"tv: after the start it reports {power}", flush=True)
+        self.boot_off_done = True
+        self.tv_next_check = now + TV_CHECK_S
+        self.tv_retry_at = now + TV_RETRY_S
+
     def housekeep(self, now: float) -> None:
         if now - self.last_housekeep < HOUSEKEEP_S:
             return
@@ -233,21 +298,40 @@ class Agent:
             return
         self.last_os_check = now
         applied = read_json(paths.APPLIED) or {}
-        window = (applied.get("config") or {}).get("osUpdateWindow") or ""
+        config = applied.get("config") or {}
+        if not osupdate.enabled():
+            return
         try:
-            windows = schedule.parse(window)
+            windows = schedule.parse(config.get("osUpdateWindow") or "")
         except ValueError:
             return
-        if not windows or not schedule.active(windows, datetime.now()):
+        local = schedule.site_now((self.manifest or {}).get("timezone"), config.get("timezone"))
+        if not windows or not schedule.active(windows, local):
             return
         s = osupdate.state()
         if s.get("phase") or now - float(s.get("finishedAt") or 0) < 20 * 3600:
             return
-        pending = status.os_updates_pending()
-        if pending:
-            from .ctl import spawn_detached
+        if status.os_updates_pending():
+            osupdate.launch()
 
-            spawn_detached(["os-update-run"])
+    def care(self, now: float) -> None:
+        """Everything that is not playback or the TV: an unfinished OS update, the update window, the network."""
+        if now - self.last_supervise >= SUPERVISE_S:
+            self.last_supervise = now
+            osupdate.supervise()
+        self.os_window(now)
+        busy = osupdate.running() or bool(osupdate.state().get("phase")) or bool(release.state().get("phase"))
+        showing = bool(self.manifest and self.synced and mf.entry_at(self.manifest, now))
+        self.netwatch.tick(time.monotonic(), now, busy=busy, showing=showing)
+
+    def care_loop(self) -> None:
+        """On its own thread: apt, nmcli and ping take seconds, which in the playback loop would hold up the picture."""
+        while not self.stop:
+            try:
+                self.care(time.time())
+            except Exception as e:
+                self.last_error = f"{type(e).__name__}: {e}"[:500]
+            time.sleep(CARE_TICK_S)
 
     def write_status(self, now: float, cur: Dict) -> None:
         if now - self.last_status < 10:
@@ -267,6 +351,7 @@ class Agent:
                 "playback": self.mpv.playback() if item and item.get("kind") == "video" else None,
                 "lastError": self.last_error,
                 **self.tv_state,
+                "tvError": self.tv_state.get("tvError") or self.tv_note,
             },
         )
         try:
@@ -279,7 +364,7 @@ class Agent:
         os.makedirs(paths.RUN, exist_ok=True)
         # Under the player: what the TV shows whenever mpv is not running (a restart, an update), instead of old boot lines.
         console.say(console.STARTING)
-        osupdate.resume_after_boot()
+        # Nothing slow before READY=1: an unfinished OS update is picked up by the care thread, in its own unit.
         if release.resume_after_boot():
             from .ctl import spawn_detached
 
@@ -288,6 +373,7 @@ class Agent:
         signal.signal(signal.SIGUSR1, lambda *_: self.mpv.stop())
         sd_notify("READY=1")
         threading.Thread(target=self.tv_loop, name="tv", daemon=True).start()
+        threading.Thread(target=self.care_loop, name="care", daemon=True).start()
         synced, synced_at = False, 0.0
         while not self.stop:
             now = time.time()
@@ -298,7 +384,6 @@ class Agent:
                 self.load_manifest()
                 cur = self.play(now, synced)
                 self.housekeep(now)
-                self.os_window(now)
                 self.write_status(now, cur)
                 sd_notify("WATCHDOG=1")
             except Exception as e:  # keep playing whatever goes wrong; the dashboard sees lastError

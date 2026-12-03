@@ -72,25 +72,39 @@ export interface SignageMedia {
   sizeBytes: number | null;
   error: string | null;
   hasThumb: boolean;
-  usedBy: Array<{ playlistId: string; playlistName: string }>;
+  /** null = the top level of the library. */
+  folderId: string | null;
+  /** `viaFolder`: the playlist names a folder this file is in, not the file itself. */
+  usedBy: Array<{ playlistId: string; playlistName: string; viaFolder: boolean }>;
   createdAt: string;
 }
 
 export const updateSignageMediaSchema = z.object({ name }).strict();
 export type UpdateSignageMediaInput = z.infer<typeof updateSignageMediaSchema>;
 
+export const createSignageFolderSchema = z.object({ name, parentId: uuid.nullable().default(null) }).strict();
+export type CreateSignageFolderInput = z.infer<typeof createSignageFolderSchema>;
+export const updateSignageFolderSchema = z.object({ name: name.optional(), parentId: uuid.nullable().optional() }).strict();
+export type UpdateSignageFolderInput = z.infer<typeof updateSignageFolderSchema>;
+export const moveSignageMediaSchema = z.object({ mediaIds: z.array(uuid).min(1).max(500), folderId: uuid.nullable() }).strict();
+export type MoveSignageMediaInput = z.infer<typeof moveSignageMediaSchema>;
+
 // ---------------------------------------------------------------- playlists
 
 export const signagePlaylistItemInputSchema = z
   .object({
-    mediaId: uuid,
-    /** null = the video's own length, or the playlist's image time. */
+    /** One file, or ... */
+    mediaId: uuid.nullable().default(null),
+    /** ... a folder: everything in it and its subfolders. Exactly one of the two. */
+    folderId: uuid.nullable().default(null),
+    /** null = the video's own length, or the playlist's image time. For a folder it applies to its pictures only. */
     durationS: z.number().min(SIGNAGE_LIMITS.minItemSeconds).max(SIGNAGE_LIMITS.maxItemSeconds).nullable().default(null),
     enabled: z.boolean().default(true),
     validFrom: dateOnly.nullable().default(null),
     validUntil: dateOnly.nullable().default(null),
   })
   .strict()
+  .refine((i) => !i.mediaId !== !i.folderId, { message: "Name a file (mediaId) or a folder (folderId), one of the two" })
   .refine((i) => !i.validFrom || !i.validUntil || i.validFrom <= i.validUntil, { message: "The last day is before the first day" });
 export type SignagePlaylistItemInput = z.infer<typeof signagePlaylistItemInputSchema>;
 
@@ -119,7 +133,14 @@ export type UpdateSignagePlaylistInput = z.infer<typeof updateSignagePlaylistSch
 
 export interface SignagePlaylistItem {
   id: string;
-  mediaId: string;
+  /** null for a folder item. */
+  mediaId: string | null;
+  folderId: string | null;
+  /** How many files the folder holds now (0 for a file item). */
+  folderCount: number;
+  /** The file whose thumbnail stands for the item, if any has one. */
+  thumbMediaId: string | null;
+  /** The file's name, or the folder's path. */
   mediaName: string;
   mediaKind: SignageMediaKind | null;
   mediaStatus: SignageMediaStatus;

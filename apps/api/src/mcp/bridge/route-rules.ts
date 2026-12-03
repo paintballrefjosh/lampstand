@@ -136,6 +136,8 @@ export const ROUTE_RULES: RouteRule[] = [
   { pattern: "POST /signage/media", status: "excluded", reason: SESSION_ONLY },
   { pattern: "GET /signage/media/:id", status: "excluded", reason: "signage_media_list already carries every field" },
   { pattern: "PATCH /signage/media/:id", status: "excluded", reason: "media is curated in the web app's library, beside the pictures" },
+  { pattern: "POST /signage/media/move", status: "excluded", reason: "filing media into folders is done in the web app's library, beside the pictures" },
+  { pattern: "POST|PATCH /signage/folders/**", status: "excluded", reason: "the library's folders are arranged by people in the web app, beside the pictures" },
   { pattern: "GET /signage/media/:id/file", status: "excluded", reason: "the picture or video itself, for the web page's preview" },
   { pattern: "GET /signage/media/:id/thumb", status: "excluded", reason: "a thumbnail for the web page" },
   { pattern: "DELETE /signage/**", status: "excluded", reason: NO_DELETE },

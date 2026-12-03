@@ -233,6 +233,14 @@ def system(c: Dict, log: Log) -> bool:
     if write_file(paths.p("/etc/systemd/timesyncd.conf.d/lampstand-signage.conf"), ntp):
         run(["systemctl", "restart", "systemd-timesyncd"])
         log(f"time server: {c['ntpServer'] or 'the default pool'}")
+    # Raspberry Pi OS keeps the journal in memory (40-rpi-volatile-storage.conf): after a restart nothing says what went
+    # wrong. Keep it on the SD card, size capped; signage-data.service keeps it there with the read-only root on.
+    journal = "# Written by Lampstand (signage).\n[Journal]\nStorage=persistent\nSystemMaxUse=64M\n"
+    if write_file(paths.JOURNALD_DROPIN, journal):
+        if have("systemctl") and not simulated():
+            run(["systemctl", "restart", "systemd-journald"])
+            run(["journalctl", "--flush"])
+        log("logs are kept across restarts (at most 64 MB)")
     nm = "[connection]\nwifi.powersave = 2\n"
     if os.path.isdir(paths.p("/etc/NetworkManager")) and write_file(paths.p("/etc/NetworkManager/conf.d/lampstand-signage.conf"), nm):
         log("Wi-Fi power saving off (after the next reboot)")

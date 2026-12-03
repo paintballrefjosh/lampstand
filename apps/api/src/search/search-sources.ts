@@ -1,3 +1,4 @@
+import { signageFolderPath } from "@lampstand/shared";
 import { Inject, Injectable } from "@nestjs/common";
 import { asc, eq } from "drizzle-orm";
 import { DB, type Db } from "../db/db.module";
@@ -24,6 +25,7 @@ import {
   signageGroups,
   signageScreenGroups,
   signagePlaylists,
+  signageFolders,
   signagePlaylistItems,
   signageMedia,
   lbBackends,
@@ -214,7 +216,7 @@ export class DbSearchSources implements SearchSources {
    * and so is anything about the Pis: their addresses are the module's admin tier, not its readers'.
    */
   async loadSignageDocs(): Promise<SearchDoc[]> {
-    const [screens, groups, members, playlists, items, media] = await Promise.all([
+    const [screens, groups, members, playlists, items, media, folders] = await Promise.all([
       this.db
         .select({ id: signageScreens.id, name: signageScreens.name, notes: signageScreens.notes, orientation: signageScreens.orientation, enabled: signageScreens.enabled, room: locations.name, updatedAt: signageScreens.updatedAt })
         .from(signageScreens)
@@ -222,8 +224,9 @@ export class DbSearchSources implements SearchSources {
       this.db.select({ id: signageGroups.id, name: signageGroups.name }).from(signageGroups),
       this.db.select().from(signageScreenGroups),
       this.db.select().from(signagePlaylists).where(eq(signagePlaylists.isAdhoc, false)),
-      this.db.select({ playlistId: signagePlaylistItems.playlistId, mediaId: signagePlaylistItems.mediaId, position: signagePlaylistItems.position }).from(signagePlaylistItems).orderBy(asc(signagePlaylistItems.position)),
+      this.db.select({ playlistId: signagePlaylistItems.playlistId, mediaId: signagePlaylistItems.mediaId, folderId: signagePlaylistItems.folderId, position: signagePlaylistItems.position }).from(signagePlaylistItems).orderBy(asc(signagePlaylistItems.position)),
       this.db.select({ id: signageMedia.id, name: signageMedia.name, originalName: signageMedia.originalName, kind: signageMedia.kind, status: signageMedia.status, updatedAt: signageMedia.updatedAt }).from(signageMedia),
+      this.db.select({ id: signageFolders.id, name: signageFolders.name, parentId: signageFolders.parentId }).from(signageFolders),
     ]);
     const groupName = new Map(groups.map((g) => [g.id, g.name]));
     const mediaName = new Map(media.map((m) => [m.id, m.name]));
@@ -243,7 +246,7 @@ export class DbSearchSources implements SearchSources {
       });
     }
     for (const p of playlists) {
-      const names = [...new Set(items.filter((i) => i.playlistId === p.id).map((i) => mediaName.get(i.mediaId)).filter((n): n is string => !!n))];
+      const names = [...new Set(items.filter((i) => i.playlistId === p.id).map((i) => (i.folderId ? signageFolderPath(i.folderId, folders) : mediaName.get(i.mediaId ?? ""))).filter((n): n is string => !!n))];
       docs.push({
         id: searchDocId("signage_playlist", p.id),
         kind: "signage_playlist",
