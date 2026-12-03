@@ -6,8 +6,8 @@ import { join } from "node:path";
 import { pipeline } from "node:stream/promises";
 import type { Readable } from "node:stream";
 import { ConflictException, Inject, Injectable, Logger, NotFoundException, PayloadTooLargeException, type OnModuleInit } from "@nestjs/common";
-import { and, asc, eq, inArray, isNull, lt, ne, or, sql } from "drizzle-orm";
-import { SIGNAGE_LIMITS, type SignageMedia, type SignageMediaKind, type SignageMediaStatus } from "@lampstand/shared";
+import { and, asc, eq, inArray, isNotNull, isNull, lt, ne, or, sql } from "drizzle-orm";
+import { SIGNAGE_LIMITS, signageFolderChain, type SignageMedia, type SignageMediaKind, type SignageMediaStatus } from "@lampstand/shared";
 import { DB, type Db } from "../db/db.module";
 import { signageMedia, signagePlaylistItems, signagePlaylists } from "../db/schema";
 import { getS3 } from "../attachments/s3.client";
@@ -55,6 +55,22 @@ export class SignageMediaService implements OnModuleInit {
           .innerJoin(signagePlaylists, eq(signagePlaylists.id, signagePlaylistItems.playlistId))
           .where(inArray(signagePlaylistItems.mediaId, ids))
       : [];
+    const folderUses = rows.some((r) => r.folderId)
+      ? await this.db
+          .selectDistinct({ folderId: signagePlaylistItems.folderId, playlistId: signagePlaylists.id, playlistName: signagePlaylists.name })
+          .from(signagePlaylistItems)
+          .innerJoin(signagePlaylists, eq(signagePlaylists.id, signagePlaylistItems.playlistId))
+          .where(isNotNull(signagePlaylistItems.folderId))
+      : [];
+    const folders = folderUses.length ? await this.content.folders() : [];
+    const usedBy = (r: MediaRow) => {
+      const direct = uses.filter((u) => u.mediaId === r.id).map((u) => ({ playlistId: u.playlistId, playlistName: u.playlistName, viaFolder: false }));
+      const above = new Set(signageFolderChain(r.folderId, folders).map((f) => f.id));
+      for (const u of folderUses) {
+        if (u.folderId && above.has(u.folderId) && !direct.some((d) => d.playlistId === u.playlistId)) direct.push({ playlistId: u.playlistId, playlistName: u.playlistName, viaFolder: true });
+      }
+      return direct;
+    };
     return rows.map((r) => ({
       id: r.id,
       name: r.name,
@@ -68,7 +84,8 @@ export class SignageMediaService implements OnModuleInit {
       sizeBytes: r.sizeBytes,
       error: r.error,
       hasThumb: !!r.thumbKey,
-      usedBy: uses.filter((u) => u.mediaId === r.id).map((u) => ({ playlistId: u.playlistId, playlistName: u.playlistName })),
+      folderId: r.folderId,
+      usedBy: usedBy(r),
       createdAt: r.createdAt.toISOString(),
     }));
   }
@@ -90,12 +107,13 @@ export class SignageMediaService implements OnModuleInit {
   async rename(id: string, name: string): Promise<SignageMedia> {
     await this.row(id);
     await this.db.update(signageMedia).set({ name, updatedAt: new Date() }).where(eq(signageMedia.id, id));
+    await this.content.markDirty(); // a folder plays its files by name
     this.content.searchChanged();
     return this.get(id);
   }
 
   /** Store an upload (the multipart stream) for the converter. Refused over 500 MiB with nothing kept. */
-  async upload(filename: string, mime: string, file: Readable, truncated: () => boolean, userId: string | null): Promise<SignageMedia> {
+  async upload(filename: string, mime: string, file: Readable, truncated: () => boolean, userId: string | null, folderId: string | null = null): Promise<SignageMedia> {
     const dir = await mkdtemp(join(tmpdir(), "signage-up-"));
     const path = join(dir, "upload");
     try {
@@ -107,7 +125,7 @@ export class SignageMediaService implements OnModuleInit {
       const { client, bucket } = getS3();
       await client.putObject(bucket, signageUploadKey(id), createReadStream(path), size, { "Content-Type": "application/octet-stream" });
       const name = filename.replace(/\.[A-Za-z0-9]{1,5}$/, "").slice(0, 120) || "Untitled";
-      await this.db.insert(signageMedia).values({ id, name, originalName: filename.slice(0, 255), mime: mime.slice(0, 100), status: "uploaded", uploadKey: signageUploadKey(id), sizeBytes: size, createdBy: userId });
+      await this.db.insert(signageMedia).values({ id, name, originalName: filename.slice(0, 255), mime: mime.slice(0, 100), status: "uploaded", uploadKey: signageUploadKey(id), sizeBytes: size, createdBy: userId, folderId });
       this.content.searchChanged();
       return this.get(id);
     } finally {
@@ -121,6 +139,7 @@ export class SignageMediaService implements OnModuleInit {
     const [used] = await this.db.select({ n: sql<number>`count(*)` }).from(signagePlaylistItems).where(eq(signagePlaylistItems.mediaId, id));
     if (Number(used?.n ?? 0) > 0) throw new ConflictException("Playlists still use this. Take it out of them first.");
     await this.db.delete(signageMedia).where(eq(signageMedia.id, id));
+    await this.content.markDirty(); // it may have played through its folder
     this.content.searchChanged();
     await this.deleteObjectsOf(r);
   }

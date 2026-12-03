@@ -89,6 +89,16 @@ export const SIGNAGE_TOOLS = [
     input: z.object({}),
   }),
   defineTool({
+    name: "signage_folders_list",
+    title: "Signage media folders",
+    description: "The folders of the media library (parentId null = top level). signage_media_list gives each file's folderId; a playlist item may name a folder.",
+    cls: "read",
+    method: "GET",
+    path: "/signage/folders",
+    permissions: [READ],
+    input: z.object({}),
+  }),
+  defineTool({
     name: "signage_playlists_list",
     title: "Signage playlists",
     description: "Every playlist with its items in order (media, seconds each, enabled, date window).",
@@ -111,7 +121,7 @@ export const SIGNAGE_TOOLS = [
   defineTool({
     name: "signage_playlists_create",
     title: "Add a signage playlist",
-    description: "Add a playlist of media from signage_media_list (ids), in order, each with an optional number of seconds (pictures; videos play their length).",
+    description: "Add a playlist, in order. Each item names one file (mediaId from signage_media_list) or a whole folder with its subfolders (folderId from signage_folders_list), with an optional number of seconds (pictures; videos play their length).",
     cls: "write",
     method: "POST",
     path: "/signage/playlists",

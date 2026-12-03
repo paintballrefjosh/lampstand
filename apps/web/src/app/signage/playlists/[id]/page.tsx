@@ -1,24 +1,24 @@
 "use client";
 
-import { use, useEffect, useId, useState } from "react";
+import { use, useCallback, useEffect, useId, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowDown, ArrowLeft, ArrowUp, ListVideo, Plus, Trash2 } from "lucide-react";
-import type { SignageMedia, SignagePlaylist, SignagePlaylistItemInput } from "@lampstand/shared";
+import { ArrowDown, ArrowLeft, ArrowUp, Folder, ListVideo, Plus, Trash2, Upload } from "lucide-react";
+import { SIGNAGE_LIMITS, expandSignagePlaylistItems, signageFolderMedia, signageFolderPath, type SignageFolder, type SignageMedia, type SignagePlaylist, type SignagePlaylistItemInput } from "@lampstand/shared";
 import { PageTitle } from "@/components/page-title";
 import { GoneNotice } from "@/components/gone-notice";
 import { sendJson } from "@/components/assets-ui";
-import { Modal } from "../../../monitoring/network-cisco/cisco-ui";
-import { ErrorLine, Forbidden, Label, btnCls, dangerCls, inputCls, primaryCls, seconds, useSignageJson, useSignagePerms } from "../../signage-ui";
+import { usePoll } from "@/lib/use-poll";
+import { ErrorLine, Forbidden, Label, btnCls, dangerCls, inputCls, primaryCls, seconds, useSignagePerms } from "../../signage-ui";
+import { UploadList, useFileDrop, useMediaUploads } from "../../media-upload";
+import { MediaPicker } from "./media-picker";
 
+/** One item being edited. What it looks like (name, picture, state) is read from the library as it is now. */
 interface Row extends SignagePlaylistItemInput {
   key: string;
-  name: string;
-  kind: string | null;
-  hasThumb: boolean;
-  mediaDurationS: number | null;
-  status: string;
 }
+
+const newRow = (target: { mediaId: string | null; folderId: string | null }): Row => ({ key: `new-${target.mediaId ?? target.folderId}-${Math.random()}`, ...target, durationS: null, enabled: true, validFrom: null, validUntil: null });
 
 /** Edit one playlist: order, each item's time and dates, and add from the media library. Saved as a whole. */
 export default function SignagePlaylistPage({ params }: { params: Promise<{ id: string }> }) {
@@ -43,21 +43,7 @@ export default function SignagePlaylistPage({ params }: { params: Promise<{ id: 
     setName(p.name);
     setDescription(p.description);
     setImageS(p.defaultImageDurationS);
-    setRows(
-      p.items.map((it) => ({
-        key: it.id,
-        mediaId: it.mediaId,
-        durationS: it.durationS,
-        enabled: it.enabled,
-        validFrom: it.validFrom,
-        validUntil: it.validUntil,
-        name: it.mediaName,
-        kind: it.mediaKind,
-        hasThumb: it.hasThumb,
-        mediaDurationS: it.mediaDurationS,
-        status: it.mediaStatus,
-      })),
-    );
+    setRows(p.items.map((it) => ({ key: it.id, mediaId: it.mediaId, folderId: it.folderId, durationS: it.durationS, enabled: it.enabled, validFrom: it.validFrom, validUntil: it.validUntil })));
     setDirty(false);
   }
 
@@ -77,6 +63,24 @@ export default function SignagePlaylistPage({ params }: { params: Promise<{ id: 
     setDirty(true);
     setSaved(null);
   };
+  const [media, setMedia] = useState<SignageMedia[] | null>(null);
+  const [folders, setFolders] = useState<SignageFolder[]>([]);
+  const loadLibrary = useCallback(async () => {
+    const opts: RequestInit = { credentials: "same-origin", cache: "no-store" };
+    const [m, f] = await Promise.all([fetch("/api/signage/media", opts), fetch("/api/signage/folders", opts)]);
+    if (f.ok) setFolders((await f.json()) as SignageFolder[]);
+    if (m.ok) setMedia((await m.json()) as SignageMedia[]);
+  }, []);
+  usePoll(loadLibrary, media?.some((m) => m.status === "uploaded" || m.status === "processing") ? 4_000 : 30_000);
+
+  // Files dropped or chosen here go to the top level of the library and onto the end of this playlist.
+  const fileRef = useRef<HTMLInputElement>(null);
+  const { uploads, upload, busy: uploading, dismiss } = useMediaUploads((m) => {
+    setMedia((all) => [...(all ?? []).filter((x) => x.id !== m.id), m]);
+    change((r) => (r.length >= SIGNAGE_LIMITS.maxItems ? r : [...r, newRow({ mediaId: m.id, folderId: null })]));
+  }, true);
+  const drop = useFileDrop(perms.write, (files) => upload(files, null));
+
   const move = (i: number, d: number) =>
     change((r) => {
       const n = [...r];
@@ -93,7 +97,7 @@ export default function SignagePlaylistPage({ params }: { params: Promise<{ id: 
         name: name.trim(),
         description,
         defaultImageDurationS: imageS,
-        items: rows.map(({ mediaId, durationS, enabled, validFrom, validUntil }) => ({ mediaId, durationS, enabled, validFrom: validFrom || null, validUntil: validUntil || null })),
+        items: rows.map(({ mediaId, folderId, durationS, enabled, validFrom, validUntil }) => ({ mediaId, folderId, durationS, enabled, validFrom: validFrom || null, validUntil: validUntil || null })),
       };
       take(await sendJson<SignagePlaylist>(`/api/signage/playlists/${id}`, "PATCH", body));
       setSaved("Saved. Screens showing it get the change within a minute.");
@@ -118,10 +122,26 @@ export default function SignagePlaylistPage({ params }: { params: Promise<{ id: 
   if (state === "gone") return <GoneNotice what="playlist" backHref="/signage/playlists" backLabel="Playlists" />;
   if (!pl) return <p className="text-sm text-slate-500 dark:text-slate-400">Loading…</p>;
   const ro = !perms.write;
-  const loop = rows.filter((r) => r.enabled).reduce((n, r) => n + (r.durationS ?? (r.kind === "video" ? (r.mediaDurationS ?? 0) : imageS)), 0);
+  const byId = new Map((media ?? []).map((m) => [m.id, m]));
+  const loop = expandSignagePlaylistItems(rows, folders, media ?? [])
+    .filter((r) => r.enabled)
+    .reduce((n, r) => {
+      const m = byId.get(r.mediaId);
+      return n + (r.durationS ?? (m?.kind === "video" ? (m.durationS ?? 0) : imageS));
+    }, 0);
+  const describe = (r: Row) => {
+    if (r.folderId) {
+      const inside = signageFolderMedia(r.folderId, folders, media ?? []);
+      return { name: signageFolderPath(r.folderId, folders) || "Folder", kind: "folder", thumb: inside.find((m) => m.hasThumb)?.id ?? null, detail: `Whole folder, ${inside.length} file${inside.length === 1 ? "" : "s"}` };
+    }
+    const m = byId.get(r.mediaId!);
+    const what = m?.kind === "video" ? `Video, ${seconds(m.durationS ?? 0)}` : m?.kind === "image" ? "Picture" : "New file";
+    const state = !m || m.status === "ready" ? "" : m.status === "uploaded" || m.status === "processing" ? " · converting" : ` · ${m.status}`;
+    return { name: m?.name ?? "…", kind: m?.kind ?? null, thumb: m?.hasThumb ? m.id : null, detail: what + state };
+  };
 
   return (
-    <div className="space-y-6">
+    <div {...drop.props} className={`space-y-6 rounded-md ${drop.dragging ? "outline-dashed outline-2 outline-offset-8 outline-brand-500" : ""}`}>
       <nav aria-label="Breadcrumb" className="text-sm">
         <Link href="/signage/playlists" className="inline-flex items-center gap-1 text-brand-600 hover:underline dark:text-brand-400">
           <ArrowLeft className="h-3.5 w-3.5" aria-hidden /> Playlists
@@ -134,7 +154,7 @@ export default function SignagePlaylistPage({ params }: { params: Promise<{ id: 
             <button type="button" className={dangerCls} onClick={() => void remove()}>
               <Trash2 className="h-4 w-4" aria-hidden /> Delete
             </button>
-            <button type="button" className={primaryCls} onClick={() => void save()} disabled={busy || !dirty || !name.trim()}>
+            <button type="button" className={primaryCls} onClick={() => void save()} disabled={busy || uploading || !dirty || !name.trim()}>
               {busy ? "Saving…" : "Save"}
             </button>
           </div>
@@ -170,24 +190,26 @@ export default function SignagePlaylistPage({ params }: { params: Promise<{ id: 
       {saved ? <p className="text-sm text-emerald-700 dark:text-emerald-300">{saved}</p> : null}
 
       <ol className="space-y-2">
-        {rows.map((r, i) => (
+        {rows.map((r, i) => {
+          const d = describe(r);
+          return (
           <li key={r.key} className={`flex flex-wrap items-center gap-3 rounded-md border p-2 ${r.enabled ? "border-slate-300 dark:border-slate-800" : "border-dashed border-slate-300 opacity-80 dark:border-slate-700"}`}>
             <span className="w-6 text-right text-sm text-slate-500 dark:text-slate-400">{i + 1}</span>
-            {r.hasThumb ? (
+            {d.thumb ? (
               // eslint-disable-next-line @next/next/no-img-element
-              <img src={`/api/signage/media/${r.mediaId}/thumb`} alt="" className="h-12 w-20 rounded object-cover" loading="lazy" />
+              <img src={`/api/signage/media/${d.thumb}/thumb`} alt="" className="h-12 w-20 rounded object-cover" loading="lazy" />
             ) : (
               <span className="h-12 w-20 rounded bg-slate-200 dark:bg-slate-800" aria-hidden />
             )}
             <div className="min-w-[8rem] flex-1">
-              <p className="truncate text-sm font-medium text-slate-900 dark:text-slate-100">{r.name}</p>
-              <p className="text-xs text-slate-500 dark:text-slate-400">
-                {r.kind === "video" ? `Video, ${seconds(r.mediaDurationS ?? 0)}` : "Picture"}
-                {r.status !== "ready" ? ` · ${r.status}` : ""}
+              <p className="flex items-center gap-1 text-sm font-medium text-slate-900 dark:text-slate-100">
+                {r.folderId ? <Folder className="h-4 w-4 shrink-0" aria-hidden /> : null}
+                <span className="truncate">{d.name}</span>
               </p>
+              <p className="text-xs text-slate-500 dark:text-slate-400">{d.detail}</p>
             </div>
             <label className="text-xs text-slate-600 dark:text-slate-300">
-              Time (s)
+              {r.folderId ? "Picture time (s)" : "Time (s)"}
               <input
                 type="number"
                 min={1}
@@ -195,7 +217,7 @@ export default function SignagePlaylistPage({ params }: { params: Promise<{ id: 
                 className={`${inputCls} w-24`}
                 disabled={ro}
                 value={r.durationS ?? ""}
-                placeholder={r.kind === "video" ? "own" : String(imageS)}
+                placeholder={d.kind === "video" ? "own" : String(imageS)}
                 onChange={(e) => change((x) => x.map((y) => (y.key === r.key ? { ...y, durationS: e.target.value ? Number(e.target.value) : null } : y)))}
               />
             </label>
@@ -212,99 +234,61 @@ export default function SignagePlaylistPage({ params }: { params: Promise<{ id: 
             </label>
             {!ro ? (
               <div className="flex gap-1">
-                <button type="button" className={btnCls} disabled={i === 0} onClick={() => move(i, -1)} aria-label={`Move ${r.name} up`}>
+                <button type="button" className={btnCls} disabled={i === 0} onClick={() => move(i, -1)} aria-label={`Move ${d.name} up`}>
                   <ArrowUp className="h-4 w-4" aria-hidden />
                 </button>
-                <button type="button" className={btnCls} disabled={i === rows.length - 1} onClick={() => move(i, 1)} aria-label={`Move ${r.name} down`}>
+                <button type="button" className={btnCls} disabled={i === rows.length - 1} onClick={() => move(i, 1)} aria-label={`Move ${d.name} down`}>
                   <ArrowDown className="h-4 w-4" aria-hidden />
                 </button>
-                <button type="button" className={dangerCls} onClick={() => change((x) => x.filter((y) => y.key !== r.key))} aria-label={`Remove ${r.name} from the playlist`}>
+                <button type="button" className={dangerCls} onClick={() => change((x) => x.filter((y) => y.key !== r.key))} aria-label={`Remove ${d.name} from the playlist`}>
                   <Trash2 className="h-4 w-4" aria-hidden />
                 </button>
               </div>
             ) : null}
           </li>
-        ))}
+          );
+        })}
       </ol>
       {!ro ? (
-        <button type="button" className={btnCls} onClick={() => setPicking(true)}>
-          <Plus className="h-4 w-4" aria-hidden /> Add pictures or videos
-        </button>
+        <div className="space-y-3">
+          <div className="flex flex-wrap items-center gap-2">
+            <button type="button" className={btnCls} onClick={() => setPicking(true)}>
+              <Plus className="h-4 w-4" aria-hidden /> Add pictures or videos
+            </button>
+            <button type="button" className={btnCls} onClick={() => fileRef.current?.click()}>
+              <Upload className="h-4 w-4" aria-hidden /> Upload to this playlist
+            </button>
+            <span className="text-sm text-slate-500 dark:text-slate-400">or drop files anywhere on this page. They are kept at the top level of the Media page.</span>
+            <input
+              ref={fileRef}
+              type="file"
+              multiple
+              accept="image/*,video/*"
+              className="sr-only"
+              aria-label="Choose files to upload to this playlist"
+              onChange={(e) => {
+                if (e.target.files?.length) upload(e.target.files, null);
+                e.target.value = "";
+              }}
+            />
+          </div>
+          <UploadList uploads={uploads} onDismiss={dismiss} />
+        </div>
       ) : null}
       {dirty && !ro ? <p className="text-sm text-slate-600 dark:text-slate-300">Changes are not saved yet.</p> : null}
 
       {picking ? (
         <MediaPicker
-          already={new Set(rows.map((r) => r.mediaId))}
+          media={media}
+          folders={folders}
+          already={new Set(rows.map((r) => r.mediaId ?? r.folderId!))}
           onClose={() => setPicking(false)}
-          onPick={(list) => {
-            change((r) => [
-              ...r,
-              ...list.map((m) => ({
-                key: `new-${m.id}-${Math.random()}`,
-                mediaId: m.id,
-                durationS: null,
-                enabled: true,
-                validFrom: null,
-                validUntil: null,
-                name: m.name,
-                kind: m.kind,
-                hasThumb: m.hasThumb,
-                mediaDurationS: m.durationS,
-                status: m.status,
-              })),
-            ]);
+          onPick={(picks) => {
+            change((r) => [...r, ...picks.map(newRow)].slice(0, SIGNAGE_LIMITS.maxItems));
             setPicking(false);
           }}
         />
       ) : null}
     </div>
-  );
-}
-
-/** The media library to add from. What the playlist already holds (`already`, including items added but not saved yet) is not offered again. */
-function MediaPicker({ already, onClose, onPick }: { already: ReadonlySet<string>; onClose: () => void; onPick: (m: SignageMedia[]) => void }) {
-  const { data } = useSignageJson<SignageMedia[]>("media");
-  const [chosen, setChosen] = useState<string[]>([]);
-  const allReady = (data ?? []).filter((m) => m.status === "ready");
-  const ready = allReady.filter((m) => !already.has(m.id));
-  return (
-    <Modal title="Add from the media library" onClose={onClose}>
-      {data === null ? (
-        <p className="text-sm text-slate-500 dark:text-slate-400">Loading…</p>
-      ) : ready.length === 0 ? (
-        <p className="text-sm text-slate-600 dark:text-slate-300">
-          {allReady.length ? "Everything in the media library is already in this playlist. " : "Nothing is ready yet. "}
-          <Link href="/signage/media" className="text-brand-600 underline dark:text-brand-400">
-            Upload on the Media page
-          </Link>
-          .
-        </p>
-      ) : (
-        <ul className="grid max-h-[60vh] grid-cols-3 gap-2 overflow-y-auto">
-          {ready.map((m) => {
-            const on = chosen.includes(m.id);
-            return (
-              <li key={m.id}>
-                <label className={`block cursor-pointer rounded border-2 p-1 text-xs ${on ? "border-brand-600" : "border-transparent"}`}>
-                  <input type="checkbox" className="sr-only" checked={on} onChange={() => setChosen(on ? chosen.filter((x) => x !== m.id) : [...chosen, m.id])} />
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={`/api/signage/media/${m.id}/thumb`} alt="" className="aspect-video w-full rounded object-cover" loading="lazy" />
-                  <span className="mt-1 block truncate text-slate-800 dark:text-slate-100">{m.name}</span>
-                </label>
-              </li>
-            );
-          })}
-        </ul>
-      )}
-      <div className="mt-3 flex justify-end gap-2">
-        <button type="button" className={btnCls} onClick={onClose}>
-          Cancel
-        </button>
-        <button type="button" className={primaryCls} disabled={!chosen.length} onClick={() => onPick(chosen.map((cid) => ready.find((m) => m.id === cid)!).filter(Boolean))}>
-          Add {chosen.length || ""}
-        </button>
-      </div>
-    </Modal>
   );
 }

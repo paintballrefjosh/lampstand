@@ -46,9 +46,9 @@ export default function SignagePlaylistsPage() {
               {p.description ? <p className="text-sm text-slate-500 dark:text-slate-400">{p.description}</p> : null}
               <div className="mt-2 flex gap-1 overflow-hidden" aria-hidden>
                 {p.items.slice(0, 8).map((it) =>
-                  it.hasThumb ? (
+                  it.thumbMediaId ? (
                     // eslint-disable-next-line @next/next/no-img-element
-                    <img key={it.id} src={`/api/signage/media/${it.mediaId}/thumb`} alt="" className="h-10 w-16 rounded object-cover" loading="lazy" />
+                    <img key={it.id} src={`/api/signage/media/${it.thumbMediaId}/thumb`} alt="" className="h-10 w-16 rounded object-cover" loading="lazy" />
                   ) : (
                     <span key={it.id} className="h-10 w-16 rounded bg-slate-200 dark:bg-slate-800" />
                   ),

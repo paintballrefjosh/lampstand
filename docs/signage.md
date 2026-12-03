@@ -327,6 +327,22 @@ from the schedule, so it can differ from "Playing" while the Pi is behind or off
 its name struck through and the word "off" beside it (the day panel says "Switched off"), so it can be found and switched back on instead of
 vanishing. Only the display changed: `compileManifest` and the Pis still ignore a disabled entry, as before. Test: `schedule-model.test.ts`.
 
+## Media folders (2026-12-02)
+
+The library has folders and subfolders (`signage_folders`, at most 500 and 8 deep; names unique among siblings). A file is in
+one folder or at the top level (`signage_media.folder_id`). A playlist item names a file or a folder
+(`signage_playlist_items.media_id` / `folder_id`, exactly one).
+
+- A folder item plays every file in the folder and its subfolders **as they are when the manifest is compiled**: the folder's
+  own files by name (numbers in number order), then each subfolder by name. The item's switch and dates cover all of them; its
+  time covers pictures only. Files not ready are skipped like any other.
+- It is expanded on the server (`expandSignagePlaylistItems`, `packages/shared/src/signage/folders.ts`), so the manifest holds
+  plain files and **the Pi agent needs no change**. Moving, renaming, uploading or deleting marks screens to compile.
+- A folder can be deleted only when empty and in no playlist. A file played only through a folder can be deleted (the page says
+  which playlists play it); a file a playlist names itself cannot.
+- Uploads made on a playlist page go to the top level and are appended to the playlist, which still needs Save.
+- Backups hold the folders with the rest of Signage.
+
 ## Live feed switching (2026-11-30)
 
 A screen may have a **live input** (`live_input`; needs TV control and a different Pi input, `signageLiveProblem`) and may
@@ -450,7 +466,7 @@ works once the key is restricted), `os-update`, `release` (above), `key add|remo
 - `signage_media`: `sha256` of the **rendition**, `kind`, `original_name`, `mime`, `width`, `height`, `duration_s`,
   `size_bytes`, `status` `uploaded|processing|ready|failed|missing`, `storage_key`, `thumb_key`, `claimed_until`, `error`,
   `created_by`.
-- `signage_playlists`, `signage_playlist_items` (`position`, `duration_s`, `enabled`, `valid_from`, `valid_until`).
+- `signage_playlists`, `signage_playlist_items` (`position`, `duration_s`, `enabled`, `valid_from`, `valid_until`; `media_id` or `folder_id`), `signage_folders`.
 - `signage_screens`: `name`, `location_id`, `orientation`, `width`/`height`, `tv_control` `roku_ecp|cec|none`, `roku_ip`,
   `roku_serial`, `hdmi_input`, `fallback_playlist_id`, `manifest_dirty_at`, `enabled`.
 - `signage_groups` + `signage_screen_groups` (shown as **screen groups**).

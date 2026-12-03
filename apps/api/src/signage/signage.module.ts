@@ -5,6 +5,7 @@ import { SignageDevicesController, SignageSummaryController } from "./devices.co
 import { SignageService } from "./signage.service";
 import { SignageCompiler } from "./compiler.service";
 import { SignageMediaService } from "./media.service";
+import { SignageFolderService } from "./folders.service";
 import { SignageDevices } from "./devices.service";
 import { SignageDiscovery } from "./discovery.service";
 import { SignageSetup } from "./setup.service";
@@ -20,7 +21,7 @@ import { PropresenterModule } from "../propresenter/propresenter.module";
 @Module({
   imports: [UnifiModule, PropresenterModule],
   controllers: [SignageController, SignageDevicesController, SignageSummaryController, SignageLiveController],
-  providers: [SignageService, SignageCompiler, SignageMediaService, SignageDevices, SignageDiscovery, SignageSetup, SignageSync, SignagePoller, SignageReleases, SignageLive, SignageNavAlerts],
+  providers: [SignageService, SignageCompiler, SignageMediaService, SignageFolderService, SignageDevices, SignageDiscovery, SignageSetup, SignageSync, SignagePoller, SignageReleases, SignageLive, SignageNavAlerts],
   exports: [SignageService, SignageCompiler, SignageMediaService, SignageDevices, SignageDiscovery],
 })
 export class SignageModule {}
