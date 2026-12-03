@@ -1,17 +1,16 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { Pool } from "pg";
 import { drizzle } from "drizzle-orm/node-postgres";
-import { DashboardService } from "../src/dashboard/dashboard.service";
 import { InfraCollector } from "../src/infra/infra-collector";
 import * as schema from "../src/db/schema";
 
 /**
- * The rollup SQL (byte figures and the busiest filesystem's mount) and the per-person host page layout against a
- * migrated scratch database. It empties the tables it touches.
+ * The rollup SQL (byte figures and the busiest filesystem's mount) against a migrated scratch database. It empties the
+ * tables it touches.
  */
 const url = process.env.TEST_DATABASE_URL;
 
-describe.skipIf(!url)("infra rollups and host page layout", () => {
+describe.skipIf(!url)("infra rollups", () => {
   let pool: Pool;
   let db: ReturnType<typeof drizzle<typeof schema>>;
   const target = "00000000-0000-4000-8000-0000000000a1";
@@ -21,7 +20,6 @@ describe.skipIf(!url)("infra rollups and host page layout", () => {
     db = drizzle(pool, { schema });
     await pool.query("DELETE FROM infra_metric_rollups");
     await pool.query("DELETE FROM infra_metric_samples");
-    await pool.query("DELETE FROM users WHERE email = 'layout@test.local'");
     await pool.query("DELETE FROM infra_targets WHERE id = $1", [target]);
     await db.insert(schema.infraTargets).values({ id: target, name: "rollup-test", kind: "linux", host: "192.0.2.1" } as never);
   });
@@ -51,17 +49,4 @@ describe.skipIf(!url)("infra rollups and host page layout", () => {
     expect(rows.some((r) => r.bucket === "1h")).toBe(true);
   });
 
-  it("keeps one layout per person and removes it with the account", async () => {
-    const user = (await pool.query<{ id: string }>("INSERT INTO users (email, name) VALUES ('layout@test.local','l') RETURNING id")).rows[0]!.id;
-    const svc = new DashboardService(db as never, null as never);
-    expect(await svc.getInfraLayout(user)).toEqual([]);
-    await svc.saveInfraLayout(user, [{ id: "alerts", x: 0, y: 0, w: 12, h: 5 }]);
-    await svc.saveInfraLayout(user, [{ id: "alerts", x: 0, y: 0, w: 6, h: 5, hidden: true }]);
-    expect(await svc.getInfraLayout(user)).toEqual([{ id: "alerts", x: 0, y: 0, w: 6, h: 5, hidden: true }]);
-    await svc.resetInfraLayout(user);
-    expect(await svc.getInfraLayout(user)).toEqual([]);
-    await svc.saveInfraLayout(user, [{ id: "alerts", x: 0, y: 0, w: 6, h: 5 }]);
-    await pool.query("DELETE FROM users WHERE id = $1", [user]);
-    expect((await pool.query("SELECT 1 FROM infra_layouts WHERE user_id = $1", [user])).rowCount).toBe(0);
-  });
 });

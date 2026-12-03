@@ -38,7 +38,7 @@ export const users = pgTable(
     // unaffected. See apps/api/src/users/users.service.ts provisionOAuthUser.
     approvalStatus: text("approval_status").notNull().default("approved"),
     // One of "fluid" | "narrow" | "standard" | "wide" | "custom". See display-form.
-    pageWidth: text("page_width").notNull().default("standard"),
+    pageWidth: text("page_width").notNull().default("wide"),
     // Pixel cap used only when pageWidth = "custom".
     pageWidthPx: integer("page_width_px"),
     // Notification kinds (from NOTIFICATION_KINDS) the user has opted out of.

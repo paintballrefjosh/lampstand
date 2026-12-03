@@ -8,7 +8,10 @@ export interface ClusterNodeInfo {
   id: string;
   role: "full" | "data";
   addr: string | null;
+  /** The node's build id. */
   version: string | null;
+  /** The release number the node runs, such as "v1.4"; null from an older release. */
+  appVersion: string | null;
   startedAt: string;
   lastSeen: string;
   /** Seconds since the node last checked in (by the database's clock). */

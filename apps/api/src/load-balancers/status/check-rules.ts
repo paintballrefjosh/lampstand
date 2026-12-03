@@ -1,4 +1,4 @@
-import { LB_NEWEST_TESTED_VERSION, LB_MIN_VERSION, type LbCheckResult, type LbCheckStatus } from "@lampstand/shared";
+import { LB_NEWEST_TESTED_API_VERSION, LB_NEWEST_TESTED_VERSION, LB_MIN_VERSION, type LbCheckResult, type LbCheckStatus } from "@lampstand/shared";
 import { parseVersion, sameRelease, versionVerdict } from "./versions";
 
 /** The worst of several results: fail over warn over ok. */
@@ -28,7 +28,7 @@ export function haproxyVersionResult(raw: string): LbCheckResult {
 
 /** The Data Plane API's version against the same rules. */
 export function apiVersionResult(raw: string): LbCheckResult {
-  switch (versionVerdict(raw)) {
+  switch (versionVerdict(raw, LB_NEWEST_TESTED_API_VERSION)) {
     case "ok":
       return { key: "api_version", status: "ok", message: `Data Plane API ${raw}` };
     case "too-old":
@@ -41,7 +41,7 @@ export function apiVersionResult(raw: string): LbCheckResult {
       return {
         key: "api_version",
         status: "warn",
-        message: `Data Plane API ${raw} is newer than the newest series tested (${LB_NEWEST_TESTED_VERSION}). It may work; it is not tested.`,
+        message: `Data Plane API ${raw} is newer than the newest series tested (${LB_NEWEST_TESTED_API_VERSION}). It may work; it is not tested.`,
       };
     case "unreadable":
       return { key: "api_version", status: "fail", message: `The Data Plane API version "${raw}" could not be read.` };

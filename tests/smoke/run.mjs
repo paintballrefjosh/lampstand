@@ -252,9 +252,10 @@ async function main() {
       `permissions: ${JSON.stringify(body.permissions)}`
     );
     assert(body.mustChangePassword === true, "freshly-reset test user should have mustChangePassword=true");
+    // A new account starts on "wide" (migration 0099); the test user keeps the "standard" the cycle test below leaves it on.
     assert(
-      body.pageWidth === "standard",
-      `expected default pageWidth=standard, got: ${body.pageWidth}`
+      body.pageWidth === "wide" || body.pageWidth === "standard",
+      `expected pageWidth wide (new account) or standard (left by a previous run), got: ${body.pageWidth}`
     );
     assert(body.pageWidthPx === null, `expected pageWidthPx=null by default, got: ${body.pageWidthPx}`);
   });

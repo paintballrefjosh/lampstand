@@ -7,6 +7,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { signOut } from "next-auth/react";
 import { Search } from "lucide-react";
+import { copyText } from "@/lib/clipboard";
 import { KIND_META, hrefForHit } from "@/lib/search-kinds";
 import { useGlobalSearch } from "@/lib/use-global-search";
 import {
@@ -154,12 +155,8 @@ export function CommandPalette({ access }: { access: Access }) {
         }
         case "copy-link": {
           close();
-          try {
-            await navigator.clipboard.writeText(window.location.href);
-            say({ tone: "ok", text: "Link copied." });
-          } catch {
-            say({ tone: "err", text: "Could not copy the link here." });
-          }
+          if (await copyText(window.location.href)) say({ tone: "ok", text: "Link copied." });
+          else say({ tone: "err", text: "Could not copy the link here." });
           return;
         }
         case "sign-out": {

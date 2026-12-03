@@ -456,6 +456,7 @@ function Records({ paramZone, paramQ, canWrite }: { paramZone: string | null; pa
   const [status, setStatus] = useState<{ ok: boolean; text: string } | null>(null);
   const [editing, setEditing] = useState<{ mode: "create" } | { mode: "edit"; record: DnsRecord } | null>(null);
   const [deleting, setDeleting] = useState<DnsRecord | null>(null);
+  const [newZone, setNewZone] = useState(false);
 
   // A search-result click while this view is open changes the URL params.
   useEffect(() => {
@@ -540,12 +541,39 @@ function Records({ paramZone, paramQ, canWrite }: { paramZone: string | null; pa
   if (error && !zones) return <p className="text-sm text-rose-600 dark:text-rose-400">{error}</p>;
   if (!zones) return <p className="text-sm text-slate-500 dark:text-slate-400">Loading…</p>;
   if (zones.length === 0) {
-    return <p className="text-sm text-slate-500 dark:text-slate-400">No zones on this server yet. Create them in Technitium.</p>;
+    return (
+      <div className="space-y-3">
+        <p className="text-sm text-slate-500 dark:text-slate-400">No zones on this server yet.</p>
+        {canWrite ? (
+          <button onClick={() => setNewZone(true)} className="inline-flex items-center gap-1.5 rounded-md bg-brand-600 px-3 py-2 text-sm font-medium text-white hover:bg-brand-700">
+            <Plus className="h-4 w-4" /> New zone
+          </button>
+        ) : null}
+        {newZone ? (
+          <NewZoneForm
+            onClose={() => setNewZone(false)}
+            onCreated={async (name) => {
+              setNewZone(false);
+              await loadZones();
+              setZone(name);
+            }}
+          />
+        ) : null}
+      </div>
+    );
   }
 
   return (
     <div className="grid gap-4 md:grid-cols-[14rem_1fr]">
       <nav className="space-y-0.5 text-sm" aria-label="Zones">
+        {canWrite ? (
+          <button
+            onClick={() => setNewZone(true)}
+            className="mb-1 inline-flex w-full items-center justify-center gap-1.5 rounded-md border border-slate-300 px-2 py-1.5 text-sm font-medium hover:bg-slate-100 dark:border-slate-700 dark:hover:bg-slate-800"
+          >
+            <Plus className="h-4 w-4" /> New zone
+          </button>
+        ) : null}
         {zones.map((z) => (
           <button
             key={z.name}
@@ -697,6 +725,18 @@ function Records({ paramZone, paramQ, canWrite }: { paramZone: string | null; pa
           </p>
         ) : null}
       </div>
+
+      {newZone ? (
+        <NewZoneForm
+          onClose={() => setNewZone(false)}
+          onCreated={async (name) => {
+            setNewZone(false);
+            setStatus({ ok: true, text: `Created zone ${name}.` });
+            await loadZones();
+            setZone(name);
+          }}
+        />
+      ) : null}
 
       {editing && zone ? (
         <RecordForm
@@ -1061,6 +1101,48 @@ const TARGET_LABEL: Partial<Record<DnsEditableType, string>> = {
   MX: "Mail server",
   SRV: "Target host",
 };
+
+function NewZoneForm({ onClose, onCreated }: { onClose: () => void; onCreated: (zone: string) => void | Promise<void> }) {
+  const [name, setName] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  const submit = async () => {
+    const zone = name.trim().toLowerCase();
+    setBusy(true);
+    setErr(null);
+    const e = await sendJson("/api/dns/zones", "POST", { zone });
+    setBusy(false);
+    if (e) setErr(e);
+    else await onCreated(zone);
+  };
+  return (
+    <Modal title="New zone" onClose={onClose}>
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          void submit();
+        }}
+        className="space-y-3"
+      >
+        <Field label="Domain name">
+          <input value={name} onChange={(e) => setName(e.target.value)} placeholder="example.org" className={`${inputCls} w-full font-mono`} autoFocus required />
+        </Field>
+        <p className="text-xs text-slate-500 dark:text-slate-400">
+          Creates a primary zone on the DNS primary. Cluster secondaries pick it up through the same catalog as your other zones.
+        </p>
+        {err ? <p className="text-sm text-rose-600 dark:text-rose-400">{err}</p> : null}
+        <div className="flex justify-end gap-2 pt-1">
+          <button type="button" onClick={onClose} className={secondaryBtnCls}>
+            Cancel
+          </button>
+          <button type="submit" disabled={busy || !name.trim()} className="rounded-md bg-brand-600 px-3 py-2 text-sm font-medium text-white hover:bg-brand-700 disabled:opacity-50">
+            {busy ? "Creating..." : "Create zone"}
+          </button>
+        </div>
+      </form>
+    </Modal>
+  );
+}
 
 function RecordForm({
   zone,

@@ -172,11 +172,11 @@ describe("security posture", () => {
   });
 
   it("signage: nothing while unused; each loosened setting warns once Pis are set up", () => {
-    const tight = { devices: 3, passwordLogin: false, rootLogin: false, onlyDashboard: true, restrictKey: true, setupPasswordSaved: false, staleFound: 0, hostKeyMismatch: 0 };
+    const tight = { devices: 3, passwordLogin: false, rootLogin: false, onlyDashboard: true, restrictKey: true, osUpdates: true, setupPasswordSaved: false, staleFound: 0, hostKeyMismatch: 0 };
     expect(evaluatePosture(facts({ signage: tight })).checks.filter((c) => c.id.startsWith("signage-"))).toEqual([]);
     expect(evaluatePosture(facts()).checks.filter((c) => c.id.startsWith("signage-"))).toEqual([]);
-    const loose = evaluatePosture(facts({ signage: { ...tight, passwordLogin: true, rootLogin: true, onlyDashboard: false, restrictKey: false, hostKeyMismatch: 1 } }));
-    for (const id of ["signage-password-login", "signage-root-login", "signage-any-source", "signage-unrestricted-key", "signage-host-key"]) {
+    const loose = evaluatePosture(facts({ signage: { ...tight, passwordLogin: true, rootLogin: true, onlyDashboard: false, restrictKey: false, osUpdates: false, hostKeyMismatch: 1 } }));
+    for (const id of ["signage-password-login", "signage-root-login", "signage-any-source", "signage-unrestricted-key", "signage-os-updates", "signage-host-key"]) {
       expect(byId(loose, id)?.severity).toBe("warn");
     }
     expect(byId(loose, "signage-password-login")?.fix?.href).toBe("/signage/security");

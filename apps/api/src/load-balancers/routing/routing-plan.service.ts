@@ -7,6 +7,7 @@ import { lbApplies, lbBackends, lbCertificates, lbClusters, lbEndpoints, lbNodes
 import { withClusterLease } from "../shared/cluster-lease";
 import { DataplaneFactory } from "../dataplane/dataplane.factory";
 import { LoadBalancerChecks } from "../status/load-balancer-checks.service";
+import { LoadBalancerCertificates } from "../certificates/certificates.service";
 import { DataplaneNodeOps, readSnapshot } from "./routing-node-ops";
 import { runApply, errorText, type ApplyPorts, type ApplyStore, type EndpointState } from "./routing-apply";
 import { desiredRoutes, type CertificateRow, type EndpointRow } from "./routing-desired";
@@ -72,6 +73,7 @@ export class LoadBalancerRoutingPlan {
     @Inject(DB) private readonly db: Db,
     private readonly factory: DataplaneFactory,
     private readonly checks: LoadBalancerChecks,
+    private readonly certificates: LoadBalancerCertificates,
   ) {}
 
   async plan(clusterId: string): Promise<LbPlan> {
@@ -138,6 +140,9 @@ export class LoadBalancerRoutingPlan {
         try {
           await this.resyncDegraded(clusterId);
           await this.checkNodes(clusterId);
+          // A reload that was not seen in time marks a certificate "not deployed" on nodes that serve it. What the nodes
+          // serve decides, so HTTPS is not left off by a stale mark.
+          await this.certificates.recheckCluster(clusterId, lease);
           built = await this.buildPlan(clusterId);
           if (built.output.planId !== planId) throw new ConflictException(PLAN_OUT_OF_DATE);
           if (built.output.blockers.length > 0) {

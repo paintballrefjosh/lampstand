@@ -15,6 +15,7 @@ export type CertNodeClient = Pick<
   | "putRuntimeMapEntry"
   | "deleteRuntimeMapEntry"
   | "createCertificate"
+  | "listCertificates"
   | "replaceCertificate"
   | "deleteCertificate"
   | "reload"

@@ -53,7 +53,8 @@ describe("check results", () => {
 
   it("warns above the newest tested series, and passes the tested one", () => {
     expect(haproxyVersionResult("3.3.0").status).toBe("warn");
-    expect(apiVersionResult("v3.3.0 zz").status).toBe("warn");
+    expect(apiVersionResult("v3.4.8 586847b4").status).toBe("ok");
+    expect(apiVersionResult("v3.5.0 zz").status).toBe("warn");
     expect(haproxyVersionResult("3.2.25-0ubuntu0.26.04.2")).toEqual({
       key: "haproxy_version",
       status: "ok",

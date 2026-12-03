@@ -25,6 +25,7 @@ export default async function SignageGuidePage() {
     { id: "overview", title: "What Signage does" },
     ...(admin ? [{ id: "quick-start", title: "Quick start" }, { id: "provisioning", title: "Adopting a Raspberry Pi" }] : []),
     { id: "day-to-day", title: "Day to day" },
+    { id: "live-feed", title: "Switching to the live feed" },
     ...(admin ? [{ id: "device-buttons", title: "The device page buttons" }] : []),
     { id: "troubleshooting", title: "When something is wrong" },
     ...(admin ? [{ id: "settings", title: "Settings reference" }] : []),
@@ -50,10 +51,10 @@ export default async function SignageGuidePage() {
         </p>
         <Bullets>
           <li>
-            <strong>Media</strong> are the pictures and videos you upload. They are converted once so every Pi can play them.
+            <strong>Media</strong> are the pictures and videos you upload. They are converted once so every Pi can play them. Folders (and folders inside them) keep a large library tidy: make one with <em>New folder</em>, tick files and <em>Move</em> them into it, and uploads made inside a folder stay there. <em>Find</em> looks through every folder.
           </li>
           <li>
-            <strong>Playlists</strong> put media in order, with how long each item shows.
+            <strong>Playlists</strong> put media in order, with how long each item shows. An item is one file or a whole folder. A folder plays everything in it and in its folders as they are at that moment (its own files first, by name, then each folder inside), so adding, moving or deleting files there changes the screens without editing the playlist. You can also drop files onto a playlist page: they are stored at the top level of Media and added to the end; press <em>Save</em>.
           </li>
           <li>
             <strong>Screens</strong> are the places a TV hangs (Foyer, Cafe). A screen is what you plan for; the Pi behind it can be swapped without changing the plan.
@@ -168,6 +169,32 @@ export default async function SignageGuidePage() {
         {!write ? <p>You can look at all of this; changing it needs the moderator level on Signage.</p> : null}
       </GuideSection>
 
+      <GuideSection id="live-feed" title="Switching to the live feed">
+        <p>
+          A TV with the live feed on one HDMI input and its Pi on another can switch between them by itself, following a ProPresenter timer, or from the <em>Go live</em> and <em>Back to slides</em> buttons (moderator level) on the screen&apos;s page and, for several screens at once, on the Screens page.
+        </p>
+        {admin ? (
+          <Steps>
+            <li>
+              In ProPresenter, turn on the network setting, and set up the connection on the <Link href="/propresenter/settings" className={lk}>ProPresenter settings</Link> page.
+            </li>
+            <li>
+              In ProPresenter, make an <strong>elapsed time</strong> timer used for nothing else (for example <em>Lobby TV Live Feed</em>), a macro that starts it and a macro that stops it. Put the first macro on the slide where the TVs should go live and the second where they should come back.
+            </li>
+            <li>
+              Edit each screen: set <em>TV control</em>, the <em>TV input the Pi is plugged into</em>, the <em>Live feed input</em>, and choose the timer under <em>Follow a ProPresenter timer</em>.
+            </li>
+            <li>Before a service, try both buttons on each screen and watch the TV, then start and stop the timer.</li>
+          </Steps>
+        ) : null}
+        <Bullets>
+          <li>Starting the timer switches the TV to the live feed; stopping it switches back. Only a change switches, so someone using the remote is left alone.</li>
+          <li>A TV that is off is not switched, and never turned on.</li>
+          <li>If the timer is never stopped, or ProPresenter goes away, the TV still goes back to the slides after the live feed time limit (90 minutes unless changed).</li>
+          <li>A switch that fails is tried three times, then everyone with Signage access is notified: use the TV remote. The screen&apos;s page shows the last switch and anything that would stop the next one.</li>
+        </Bullets>
+      </GuideSection>
+
       {admin ? (
         <GuideSection id="device-buttons" title="The device page buttons" adminOnly>
           <p>
@@ -179,7 +206,7 @@ export default async function SignageGuidePage() {
             rows={[
               {
                 symptom: <>Apply settings again</>,
-                cause: <>Makes the Pi match the current Signage settings: login account, SSH rules, firewall, read-only root, Wi-Fi, time server and OS update window. Brings the agent up to date if it is behind. Does not change what the screen plays; restarts the Pi only if a boot setting needs it.</>,
+                cause: <>Makes the Pi match the current Signage settings: login account, SSH rules, firewall, read-only root, Wi-Fi, time server, OS update window (and whether updates are automatic) and logs kept across restarts. Brings the agent up to date if it is behind. Does not change what the screen plays; restarts the Pi only if a boot setting needs it.</>,
                 fix: <>Use after changing a setting, or when the page says &quot;Settings: not yet applied&quot;. It checks with a second login and undoes itself within 2 minutes if the dashboard could not get back in. Safe to repeat.</>,
               },
               {
@@ -245,6 +272,21 @@ export default async function SignageGuidePage() {
               symptom: <>Under-voltage, low disk, clock not in sync, or a hot Pi</>,
               cause: <>A weak power supply, a nearly full card, no time source, or poor airflow.</>,
               fix: <>{admin ? "Run Diagnostics on the device page. " : ""}Replace the power supply with the official one, or move the Pi somewhere cooler. Until the clock is in sync the Pi plays the fallback and skips TV power times.</>,
+            },
+            {
+              symptom: <>The last OS update failed</>,
+              cause: <>The package mirrors could not be reached, apt reported an error, or the update was cut off by a restart or power cut. The Pi finishes or retries an interrupted update once by itself and turns the read-only system back on.</>,
+              fix: <>{admin ? "Look at the Pi's logs, then press Install OS updates. " : "Ask a Signage admin to look. "}The message goes when an update succeeds.</>,
+            },
+            {
+              symptom: <>A Pi dropped off the network</>,
+              cause: <>Wi-Fi or router trouble.</>,
+              fix: <>The Pi reconnects after 5 minutes by itself, and as a last resort restarts once after 30 minutes (it waits while something scheduled is showing, up to 6 hours). Its logs record each step.</>,
+            },
+            {
+              symptom: <>A TV came on after a Pi restarted</>,
+              cause: <>The Pi&apos;s picture can wake the TV.</>,
+              fix: <>If power times say it should be off, the Pi sends standby for a few minutes after starting. A TV that does not report its state is shown as not confirmed off.</>,
             },
           ]}
         />

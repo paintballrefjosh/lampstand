@@ -59,6 +59,8 @@ export interface PostureFacts {
     rootLogin: boolean;
     onlyDashboard: boolean;
     restrictKey: boolean;
+    /** Automatic OS updates. */
+    osUpdates: boolean;
     setupPasswordSaved: boolean;
     /** Pis found more than a week ago, still not set up or dismissed. */
     staleFound: number;
@@ -250,6 +252,9 @@ export function evaluatePosture(f: PostureFacts): PostureReport {
     }
     if (g.devices > 0 && !g.restrictKey) {
       add({ id: "signage-unrestricted-key", title: "The dashboard's key opens a full shell on signage Pis", severity: "warn", detail: "With the key restricted, it can only run signage-ctl; unrestricted, a copy of it is a login to every Pi.", fix });
+    }
+    if (g.devices > 0 && !g.osUpdates) {
+      add({ id: "signage-os-updates", title: "Signage Pis do not install OS updates by themselves", severity: "warn", detail: `Security fixes reach ${pis} only when someone presses Install OS updates on each one.`, fix: { label: "Open Signage settings", href: "/signage/settings" } });
     }
     if (g.setupPasswordSaved) {
       add({ id: "signage-setup-password", title: "A setup password for new Pis is saved", severity: "info", detail: "The Imager password is stored (encrypted) so new Pis can be set up without typing it. Remove it when no more Pis are coming.", fix: { label: "Open Signage settings", href: "/signage/settings" } });

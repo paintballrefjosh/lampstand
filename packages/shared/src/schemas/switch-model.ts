@@ -133,3 +133,40 @@ export const updateSwitchModelSchema = z.object({
   modules: switchModelModulesSchema.optional(),
 });
 export type UpdateSwitchModelInput = z.infer<typeof updateSwitchModelSchema>;
+
+/** Sharing profiles between installs: one JSON file holding profiles, the modules they place and their pictures (base64). */
+export const PROFILE_BUNDLE_FORMAT = "lampstand-device-profiles";
+export const PROFILE_BUNDLE_VERSION = 1;
+export const MAX_PROFILES = 200;
+
+const imageSchema = z.object({
+  filename: z.string().max(200),
+  type: z.enum(SWITCH_MODEL_IMAGE_TYPES),
+  /** base64 */
+  data: z.string().min(1),
+});
+
+const bundledProfileSchema = z.object({
+  /** Key inside this file only. */
+  key: z.string().min(1).max(40),
+  name: z.string().trim().min(1).max(80),
+  kind: z.enum(SWITCH_MODEL_KINDS),
+  match: switchModelMatchSchema,
+  portSide: z.enum(SWITCH_MODEL_SIDES),
+  ports: switchModelPortsSchema,
+  modules: z
+    .array(z.object({ id: z.string().min(1).max(24).regex(/^[A-Za-z0-9_-]+$/), moduleKey: z.string(), x: z.number().min(0).max(1), y: z.number().min(0).max(1), w: z.number().min(0.01).max(1), h: z.number().min(0.01).max(1) }))
+    .max(8),
+  front: imageSchema.nullable(),
+  back: imageSchema.nullable(),
+});
+export type BundledProfile = z.infer<typeof bundledProfileSchema>;
+
+export const profileBundleSchema = z.object({
+  format: z.literal(PROFILE_BUNDLE_FORMAT),
+  version: z.literal(PROFILE_BUNDLE_VERSION),
+  exportedAt: z.string(),
+  profiles: z.array(bundledProfileSchema).min(1).max(MAX_PROFILES),
+});
+export type ProfileBundle = z.infer<typeof profileBundleSchema>;
+

@@ -14,6 +14,10 @@ paths:
   - "apps/web/src/app/**/settings/**"
   - "apps/api/test/{outbound,contact-host,settings}*"
   - "apps/api/test/lan-address.ts"
+  - "apps/api/src/updates/**"
+  - "apps/api/test/update*"
+  - "apps/web/src/app/admin/updates/**"
+  - "packages/shared/src/{updates,version}.ts"
 ---
 
 # Containers, page policy, module settings, outbound connections, public origin
@@ -73,6 +77,16 @@ A reference such as "see ## Search" means the section of that name in CLAUDE.md 
   not 127.0.0.1. **Known gap:** yt-dlp and ffmpeg (livestreams) resolve and follow redirects themselves, so they get the pre-check
   (`assertFetchableHost`) but not the pinned connection; a Livestreams moderator could still reach a host through a redirect (blind, no
   response). Tests: `outbound.test.ts`, `contact-host.test.ts`, `alert-channels.test.ts`, smoke `alert-channels.mjs`.
+
+## New version notice
+
+`apps/api/src/updates/`: the `update-check` cluster job (ticks every minute, checks when `updates.check_interval` has passed; 15 min to 30 d, default 6 h) reads `APP_VERSION` from `packages/shared/src/version.ts` on the
+`master` branch of `updates.repository` (public GitHub, no token, through `outboundFetch`) and, when it is newer, lists the commits
+since this build's `BUILD_ID`. **The commit messages are the changelog an admin reads**, so write the title and body for them.
+The result is in `job_state`; the `admin` group is told once per version (`system.update_available`), judged against the newest
+version any live node runs. `/admin/updates` shows it. **Moving the version file, or changing the form of its
+`export const APP_VERSION = "vN.N";` line, stops older installations seeing new versions.** It never installs anything. Tests:
+`apps/api/test/updates.test.ts` (no network).
 
 ## Public origin / hostname handling
 

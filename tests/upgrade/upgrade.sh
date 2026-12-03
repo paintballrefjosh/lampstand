@@ -93,6 +93,7 @@ fresh env
 up_ --prod --check
 check "exits 0" test "$(rc)" = 0
 check "lists the new commit" grep -q "add a thing" "$W/out"
+check "shows the current and available commits" bash -c "grep -qE 'current: +.*${OLD:0:12}' '$W/out' && grep -qE 'available: +' '$W/out'"
 check "counts one new migration" grep -q "migrations: 1 new" "$W/out"
 check "warns about the new .env.example setting" grep -q "NEW_SETTING" "$W/out"
 check "changes nothing" test "$(head_)" = "$OLD"

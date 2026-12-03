@@ -30,14 +30,17 @@ function internalHeaders(): Record<string, string> {
 
 // Mirror of the DB column. Keep "fixed" out of the runtime type — older JWTs
 // minted before 0010 may still carry it; normalisePageWidth coerces it back to
-// "standard" so we never have to handle the legacy value downstream.
+// "standard" (and anything unknown to the "wide" default) so we never have to handle the legacy value downstream.
 export type PageWidth = "fluid" | "narrow" | "standard" | "wide" | "custom";
 
 function normalisePageWidth(value: unknown): PageWidth {
-  if (value === "fluid" || value === "narrow" || value === "wide" || value === "custom") {
+  if (value === "fluid" || value === "narrow" || value === "standard" || value === "wide" || value === "custom") {
     return value;
   }
-  return "standard";
+  // The pre-0010 value, from an old token.
+  if (value === "fixed") return "standard";
+  // Nothing known (an API node that has not answered): the default for new accounts.
+  return "wide";
 }
 
 /**

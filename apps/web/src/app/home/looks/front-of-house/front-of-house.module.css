@@ -140,7 +140,7 @@
   font-variant-numeric: tabular-nums;
 }
 .wrap {
-  max-width: 1260px;
+  max-width: var(--page-max-width, 1260px);
   margin: 0 auto;
   padding: 26px 24px 48px;
 }

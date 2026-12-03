@@ -20,6 +20,7 @@ import { DashboardModule } from "./dashboard/dashboard.module";
 import { MailerModule } from "./mailer/mailer.module";
 import { NotificationsModule } from "./notifications/notifications.module";
 import { MonitorsModule } from "./monitors/monitors.module";
+import { NavAlertsModule } from "./nav-alerts/nav-alerts.module";
 import { InfraModule } from "./infra/infra.module";
 import { PrintersModule } from "./printers/printers.module";
 import { UnifiModule } from "./unifi/unifi.module";
@@ -54,6 +55,7 @@ import { ApiTokensModule } from "./api-tokens/api-tokens.module";
 import { McpModule } from "./mcp/mcp.module";
 import { BackupModule } from "./backup/backup.module";
 import { ClusterAdminModule } from "./cluster-admin/cluster-admin.module";
+import { UpdatesModule } from "./updates/updates.module";
 import { AvailabilityModule } from "./availability/availability.module";
 import { LoadBalancersModule } from "./load-balancers/load-balancers.module";
 import { SessionGuard } from "./auth/session.guard";
@@ -90,6 +92,7 @@ import { AuditInterceptor } from "./audit/audit.interceptor";
     WikiModule,
     DashboardModule,
     MonitorsModule,
+    NavAlertsModule,
     InfraModule,
     PrintersModule,
     UnifiModule,
@@ -123,6 +126,7 @@ import { AuditInterceptor } from "./audit/audit.interceptor";
     McpModule,
     BackupModule,
     ClusterAdminModule,
+    UpdatesModule,
     AvailabilityModule,
     LoadBalancersModule,
   ],

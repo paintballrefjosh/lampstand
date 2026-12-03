@@ -3,11 +3,14 @@ import type { FastifyReply, FastifyRequest } from "fastify";
 import {
   PERMISSIONS,
   SIGNAGE_LIMITS,
+  createSignageFolderSchema,
   createSignagePlaylistSchema,
   createSignagePowerScheduleSchema,
   createSignageScheduleSchema,
   createSignageScreenSchema,
+  moveSignageMediaSchema,
   signageScreenGroupSchema,
+  updateSignageFolderSchema,
   updateSignageMediaSchema,
   updateSignagePlaylistSchema,
   updateSignagePowerScheduleSchema,
@@ -22,6 +25,7 @@ import { Audited } from "../audit/audit.decorator";
 import { SignageService } from "./signage.service";
 import { SignageCompiler } from "./compiler.service";
 import { SignageMediaService } from "./media.service";
+import { SignageFolderService } from "./folders.service";
 
 export function parse<T>(schema: { safeParse: (v: unknown) => { success: true; data: T } | { success: false; error: { flatten: () => unknown } } }, body: unknown): T {
   const parsed = schema.safeParse(body ?? {});
@@ -55,6 +59,7 @@ export class SignageController {
     private readonly content: SignageService,
     private readonly compiler: SignageCompiler,
     private readonly media: SignageMediaService,
+    private readonly folders: SignageFolderService,
   ) {}
 
   // ------------------------------------------------------------ media
@@ -65,22 +70,61 @@ export class SignageController {
     return this.media.list();
   }
 
-  /** Multipart field `file`, up to 500 MiB, streamed to the object store and converted in the background. */
+  /** Multipart field `file`, up to 500 MiB, streamed to the object store and converted in the background. `folderId`: where. */
   @Post("media")
   @SessionOnly()
   @HttpCode(202)
   @RequirePermissions(PERMISSIONS.SIGNAGE_WRITE_ANY)
   @Audited({ action: "signage.media.upload", resourceType: "signage_media" })
-  async upload(@CurrentUser() user: AuthenticatedUser, @Req() req: FastifyRequest) {
+  async upload(@CurrentUser() user: AuthenticatedUser, @Req() req: FastifyRequest, @Query("folderId", new ParseUUIDPipe({ optional: true })) folderId?: string) {
     const part = await (req as FastifyRequest & {
       file: (opts?: { limits?: { fileSize?: number } }) => Promise<{ filename: string; mimetype: string; file: NodeJS.ReadableStream & { truncated?: boolean } } | undefined>;
     }).file({ limits: { fileSize: SIGNAGE_LIMITS.maxUploadBytes } });
     if (!part) throw new BadRequestException("multipart 'file' field is required");
     try {
-      return await this.media.upload(part.filename || "Upload", part.mimetype || "", part.file as never, () => part.file.truncated === true, user.id);
+      await this.folders.checkExists(folderId ?? null);
+      return await this.media.upload(part.filename || "Upload", part.mimetype || "", part.file as never, () => part.file.truncated === true, user.id, folderId ?? null);
     } finally {
       part.file.resume?.();
     }
+  }
+
+  @Post("media/move")
+  @HttpCode(200)
+  @RequirePermissions(PERMISSIONS.SIGNAGE_WRITE_ANY)
+  @Audited({ action: "signage.media.move", resourceType: "signage_media" })
+  moveMedia(@Body() body: unknown) {
+    return this.folders.moveMedia(parse(moveSignageMediaSchema, body));
+  }
+
+  // ------------------------------------------------------------ media folders
+
+  @Get("folders")
+  @RequirePermissions(PERMISSIONS.SIGNAGE_READ_ANY)
+  listFolders() {
+    return this.folders.list();
+  }
+
+  @Post("folders")
+  @RequirePermissions(PERMISSIONS.SIGNAGE_WRITE_ANY)
+  @Audited({ action: "signage.folder.create", resourceType: "signage_folder" })
+  createFolder(@Body() body: unknown) {
+    return this.folders.create(parse(createSignageFolderSchema, body));
+  }
+
+  @Patch("folders/:id")
+  @RequirePermissions(PERMISSIONS.SIGNAGE_WRITE_ANY)
+  @Audited({ action: "signage.folder.update", resourceType: "signage_folder", resourceIdFromParams: idParam })
+  updateFolder(@Param("id", ParseUUIDPipe) id: string, @Body() body: unknown) {
+    return this.folders.update(id, parse(updateSignageFolderSchema, body));
+  }
+
+  @Delete("folders/:id")
+  @RequirePermissions(PERMISSIONS.SIGNAGE_WRITE_ANY)
+  @Audited({ action: "signage.folder.delete", resourceType: "signage_folder", resourceIdFromParams: idParam })
+  async deleteFolder(@Param("id", ParseUUIDPipe) id: string) {
+    await this.folders.remove(id);
+    return { ok: true };
   }
 
   @Get("media/:id")

@@ -27,7 +27,6 @@ export function MetricChart({
   unit = "%",
   domainMax,
   height = 180,
-  fill = false,
   detail,
 }: {
   points: InfraMetricPoint[];
@@ -37,8 +36,6 @@ export function MetricChart({
   unit?: string;
   domainMax?: number;
   height?: number;
-  /** Fill the card it sits in (its height comes from the grid) instead of using `height`. */
-  fill?: boolean;
   /**
    * Optional line for the hover popup under the time, e.g. the bytes behind a
    * percentage. Returns null for points that have no such figure (rows from
@@ -57,14 +54,14 @@ export function MetricChart({
   }
 
   return (
-    <div className={`rounded-md border border-slate-300 p-3 dark:border-slate-800 ${fill ? "flex h-full min-h-0 flex-col" : ""}`}>
+    <div className="rounded-md border border-slate-300 p-3 dark:border-slate-800">
       <div className="mb-2 flex items-center justify-between">
         <h2 className="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">{title}</h2>
         <span className="text-xs text-slate-500 dark:text-slate-400">
           {hasData ? `${round(data[data.length - 1]?.v)}${unit}` : "—"}
         </span>
       </div>
-      <div className={fill ? "min-h-0 flex-1" : undefined} style={fill ? undefined : { height }}>
+      <div style={{ height }}>
         {mounted && hasData ? (
           <ResponsiveContainer width="100%" height="100%">
             <LineChart data={data} margin={{ top: 4, right: 8, bottom: 0, left: -10 }} accessibilityLayer={false}>
@@ -144,7 +141,6 @@ export function MultiSeriesChart({
   format = (v) => String(Math.round(v * 10) / 10),
   domainMax,
   height = 180,
-  fill = false,
 }: {
   points: InfraMetricPoint[];
   series: Series[];
@@ -152,7 +148,6 @@ export function MultiSeriesChart({
   format?: (v: number) => string;
   domainMax?: number;
   height?: number;
-  fill?: boolean;
 }) {
   const [mounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);
@@ -167,11 +162,11 @@ export function MultiSeriesChart({
   const seriesOrder = (name: string) => series.findIndex((s) => s.name === name);
 
   return (
-    <div className={`rounded-md border border-slate-300 p-3 dark:border-slate-800 ${fill ? "flex h-full min-h-0 flex-col" : ""}`}>
+    <div className="rounded-md border border-slate-300 p-3 dark:border-slate-800">
       <div className="mb-2 flex items-center justify-between">
         <h2 className="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">{title}</h2>
       </div>
-      <div className={fill ? "min-h-0 flex-1" : undefined} style={fill ? undefined : { height }}>
+      <div style={{ height }}>
         {mounted && hasData ? (
           <ResponsiveContainer width="100%" height="100%">
             <LineChart data={data} margin={{ top: 4, right: 8, bottom: 0, left: -10 }} accessibilityLayer={false}>

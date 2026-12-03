@@ -79,7 +79,7 @@ export const TABLE_REGISTRY: Record<string, TableInfo> = {
   settings: { policy: "data", group: SETTINGS, title: "Settings", label: ["key"] },
   dashboard_layouts: { policy: "data", group: SETTINGS, title: "Dashboard layouts" },
   dashboard_prefs: { policy: "data", group: SETTINGS, title: "Dashboard look preferences" },
-  infra_layouts: { policy: "data", group: SETTINGS, title: "Infra host page layouts" },
+  infra_host_layouts: { policy: "data", group: SETTINGS, title: "Host page card arrangements" },
   saved_views: { policy: "data", group: SETTINGS, title: "Saved views", label: ["name"] },
   notification_prefs: { policy: "data", group: SETTINGS, title: "Notification preferences", label: ["kind"] },
   notification_delivery: { policy: "data", group: SETTINGS, title: "Notification delivery (quiet hours, summary)", label: ["user_id"] },
@@ -186,6 +186,7 @@ export const TABLE_REGISTRY: Record<string, TableInfo> = {
   // ---- signage (docs/signage.md) ----
   // Media rows are always kept; the files themselves only when a backup asks for them ("Include signage media"). A row
   // whose file is gone after a restore shows as "missing" and its items are left out of the screens' playlists.
+  signage_folders: { policy: "data", group: SIGNAGE, title: "Signage media folders", label: ["name"] },
   signage_media: { policy: "data", group: SIGNAGE, title: "Signage media", label: ["name"], volatile: ["claimed_until"] },
   signage_playlists: { policy: "data", group: SIGNAGE, title: "Signage playlists", label: ["name"] },
   signage_playlist_items: { policy: "data", group: SIGNAGE, title: "Signage playlist items", label: ["position"] },
@@ -209,6 +210,7 @@ export const TABLE_REGISTRY: Record<string, TableInfo> = {
   signage_found: runtime("Signage discovery results", "What the last scans saw; the next scan finds them again."),
   signage_setup_runs: runtime("Signage setup runs", "Logs of setup and update runs, kept 90 days."),
   signage_status_samples: runtime("Signage device readings", "Temperature, CPU use and Wi-Fi readings kept 7 days, written by the poller."),
+  signage_live_states: runtime("Signage live feed state", "Which TVs are on the live feed and how the last switch went; worked out again from ProPresenter."),
   signage_screenshots: runtime("Signage screenshots", "The latest picture of each screen; the next one replaces it."),
   // ---- load balancers (docs/load-balancers.md) ----
   lb_clusters: { policy: "data", group: MONITORING, title: "Load balancer clusters", label: ["name"], volatile: ["claimed_by", "claimed_until", "applied_at", "applied_state", "drift_summary"] },
@@ -273,6 +275,7 @@ export const TABLE_REGISTRY: Record<string, TableInfo> = {
   audit_log: { policy: "skip", group: OTHER, title: "Audit log", reason: "A record of what happened; a restore must not rewrite it." },
   mail_outbox: runtime("Outgoing mail queue", "Mail waiting to be sent must not be lost or re-sent by a restore."),
   job_state: runtime("Background job state", "Per-cluster runtime state."),
+  nav_alert_dismissals: runtime("Dismissed menu alerts", "Per-person view state; a restore must not rewind it, and a dismissal ends when its problem does."),
   notification_held: runtime("Held email", "Email waiting for quiet hours to end or the daily summary; a restore must not send old news."),
   assistant_conversations: runtime("Assistant conversations", "Private to each person and kept only for a few weeks; a restore must not bring back conversations people deleted."),
   assistant_messages: runtime("Assistant messages", "Part of the conversations (see above)."),

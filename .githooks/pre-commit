@@ -1,0 +1,3 @@
+#!/bin/sh
+# Every commit raises the app's minor version (CLAUDE.md "## Version"). Enable once per clone: make hooks
+exec "$(git rev-parse --show-toplevel)/scripts/bump-version.sh"

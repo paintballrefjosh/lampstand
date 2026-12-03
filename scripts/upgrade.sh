@@ -178,21 +178,34 @@ else
 fi
 
 short() { git rev-parse --short=12 "$1"; }
+# "v1.4 (73039a3abcde)": a commit's release number (packages/shared/src/version.ts; where it was before v1.1 too) and
+# its id, or the id alone when the version cannot be read here.
+named() { # commit
+  local f v="" id
+  for f in packages/shared/src/version.ts apps/web/src/lib/version.ts; do
+    v="$(git show "$1:$f" 2>/dev/null | sed -nE 's/^export const APP_VERSION = "(v[0-9]+\.[0-9]+)";.*/\1/p' | head -n 1 || true)"
+    [[ -z "$v" ]] || break
+  done
+  id="${1:0:12}"
+  if [[ -n "$v" ]]; then printf '%s (%s)' "$v" "$id"; else printf '%s' "$id"; fi
+}
+kv "current:  " "$(named "$OLD")"
+if (( ROLLBACK )) || [[ -n "$TO" ]]; then kv "target:   " "${C}$(named "$TARGET")${Z}"; else kv "available:" "${C}$(named "$TARGET")${Z}"; fi
 if [[ "$TARGET" == "$OLD" ]]; then
   if running; then
     # The code being here does not mean it is what runs: `git pull` moves the checkout and builds nothing.
     WANT="$(bash scripts/build-id.sh)"
-    if runs_build api "$WANT" && runs_build web "$WANT"; then ok "already on $(short "$OLD") and running it; nothing to upgrade."; exit 0; fi
-    warn "the checkout is already on $(short "$OLD"), but the containers run build '$(running_build)', not '$WANT': building and swapping to bring them up to date."
+    if runs_build api "$WANT" && runs_build web "$WANT"; then ok "already on $(named "$OLD") and running it; nothing to upgrade."; exit 0; fi
+    warn "the checkout is already on $(named "$OLD"), but the containers run build '$(running_build)', not '$WANT': building and swapping to bring them up to date."
   else
-    warn "already on $(short "$OLD") but the stack is not running."
+    warn "already on $(named "$OLD") but the stack is not running."
   fi
 fi
 
 BACK=0; git merge-base --is-ancestor "$TARGET" "$OLD" 2>/dev/null && BACK=1
 
 # ---- the plan ---------------------------------------------------------------------------------------
-head1 "$(short "$OLD") -> $(short "$TARGET")$( ((BACK)) && echo "  ${Y}(moving BACK to an older version)${Z}")"
+head1 "$(named "$OLD") -> $(named "$TARGET")$( ((BACK)) && echo "  ${Y}(moving BACK to an older version)${Z}")"
 if (( BACK )); then
   git log --oneline --no-decorate -n 15 "$TARGET..$OLD" | sed -E "s/^([0-9a-f]+) /  ${R}- removes${Z} ${C}\\1${Z} /"
 else
@@ -382,7 +395,7 @@ else
     undrain
     # The failed target must not be what --rollback goes back to.
     { echo "PREV_COMMIT=$TARGET"; echo "BRANCH=${BRANCH:-$(state_get BRANCH)}"; echo "TARGET=$OLD"; echo "STACK=$STACK"; echo "WHEN=$(date -u +%FT%TZ)"; } >"$STATE"
-    die "the upgrade to $(short "$TARGET") failed and the previous version ($(short "$OLD")) is running again. Look at the log above (and $LOG)."
+    die "the upgrade to $(named "$TARGET") failed and the previous version, $(named "$OLD"), is running again. Look at the log above (and $LOG)."
   fi
   die "the upgrade failed AND going back did not come up cleanly. This node$([[ $drained -eq 1 ]] && echo ' is still drained') needs a look: scripts/compose.sh$([[ $STACK == prod ]] && echo ' --prod') ps / logs. The previous commit is $OLD."
 fi
@@ -402,7 +415,7 @@ if (( PRUNE )); then
   docker image prune -f 2>&1 | tail -n 1 || true
   docker builder prune -f --keep-storage "${UPGRADE_CACHE_KEEP:-10GB}" 2>&1 | tail -n 1 || true
 fi
-printf '\n%s%s==> Done in %ds:%s %snow on %s%s%s (build %s)%s\n' "$B" "$G" "$((SECONDS - START))" "$Z" "$B" "$G" "$(short "$TARGET")" "$Z$B" "$NEWID" "$Z"
+printf '\n%s%s==> Done in %ds:%s %snow on %s%s%s (build %s)%s\n' "$B" "$G" "$((SECONDS - START))" "$Z" "$B" "$G" "$(named "$TARGET")" "$Z$B" "$NEWID" "$Z"
 note "  roll back with: scripts/upgrade.sh --rollback"
 [[ "$DEPLOY_MODE" == cluster ]] && note "  next node: run this script there. Admin > Cluster shows the nodes' builds."
 exit 0

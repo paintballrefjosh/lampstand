@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useState } from "react";
-import { RefreshCw, Trash2 } from "lucide-react";
+import { RefreshCw, ShieldCheck, Trash2 } from "lucide-react";
 import {
   LB_HTTP01_WARNING,
   lbCertificateInputSchema,
@@ -82,6 +82,20 @@ export function CertificatesClient({ clusterId, canChange }: { clusterId: string
       return;
     }
     setNotice(`Renewal started for ${c.names.join(", ")}.`);
+    void load();
+  }
+
+  async function recheck(c: LbCertificate) {
+    setBusyId(c.id);
+    setError(null);
+    setNotice(null);
+    const res = await lbCall<LbCertificate>("POST", `certificates/${c.id}/recheck`);
+    setBusyId(null);
+    if (!res.ok) {
+      setError(res.message);
+      return;
+    }
+    setNotice(`Checked the nodes for ${c.names.join(", ")}. Plan again to see the HTTPS routes it allows.`);
     void load();
   }
 
@@ -209,6 +223,7 @@ export function CertificatesClient({ clusterId, canChange }: { clusterId: string
                           <button
                             type="button"
                             aria-label={`Renew the certificate for ${c.names.join(", ")}`}
+                            title="Renew: ask the authority for a new certificate and copy it to every node"
                             className={lbIconBtn}
                             disabled={busyId !== null || c.status === "issuing"}
                             onClick={() => void renew(c)}
@@ -217,7 +232,18 @@ export function CertificatesClient({ clusterId, canChange }: { clusterId: string
                           </button>
                           <button
                             type="button"
+                            aria-label={`Re-check the nodes for the certificate for ${c.names.join(", ")}`}
+                            title="Re-check: see what each node serves and copy the certificate where it is missing, without asking the authority"
+                            className={lbIconBtn}
+                            disabled={busyId !== null || c.status === "issuing" || c.notAfter === null}
+                            onClick={() => void recheck(c)}
+                          >
+                            <ShieldCheck className="h-4 w-4" aria-hidden />
+                          </button>
+                          <button
+                            type="button"
                             aria-label={`Delete the certificate for ${c.names.join(", ")}`}
+                            title="Delete: remove the certificate and its key from every node"
                             className={lbIconBtn}
                             disabled={busyId !== null}
                             onClick={() => void remove(c)}

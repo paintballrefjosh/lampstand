@@ -3,9 +3,10 @@ import { and, asc, eq } from "drizzle-orm";
 import type { LbBackend, LbBackendInput, LbEndpoint, LbEndpointInput } from "@lampstand/shared";
 import { dbErrorCode } from "@lampstand/shared/db";
 import { DB, type Db } from "../../db/db.module";
-import { lbBackends, lbCertificates, lbClusters, lbEndpoints } from "../../db/schema";
+import { lbBackends, lbCertificates, lbClusters, lbEndpoints, lbNodes } from "../../db/schema";
 import { LoadBalancerDnsRecords } from "../extras/dns-records.service";
-import { certificateCovers } from "./routing-desired";
+import { LB_HTTP_FRONTEND, LB_HTTPS_FRONTEND } from "../shared/node-layout";
+import { certificateCovers, desiredRoutes } from "./routing-desired";
 
 type BackendRow = typeof lbBackends.$inferSelect;
 type EndpointRow = typeof lbEndpoints.$inferSelect;
@@ -42,7 +43,8 @@ export function toEndpoint(row: EndpointRow, backendName: string): LbEndpoint {
   };
 }
 
-const RESERVED_PREFIX = "lampstand";
+/** The frontends Lampstand adds to a node. HAProxy does not let a backend share a frontend's name. */
+const RESERVED_NAMES: readonly string[] = [LB_HTTP_FRONTEND, LB_HTTPS_FRONTEND];
 const BACKEND_TAKEN = "A backend with that name already exists in this cluster.";
 const ENDPOINT_TAKEN = "An endpoint for that host name and path already exists in this cluster.";
 
@@ -113,7 +115,20 @@ export class LoadBalancerRouting {
       .innerJoin(lbBackends, eq(lbBackends.id, lbEndpoints.backendId))
       .where(eq(lbEndpoints.clusterId, clusterId))
       .orderBy(asc(lbEndpoints.domain), asc(lbEndpoints.pathPrefix));
-    return rows.map((r) => toEndpoint(r.endpoint, r.backendName));
+    // The reason HTTPS is off is read from the rows as they are now, not from the last apply: an endpoint that waits for a
+    // certificate to reach every node must say so, even when no apply has run since.
+    const certs = await this.db.select().from(lbCertificates).where(eq(lbCertificates.clusterId, clusterId));
+    const nodeIds = (await this.db.select({ id: lbNodes.id }).from(lbNodes).where(eq(lbNodes.clusterId, clusterId))).map((n) => n.id);
+    const routes = desiredRoutes(
+      rows.map((r) => ({ id: r.endpoint.id, domain: r.endpoint.domain, pathPrefix: r.endpoint.pathPrefix, backendName: r.backendName, https: r.endpoint.https, redirectHttp: r.endpoint.redirectHttp, certificateId: r.endpoint.certificateId })),
+      certs.map((c) => ({ id: c.id, names: c.names, status: c.status, deployedEverywhere: nodeIds.every((id) => (c.nodeState ?? []).some((n) => n.nodeId === id && n.deployed)) })),
+    );
+    const notes = new Map(routes.map((r) => [r.endpointId, r.note]));
+    return rows.map((r) => {
+      const out = toEndpoint(r.endpoint, r.backendName);
+      const note = notes.get(r.endpoint.id) ?? null;
+      return note && r.endpoint.https ? { ...out, lastError: note } : out;
+    });
   }
 
   async createEndpoint(clusterId: string, input: LbEndpointInput): Promise<LbEndpoint> {
@@ -224,7 +239,7 @@ export class LoadBalancerRouting {
 }
 
 function assertNotReserved(name: string): void {
-  if (name.toLowerCase().startsWith(RESERVED_PREFIX)) {
-    throw new BadRequestException(`Backend names starting with "${RESERVED_PREFIX}" are reserved for Lampstand.`);
+  if (RESERVED_NAMES.includes(name.toLowerCase())) {
+    throw new BadRequestException(`The name "${name}" is reserved for a frontend Lampstand creates.`);
   }
 }

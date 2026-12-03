@@ -37,10 +37,10 @@ export type VersionVerdict = "ok" | "too-old" | "untested" | "unreadable";
  * The verdict for a node's version against the supported and tested series (docs/load-balancers.md, 3.2): older than the
  * minimum fails, newer than the newest tested series warns, anything else is fine.
  */
-export function versionVerdict(raw: string): VersionVerdict {
+export function versionVerdict(raw: string, newestTested: string = LB_NEWEST_TESTED_VERSION): VersionVerdict {
   const version = parseVersion(raw);
   if (!version) return "unreadable";
   if (compareWithSeries(version, LB_MIN_VERSION) < 0) return "too-old";
-  if (compareWithSeries(version, LB_NEWEST_TESTED_VERSION) > 0) return "untested";
+  if (compareWithSeries(version, newestTested) > 0) return "untested";
   return "ok";
 }

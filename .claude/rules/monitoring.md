@@ -10,6 +10,8 @@ paths:
   - "apps/web/src/components/{runbook-link,gone-notice}.tsx"
   - "apps/web/src/lib/{host-filter,targets-up-tone,infra-bytes}*"
   - "packages/shared/src/{alert-channels,alert-rules,maintenance,monitor-schedule}.ts"
+  - "packages/shared/src/dashboard/host-cards*.ts"
+  - "apps/web/src/app/api/dashboard/host-layout/**"
   - "packages/shared/src/service-monitoring/**"
   - "packages/shared/src/schemas/{monitor,infra,renewal}.ts"
   - "apps/api/src/db/schema/{monitors,infra,alerts,service-monitoring,renewals}.ts"
@@ -235,3 +237,18 @@ for now. If revisited, two shapes were considered:
   approval/safety story) do the actual host mutation — keeps risky command execution out of this
   app entirely.
 No decision was made between the two; revisit only on an explicit ask.
+
+## Host page cards
+
+- **The cards on `/monitoring/infra/[id]` are movable, resizable and hideable, per person** (`host-card-grid.tsx`, react-grid-layout). The
+  catalogue is `HOST_CARDS` in `packages/shared/src/dashboard/host-cards.ts`: **ids are stored, never rename one**; a new card is added to
+  the catalogue (in its default order) and to the `cardNodes` map in `infra-detail-client.tsx`, and a card with no data for the host gives
+  `null` so the grid holds no place for it.
+- One arrangement per person for every host (table `infra_host_layouts`, routes `/dashboard/host-layout`, personal UI state: not audited,
+  no MCP tool). A host that lacks a card leaves it out and the saved place is kept for the hosts that have it. Hiding a card changes
+  nothing that is collected or alerted on. A card never resized fits its content (`h` null; rows of 20 px with 12 px between, measured, so cards move in 32 px steps and snap to a drawing-board grid shown while arranging: dotted guides down the middle of the gaps, a point where they cross); a resized one has a fixed
+  height and scrolls inside.
+- Keyboard: the handle chip is a button; arrows move a card earlier or later in reading order (the cards are then re-flowed), Shift and the
+  arrows change width or height, each announced in a live region. Under 768 px the cards stack in reading order and cannot be arranged.
+- **A save still waiting must not outlive a reset** (it put the old arrangement back), and one waiting when the page is left is sent with
+  `keepalive`. Test: `tests/e2e/tests/infra-host-cards.spec.ts`, `host-cards.test.ts`.

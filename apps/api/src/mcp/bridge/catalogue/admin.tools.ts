@@ -150,6 +150,19 @@ export const ADMIN_TOOLS = [
     transform: scrubAudit,
   }),
 
+  // ---- Updates ----
+  defineTool({
+    name: "updates_get_status",
+    title: "New version status",
+    description:
+      "The version this server runs, the newest version on the repository's master branch as of the last check, and the commit messages in between (the changelog).",
+    cls: "read",
+    method: "GET",
+    path: "/admin/updates",
+    permissions: [PERMISSIONS.SITE_ADMIN],
+    input: z.object({}),
+  }),
+
   // ---- Cluster ----
   defineTool({
     name: "cluster_get_status",

@@ -119,7 +119,7 @@
 .chips svg { width: 16px; height: 16px; color: var(--brand); }
 
 /* Body */
-.body { max-width: 1120px; margin: 56px auto; padding: 0 24px; display: grid; grid-template-columns: 1fr 340px; gap: 28px; align-items: start; }
+.body { max-width: var(--page-max-width, 1120px); margin: 56px auto; padding: 0 24px; display: grid; grid-template-columns: 1fr 340px; gap: 28px; align-items: start; }
 .secH { display: flex; align-items: baseline; justify-content: space-between; margin: 0 0 12px; }
 .secH h2 { margin: 0; font-size: 20px; font-weight: 700; letter-spacing: -0.01em; }
 .secH span { color: var(--ink-3); font-size: 14px; }
@@ -188,7 +188,7 @@
 .recent small { display: block; color: var(--ink-3); font-size: 12.5px; }
 
 .foot {
-  max-width: 1120px; margin: 0 auto; color: var(--ink-3); font-size: 13.5px; padding: 0 24px 40px;
+  max-width: var(--page-max-width, 1120px); margin: 0 auto; color: var(--ink-3); font-size: 13.5px; padding: 0 24px 40px;
   display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px 20px; text-align: center;
 }
 .foot p { margin: 0; }

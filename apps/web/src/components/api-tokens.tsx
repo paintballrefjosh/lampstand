@@ -10,6 +10,7 @@ import {
   type ApiTokenSummary,
 } from "@lampstand/shared";
 import { LocalDateTime } from "@/components/local-date-time";
+import { copyText } from "@/lib/clipboard";
 
 /**
  * Shared pieces for personal API tokens: the list, the create form and the
@@ -426,8 +427,8 @@ function Warning({ children }: { children: React.ReactNode }) {
 
 /**
  * Shows a new token exactly once, with a copy button and a ready-made curl
- * call. The clipboard API only exists on HTTPS or localhost, so on a plain
- * HTTP address the button selects the text for a manual copy instead.
+ * call. If the browser refuses to copy, the button selects the text for a
+ * manual copy instead.
  */
 export function TokenReveal({ created, onDone }: { created: ApiTokenCreated; onDone: () => void }) {
   const inputRef = useRef<HTMLInputElement>(null);
@@ -436,14 +437,9 @@ export function TokenReveal({ created, onDone }: { created: ApiTokenCreated; onD
   useEffect(() => setOrigin(window.location.origin), []);
 
   async function copy() {
-    if (navigator.clipboard?.writeText) {
-      try {
-        await navigator.clipboard.writeText(created.token);
-        setCopied("yes");
-        return;
-      } catch {
-        /* fall through to manual select */
-      }
+    if (await copyText(created.token)) {
+      setCopied("yes");
+      return;
     }
     inputRef.current?.select();
     setCopied("manual");

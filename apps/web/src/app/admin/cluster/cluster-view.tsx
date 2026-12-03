@@ -142,6 +142,7 @@ export function ClusterView({ initial }: { initial: ClusterStatus }) {
                 <th className="px-3 py-2">Node</th>
                 <th className="px-3 py-2">Status</th>
                 <th className="px-3 py-2">Address</th>
+                <th className="px-3 py-2">Version</th>
                 <th className="px-3 py-2">Build</th>
                 <th className="px-3 py-2">Running since</th>
                 <th className="px-3 py-2">Last check-in</th>
@@ -157,6 +158,7 @@ export function ClusterView({ initial }: { initial: ClusterStatus }) {
                   </td>
                   <td className="px-3 py-2">{n.live ? <Badge tone="green">live</Badge> : <Badge tone="red">stopped</Badge>}</td>
                   <td className="px-3 py-2 font-mono text-xs">{n.addr ?? "-"}</td>
+                  <td className="px-3 py-2 font-mono text-xs">{n.appVersion ?? "-"}</td>
                   <td className={`px-3 py-2 font-mono text-xs ${builds.size > 1 && n.live && n.role === "full" ? "text-amber-700 dark:text-amber-400" : ""}`}>{n.version ?? "-"}</td>
                   <td className="px-3 py-2 text-xs text-slate-600 dark:text-slate-400"><LocalDateTime value={n.startedAt} options={WHEN} /></td>
                   <td className="px-3 py-2 text-xs text-slate-600 dark:text-slate-400">{ago(n.ageSec)}</td>
@@ -171,7 +173,7 @@ export function ClusterView({ initial }: { initial: ClusterStatus }) {
                 </tr>
               ))}
               {status.nodes.length === 0 ? (
-                <tr><td colSpan={8} className="px-3 py-4 text-center text-slate-500 dark:text-slate-400">No node has checked in yet.</td></tr>
+                <tr><td colSpan={9} className="px-3 py-4 text-center text-slate-500 dark:text-slate-400">No node has checked in yet.</td></tr>
               ) : null}
             </tbody>
           </table>

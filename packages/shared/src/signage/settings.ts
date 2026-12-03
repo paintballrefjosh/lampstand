@@ -18,12 +18,14 @@ export const SIGNAGE_KEYS = {
   restrictKey: "signage.ssh_restrict_key",
   firewall: "signage.pi_firewall",
   readOnlyRoot: "signage.read_only_root",
+  osUpdates: "signage.os_updates",
   osUpdateWindow: "signage.os_update_window",
   ntpServer: "signage.ntp_server",
   setHostname: "signage.set_hostname",
   discoverNamePattern: "signage.discover_name_pattern",
   notifyNewPis: "signage.notify_new_pis",
   bulkWindow: "signage.bulk_window",
+  liveMaxMinutes: "signage.live_max_minutes",
 } as const;
 
 /** Keys shown on the Security settings page (the rest are on the general Signage settings page or managed by actions). */
@@ -43,12 +45,14 @@ export const SIGNAGE_SECURITY_KEYS: readonly string[] = [
 ];
 
 export const SIGNAGE_GENERAL_KEYS: readonly string[] = [
+  SIGNAGE_KEYS.osUpdates,
   SIGNAGE_KEYS.osUpdateWindow,
   SIGNAGE_KEYS.ntpServer,
   SIGNAGE_KEYS.setHostname,
   SIGNAGE_KEYS.discoverNamePattern,
   SIGNAGE_KEYS.notifyNewPis,
   SIGNAGE_KEYS.bulkWindow,
+  SIGNAGE_KEYS.liveMaxMinutes,
 ];
 
 type Getter = (key: string) => unknown;
@@ -70,6 +74,7 @@ export function readSignageSecurity(get: Getter): SignageSecuritySettings {
     restrictKey: bool(get(SIGNAGE_KEYS.restrictKey), false),
     firewall: bool(get(SIGNAGE_KEYS.firewall), false),
     readOnlyRoot: bool(get(SIGNAGE_KEYS.readOnlyRoot), true),
+    osUpdates: bool(get(SIGNAGE_KEYS.osUpdates), true),
     osUpdateWindow: str(get(SIGNAGE_KEYS.osUpdateWindow), "Tue 02:00-04:00") || "Tue 02:00-04:00",
     ntpServer: str(get(SIGNAGE_KEYS.ntpServer), ""),
     setHostname: bool(get(SIGNAGE_KEYS.setHostname), true),

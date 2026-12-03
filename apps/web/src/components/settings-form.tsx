@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { findKnownSetting, findTogglePrerequisite } from "@lampstand/shared";
+import { COLOR_THEMES, UPDATE_INTERVAL_UNITS, UPDATE_KEYS, findKnownSetting, findTogglePrerequisite, isColorTheme } from "@lampstand/shared";
 
 type Known = {
   key: string;
@@ -384,6 +384,22 @@ function SettingField({
               </p>
             ) : null}
           </div>
+        ) : setting.key === "site.color_theme" ? (
+          <select
+            id={inputId}
+            aria-describedby={descId}
+            value={isColorTheme(value) ? value : "dark"}
+            onChange={(e) => onChange(e.target.value)}
+            className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-950"
+          >
+            {Object.entries(COLOR_THEMES).map(([key, name]) => (
+              <option key={key} value={key}>
+                {name}
+              </option>
+            ))}
+          </select>
+        ) : setting.key === UPDATE_KEYS.interval ? (
+          <DurationInput id={inputId} labelId={labelId} descId={descId} value={String(value ?? "")} onChange={onChange} />
         ) : setting.type === "number" ? (
           <input
             id={inputId}
@@ -489,6 +505,45 @@ function SettingField({
           </div>
         )}
       </div>
+    </div>
+  );
+}
+
+/** A number and a unit, stored as one string such as "6h". The API says when it is out of range. */
+function DurationInput({
+  id,
+  labelId,
+  descId,
+  value,
+  onChange,
+}: {
+  id: string;
+  labelId: string;
+  descId: string;
+  value: string;
+  onChange: (v: string) => void;
+}) {
+  const [, amount = "", unit = "h"] = /^(\d*)([mhd])$/.exec(value) ?? [];
+  const field = "rounded-md border border-slate-300 px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-950";
+  return (
+    <div className="flex items-center gap-2">
+      <input
+        id={id}
+        aria-describedby={descId}
+        type="number"
+        min={1}
+        step={1}
+        value={amount}
+        onChange={(e) => onChange(`${e.target.value.replace(/\D/g, "")}${unit}`)}
+        className={`w-28 ${field}`}
+      />
+      <select aria-labelledby={labelId} value={unit} onChange={(e) => onChange(`${amount}${e.target.value}`)} className={field}>
+        {Object.entries(UPDATE_INTERVAL_UNITS).map(([key, name]) => (
+          <option key={key} value={key}>
+            {name}
+          </option>
+        ))}
+      </select>
     </div>
   );
 }

@@ -13,6 +13,11 @@ const STATE_TEXT: Record<LbEndpoint["state"], string> = {
   error: "Error",
 };
 
+/** An endpoint that wants HTTPS but is held back (the note names why): it is not waiting for an apply, it is waiting for something else. */
+function httpsHeld(e: LbEndpoint): boolean {
+  return e.https && e.state !== "error" && (e.lastError ?? "").startsWith("HTTPS is off");
+}
+
 export function EndpointsPanel({
   clusterId,
   endpoints,
@@ -111,8 +116,19 @@ export function EndpointsPanel({
                       )}
                     </td>
                     <td className={lbTd}>
-                      <span className={e.state === "error" ? "text-rose-700 dark:text-rose-300" : undefined}>{STATE_TEXT[e.state]}</span>
-                      {e.lastError ? <div className="text-xs text-rose-700 dark:text-rose-300">{e.lastError}</div> : null}
+                      {httpsHeld(e) ? (
+                        <>
+                          <span>HTTP only for now</span>
+                          <div className="text-xs text-amber-800 dark:text-amber-300">
+                            {e.lastError}. Open Certificates and use Re-check to look at what each node serves.
+                          </div>
+                        </>
+                      ) : (
+                        <>
+                          <span className={e.state === "error" ? "text-rose-700 dark:text-rose-300" : undefined}>{STATE_TEXT[e.state]}</span>
+                          {e.lastError ? <div className="text-xs text-rose-700 dark:text-rose-300">{e.lastError}</div> : null}
+                        </>
+                      )}
                     </td>
                     {canChange ? (
                       <td className={lbTd}>

@@ -10,6 +10,7 @@ import { usePoll } from "@/lib/use-poll";
 import { Modal } from "../monitoring/network-cisco/cisco-ui";
 import { ErrorLine, Forbidden, Label, TvFrame, btnCls, dangerCls, inputCls, primaryCls, useSignageJson, useSignagePerms, when } from "./signage-ui";
 import { ScreenFormModal } from "./screen-form";
+import { LiveAllBar } from "./live-panel";
 
 /** Every screen as a TV on the wall: what it shows now, until when, and whether its Pi answers. */
 export default function SignageScreensPage() {
@@ -63,6 +64,8 @@ export default function SignageScreensPage() {
           ) : null}
         </div>
       </div>
+
+      {screens && perms.write ? <LiveAllBar screens={screens} groups={groups.data ?? []} /> : null}
 
       {screens === null ? (
         <p className="text-sm text-slate-500 dark:text-slate-400">Loading…</p>

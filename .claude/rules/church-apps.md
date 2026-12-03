@@ -15,10 +15,14 @@ paths:
   - "tests/signage/**"
   - "tests/smoke/{assets,livestreams,signage}.mjs"
   - "tests/e2e/tests/{assets,livestreams,signage}*"
+  - "apps/api/src/propresenter/**"
+  - "apps/web/src/app/{propresenter,api/propresenter}/**"
+  - "packages/shared/src/propresenter.ts"
+  - "apps/api/test/propresenter*"
   - "apps/web/src/components/guide.tsx"
 ---
 
-# Rooms and equipment, livestreams, signage
+# Rooms and equipment, livestreams, signage, ProPresenter
 
 Binding rules for this area, as binding as [CLAUDE.md](../../CLAUDE.md). Keep this current, and keep `paths` above covering the area's files.
 A reference such as "see ## Search" means the section of that name in CLAUDE.md or in the rules file its index lists.
@@ -83,7 +87,31 @@ nor any address); writes call `SignageService.searchChanged()`. The home page's 
 only for a Signage reader on an install with a Pi set up (`readSignageHealth`: "offline" is the `signage-watch` job's `offline_alerted`,
 so a TV off by its power times is not a problem; problems link to the screen's page, never the admin-only device page). (8) Media files go into a backup only when it asks
 (`include_signage_media`; `SIGNAGE_FILE_PREFIXES`), are never removed by a restore, and a restored row whose file is absent becomes `missing`.
-(9) The agent ships in the api image (`/app/signage-agent`, bundle hash-checked); uploaded releases are checked before they are kept. (10) **Forget resets the Pi** (agent 1.1.0, `release.py`, `SignageSetup.forget`): `DELETE /signage/devices/:id` pushes the agent, runs `signage-ctl release` (unlocks the first user, removes the key, SSH rules, firewall, accounts, agent and media, restores console/desktop boot; Wi-Fi untouched; read-only root lifted first, work resumes after the reboot) and refuses to forget a Pi it cannot reach unless `?reset=0`; **the row is not deleted until the reset is seen to finish** (status `resetting`, a `forget` run that waits for the dashboard's key to be refused, `forgetVerdict`, agent 1.1.2 `release-status`; a stuck reset turns the device `failed` with `FORGET_FAILED_PREFIX`), and notes that must survive a restart under the read-only root are `write_json(..., durable=True)`; see docs/signage.md section 4. A repeat setup, and "Show a code" on a set-up Pi, first try the dashboard's key (`recognise`, `openWithKey`): the dedicated login may only run `signage-ctl`, so the code is the agent's own `identify`. **mpv drops an `osd-overlay` the moment the IPC connection that made it closes**, so the player keeps ONE connection open (`Mpv.raw`; a connection per command drew the identify code and the logo slide for no time at all, found 2026-11-10 by driving a real mpv under Xvfb and capturing the screen); keep `--osd-level=1` too (the effect of 0 on overlays was not isolated). `agent-put` with the read-only root on is persisted to the real root (`persist_agent`), or the old agent returns at the next restart.
+**Media folders** (docs/signage.md "Media folders"): a playlist item names a file OR a folder; anything that reads `signage_playlist_items` must handle a null `media_id` and go through `expandSignagePlaylistItems`, and anything that changes what a folder holds calls `markDirty`. Files played through a folder are not protected from deletion. (9) The agent ships in the api image (`/app/signage-agent`, bundle hash-checked); uploaded releases are checked before they are kept. (10) **Forget resets the Pi** (agent 1.1.0, `release.py`, `SignageSetup.forget`): `DELETE /signage/devices/:id` pushes the agent, runs `signage-ctl release` (unlocks the first user, removes the key, SSH rules, firewall, accounts, agent and media, restores console/desktop boot; Wi-Fi untouched; read-only root lifted first, work resumes after the reboot) and refuses to forget a Pi it cannot reach unless `?reset=0`; **the row is not deleted until the reset is seen to finish** (status `resetting`, a `forget` run that waits for the dashboard's key to be refused, `forgetVerdict`, agent 1.1.2 `release-status`; a stuck reset turns the device `failed` with `FORGET_FAILED_PREFIX`), and notes that must survive a restart under the read-only root are `write_json(..., durable=True)`; see docs/signage.md section 4. A repeat setup, and "Show a code" on a set-up Pi, first try the dashboard's key (`recognise`, `openWithKey`): the dedicated login may only run `signage-ctl`, so the code is the agent's own `identify`. **mpv drops an `osd-overlay` the moment the IPC connection that made it closes**, so the player keeps ONE connection open (`Mpv.raw`; a connection per command drew the identify code and the logo slide for no time at all, found 2026-11-10 by driving a real mpv under Xvfb and capturing the screen); keep `--osd-level=1` too (the effect of 0 on overlays was not isolated). `agent-put` with the read-only root on is persisted to the real root (`persist_agent`), or the old agent returns at the next restart.
+(11) **Live feed** (migration 0097, docs/signage.md "Live feed switching"): a screen's live input, optionally following a ProPresenter
+timer; the rules are the pure `liveStep` (only a CHANGE of the timer switches), the `signage-live` job decides and ONE claimed worker per
+screen carries decisions out (`seq`/`applied_seq`); a TV in standby is never switched. The two switch routes are moderator tier
+(volunteers), unlike the rest of TV control. A test never reaches a real TV or ProPresenter.
+(12) **OS updates run only in their own unit** (`osupdate.launch`, agent 1.2.0), never in the agent's process or before `READY=1`; slow work (apt, nmcli, ping) goes on the `care` thread, not the playback loop; an unfinished `phase` must stay recoverable (docs/signage.md "OS updates, the network...").
 Tests: `signage.integration.test.ts` (CockroachDB and YugabyteDB), `tests/signage/fake-pi.sh` (real setup, lock-down, sync and key rotation
 against two Debian containers over SSH; run by hand, not in `make regression`), the agent's pytest suite (`services/signage-agent/tests`),
 smoke `tests/smoke/signage.mjs` (never reaches a Pi), e2e `signage.spec.ts`.
+
+## ProPresenter
+
+- **The commands are GETs** in ProPresenter's API (openapi.propresenter.com): trigger next/previous/cue and clear layer change the
+  screens. There is no "clear all" layer; `clearAll` clears each of `PROPRESENTER_LAYERS`.
+- **Cue numbers follow the arrangement being played**, which repeats and reorders groups and is not always the presentation's
+  `current_arrangement` (a playlist item has its own; a current one can be listed with no groups). `propresenterDeck` picks the
+  candidate matching the count in `/v1/presentation/slide_index` (`total_cues` of `/v1/presentation/active` is not it).
+  **Thumbnails are numbered by the presentation's arrangement**, not the playlist's: use `cue.thumbnail`. The page switches
+  clicking off when its grid and ProPresenter's count differ, and `triggerCue` refuses unless presentation, slides and order
+  are what the person clicked in.
+- The slide page is view-only until "Unlock controls" is pressed, every visit. Triggering needs `propresenter:admin`,
+  `@OperationalOnly`; no MCP tool shows a chosen slide.
+- Never send a command to the configured ProPresenter from a test or a check: use the stand-in server
+  (`propresenter-commands.test.ts`), and block POSTs when driving the real page in a browser.
+- **No slide click while a playlist is playing** (21.4.2, checked 2026-11-30): the `active`, `focused` and `{uuid}` cue triggers all
+  switch ProPresenter to the library copy (`/v1/playlist/active` turns null, its highlight border goes, the playlist's arrangement is
+  lost, so Next skips repeats). The API has no cue trigger inside a playlist item, and the legacy `/remote` socket answers "Remote
+  not enabled" even with Remote on. `triggerCue` refuses when a playlist is active or cannot be asked; next and previous keep it.

@@ -6,7 +6,7 @@ spreadsheet: mics, IEMs, cameras, laptops, cables; with check-out, labels and im
 
 Decided with Josh on 2026-10-25:
 
-- **Anyone checks out to themselves.** Every account in the default `user` group can see the inventory and check an item out
+- **Anyone with Assets checks out to themselves.** The `user` tier can see the inventory and check an item out
   to, or back in from, themselves (by scanning its label). Staff check out to other people (or to someone without an account,
   by name), add and edit items. Cost and purchase date are shown to staff only.
 - **Rooms are managed by the Assets admin tier and site admins.** Everyone signed in reads them (a ticket form needs the list).
@@ -25,8 +25,9 @@ A new module `assets` (group editor: "Assets"):
 | moderator | `assets:write:any` | add and edit items, check out to anyone (or a name), return anything, see cost, purchase and history |
 | admin | `assets:admin`, `locations:admin` | delete items, import from a spreadsheet, add/rename/remove rooms |
 
-Defaults for a fresh install (the seed): `user` group = user, `support_engineer` = moderator, `admin` = everything (as for every
-module). Existing installs are granted by tier, never by group name: 0082 gives the `user` group the user tier, and 0083 gives
+Defaults for a fresh install (the seed): the `user` group gets nothing (migration 0102), `support_engineer` = moderator, `admin` = everything (as for every
+module). Existing installs are granted by tier, never by group name: 0082 gave the `user` group the user tier (0102 takes it
+away again), and 0083 gives
 every other group that moderates Tickets or Monitoring (moderator or admin tier) the Assets moderator tier. Reading rooms needs only a session (no permission string), like
 `/status`.
 

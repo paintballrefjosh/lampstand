@@ -153,8 +153,9 @@ migrations 0022/0024). Access is granted as **(module, tier)** per **group**:
   that swallowed the API's 403 (`/monitoring`) drew an empty shell for anyone who typed the address. **A new module section's
   `layout.tsx` wraps what it renders in `<RequireModule module="...">`** (IPAM, DNS, Cabinets, Device profiles, Renewals and the print
   sheets use `monitoring`; Rooms is left open because its API needs only a session). It fails open if `/me` cannot be read (the API
-  still refuses the data). The `user` group's default grants include Assets and Livestreams (`DEFAULT_GROUP_MODULE_ACCESS`, migrations
-  0082/0084), so a plain `user` account sees those menus until an admin removes them in Admin > Groups.
+  still refuses the data). The `user` group's default grants are only Notes, Help Desk and Wiki
+  (`DEFAULT_GROUP_MODULE_ACCESS`, migration 0102); anything else is an admin's grant in Admin > Groups. Do not add a module to that
+  baseline without an explicit ask.
 
 Modules are defined in `packages/shared/src/modules.ts`: `notes`, `tickets`,
 `wiki`, `monitoring`, `printers`, `propresenter`, `planning_center`,
@@ -187,6 +188,8 @@ Short forms of rules whose detail is in the area files.
   it with `decryptStoredSecret`.
 - A new security-relevant setting or policy gets a check in the Security overview (`evaluatePosture`).
 - A new activity event kind is added to `ActivityService`'s `visibleTo`.
+- A page that shows errors or warnings also flags them in the top-bar menu by registering a `NavAlertRegistry` source (see
+  "Menu alerts" in `.claude/rules/ui.md`).
 
 **Data**
 - Every new table gets a `data` or `skip` decision in `backup/table-registry.ts`.
@@ -347,6 +350,18 @@ is typed, so a mixed-case row could never be matched.
   that wrote them and were missing from every clone (a fresh install's `/admin/backups` was a 404). `make check-repo`
   (`scripts/check-ignored.sh`, also run by `tests/installer/dry-run.sh`) fails if any source file is ignored. Before saying a
   feature is pushed, `git status` must show it tracked; tests run on a working copy do not prove a fresh clone has it.
+
+## Version
+
+The footer shows `APP_VERSION` (`packages/shared/src/version.ts`, `vMAJOR.MINOR`), and each node reports it to Admin > Cluster
+(`cluster_nodes.app_version`). **Every commit raises it.**
+
+- **Minor: automatic.** `.githooks/pre-commit` runs `scripts/bump-version.sh`. Run `make hooks` once in each clone, and check
+  `git config core.hooksPath` says `.githooks` before committing. Do not skip it (`--no-verify`). Commit what is staged, not
+  `git commit <paths>`. Amending raises the number again.
+- **Major: by hand,** for a larger improvement (a new module, a major feature or redesign, a change that needs operator
+  action to upgrade). Set `vN.0` in the same commit and the hook leaves it. Say so when proposing the commit; if it is
+  unclear whether a change is that large, ask.
 
 ## Conventions
 

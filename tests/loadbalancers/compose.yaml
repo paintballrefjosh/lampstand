@@ -76,7 +76,11 @@ services:
 
   # Two HAProxy 3.2 nodes (Ubuntu 26.04, apt haproxy, Data Plane API 3.2.21 .deb verified by SHA-256).
   lb1:
-    build: ./images/node
+    build:
+      context: ./images/node
+      args:
+        DPAPI_VERSION: ${LBTRIAL_DPAPI_VERSION:-3.2.21}
+        DPAPI_DEB_SHA256: ${LBTRIAL_DPAPI_SHA256:-bc53be970565567d195444f0d118d1d906a622b4890ada3a57148e6338690c25}
     cap_add: [NET_ADMIN]
     environment:
       NODE_NAME: lb1
@@ -93,7 +97,11 @@ services:
     restart: "no"
 
   lb2:
-    build: ./images/node
+    build:
+      context: ./images/node
+      args:
+        DPAPI_VERSION: ${LBTRIAL_DPAPI_VERSION:-3.2.21}
+        DPAPI_DEB_SHA256: ${LBTRIAL_DPAPI_SHA256:-bc53be970565567d195444f0d118d1d906a622b4890ada3a57148e6338690c25}
     cap_add: [NET_ADMIN]
     environment:
       NODE_NAME: lb2

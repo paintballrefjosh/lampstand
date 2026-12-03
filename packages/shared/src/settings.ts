@@ -9,6 +9,7 @@
 
 import { z } from "zod";
 import { PERMISSIONS, type PermissionString } from "./permissions";
+import { DEFAULT_UPDATE_INTERVAL, DEFAULT_UPDATE_REPOSITORY, UPDATE_KEYS, isRepositoryName, updateIntervalMinutes } from "./updates";
 import { DEFAULT_LOOK, LOOK_IDS } from "./dashboard/themes";
 import { INBOUND_AUTH_MODES, INBOUND_KEYS } from "./inbound-mail";
 import { contactHostProblem, contactUrlProblem } from "./contact-host";
@@ -84,6 +85,13 @@ export const LOADBALANCER_KEYS = {
   /** The ACME account's private key (PEM), generated once. Never returned by any route. */
   acmeAccountKey: "loadbalancers.acme_account_key",
 } as const;
+
+/** The choices of `site.color_theme`, with their names; "system" follows the device. */
+export const COLOR_THEMES = { dark: "Dark", light: "Light", system: "Follow the device" } as const;
+export type ColorTheme = keyof typeof COLOR_THEMES;
+export function isColorTheme(value: unknown): value is ColorTheme {
+  return typeof value === "string" && Object.hasOwn(COLOR_THEMES, value);
+}
 
 export const KNOWN_SETTINGS: ReadonlyArray<KnownSetting> = [
   // Assistant (docs/assistant.md). Managed by the Assistant admin tier (and site admins). Turning it on needs the readiness checklist (assistant.ts) all green.
@@ -173,6 +181,24 @@ export const KNOWN_SETTINGS: ReadonlyArray<KnownSetting> = [
     category: "site",
   },
   {
+    key: "site.signin_message",
+    type: "string",
+    label: "Sign-in page text",
+    description:
+      "A short line of text, such as a verse or a welcome, shown on the sign-in page (visible to anyone who opens it). Leave blank to hide.",
+    defaultValue: "Nor do people light a lamp and put it under a basket, but on a stand, and it gives light to all in the house. \u2014 Matthew 5:15 (ESV)",
+    category: "site",
+  },
+  {
+    key: "site.color_theme",
+    type: "string",
+    label: "Default colour theme",
+    description:
+      "What a browser shows until someone there switches between light and dark themselves; that choice is kept. Reload to see a change.",
+    defaultValue: "dark",
+    category: "site",
+  },
+  {
     key: "site.footer_message",
     type: "string",
     label: "Footer message",
@@ -201,6 +227,31 @@ export const KNOWN_SETTINGS: ReadonlyArray<KnownSetting> = [
       { value: "C", label: "Celsius (°C)" },
       { value: "F", label: "Fahrenheit (°F)" },
     ],
+      category: "site",
+    },
+    {
+    key: UPDATE_KEYS.enabled,
+    type: "boolean",
+    label: "Check for new versions",
+    description:
+      "Regularly ask GitHub whether the master branch of the repository below has a newer version, and tell the site admins. Nothing about this site is sent beyond the request itself, which names the commit it runs. Nothing is installed.",
+    defaultValue: true,
+    category: "site",
+  },
+  {
+    key: UPDATE_KEYS.interval,
+    type: "string",
+    label: "Check how often",
+    description: "From 15 minutes to 30 days.",
+    defaultValue: DEFAULT_UPDATE_INTERVAL,
+    category: "site",
+  },
+  {
+    key: UPDATE_KEYS.repository,
+    type: "string",
+    label: "Update repository",
+    description: "The public GitHub repository checked for new versions, as owner/name. Change it if you run your own fork.",
+    defaultValue: DEFAULT_UPDATE_REPOSITORY,
     category: "site",
   },
   {
@@ -1229,10 +1280,18 @@ export const KNOWN_SETTINGS: ReadonlyArray<KnownSetting> = [
     category: "signage",
   },
   {
+    key: SIGNAGE_KEYS.osUpdates,
+    type: "boolean",
+    label: "Install OS updates automatically",
+    description: "Off: a Pi installs operating system updates only when someone presses Install OS updates on its page. Reaches a Pi when its settings are applied.",
+    defaultValue: true,
+    category: "signage",
+  },
+  {
     key: SIGNAGE_KEYS.osUpdateWindow,
     type: "string",
     label: "OS update window",
-    description: "When each Pi installs its operating system updates, e.g. Tue 02:00-04:00 (the same day-and-time format as monitor schedules).",
+    description: "When each Pi installs its operating system updates, in the site's time zone, e.g. Tue 02:00-04:00 (the same day-and-time format as monitor schedules).",
     defaultValue: "Tue 02:00-04:00",
     category: "signage",
   },
@@ -1274,6 +1333,14 @@ export const KNOWN_SETTINGS: ReadonlyArray<KnownSetting> = [
     label: "Large copies window",
     description: "Files over 50 MB are copied to the Pis only during this time (unless a screen needs them within a day), e.g. 00:00-05:00.",
     defaultValue: "00:00-05:00",
+    category: "signage",
+  },
+  {
+    key: SIGNAGE_KEYS.liveMaxMinutes,
+    type: "number",
+    label: "Live feed time limit (minutes)",
+    description: "A TV left on the live feed goes back to the slides after this long, in case the timer is never stopped. 0 = no limit.",
+    defaultValue: 90,
     category: "signage",
   },
   {
@@ -1641,8 +1708,16 @@ export function validateSettingValue(key: string, value: unknown): string | null
       return typeof value === "string" && parseBulkWindow(value) ? null : "Enter a time range like 00:00-05:00.";
     case SIGNAGE_KEYS.ntpServer:
       return typeof value === "string" && /^[A-Za-z0-9.:-]{0,253}$/.test(value.trim()) ? null : "Enter just a host name or address.";
+    case SIGNAGE_KEYS.liveMaxMinutes:
+      return typeof value === "number" && Number.isInteger(value) && value >= 0 && value <= 1440 ? null : "A whole number of minutes from 0 (no limit) to 1440.";
     case SIGNAGE_KEYS.keyGeneration:
       return typeof value === "number" && Number.isInteger(value) && value >= 1 ? null : "A whole number, 1 or more.";
+    case UPDATE_KEYS.interval:
+      return updateIntervalMinutes(value) !== null ? null : "Enter a time from 15 minutes to 30 days.";
+    case UPDATE_KEYS.repository:
+      return typeof value === "string" && (value.trim() === "" || isRepositoryName(value.trim())) ? null : "Enter a GitHub repository as owner/name.";
+    case "site.color_theme":
+      return isColorTheme(value) ? null : `Choose one of: ${Object.keys(COLOR_THEMES).join(", ")}.`;
     case "site.timezone": {
       if (typeof value !== "string" || value.trim() === "") {
         return "Enter an IANA time zone, for example Europe/London.";

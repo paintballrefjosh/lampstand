@@ -10,7 +10,7 @@ import { maintenanceActive } from "../../monitors/maintenance";
 import { type LbCertificate, type LbCertificateInput } from "@lampstand/shared";
 import { AcmeService } from "../acme/acme.service";
 import { describeAcmeError } from "../acme/issuer";
-import { ClusterBusyError, withClusterLease } from "../shared/cluster-lease";
+import { ClusterBusyError, withClusterLease, type ClusterLease } from "../shared/cluster-lease";
 import { LoadBalancerNodes } from "../core/load-balancer-nodes.service";
 import { LoadBalancerSettings } from "../core/load-balancer-settings.service";
 import { DataplaneFactory } from "../dataplane/dataplane.factory";
@@ -292,7 +292,44 @@ export class LoadBalancerCertificates implements OnModuleInit {
     }
   }
 
-  private async checkOne(row: LbCertificateRow, nodes: CertNode[]): Promise<void> {
+  /**
+   * Checks one certificate on every node now, without issuing again: a node that serves it is recorded as holding it, a node
+   * that does not gets the file again. Answers the row as it is afterwards.
+   */
+  async recheck(certId: string): Promise<LbCertificate> {
+    const row = await this.rowById(certId);
+    if (!row.certPem) throw new BadRequestException("This certificate has not been issued yet, so there is nothing to check.");
+    if (row.claimedUntil && row.claimedUntil.getTime() > Date.now()) throw new ConflictException("This certificate is being issued right now.");
+    const cluster = await this.nodes.getCluster(row.clusterId);
+    try {
+      await this.checkOne(row, cluster.nodes);
+    } catch (err) {
+      if (err instanceof ClusterBusyError) throw new ConflictException("The cluster is being changed right now. Try again in a moment.");
+      throw err;
+    }
+    return toLbCertificate(await this.rowById(certId));
+  }
+
+  /**
+   * Re-checks every issued certificate of a cluster for a caller that already holds the cluster lease (an apply, which has just
+   * resynced a degraded node). A failure is logged and left to the daily check: it must not stop the apply.
+   */
+  async recheckCluster(clusterId: string, lease: ClusterLease): Promise<void> {
+    const cluster = await this.nodes.getCluster(clusterId);
+    const rows = await this.db
+      .select()
+      .from(lbCertificates)
+      .where(and(eq(lbCertificates.clusterId, clusterId), isNotNull(lbCertificates.certPem), or(isNull(lbCertificates.claimedUntil), lt(lbCertificates.claimedUntil, sql`now()`))));
+    for (const row of rows) {
+      try {
+        await this.checkOne(row, cluster.nodes, lease);
+      } catch (err) {
+        this.logger.warn(`certificate re-check ${row.id}: ${(err as Error).message}`);
+      }
+    }
+  }
+
+  private async checkOne(row: LbCertificateRow, nodes: CertNode[], held?: ClusterLease): Promise<void> {
     if (!row.certPem) return;
     const cert = { id: row.id, names: row.names, fullchainPem: row.certPem, privateKeyPem: this.keyOf(row) };
     let states = await this.deployer.checkAll(nodes, cert, row.nodeState ?? []);
@@ -300,7 +337,9 @@ export class LoadBalancerCertificates implements OnModuleInit {
     if (redo.length > 0) {
       const again = nodes.filter((n) => redo.includes(n.id));
       try {
-        const fresh = await withClusterLease(this.db, row.clusterId, (lease) => this.deployer.deploy(again, cert, states, lease));
+        const fresh = held
+          ? await this.deployer.deploy(again, cert, states, held)
+          : await withClusterLease(this.db, row.clusterId, (lease) => this.deployer.deploy(again, cert, states, lease));
         states = states.map((s) => fresh.find((f) => f.nodeId === s.nodeId) ?? s);
       } catch (err) {
         if (!(err instanceof ClusterBusyError)) throw err;

@@ -1,4 +1,4 @@
-import { pgTable, text, boolean, timestamp, uuid, integer, real, jsonb, bigint, index, uniqueIndex, primaryKey } from "drizzle-orm/pg-core";
+import { pgTable, text, boolean, timestamp, uuid, integer, real, jsonb, bigint, index, uniqueIndex, primaryKey, type AnyPgColumn } from "drizzle-orm/pg-core";
 import { users } from "./users";
 import { locations } from "./assets";
 import type { SignageManifest, SignagePiStatus } from "@lampstand/shared";
@@ -8,6 +8,18 @@ import type { SignageManifest, SignagePiStatus } from "@lampstand/shared";
  * `days_of_week` is jsonb (the backup codec writes back jsonb, not integer[]). Columns written by the jobs are volatile in
  * the backup registry.
  */
+
+/** A folder of the media library. A playlist item may name one (docs/signage.md "Media folders"). */
+export const signageFolders = pgTable(
+  "signage_folders",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    name: text("name").notNull(),
+    parentId: uuid("parent_id").references((): AnyPgColumn => signageFolders.id),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+  },
+  (t) => ({ parentIdx: index("signage_folders_parent_idx").on(t.parentId) }),
+);
 
 /** One uploaded picture or video. The file played is the rendition (`storage_key`, named by its own sha256). */
 export const signageMedia = pgTable(
@@ -32,6 +44,7 @@ export const signageMedia = pgTable(
     createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
     createdAt: timestamp("created_at").notNull().defaultNow(),
     updatedAt: timestamp("updated_at").notNull().defaultNow(),
+    folderId: uuid("folder_id").references(() => signageFolders.id, { onDelete: "set null" }),
   },
   (t) => ({ shaIdx: index("signage_media_sha_idx").on(t.sha256), statusIdx: index("signage_media_status_idx").on(t.status) }),
 );
@@ -54,9 +67,9 @@ export const signagePlaylistItems = pgTable(
     playlistId: uuid("playlist_id")
       .notNull()
       .references(() => signagePlaylists.id, { onDelete: "cascade" }),
-    mediaId: uuid("media_id")
-      .notNull()
-      .references(() => signageMedia.id, { onDelete: "cascade" }),
+    // Exactly one of mediaId and folderId (checked by the request schema).
+    mediaId: uuid("media_id").references(() => signageMedia.id, { onDelete: "cascade" }),
+    folderId: uuid("folder_id").references(() => signageFolders.id, { onDelete: "cascade" }),
     position: integer("position").notNull(),
     durationS: real("duration_s"),
     enabled: boolean("enabled").notNull().default(true),
@@ -79,6 +92,9 @@ export const signageScreens = pgTable("signage_screens", {
   rokuIp: text("roku_ip"),
   rokuSerial: text("roku_serial"),
   hdmiInput: text("hdmi_input"),
+  liveInput: text("live_input"),
+  liveTimerUuid: text("live_timer_uuid"),
+  liveTimerName: text("live_timer_name"),
   fallbackPlaylistId: uuid("fallback_playlist_id").references(() => signagePlaylists.id, { onDelete: "set null" }),
   notes: text("notes").notNull().default(""),
   enabled: boolean("enabled").notNull().default(true),
@@ -325,4 +341,29 @@ export const signageAgentReleases = pgTable("signage_agent_releases", {
   isCurrent: boolean("is_current").notNull().default(false),
   createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
   createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+/**
+ * Where a screen's live feed stands (runtime, not backed up). `seq` rises with every decision to switch; the worker that holds
+ * `claimed_until` carries decisions out until `applied_seq` catches up, so two switches of one TV never run at once.
+ */
+export const signageLiveStates = pgTable("signage_live_states", {
+  screenId: uuid("screen_id")
+    .primaryKey()
+    .references(() => signageScreens.id, { onDelete: "cascade" }),
+  target: text("target").notNull().default("slides"),
+  reason: text("reason").notNull().default(""),
+  timerRunning: boolean("timer_running"),
+  liveSince: timestamp("live_since"),
+  seq: integer("seq").notNull().default(0),
+  appliedSeq: integer("applied_seq").notNull().default(0),
+  decidedAt: timestamp("decided_at").notNull().defaultNow(),
+  attempts: integer("attempts").notNull().default(0),
+  retryAt: timestamp("retry_at"),
+  claimedUntil: timestamp("claimed_until"),
+  lastAt: timestamp("last_at"),
+  lastTarget: text("last_target"),
+  lastReason: text("last_reason"),
+  lastOk: boolean("last_ok"),
+  lastMessage: text("last_message"),
 });

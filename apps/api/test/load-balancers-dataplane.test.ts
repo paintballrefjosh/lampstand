@@ -130,6 +130,21 @@ describe("reading the node", () => {
     expect(await c.rawConfig()).toContain("backend trial_test");
   });
 
+  it("reads the configuration text from Data Plane API 3.4, which answers text/plain", async () => {
+    const text = "global\n  master-worker\n";
+    const node = new FakeNode();
+    node.on("GET", /\/configuration\/raw$/, () => ({ status: 200, contentType: "text/plain", headers: {}, text }));
+    const { client: c } = client(node);
+    expect(await c.rawConfig()).toBe(text);
+  });
+
+  it("reads a null list (Data Plane API 3.4, nothing there) as an empty one", async () => {
+    const node = new FakeNode();
+    node.on("GET", /\/http_request_rules$/, () => json(200, null));
+    const { client: c } = client(node);
+    expect(await c.httpRequestRules("http-in")).toEqual([]);
+  });
+
   it("sends the password only as basic auth, to the node's own path, and never in an error", async () => {
     const node = new FakeNode();
     node.on("GET", /\/v3\/info$/, () => json(401, { code: 401, message: `unauthorized for admin with ${SECRET}` }));
@@ -171,6 +186,7 @@ describe("transactions", () => {
       "POST /v3/services/haproxy/transactions",
       "POST /v3/services/haproxy/configuration/backends",
       "GET /v3/services/haproxy/reloads",
+      "GET /v3/services/haproxy/runtime/info",
       "PUT /v3/services/haproxy/transactions/t1",
       "GET /v3/services/haproxy/reloads",
       "GET /v3/services/haproxy/reloads/r1",
@@ -226,6 +242,75 @@ describe("transactions", () => {
     expect((err as DataplaneError).message).toContain("validation error");
     expect(node.pathsOf("DELETE")).toEqual(["/v3/services/haproxy/transactions/t1"]);
     expect(s.reason).toBe("");
+  });
+
+  it("uses the reload id the commit names, when it names one", async () => {
+    const node = new FakeNode();
+    node.on("PUT", /\/transactions\/t1$/, () => {
+      node.version += 1;
+      const id = node.newReload();
+      return json(202, { id: "t1", status: "success" }, { "reload-id": id });
+    });
+    const { client: c } = client(node);
+    expect((await c.transaction(async () => undefined)).reloadId).toBe("r1");
+  });
+
+  it("finds a reload whose id was already listed, when its entry changed (a reload that joined a queued one)", async () => {
+    const node = new FakeNode();
+    const first = node.newReload();
+    node.on("PUT", /\/transactions\/t1$/, () => {
+      node.version += 1;
+      const old = node.reloads.find((r) => r.id === first)!;
+      old.reload_timestamp += 5;
+      return json(202, { id: "t1", status: "success" });
+    });
+    const { client: c, store: s } = client(node);
+    expect((await c.transaction(async () => undefined)).reloadId).toBe(first);
+    expect(s.reason).toBe("");
+  });
+
+  it("does not mark the node degraded when no reload is listed but the HAProxy process is a new one", async () => {
+    const node = new FakeNode();
+    let pid = 100;
+    node.on("GET", /\/runtime\/info$/, () => json(200, { info: { pid, uptime: 5000 } }));
+    node.on("PUT", /\/transactions\/t1$/, () => {
+      node.version += 1;
+      pid = 101; // reloaded, and the list never shows it
+      return json(202, { id: "t1", status: "success" });
+    });
+    const s = store();
+    const c = new DataplaneClient(connection, s, node.transport, { commitReportWaitMs: 2000, processCheckAfterMs: 0 });
+    const out = await c.transaction(async () => undefined);
+    expect(out.reloadId).toBe("");
+    expect(s.reason).toBe("");
+    expect(node.calls.some((x) => x.path.includes("/reloads/"))).toBe(false);
+  });
+
+  it("also takes a shorter uptime as proof of a reload", async () => {
+    const node = new FakeNode();
+    let uptime = 5000;
+    node.on("GET", /\/runtime\/info$/, () => json(200, { info: { uptime } }));
+    node.on("PUT", /\/transactions\/t1$/, () => {
+      node.version += 1;
+      uptime = 2;
+      return json(202, { id: "t1", status: "success" });
+    });
+    const c = new DataplaneClient(connection, store(), node.transport, { commitReportWaitMs: 2000, processCheckAfterMs: 0 });
+    expect((await c.transaction(async () => undefined)).reloadId).toBe("");
+  });
+
+  it("marks the node degraded when no reload is listed and the process did not change", async () => {
+    const node = new FakeNode();
+    node.on("GET", /\/runtime\/info$/, () => json(200, { info: { pid: 100, uptime: 5000 } }));
+    node.on("PUT", /\/transactions\/t1$/, () => {
+      node.version += 1;
+      return json(202, { id: "t1", status: "success" });
+    });
+    const s = store();
+    const c = new DataplaneClient(connection, s, node.transport, { commitReportWaitMs: 600, processCheckAfterMs: 0 });
+    const err = await c.transaction(async () => undefined).catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(ReloadFailedError);
+    expect(s.reason).toMatch(/no reload appeared/);
   });
 
   it("marks the node degraded on a failed reload, throws ReloadFailedError, and keeps the password out of it", async () => {

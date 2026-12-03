@@ -18,6 +18,7 @@ export const NOTIFICATION_KINDS = [
   "monitor.incident.resolved",
   "monitor.incident.escalated",
   "monitor.flapping",
+  "infra.update_run",
   "mention",
   "checklist.assigned",
   "user.approval_pending",
@@ -33,10 +34,12 @@ export const NOTIFICATION_KINDS = [
   "livestream.problem",
   "signage.device_offline",
   "signage.pi_found",
+  "signage.live_failed",
   "assistant.budget",
   "assistant.provider_down",
   "loadbalancers.certificate",
   "loadbalancer.drift",
+  "system.update_available",
 ] as const;
 export type NotificationKind = (typeof NOTIFICATION_KINDS)[number];
 

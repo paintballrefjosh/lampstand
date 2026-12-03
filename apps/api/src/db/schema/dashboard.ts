@@ -34,11 +34,10 @@ export const dashboardPrefs = pgTable("dashboard_prefs", {
 });
 
 /**
- * Per-user layout of the infra host page's cards (monitoring/infra/[id]). One row per user, one layout for
- * every host. The layout is an array of card placements (see `infraLayoutSchema` in packages/shared); cards a
- * host has no data for keep their saved entry, so saving from one host never moves another host's cards.
+ * Per-user arrangement of the cards on an infra host's detail page (movable, resizable, hideable). One row per user, the
+ * same arrangement for every host: { cards: [{ id, x, y, w, h }], hidden: [id] }. Ids are the HOST_CARDS in packages/shared.
  */
-export const infraLayouts = pgTable("infra_layouts", {
+export const infraHostLayouts = pgTable("infra_host_layouts", {
   userId: uuid("user_id")
     .primaryKey()
     .references(() => users.id, { onDelete: "cascade" }),

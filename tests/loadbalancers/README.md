@@ -74,6 +74,7 @@ Each copy has its own compose project, subnet, host ports and run folder, so two
 |---|---|---|
 | `LBTRIAL_PROJECT` | `lbtrial` | compose project: containers `<project>-lb1-1` and so on, network `<project>_lbnet`, images `<project>-*` |
 | `LBTRIAL_SUBNET_PREFIX` | `10.211.77` | first three octets of the /24 (nodes .11 and .12, VIP .100, DNS .53) |
+| `LBTRIAL_DPAPI_VERSION`, `LBTRIAL_DPAPI_SHA256` | `3.2.21` and its checksum | Data Plane API release the nodes are built with (the SHA-256 of the `linux_amd64.deb`, from the release's `checksums.txt`) |
 | `LBTRIAL_PORT_OFFSET` | `0` | added to every host port on 127.0.0.1 (14000, 15000, 18787, 15551, 15552, 18081, 18082, 18441, 18442) |
 | `LBTRIAL_RUN_DIR` | `run/` (`run-<project>/` otherwise) | certificates, keys, logs of this copy |
 | `LBTRIAL_FIXTURE_DIR` | the committed fixtures (`<run dir>/fixtures` for a second copy) | where `capture.sh` writes fixtures, so a second copy cannot overwrite the committed ones |

@@ -1,7 +1,7 @@
 "use client";
 
-import { useId, useState } from "react";
-import type { SignagePlaylist, SignageScreen, SignageScreenGroup } from "@lampstand/shared";
+import { useEffect, useId, useState } from "react";
+import type { SignageLiveTimers, SignagePlaylist, SignageScreen, SignageScreenGroup } from "@lampstand/shared";
 import { sendJson } from "@/components/assets-ui";
 import { Modal } from "../monitoring/network-cisco/cisco-ui";
 import { ErrorLine, Label, PlaylistSelect, btnCls, inputCls, primaryCls } from "./signage-ui";
@@ -26,12 +26,30 @@ export function ScreenFormModal({
   const [tvControl, setTvControl] = useState(initial?.tvControl ?? "none");
   const [rokuIp, setRokuIp] = useState(initial?.rokuIp ?? "");
   const [hdmiInput, setHdmiInput] = useState<string>(initial?.hdmiInput ?? "");
+  const [liveInput, setLiveInput] = useState<string>(initial?.liveInput ?? "");
+  const [timer, setTimer] = useState<{ uuid: string; name: string }>({ uuid: initial?.liveTimerUuid ?? "", name: initial?.liveTimerName ?? "" });
+  const [timers, setTimers] = useState<SignageLiveTimers | null>(null);
   const [fallback, setFallback] = useState<string | null>(initial?.fallbackPlaylistId ?? null);
   const [groupIds, setGroupIds] = useState<string[]>(initial?.groupIds ?? []);
   const [notes, setNotes] = useState(initial?.notes ?? "");
   const [enabled, setEnabled] = useState(initial?.enabled ?? true);
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+
+  const [timersAsked, setTimersAsked] = useState(0);
+  const wantTimers = tvControl !== "none" && !!liveInput;
+  useEffect(() => {
+    if (!wantTimers) return;
+    let cancelled = false;
+    setTimers(null);
+    fetch("/api/signage/live/timers", { credentials: "same-origin", cache: "no-store" })
+      .then((r) => (r.ok ? (r.json() as Promise<SignageLiveTimers>) : Promise.reject(new Error(String(r.status)))))
+      .catch((): SignageLiveTimers => ({ configured: true, reachable: false, error: "the list could not be read", timers: [] }))
+      .then((t) => !cancelled && setTimers(t));
+    return () => {
+      cancelled = true;
+    };
+  }, [wantTimers, timersAsked]);
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -43,6 +61,9 @@ export function ScreenFormModal({
       tvControl,
       rokuIp: tvControl === "roku_ecp" && rokuIp.trim() ? rokuIp.trim() : null,
       hdmiInput: hdmiInput || null,
+      liveInput: tvControl !== "none" && liveInput ? liveInput : null,
+      liveTimerUuid: tvControl !== "none" && liveInput && timer.uuid ? timer.uuid : null,
+      liveTimerName: tvControl !== "none" && liveInput && timer.uuid ? (timers?.timers.find((t) => t.uuid === timer.uuid)?.name ?? timer.name) : null,
       fallbackPlaylistId: fallback,
       groupIds,
       notes,
@@ -104,6 +125,61 @@ export function ScreenFormModal({
               ))}
             </select>
           </div>
+        ) : null}
+        {tvControl !== "none" ? (
+          <fieldset className="space-y-3">
+            <legend className="text-sm font-medium text-slate-700 dark:text-slate-200">Live feed</legend>
+            <div>
+              <Label htmlFor={`${id}-live`} hint="The TV input carrying the live feed. It needs the Pi's input set above, to switch back to.">
+                Live feed input
+              </Label>
+              <select id={`${id}-live`} className={inputCls} value={liveInput} onChange={(e) => setLiveInput(e.target.value)}>
+                <option value="">No live feed</option>
+                {["InputHDMI1", "InputHDMI2", "InputHDMI3", "InputHDMI4"].map((i) => (
+                  <option key={i} value={i} disabled={i === hdmiInput}>
+                    {i.replace("Input", "")}
+                  </option>
+                ))}
+              </select>
+            </div>
+            {liveInput ? (
+              <div>
+                <Label htmlFor={`${id}-timer`} hint="While this timer runs the TV shows the live feed; when it stops the slides come back.">
+                  Follow a ProPresenter timer
+                </Label>
+                <div className="flex gap-2">
+                  <select
+                    id={`${id}-timer`}
+                    className={inputCls}
+                    value={timer.uuid}
+                    onChange={(e) => setTimer({ uuid: e.target.value, name: timers?.timers.find((t) => t.uuid === e.target.value)?.name ?? "" })}
+                  >
+                    <option value="">None (buttons only)</option>
+                    {timer.uuid && !timers?.timers.some((t) => t.uuid === timer.uuid) ? <option value={timer.uuid}>{timer.name || "The saved timer"} (not in the list)</option> : null}
+                    {timers?.timers.map((t) => (
+                      <option key={t.uuid} value={t.uuid}>
+                        {t.name}
+                      </option>
+                    ))}
+                  </select>
+                  <button type="button" className={btnCls} onClick={() => setTimersAsked((n) => n + 1)}>
+                    Reload timers
+                  </button>
+                </div>
+                <p role="status" className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                  {timers === null
+                    ? "Asking ProPresenter for its timers…"
+                    : !timers.configured
+                      ? "ProPresenter is not set up: add its address on the ProPresenter settings page."
+                      : !timers.reachable
+                        ? `ProPresenter did not answer: ${timers.error ?? "unknown reason"}`
+                        : timers.timers.length === 0
+                          ? "ProPresenter has no timers yet."
+                          : ""}
+                </p>
+              </div>
+            ) : null}
+          </fieldset>
         ) : null}
         <div>
           <Label htmlFor={`${id}-fb`} hint="Shown whenever nothing is scheduled.">

@@ -208,27 +208,39 @@ else
   fi
 fi
 short() { printf '%s' "${1:0:12}"; }
+# "v1.4 (73039a3abcde)": a commit's release number (packages/shared/src/version.ts; where it was before v1.1 too) and
+# its id, or the id alone when the version cannot be read here.
+named() { # commit
+  local f v="" id
+  for f in packages/shared/src/version.ts apps/web/src/lib/version.ts; do
+    v="$(git show "$1:$f" 2>/dev/null | sed -nE 's/^export const APP_VERSION = "(v[0-9]+\.[0-9]+)";.*/\1/p' | head -n 1 || true)"
+    [[ -z "$v" ]] || break
+  done
+  id="${1:0:12}"
+  if [[ -n "$v" ]]; then printf '%s (%s)' "$v" "$id"; else printf '%s' "$id"; fi
+}
 
 # ---- the plan --------------------------------------------------------------------------------------------------
 printf '\n'
 if (( ROLLBACK )); then say "${B}Roll back${Z} every node to the version it ran before its last upgrade (last node first)."
-else say "${B}Target${Z} ${C}$(short "$TARGET")${Z}$( [[ -n "$TO" ]] && echo "  ($TO)")"; fi
+elif [[ -n "$TO" ]]; then say "${B}Target${Z} ${C}$(named "$TARGET")${Z}  ($TO)"
+else say "${B}Available${Z} ${C}$(named "$TARGET")${Z}"; fi
 for i in "${!N_TARGET[@]}"; do
   if [[ "${N_ROLE[$i]}" != full ]]; then
     N_STATE[i]="skip-data"; what="${D}witness (database and object store only): skipped${Z}"
   elif (( ROLLBACK )); then
-    N_STATE[i]=todo; what="roll back from $(short "${N_HEAD[$i]}")"
+    N_STATE[i]=todo; what="roll back from $(named "${N_HEAD[$i]}")"
   elif [[ "${N_HEAD[$i]}" == "$TARGET" ]]; then
     # The checkout being on the target does not mean the node RUNS it (a `git pull` moves files and builds nothing).
     # An answer we cannot get (an older upgrade.sh, no stack) is taken as current, as before.
     st="$(nsh "$i" 'bash scripts/upgrade.sh --status 2>/dev/null | tail -n 1' 2>/dev/null || true)"
     if [[ "$st" == stale* ]]; then
-      N_STATE[i]=todo; what="${Y}checkout is on $(short "$TARGET") but it runs build '${st#stale }'${Z}"
+      N_STATE[i]=todo; what="${Y}checkout is on $(named "$TARGET") but it runs build '${st#stale }'${Z}"
     else
-      N_STATE[i]=current; what="${G}already on $(short "$TARGET")${Z}"
+      N_STATE[i]=current; what="${G}already on $(named "$TARGET")${Z}"
     fi
   else
-    N_STATE[i]=todo; what="$(short "${N_HEAD[$i]}") -> ${C}$(short "$TARGET")${Z}"
+    N_STATE[i]=todo; what="$(named "${N_HEAD[$i]}") -> ${C}$(named "$TARGET")${Z}"
   fi
   printf '  %s%-18s%s %-28s %s\n' "$B" "$(label "$i")" "$Z" "${N_TARGET[$i]}${N_PORT[$i]:+:${N_PORT[$i]}}" "$what"
 done

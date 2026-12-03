@@ -437,6 +437,17 @@ export class DnsSyncService implements OnModuleInit, OnModuleDestroy {
     return { id: zone, zone };
   }
 
+  /** A new Primary zone, joining the catalog the existing primary zones use so cluster secondaries serve it too. */
+  async createZone(zone: string): Promise<{ id: string; zone: string }> {
+    const conn = await this.dns.requireConfig();
+    const list = await this.call<{ zones?: { name?: string; type?: string; catalog?: string; internal?: boolean }[] }>(conn, "zones/list");
+    const zones = list.zones ?? [];
+    if (zones.some((z) => z.name?.toLowerCase() === zone)) throw new BadRequestException(`The zone ${zone} already exists.`);
+    const catalog = zones.find((z) => !z.internal && z.type === "Primary" && z.catalog)?.catalog || undefined;
+    await this.write(conn, "zones/create", { zone, type: "Primary", catalog });
+    return { id: zone, zone };
+  }
+
   private async call<T>(conn: TechnitiumConfig, path: string, params: Record<string, string | number | boolean | undefined> = {}): Promise<T> {
     try {
       return await technitiumCall<T>(conn, path, params);

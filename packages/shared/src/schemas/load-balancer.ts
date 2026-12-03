@@ -23,8 +23,10 @@ import { z } from "zod";
 
 /** The oldest HAProxy and Data Plane API series a node may run. */
 export const LB_MIN_VERSION = "3.2";
-/** The newest series that has been tested; anything newer is only a warning. */
+/** The newest HAProxy series that has been tested; anything newer is only a warning. */
 export const LB_NEWEST_TESTED_VERSION = "3.2";
+/** The same for the Data Plane API, which is released on its own (3.2.21 and 3.4.8 are tested against HAProxy 3.2). */
+export const LB_NEWEST_TESTED_API_VERSION = "3.4";
 export const LB_DEFAULT_API_PORT = 5555;
 
 const shortText = z.string().trim().max(255);

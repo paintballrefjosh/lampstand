@@ -29,8 +29,9 @@ const NODE_B = { id: "22222222-2222-4222-8222-222222222222", name: "lb2", apiUrl
 const LEAF = readFileSync(join(__dirname, "fixtures/load-balancers/certificates-unit-leaf.pem"), "utf8");
 const CERT = { id: "33333333-3333-4333-8333-333333333333", names: ["app.example.org"], fullchainPem: LEAF, privateKeyPem: "-----BEGIN PRIVATE KEY-----\nTEST\n-----END PRIVATE KEY-----" };
 const LEAF_FP = new X509Certificate(LEAF).fingerprint256.toUpperCase();
-/** A node that serves the stored certificate, or another one. */
+/** A node that serves the stored certificate, or another one; `servesOnlyOn` serves it on that node's address alone. */
 const serving = async () => ({ fingerprint256: LEAF_FP, serialNumber: "1" });
+const servesOnly = (host: string) => async (h: string) => (h === host ? { fingerprint256: LEAF_FP, serialNumber: "1" } : { fingerprint256: "00:".repeat(31) + "00", serialNumber: "2" });
 const other = async () => ({ fingerprint256: "00:".repeat(31) + "00", serialNumber: "2" });
 
 function dpError(status: number): DataplaneError {
@@ -41,6 +42,7 @@ function dpError(status: number): DataplaneError {
 function fakeClient(overrides: Partial<Record<keyof CertNodeClient, unknown>> = {}) {
   const base = {
     nodeId: NODE_A.id,
+    listCertificates: vi.fn(async () => [] as { storage_name: string; file: string; description: string }[]),
     listRuntimeMaps: vi.fn(async () => [{ id: "2", storage_name: LB_ACME_MAP, file: "/x", description: "" }]),
     // The node's own frontend, not one named by Lampstand: the common case on a node that was already in use.
     frontends: vi.fn(async () => [{ name: "stats" }, { name: "http-in" }]),
@@ -117,7 +119,7 @@ describe("certificate deployment to nodes", () => {
   it("keeps a failing node's error and carries on with the others", async () => {
     const a = fakeClient({ reload: vi.fn(async () => Promise.reject(new ReloadFailedError("r1", "", "HAProxy did not accept the change"))) });
     const b = fakeClient({ nodeId: NODE_B.id });
-    const deployer = new CertificateDeployer(sourceOf({ [NODE_A.id]: a, [NODE_B.id]: b }), serving);
+    const deployer = new CertificateDeployer(sourceOf({ [NODE_A.id]: a, [NODE_B.id]: b }), other);
     // A lease that is not held: deploy() records why and writes nothing.
     const states = await deployer.deploy([NODE_A, NODE_B], CERT, [], lease(false));
     expect(states.map((s) => s.deployed)).toEqual([false, false]);
@@ -128,11 +130,33 @@ describe("certificate deployment to nodes", () => {
   it("keeps a reload failure on its node, and deploys the others", async () => {
     const a = fakeClient({ reload: vi.fn(async () => Promise.reject(new ReloadFailedError("r9", "", "HAProxy did not accept the change (bad bind)"))) });
     const b = fakeClient({ nodeId: NODE_B.id });
-    const deployer = new CertificateDeployer(sourceOf({ [NODE_A.id]: a, [NODE_B.id]: b }), serving);
+    const deployer = new CertificateDeployer(sourceOf({ [NODE_A.id]: a, [NODE_B.id]: b }), servesOnly("10.0.0.12"));
     const states = await deployer.deploy([NODE_A, NODE_B], CERT, [], lease());
     expect(states[0]).toMatchObject({ nodeId: NODE_A.id, deployed: false, serving: null });
     expect(states[0]!.error).toContain("bad bind");
     expect(states[1]).toMatchObject({ nodeId: NODE_B.id, deployed: true, serving: true });
+  });
+
+  it("records a node as holding the certificate when it serves it, though an earlier try marked it missing", async () => {
+    const a = fakeClient({ listCertificates: vi.fn(async () => [{ storage_name: storageNameFor(CERT.id), file: "/x", description: "" }]) });
+    const b = fakeClient({ nodeId: NODE_B.id });
+    const stale = (id: string) => ({ nodeId: id, deployed: false, serving: null, error: "The commit was accepted but no reload appeared.", checkedAt: "2026-12-02T00:41:37Z", storageName: null });
+    const deployer = new CertificateDeployer(sourceOf({ [NODE_A.id]: a, [NODE_B.id]: b }), serving);
+    const states = await deployer.checkAll([NODE_A, NODE_B], CERT, [stale(NODE_A.id), stale(NODE_B.id)]);
+    expect(states.map((s) => [s.deployed, s.serving, s.error])).toEqual([
+      [true, true, null],
+      [true, true, null],
+    ]);
+    expect(a.createCertificate).not.toHaveBeenCalled();
+    expect(a.reload).not.toHaveBeenCalled();
+    expect(states[0]!.storageName).toBe(storageNameFor(CERT.id));
+  });
+
+  it("leaves a node marked missing when it does not serve the certificate", async () => {
+    const a = fakeClient();
+    const deployer = new CertificateDeployer(sourceOf({ [NODE_A.id]: a }), other);
+    const [state] = await deployer.checkAll([NODE_A], CERT, [{ nodeId: NODE_A.id, deployed: false, serving: null, error: "x", checkedAt: "", storageName: null }]);
+    expect(state).toMatchObject({ deployed: false, error: "x" });
   });
 
   it("removes a file, and counts a node that no longer has it as done", async () => {
@@ -256,7 +280,7 @@ describe("certificate routes", () => {
   const has = (method: string, key: string) => Reflect.getMetadata(key, proto[method] as object) === true;
 
   it("marks every change operational and audits it", () => {
-    for (const m of ["create", "renew", "delete"]) {
+    for (const m of ["create", "renew", "recheck", "delete"]) {
       expect(has(m, OPERATIONAL_ONLY_KEY), m).toBe(true);
       expect(Reflect.getMetadata(AUDIT_KEY, proto[m] as object), m).toBeTruthy();
     }
@@ -266,6 +290,6 @@ describe("certificate routes", () => {
   it("asks for read to list and admin to change", () => {
     const perms = (m: string): string => JSON.stringify(Reflect.getMetadata(REQUIRED_PERMISSIONS_KEY, proto[m] as object));
     expect(perms("list")).toContain(PERMISSIONS.LOADBALANCERS_READ_ANY);
-    for (const m of ["create", "renew", "delete"]) expect(perms(m)).toContain(PERMISSIONS.LOADBALANCERS_ADMIN);
+    for (const m of ["create", "renew", "recheck", "delete"]) expect(perms(m)).toContain(PERMISSIONS.LOADBALANCERS_ADMIN);
   });
 });

@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { ExternalLink, Copy, Check } from "lucide-react";
+import { copyText } from "@/lib/clipboard";
 
 /**
  * Renders the OAuth redirect URL the user needs to paste into the provider
@@ -19,15 +20,16 @@ export function OAuthCallbackHint({
   consoleUrl: string;
 }) {
   const [copied, setCopied] = useState(false);
+  const [failed, setFailed] = useState(false);
 
   async function copy() {
-    try {
-      await navigator.clipboard.writeText(callbackUrl);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 1500);
-    } catch {
-      /* no-op */
+    setFailed(false);
+    if (!(await copyText(callbackUrl))) {
+      setFailed(true);
+      return;
     }
+    setCopied(true);
+    setTimeout(() => setCopied(false), 1500);
   }
 
   return (
@@ -66,6 +68,9 @@ export function OAuthCallbackHint({
           )}
         </button>
       </div>
+      <p role="status" className="mt-1 text-xs text-slate-600 dark:text-slate-300">
+        {failed ? "Copying is not available here. Select the address and copy it." : ""}
+      </p>
     </div>
   );
 }

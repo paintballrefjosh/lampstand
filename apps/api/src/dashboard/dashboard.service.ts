@@ -4,17 +4,19 @@ import {
   DASHBOARD_LOOKS,
   DEFAULT_DASHBOARD_LAYOUT,
   DEFAULT_LOOK,
+  EMPTY_HOST_LAYOUT,
+  cleanHostLayout,
+  hostLayoutSchema,
+  type HostLayout,
   cleanLookSections,
   LOOK_IDS,
   isLookId,
   type LookId,
   type TilePlacement,
-  infraLayoutSchema,
-  type InfraCardPlacement,
   type UpdateDashboardPrefs,
 } from "@lampstand/shared";
 import { DB, type Db } from "../db/db.module";
-import { dashboardLayouts, dashboardPrefs, infraLayouts } from "../db/schema";
+import { dashboardLayouts, dashboardPrefs, infraHostLayouts } from "../db/schema";
 import { SettingsService } from "../settings/settings.service";
 
 export interface DashboardPrefsView {
@@ -135,28 +137,23 @@ export class DashboardService {
     await this.db.delete(dashboardLayouts).where(eq(dashboardLayouts.userId, userId));
   }
 
-  /**
-   * The caller's infra host page layout (one for every host). Empty when they have never saved one: the page
-   * then shows its default arrangement. A stored value that no longer validates is treated as absent.
-   */
-  async getInfraLayout(userId: string): Promise<InfraCardPlacement[]> {
-    const [row] = await this.db.select().from(infraLayouts).where(eq(infraLayouts.userId, userId)).limit(1);
-    if (!row) return [];
-    const parsed = infraLayoutSchema.safeParse({ layout: row.layout });
-    return parsed.success ? parsed.data.layout : [];
+  /** The person's arrangement of the host page's cards; empty (every card where the page puts it) until they save one. */
+  async getHostLayout(userId: string): Promise<HostLayout> {
+    const [row] = await this.db.select().from(infraHostLayouts).where(eq(infraHostLayouts.userId, userId)).limit(1);
+    const parsed = hostLayoutSchema.safeParse(row?.layout);
+    return parsed.success ? cleanHostLayout(parsed.data) : EMPTY_HOST_LAYOUT;
   }
 
-  async saveInfraLayout(userId: string, layout: InfraCardPlacement[]): Promise<void> {
+  async saveHostLayout(userId: string, layout: HostLayout): Promise<HostLayout> {
+    const clean = cleanHostLayout(layout);
     await this.db
-      .insert(infraLayouts)
-      .values({ userId, layout: layout as never, updatedAt: new Date() })
-      .onConflictDoUpdate({
-        target: infraLayouts.userId,
-        set: { layout: layout as never, updatedAt: new Date() },
-      });
+      .insert(infraHostLayouts)
+      .values({ userId, layout: clean as never, updatedAt: new Date() })
+      .onConflictDoUpdate({ target: infraHostLayouts.userId, set: { layout: clean as never, updatedAt: new Date() } });
+    return clean;
   }
 
-  async resetInfraLayout(userId: string): Promise<void> {
-    await this.db.delete(infraLayouts).where(eq(infraLayouts.userId, userId));
+  async resetHostLayout(userId: string): Promise<void> {
+    await this.db.delete(infraHostLayouts).where(eq(infraHostLayouts.userId, userId));
   }
 }

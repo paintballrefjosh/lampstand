@@ -78,3 +78,10 @@ def test_missing_boot_options_are_added_once(monkeypatch):
         assert tok in first.split()
     assert apply.system(c, apply.Log()) is False
     assert open(paths.CMDLINE).read() == first
+
+
+def test_the_journal_is_made_persistent_and_capped(monkeypatch):
+    monkeypatch.setattr(apply, "have", lambda _c: False)
+    apply.system({"hostname": "", "timezone": "UTC", "ntpServer": ""}, apply.Log())
+    body = open(paths.JOURNALD_DROPIN).read()
+    assert "Storage=persistent" in body and "SystemMaxUse=64M" in body

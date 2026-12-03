@@ -37,10 +37,7 @@ On a copy of `master` at 29e4430: the six libraries at 12.5.0, `cli` and `schema
 
 ## Infra host detail page: movable, resizable cards
 
-Built 2026-11-30 on branch `todo-items` (not yet merged). Cards hide, and the layout is saved per person (migration 0098). Cards have fixed
-heights on desktop, so a short card keeps empty space. Service monitoring and the delete box stay below the cards.
-
-Added 2026-11-28. Page: `apps/web/src/app/monitoring/infra/[id]/infra-detail-client.tsx`. Today the fixed
+Added 2026-11-28, built 2026-12-02 (see "Host page cards" in `.claude/rules/monitoring.md`; hiding was confirmed by building it, one layout per person for all hosts, kept in `infra_host_layouts`). Page: `apps/web/src/app/monitoring/infra/[id]/infra-detail-client.tsx`. Today the fixed
 layout leaves awkward gaps.
 
 - [x] Let each person move cards and change their sizes; close the gaps automatically
@@ -128,3 +125,21 @@ Added 2026-11-28. Finding a template in the drop-down is hard. The popup is in
 - [x] Keep custom templates marked, and keep the "What runs on this host?" suggestions
 - [x] Works from the keyboard with a labelled field (see the accessibility rules); update the browser test
       `service-monitoring.spec.ts`
+
+## ProPresenter: playlist view
+
+Added 2026-11-30, to tackle later. The ProPresenter page shows the active presentation's slides
+(`apps/web/src/app/propresenter/`); the next stage shows the whole playlist, as if sitting at ProPresenter.
+
+- [ ] Playlist picker (playlists sit in folders), with every item in order: headers, media and audio items listed
+- [ ] Each presentation's slides inline, in the arrangement that playlist item uses (`presentation_info`), following
+      the live position
+- [ ] Slides stay unclickable inside a playlist: every cue trigger in the API switches to the library copy and
+      loses the arrangement (see the ProPresenter rules in `.claude/rules/church-apps.md`)
+- [ ] Test first, with someone watching: does triggering a playlist item
+      (`/v1/playlist/{playlist}/{index}/trigger`) keep ProPresenter in the playlist? If so, offer jumping to the
+      start of an item
+- [ ] Pictures for an item that is not active: thumbnails follow the presentation's own arrangement, so check the
+      playlist thumbnail address (`/v1/playlist/{playlist}/{index}/thumbnail/{cue}`)
+- [ ] Decide about remote extras, proposed with it: clear single layers, timers, macros, looks, stage messages
+- Seen on ProPresenter 21.4.2; commands there are GETs, so never try one without the operator's go-ahead
