@@ -156,7 +156,7 @@ cmd_test() {
 
   # 1. The whole smoke suite through the load balancer: every request may land on either node, so a
   #    sign-in on one and a write on the other is the normal case.
-  smoke() { reset_user; local out; out="$(run_node -e BASE="$(lb)" node:20-alpine node tests/smoke/run.mjs 2>&1)"; echo "$out" | grep -E "FAIL|smoke:" | tail -n 12 | sed 's/^/   /'; echo "$out" | grep -q " 0 failed"; }
+  smoke() { reset_user; local out; out="$(run_node -e BASE="$(lb)" node:22-alpine node tests/smoke/run.mjs 2>&1)"; echo "$out" | grep -E "FAIL|smoke:" | tail -n 12 | sed 's/^/   /'; echo "$out" | grep -q " 0 failed"; }
   check "the smoke suite through the load balancer (requests alternate between the nodes)" smoke
 
   # 2. The load balancer really spreads: both nodes answer, named in X-Lampstand-Node.
@@ -168,11 +168,11 @@ cmd_test() {
   check "both nodes serve through the load balancer" spread
 
   # 3. What a user sees must not depend on the node.
-  crossnode() { run_node -e NODES="$(url 1),$(url 2)" node:20-alpine node tests/cluster/cross-node.mjs 2>&1 | tail -n 9; return "${PIPESTATUS[0]}"; }
+  crossnode() { run_node -e NODES="$(url 1),$(url 2)" node:22-alpine node tests/cluster/cross-node.mjs 2>&1 | tail -n 9; return "${PIPESTATUS[0]}"; }
   check "read-after-write, sessions, uploads and search across the two nodes" crossnode
 
   # 4. Backups, restores and the write gate across nodes.
-  restore() { reset_user; run_node -e NODES="$(url 1),$(url 2)" -e SCHEDULER=0 node:20-alpine node tests/cluster/backup-restore.mjs 2>&1 | tail -n 15; return "${PIPESTATUS[0]}"; }
+  restore() { reset_user; run_node -e NODES="$(url 1),$(url 2)" -e SCHEDULER=0 node:22-alpine node tests/cluster/backup-restore.mjs 2>&1 | tail -n 15; return "${PIPESTATUS[0]}"; }
   check "backup on one node, compare and restore on the other, undo, upload" restore
 
   # 5. A node stops: the load balancer takes it out and the site keeps working.
@@ -187,7 +187,7 @@ cmd_test() {
     echo "   with node 1 stopped: $ok of 10 health checks answered by node 2, $bad otherwise"
     reset_user
     local smoke_ok=1 out
-    out="$(run_node -e BASE="$(lb)" node:20-alpine node tests/smoke/run.mjs 2>&1)"
+    out="$(run_node -e BASE="$(lb)" node:22-alpine node tests/smoke/run.mjs 2>&1)"
     echo "$out" | grep -E "FAIL|smoke:" | tail -n 6 | sed 's/^/   /'
     echo "$out" | grep -q " 0 failed" || smoke_ok=0
     $SIM in 1 bash scripts/cluster.sh up >/dev/null 2>&1
@@ -200,7 +200,7 @@ cmd_test() {
   # 6. The Cluster page's data sees both nodes and the jobs.
   clusterpage() {
     reset_user
-    run_node -e NODES="$(url 1)" node:20-alpine node -e '
+    run_node -e NODES="$(url 1)" node:22-alpine node -e '
       const base = process.argv[1];
       (async () => {
         const jar = new Map();
@@ -223,10 +223,10 @@ cmd_test() {
     reset_user
     # Sign the test user in once so the notification lands for an admin (the test user is one).
     docker kill sim2-api-1 >/dev/null 2>&1
-    run_node -e NODE="$(url 1)" -e TARGET=sim-2 -e PHASE=down node:20-alpine node tests/cluster/node-watch.mjs || { $SIM in 2 bash scripts/cluster.sh up >/dev/null 2>&1; return 1; }
+    run_node -e NODE="$(url 1)" -e TARGET=sim-2 -e PHASE=down node:22-alpine node tests/cluster/node-watch.mjs || { $SIM in 2 bash scripts/cluster.sh up >/dev/null 2>&1; return 1; }
     $SIM in 2 bash scripts/cluster.sh up >/dev/null 2>&1
     wait_healthy 2 || return 1
-    run_node -e NODE="$(url 1)" -e TARGET=sim-2 -e PHASE=up node:20-alpine node tests/cluster/node-watch.mjs
+    run_node -e NODE="$(url 1)" -e TARGET=sim-2 -e PHASE=up node:22-alpine node tests/cluster/node-watch.mjs
   }
   check "a node is killed: the admins are notified, the Cluster page shows it, and both clear on return" watch
 

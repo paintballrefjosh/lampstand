@@ -2,6 +2,10 @@
 
 ## Upgrade NestJS to version 12
 
+Built 2026-11-30 on branch `todo-items` (not yet merged). NestJS 12 turned rate-limit refusals into 500s; fixed in
+`apps/api/src/cluster/rate-limit-error.ts`. Smoke suite passed on a fresh throwaway install. Left: signed-in realtime
+check, the full integration suite and a stack on YugabyteDB, closing PR #30 after merge.
+
 Added 2026-11-28; planned for the week of 2026-11-30.
 
 Move every `@nestjs/*` package together. Do **not** merge Dependabot PR #30: it bumps only
@@ -10,15 +14,15 @@ although every CI check passes.
 
 ### Steps
 
-- [ ] Bump `common`, `core`, `platform-fastify`, `platform-socket.io`, `websockets`, `testing`, `cli` and
+- [x] Bump `common`, `core`, `platform-fastify`, `platform-socket.io`, `websockets`, `testing`, `cli` and
       `schematics` in `apps/api/package.json`, each to the newest version published at least two weeks earlier
-- [ ] Raise the root `engines.node` (now `>=20.11.0`): version 12 needs 20.19+ or 22.12+
-- [ ] Decide about `@nestjs/schematics` 12 wanting TypeScript 6 (peer warning only in the trial)
-- [ ] Read the migration guide: https://docs.nestjs.com/migration-guide
-- [ ] Build the Docker images, rebuild the dev stack, run the smoke and browser suites
+- [x] Raise the root `engines.node` (now `>=20.11.0`): version 12 needs 20.19+ or 22.12+
+- [x] Decide about `@nestjs/schematics` 12 wanting TypeScript 6 (peer warning only in the trial)
+- [x] Read the migration guide: https://docs.nestjs.com/migration-guide
+- [x] Build the Docker images, rebuild the dev stack, run the smoke and browser suites
 - [ ] Check live updates (WebSocket) for a signed-in user
 - [ ] Try YugabyteDB, or say that it was not tried
-- [ ] Group `@nestjs/*` in `.github/dependabot.yml` so future majors arrive as one pull request
+- [x] Group `@nestjs/*` in `.github/dependabot.yml` so future majors arrive as one pull request
 - [ ] Close PR #30
 
 ### Trial on 2026-11-28
@@ -46,28 +50,37 @@ layout leaves awkward gaps.
 
 ## Temperature unit as a site setting
 
+Built 2026-11-30 on branch `todo-items` (not yet merged). The signage device page showed Fahrenheit before; with the Celsius default it changes.
+
 Added 2026-11-28. Temperatures show in Celsius only, which is not useful in North America.
 
-- [ ] Admin > Settings: site-wide Celsius / Fahrenheit switch (proposed default: Celsius, so upgrades change nothing)
-- [ ] Keep storing Celsius and convert only where shown
-- [ ] Apply it everywhere a temperature appears: the host page's value and chart, the signage device page and
+- [x] Admin > Settings: site-wide Celsius / Fahrenheit switch (proposed default: Celsius, so upgrades change nothing)
+- [x] Keep storing Celsius and convert only where shown
+- [x] Apply it everywhere a temperature appears: the host page's value and chart, the signage device page and
       its "Running hot" warning; search for others
 
 ## Infra host detail page: real memory and disk figures
 
+Built 2026-11-30 on branch `todo-items` (not yet merged). Docker hosts still have no host-level memory or disk figures (per container only).
+
 Added 2026-11-28. A percentage alone is hard to judge, especially for memory.
 
-- [ ] Show used and total next to the percentage in the Memory and Disk headers (text is enough)
-- [ ] Show the same figures in the graphs' hover popups
-- [ ] Disk is the busiest filesystem: name the mount the figures belong to
-- [ ] Decided: going forward, bytes (used and total) are what is read and stored, and percentages are derived
+- [x] Show used and total next to the percentage in the Memory and Disk headers (text is enough)
+- [x] Show the same figures in the graphs' hover popups
+- [x] Disk is the busiest filesystem: name the mount the figures belong to
+- [x] Decided: going forward, bytes (used and total) are what is read and stored, and percentages are derived
       from them
-- [ ] Linux samples already hold `memory.usedBytes` / `totalBytes` and per-filesystem `usedBytes` / `sizeBytes`;
+- [x] Linux samples already hold `memory.usedBytes` / `totalBytes` and per-filesystem `usedBytes` / `sizeBytes`;
       check that the Windows, macOS, Docker and Proxmox collectors provide bytes too
-- [ ] Add bytes to the rollups (longer graph ranges), which keep only percentages today. Older data stays
+- [x] Add bytes to the rollups (longer graph ranges), which keep only percentages today. Older data stays
       percentage only, so graphs and popups must handle that
 
 ## Monitor mdadm software RAID in more detail
+
+Built 2026-11-30 on branch `todo-items` (not yet merged). Only the `/proc/mdstat` part. The `mdadm --detail` view is NOT built: sudo commands run as
+`sudo -n sh -c ...`, so any sudoers rule for them grants full root, and the page shows one members table per service.
+Also found: a changed built-in command would run on existing services without confirmation. A missing array alerts until
+the service is removed and added again or the array returns (not verified in the interface).
 
 Added 2026-11-28; one real server uses mdadm. A built-in template already exists, "Linux software RAID (mdadm)"
 (`packages/shared/src/service-monitoring/builtins.ts`): it reads `/proc/mdstat` and shows each array's level,
@@ -75,11 +88,11 @@ disks working, disk map and rebuild progress, and alerts when working disks are 
 
 Gaps. The first two were seen by running the template's pattern (in Python) over a made-up `/proc/mdstat`:
 
-- [ ] An **inactive** array is not read at all, so it drops off the list without an alert
-- [ ] RAID 0 (and linear) arrays are not read at all
-- [ ] A disk marked failed `(F)` while the array still counts as complete raises nothing (a spare took over)
-- [ ] Alert when an array that was there before is gone
-- [ ] Without root, show each member disk from `/proc/mdstat` (name, spare or failed), rebuild speed and time left
+- [x] An **inactive** array is not read at all, so it drops off the list without an alert
+- [x] RAID 0 (and linear) arrays are not read at all
+- [x] A disk marked failed `(F)` while the array still counts as complete raises nothing (a spare took over)
+- [x] Alert when an array that was there before is gone
+- [x] Without root, show each member disk from `/proc/mdstat` (name, spare or failed), rebuild speed and time left
 - [ ] **Wanted:** show the detail from `sudo mdadm --detail /dev/mdX` for every array: state, array size, active,
       working, failed and spare disk counts, rebuild status, last update time, and the table of member disks
       with each one's state
@@ -102,13 +115,15 @@ Gaps. The first two were seen by running the template's pattern (in Python) over
 
 ## Search the templates in "Add a service to monitor"
 
+Built 2026-11-30 on branch `todo-items` (not yet merged).
+
 Added 2026-11-28. Finding a template in the drop-down is hard. The popup is in
 `apps/web/src/app/monitoring/infra/services/services-ui.tsx`.
 
-- [ ] Add a search box that narrows the templates as you type, matching name and description (so "raid"
+- [x] Add a search box that narrows the templates as you type, matching name and description (so "raid"
       finds mdadm); likely a searchable list in place of the plain drop-down
-- [ ] Keep custom templates marked, and keep the "What runs on this host?" suggestions
-- [ ] Works from the keyboard with a labelled field (see the accessibility rules); update the browser test
+- [x] Keep custom templates marked, and keep the "What runs on this host?" suggestions
+- [x] Works from the keyboard with a labelled field (see the accessibility rules); update the browser test
       `service-monitoring.spec.ts`
 
 ## ProPresenter: playlist view

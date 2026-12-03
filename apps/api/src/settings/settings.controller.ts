@@ -14,6 +14,8 @@ import {
   findKnownSetting,
   settingCategory,
   categoryManagePermission,
+  TEMPERATURE_UNIT_KEY,
+  parseTemperatureUnit,
   LOADBALANCER_KEYS,
 } from "@lampstand/shared";
 import { Public } from "../auth/public.decorator";
@@ -77,15 +79,18 @@ export class SettingsController {
   @Public()
   @Get("public")
   async publicChrome() {
-    const [siteName, siteTagline, footerMessage] = await Promise.all([
+    const [siteName, siteTagline, footerMessage, temperatureUnit] = await Promise.all([
       this.settings.get("site.name"),
       this.settings.get("site.tagline"),
       this.settings.get("site.footer_message"),
+      this.settings.get(TEMPERATURE_UNIT_KEY),
     ]);
     return {
       siteName: typeof siteName === "string" ? siteName : "",
       siteTagline: typeof siteTagline === "string" ? siteTagline : "",
       footerMessage: typeof footerMessage === "string" ? footerMessage : "",
+      // A display unit, not a secret: every page reads it, signed in or not.
+      temperatureUnit: parseTemperatureUnit(temperatureUnit),
     };
   }
 

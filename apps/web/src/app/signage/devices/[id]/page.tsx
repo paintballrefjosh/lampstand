@@ -4,12 +4,13 @@ import { use, useCallback, useEffect, useId, useRef, useState, type ReactNode } 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, Camera, Cpu, KeyRound, RefreshCw } from "lucide-react";
-import { SIGNAGE_TV_INPUTS, type SignageCommandInput, type SignageCommandResult, type SignageDevice, type SignagePreview, type SignageScreen, type SignageSetupRun } from "@lampstand/shared";
+import { SIGNAGE_TV_INPUTS, formatTemperature, type TemperatureUnit, type SignageCommandInput, type SignageCommandResult, type SignageDevice, type SignagePreview, type SignageScreen, type SignageSetupRun } from "@lampstand/shared";
 import { PageTitle } from "@/components/page-title";
 import { HoverTip, TipLink } from "@/components/hover-tip";
 import { GoneNotice } from "@/components/gone-notice";
 import { sendJson } from "@/components/assets-ui";
 import { usePoll } from "@/lib/use-poll";
+import { useTemperatureUnit } from "@/lib/use-temperature-unit";
 import { Modal } from "../../../monitoring/network-cisco/cisco-ui";
 import { ErrorLine, Forbidden, Label, ProblemBadges, ago, btnCls, dangerCls, inputCls, primaryCls, useSignageJson, when } from "../../signage-ui";
 import { RUN_KIND_TEXT, RUN_STATUS_TEXT, RunLog, SetupModal } from "../devices-ui";
@@ -73,6 +74,7 @@ type Sample = { ts: string; cpuTempC: number | null; cpuPct?: number | null; wif
 export default function SignageDevicePage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
   const router = useRouter();
+  const unit = useTemperatureUnit();
   const [device, setDevice] = useState<SignageDevice | null>(null);
   const [state, setState] = useState<"loading" | "ok" | "gone" | "forbidden">("loading");
   const screens = useSignageJson<SignageScreen[]>("screens");
@@ -286,7 +288,7 @@ export default function SignageDevicePage({ params }: { params: Promise<{ id: st
             <Row k="Content" v={`version ${device.manifestVersionApplied ?? "none"}${device.manifestVersionWanted && device.manifestVersionWanted !== device.manifestVersionApplied ? `, ${device.manifestVersionWanted} waiting` : ""}${s?.missingMedia ? `, ${s.missingMedia} files missing` : ""}`} />
             <Row k="Settings" v={device.settingsApplied ? "as chosen" : "not yet applied"} />
             <Row k="CPU" v={s?.cpuPct != null ? `${Math.round(s.cpuPct)}% busy` : null} />
-            <Row k="Temperature" v={s?.cpuTempC != null ? `${fahrenheit(s.cpuTempC)} °F${s.underVoltage ? ", under-voltage" : ""}` : null} />
+            <Row k="Temperature" v={s?.cpuTempC != null ? `${formatTemperature(s.cpuTempC, unit)}${s.underVoltage ? ", under-voltage" : ""}` : null} />
             <Row k="Disk free" v={s?.diskFreeMb != null ? `${(s.diskFreeMb / 1024).toFixed(1)} GB${s.diskTotalMb ? ` of ${(s.diskTotalMb / 1024).toFixed(1)}` : ""}` : null} />
             <Row k="Wi-Fi" v={s?.wifiSsid ? `${s.wifiSsid}${s.wifiRssiDbm != null ? `, ${s.wifiRssiDbm} dBm` : ""}${s.wifiBand ? `, ${s.wifiBand}` : ""}` : null} />
             <Row k="Clock" v={s?.clockSynced === undefined ? null : s.clockSynced ? "in sync" : "NOT in sync"} />
@@ -295,7 +297,7 @@ export default function SignageDevicePage({ params }: { params: Promise<{ id: st
             <Row k="Serial" v={device.serial} />
             <Row k="MAC" v={[device.macEth, device.macWlan].filter(Boolean).join(", ") || null} />
           </dl>
-          <SampleStrip samples={samples.data ?? []} />
+          <SampleStrip samples={samples.data ?? []} unit={unit} />
           <CpuStrip samples={samples.data ?? []} />
         </section>
 
@@ -515,11 +517,6 @@ function ExpectedNow({ screenId }: { screenId: string | null }) {
   );
 }
 
-/** The Pi reports Celsius; the page shows Fahrenheit (the bars' height and colour limits stay in Celsius). */
-function fahrenheit(c: number): string {
-  return (c * 1.8 + 32).toFixed(0);
-}
-
 /** Uptime in its two largest units: "45 s", "3 min 12 s", "2 h 5 min", "1 d 4 h". */
 function humanUptime(total: number): string {
   const t = Math.max(0, Math.floor(total));
@@ -534,7 +531,7 @@ function humanUptime(total: number): string {
 }
 
 /** The last day's temperature as small bars: enough to see a Pi that runs hot in the afternoon. */
-function SampleStrip({ samples }: { samples: Sample[] }) {
+function SampleStrip({ samples, unit }: { samples: Sample[]; unit: TemperatureUnit }) {
   const temps = samples.filter((x) => x.cpuTempC != null);
   if (temps.length < 2) return null;
   const max = Math.max(85, ...temps.map((t) => t.cpuTempC ?? 0));
@@ -542,11 +539,11 @@ function SampleStrip({ samples }: { samples: Sample[] }) {
   const hi = Math.max(...last.map((t) => t.cpuTempC ?? 0));
   return (
     <figure className="pt-2">
-      <figcaption className="text-xs text-slate-500 dark:text-slate-400">Temperature, last day (highest {fahrenheit(hi)} °F)</figcaption>
+      <figcaption className="text-xs text-slate-500 dark:text-slate-400">Temperature, last day (highest {formatTemperature(hi, unit)})</figcaption>
       <div className="mt-1 flex h-10 items-end gap-px" aria-hidden>
         {last.map((t) => {
           const v = t.cpuTempC ?? 0;
-          return <span key={t.ts} title={`${when(t.ts)}: ${fahrenheit(v)} °F`} className={`flex-1 rounded-t-sm ${v >= 80 ? "bg-rose-500" : v >= 70 ? "bg-amber-500" : "bg-emerald-500"}`} style={{ height: `${Math.max(4, (v / max) * 100)}%` }} />;
+          return <span key={t.ts} title={`${when(t.ts)}: ${formatTemperature(v, unit)}`} className={`flex-1 rounded-t-sm ${v >= 80 ? "bg-rose-500" : v >= 70 ? "bg-amber-500" : "bg-emerald-500"}`} style={{ height: `${Math.max(4, (v / max) * 100)}%` }} />;
         })}
       </div>
     </figure>

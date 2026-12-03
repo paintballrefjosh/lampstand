@@ -56,7 +56,7 @@ health() {
     body="$(head -n -1 <<<"$out" | tr -d '\n' | head -c 120)"
     echo "${code:-000} ${body}"
   else
-    docker run --rm --network=host node:20-alpine node -e '
+    docker run --rm --network=host node:22-alpine node -e '
       require("http").get({host:"127.0.0.1",port:process.argv[1],path:"/healthz",timeout:5000},r=>{let b="";r.on("data",d=>b+=d);r.on("end",()=>console.log(r.statusCode,b.replace(/\s+/g," ").slice(0,120)))}).on("error",e=>console.log("000",e.message))' "$PORT"
   fi
 }

@@ -1,6 +1,6 @@
 import { sshExec } from "./ssh";
 import { splitSections, sectionLines, sectionFirst } from "./markers";
-import { type CollectContext, type CollectResult, emptyResult, isIgnoredMount } from "./types";
+import { type CollectContext, type CollectResult, busiestFilesystem, emptyResult, isIgnoredMount } from "./types";
 
 /**
  * Windows host metrics over SSH. Requires the OpenSSH Server feature (built in
@@ -125,7 +125,6 @@ export async function collectWindows(ctx: CollectContext): Promise<CollectResult
   // ---- Fixed disks: "C: <sizeBytes> <freeBytes>" ----
   const filesystems: Array<{ mount: string; sizeBytes: number; usedBytes: number; pct: number; ignored: boolean }> =
     [];
-  let diskPctMax: number | null = null;
   for (const l of sectionLines(blocks, "M_DISK")) {
     const parts = l.trim().split(/\s+/);
     if (parts.length < 3) continue;
@@ -137,9 +136,11 @@ export async function collectWindows(ctx: CollectContext): Promise<CollectResult
     const pct = Math.round((used / size) * 1000) / 10;
     const ignored = isIgnoredMount(ctx, mount);
     filesystems.push({ mount, sizeBytes: size, usedBytes: used, pct, ignored });
-    if (!ignored && (diskPctMax === null || pct > diskPctMax)) diskPctMax = pct;
   }
   metrics.filesystems = filesystems;
+  const busiestFs = busiestFilesystem(filesystems);
+  const diskPctMax = busiestFs?.pct ?? null;
+  metrics.busiestFs = busiestFs;
 
   // ---- Watched services ----
   const svcLines = sectionLines(blocks, "M_SVC");

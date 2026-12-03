@@ -39,7 +39,7 @@ export const parserSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("csv"), delimiter: z.string().length(1).optional(), header: z.boolean().optional() }),
   z.object({ type: z.literal("prometheus") }),
   z.object({ type: z.literal("kv"), separator: z.string().min(1).max(5).optional() }),
-  z.object({ type: z.literal("regex"), pattern: text(300).min(1) }),
+  z.object({ type: z.literal("regex"), pattern: text(1000).min(1) }),
   z.object({ type: z.literal("lines") }),
   z.object({ type: z.literal("text") }),
 ]);
@@ -157,6 +157,11 @@ export const serviceMembersSchema = z.object({
   ok: text(1000).optional(),
   columns: z.record(text(1000)).optional(),
   limit: z.number().int().min(1).max(500).optional(),
+  /**
+   * A member listed at the last good poll and not listed now stays on the list, marked missing, and counts in the
+   * `gone` metric until it is listed again (an array that vanished from /proc/mdstat, a service's row that went).
+   */
+  gone: z.boolean().optional(),
 });
 export type ServiceMembers = z.infer<typeof serviceMembersSchema>;
 
@@ -404,7 +409,8 @@ export function serviceTemplateProblems(raw: unknown): string[] {
     expr("members ok", t.members.ok, () => true);
     for (const [col, src] of Object.entries(t.members.columns ?? {})) expr(`members column ${col}`, src, () => true);
   }
-  const knownForChecks = (n: string) => seen.has(n) || (t.members !== undefined && (n === "members_down" || n === "members_total"));
+  const knownForChecks = (n: string) =>
+    seen.has(n) || (t.members !== undefined && (n === "members_down" || n === "members_total" || (n === "gone" && t.members.gone === true)));
   const checkIds = new Set<string>();
   for (const c of t.checks) {
     if (checkIds.has(c.id)) problems.push(`two checks have the id "${c.id}"`);

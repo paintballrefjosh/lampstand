@@ -1,5 +1,5 @@
 import { sshExec } from "./ssh";
-import { type CollectContext, type CollectResult, emptyResult, isIgnoredMount } from "./types";
+import { type CollectContext, type CollectResult, busiestFilesystem, emptyResult, isIgnoredMount } from "./types";
 
 /**
  * One SSH round-trip reads everything we need from /proc + df. CPU% needs a
@@ -187,7 +187,6 @@ export async function collectLinux(ctx: CollectContext): Promise<CollectResult> 
   // ---- Filesystems ----
   const filesystems: Array<{ mount: string; sizeBytes: number; usedBytes: number; pct: number; ignored: boolean }> =
     [];
-  let diskPctMax: number | null = null;
   const dfLines = section(blocks, "M_DF").slice(1); // drop header
   for (const l of dfLines) {
     const parts = l.trim().split(/\s+/);
@@ -201,9 +200,12 @@ export async function collectLinux(ctx: CollectContext): Promise<CollectResult> 
     const pct = Math.round((used / size) * 1000) / 10;
     const ignored = isIgnoredMount(ctx, mount);
     filesystems.push({ mount, sizeBytes: size, usedBytes: used, pct, ignored });
-    if (!ignored && (diskPctMax === null || pct > diskPctMax)) diskPctMax = pct;
   }
   metrics.filesystems = filesystems;
+  // Headline disk figures: the busiest filesystem, with its mount and bytes (see busiestFs).
+  const busiestFs = busiestFilesystem(filesystems);
+  const diskPctMax = busiestFs?.pct ?? null;
+  metrics.busiestFs = busiestFs;
 
   // ---- Network (rates vs previous poll) ----
   const prev = (ctx.prev ?? {}) as {

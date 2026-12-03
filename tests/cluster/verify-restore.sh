@@ -65,7 +65,7 @@ trap cleanup EXIT
 http_step() {
   local base="$1"; shift
   docker run --rm --network=host -v "$PWD":/w -v "$WORK":/work -w /w -u "$(id -u):$(id -g)" -e HOME=/tmp \
-    -e BASE="$base" -e OUT=/work/dev.tar.gz -e ARCHIVE=/work/archive.tar.gz node:20-alpine node tests/cluster/verify-restore.mjs "$@"
+    -e BASE="$base" -e OUT=/work/dev.tar.gz -e ARCHIVE=/work/archive.tar.gz node:22-alpine node tests/cluster/verify-restore.mjs "$@"
 }
 in_api() { local n="$1"; shift; $SIM in "$n" bash scripts/compose.sh --prod exec -T api "$@"; }
 

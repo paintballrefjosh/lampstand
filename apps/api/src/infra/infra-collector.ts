@@ -463,7 +463,12 @@ export class InfraCollector implements OnModuleInit {
           'loadOne', jsonb_build_object('min', min(load_one), 'avg', avg(load_one), 'max', max(load_one)),
           'loadFive', jsonb_build_object('min', min(load_five), 'avg', avg(load_five), 'max', max(load_five)),
           'loadFifteen', jsonb_build_object('min', min(load_fifteen), 'avg', avg(load_fifteen), 'max', max(load_fifteen)),
-          'temperatureC', jsonb_build_object('min', min(temp_c), 'avg', avg(temp_c), 'max', max(temp_c))
+          'temperatureC', jsonb_build_object('min', min(temp_c), 'avg', avg(temp_c), 'max', max(temp_c)),
+          'memUsedBytes', jsonb_build_object('min', min(mem_used), 'avg', avg(mem_used), 'max', max(mem_used)),
+          'memTotalBytes', jsonb_build_object('min', min(mem_total), 'avg', avg(mem_total), 'max', max(mem_total)),
+          'diskUsedBytes', jsonb_build_object('min', min(disk_used), 'avg', avg(disk_used), 'max', max(disk_used)),
+          'diskTotalBytes', jsonb_build_object('min', min(disk_total), 'avg', avg(disk_total), 'max', max(disk_total)),
+          'diskMount', (array_agg(disk_mount ORDER BY sample_ts DESC))[1]
         ) AS metrics,
         count(*)::int AS samples
       FROM (
@@ -473,6 +478,12 @@ export class InfraCollector implements OnModuleInit {
           (metrics->'load'->>'five')::float8 AS load_five,
           (metrics->'load'->>'fifteen')::float8 AS load_fifteen,
           (metrics->>'temperatureC')::float8 AS temp_c,
+          (metrics->'memory'->>'usedBytes')::float8 AS mem_used,
+          (metrics->'memory'->>'totalBytes')::float8 AS mem_total,
+          (metrics->'busiestFs'->>'usedBytes')::float8 AS disk_used,
+          (metrics->'busiestFs'->>'totalBytes')::float8 AS disk_total,
+          metrics->'busiestFs'->>'mount' AS disk_mount,
+          ts AS sample_ts,
           to_timestamp(floor(extract('epoch' from ts)::float8 / ${seconds}) * ${seconds})::timestamp AS bucket_ts
         FROM infra_metric_samples
         WHERE ts >= ${since}

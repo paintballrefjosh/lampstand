@@ -27,6 +27,7 @@ export function MetricChart({
   unit = "%",
   domainMax,
   height = 180,
+  detail,
 }: {
   points: InfraMetricPoint[];
   field: "cpuPct" | "memPct" | "diskPctMax";
@@ -35,12 +36,22 @@ export function MetricChart({
   unit?: string;
   domainMax?: number;
   height?: number;
+  /**
+   * Optional line for the hover popup under the time, e.g. the bytes behind a
+   * percentage. Returns null for points that have no such figure (rows from
+   * before bytes were recorded); the popup then says so.
+   */
+  detail?: (p: InfraMetricPoint) => string | null;
 }) {
   const [mounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);
 
   const data = points.map((p) => ({ t: Date.parse(p.ts), v: p[field] }));
   const hasData = data.some((d) => d.v !== null && d.v !== undefined);
+  const detailAt = new Map<number, string>();
+  if (detail) {
+    for (const p of points) detailAt.set(Date.parse(p.ts), detail(p) ?? "no byte figures recorded for this point");
+  }
 
   return (
     <div className="rounded-md border border-slate-300 p-3 dark:border-slate-800">
@@ -80,7 +91,11 @@ export function MetricChart({
                   background: "#0f172a",
                   color: "#e2e8f0",
                 }}
-                labelFormatter={(t) => new Date(Number(t)).toLocaleString()}
+                labelFormatter={(t) => {
+                  const when = new Date(Number(t)).toLocaleString();
+                  const extra = detailAt.get(Number(t));
+                  return extra ? `${when} · ${extra}` : when;
+                }}
                 formatter={(v) => [`${round(typeof v === "number" ? v : null)}${unit}`, title]}
               />
               <Line

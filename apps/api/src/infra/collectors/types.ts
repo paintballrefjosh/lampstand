@@ -71,6 +71,25 @@ export function isIgnoredMount(ctx: CollectContext, mount: string): boolean {
   return (ctx.options.ignoredMounts ?? []).includes(mount);
 }
 
+/** The filesystem (or disk) the headline disk figures belong to: the fullest one not ignored. */
+export interface BusiestFs {
+  mount: string;
+  usedBytes: number;
+  totalBytes: number;
+  pct: number;
+}
+
+export function busiestFilesystem(
+  filesystems: ReadonlyArray<{ mount: string; sizeBytes: number; usedBytes: number; pct: number; ignored: boolean }>,
+): BusiestFs | null {
+  let best: BusiestFs | null = null;
+  for (const f of filesystems) {
+    if (f.ignored) continue;
+    if (!best || f.pct > best.pct) best = { mount: f.mount, usedBytes: f.usedBytes, totalBytes: f.sizeBytes, pct: f.pct };
+  }
+  return best;
+}
+
 export function emptyResult(error: string): CollectResult {
   return {
     ok: false,

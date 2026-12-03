@@ -48,22 +48,22 @@ until [[ "$(ysql yb1 "${HOSTS[0]}" 'select count(*) from yb_servers()')" == 3 ]]
 ysql yb1 "${HOSTS[0]}" 'CREATE DATABASE lampstand' >/dev/null
 check "three nodes in the cluster" test "$(ysql yb1 "${HOSTS[0]}" 'select count(*) from yb_servers()')" = 3
 sleep 30
-docker run -d --name ybproxy --net "$NET" --ip "$PROXY" -v "$REPO/tests/db":/p -w /p node:20-alpine node tcp-fault-proxy.mjs 5450 \
+docker run -d --name ybproxy --net "$NET" --ip "$PROXY" -v "$REPO/tests/db":/p -w /p node:22-alpine node tcp-fault-proxy.mjs 5450 \
   "${PORTS[0]}=${HOSTS[0]}:5433" "${PORTS[1]}=${HOSTS[1]}:5433" "${PORTS[2]}=${HOSTS[2]}:5433" >/dev/null
 until docker logs ybproxy 2>&1 | grep -q "proxy ready"; do sleep 1; done
 
 echo "== steady traffic (4 workers), one node failing at a time"
 docker run -d --name ybload --net "$NET" -v "$REPO":/w -w /w -u "$(id -u):$(id -g)" -e HOME=/tmp \
-  -e DATABASE_URL="$URL_ALL" -e SECONDS=900 -e DB_QUERY_TIMEOUT_MS=15000 -e POOL_NAME=load node:20-alpine node tests/db/yb-load.mjs >/dev/null
+  -e DATABASE_URL="$URL_ALL" -e SECONDS=900 -e DB_QUERY_TIMEOUT_MS=15000 -e POOL_NAME=load node:22-alpine node tests/db/yb-load.mjs >/dev/null
 sleep 15
 echo "   yb2 hangs (blackhole), 30 s";  fault 2 blackhole; sleep 30; fault 2 pass; echo "   yb2 answers again"; sleep 25
 echo "   yb1, the FIRST host of the URL, hangs (blackhole)"; fault 1 blackhole; sleep 6
 
 echo "== a process that STARTS while the first host hangs"
-r=$(node_run -e DATABASE_URL="$URL_ALL" node:20-alpine node tests/db/yb-connect.mjs 2>&1 | tail -1)
+r=$(node_run -e DATABASE_URL="$URL_ALL" node:22-alpine node tests/db/yb-connect.mjs 2>&1 | tail -1)
 echo "   hosts listed, first one hung: $r"
 check "starts from another host of the list" bash -c "[[ '$r' == OK* ]]"
-r1=$(timeout 150 docker run --rm --net "$NET" -v "$REPO":/w -w /w -u "$(id -u):$(id -g)" -e HOME=/tmp -e DATABASE_URL="$URL_FIRST_ONLY" node:20-alpine node tests/db/yb-connect.mjs 2>&1 | tail -1)
+r1=$(timeout 150 docker run --rm --net "$NET" -v "$REPO":/w -w /w -u "$(id -u):$(id -g)" -e HOME=/tmp -e DATABASE_URL="$URL_FIRST_ONLY" node:22-alpine node tests/db/yb-connect.mjs 2>&1 | tail -1)
 echo "   only the hung first host listed (for the record): $r1"
 check "listing only the hung host cannot start (so list them all)" bash -c "[[ '$r1' == FAIL* ]]"
 sleep 10; fault 1 pass; echo "   yb1 answers again"; sleep 25

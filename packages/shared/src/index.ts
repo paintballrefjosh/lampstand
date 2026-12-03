@@ -63,4 +63,5 @@ export * from "./assistant-actions";
 export * from "./service-monitoring";
 export * from "./signage";
 export * from "./client-ip";
+export * from "./temperature";
 export * from "./propresenter";

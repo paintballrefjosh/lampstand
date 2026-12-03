@@ -55,8 +55,19 @@ test("service monitoring: add a service from the host page, its page, and the te
     await expect(section).toContainText("No services watched on this host");
     await section.getByRole("button", { name: "Add service" }).click();
     const dialog = page.getByTestId("service-form");
-    await dialog.getByLabel("Template").selectOption("json-value");
+    // The template search: a word from a description finds the template, a miss says so, the keyboard picks.
+    const search = dialog.getByLabel("Find a template");
+    await search.fill("zzz no such template");
+    await expect(dialog.getByRole("status")).toContainText("No template matches");
+    await search.fill("raid");
+    await expect(dialog.getByRole("option", { name: /Linux software RAID/ })).toBeVisible();
+    await search.fill("json endpoint");
+    await expect(dialog.getByRole("option")).toHaveCount(1);
+    await search.press("ArrowDown");
+    await search.press("Enter");
     await expect(dialog.getByLabel("Name")).toHaveValue("JSON endpoint (one number)");
+    await expect(dialog.getByLabel("Find a template")).toHaveValue("JSON endpoint (one number)");
+    await expect(dialog.getByRole("listbox", { name: "Templates" })).toHaveCount(0);
     await expect(dialog.getByRole("button", { name: "Add" })).toBeDisabled();
     await dialog.getByLabel(/^Address/).fill("http://127.0.0.1:9/status");
     await dialog.getByLabel(/^Path to the value/).fill("queue.depth");

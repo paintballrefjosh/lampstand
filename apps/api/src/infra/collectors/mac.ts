@@ -1,6 +1,6 @@
 import { sshExec } from "./ssh";
 import { splitSections, sectionLines, sectionFirst } from "./markers";
-import { type CollectContext, type CollectResult, emptyResult, isIgnoredMount } from "./types";
+import { type CollectContext, type CollectResult, busiestFilesystem, emptyResult, isIgnoredMount } from "./types";
 
 /**
  * macOS host metrics over SSH (Remote Login must be enabled on the Mac). macOS
@@ -79,7 +79,6 @@ export async function collectMac(ctx: CollectContext): Promise<CollectResult> {
   // ---- Filesystems: `df -k` → 1024-byte blocks; skip pseudo mounts ----
   const filesystems: Array<{ mount: string; sizeBytes: number; usedBytes: number; pct: number; ignored: boolean }> =
     [];
-  let diskPctMax: number | null = null;
   for (const l of sectionLines(blocks, "M_DF").slice(1)) {
     const parts = l.trim().split(/\s+/);
     if (parts.length < 9) continue;
@@ -91,9 +90,11 @@ export async function collectMac(ctx: CollectContext): Promise<CollectResult> {
     const pct = Math.round((used / size) * 1000) / 10;
     const ignored = isIgnoredMount(ctx, mount);
     filesystems.push({ mount, sizeBytes: size, usedBytes: used, pct, ignored });
-    if (!ignored && (diskPctMax === null || pct > diskPctMax)) diskPctMax = pct;
   }
   metrics.filesystems = filesystems;
+  const busiestFs = busiestFilesystem(filesystems);
+  const diskPctMax = busiestFs?.pct ?? null;
+  metrics.busiestFs = busiestFs;
 
   return {
     ok: true,

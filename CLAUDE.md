@@ -338,6 +338,8 @@ is typed, so a mixed-case row could never be matched.
   patch regenerated for the new version.** `dbErrorCode`/`unwrapDbError` (`@lampstand/shared/db`) also read through `cause`.
 - drizzle 0.45's `is()` walks the prototype chain, so a lazy `Proxy` standing in for a drizzle client must forward
   `getPrototypeOf` (`apps/web/src/lib/db.ts`; without it the Auth.js adapter refused the database and sign-in broke).
+- Since NestJS 12 a thrown error keeps its status only as an `HttpException`, a Fastify error or an `http-errors` shape
+  (`status`, `statusCode`, `expose`); anything else answers 500 (`cluster/rate-limit-error.ts`). `@nestjs/*` upgrades together.
 - `tsc --noEmit` in `apps/api` is incremental (`dist/.tsbuildinfo`) and can skip files: typecheck with
   `--tsBuildInfoFile /tmp/tsbi` (a throwaway file) to see every error.
 

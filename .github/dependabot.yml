@@ -56,6 +56,10 @@ updates:
       - dependency-name: "meilisearch"
         update-types: ["version-update:semver-minor", "version-update:semver-major"]
     groups:
+      # Every @nestjs/* package moves together: a lone bump of one (Dependabot PR #30 bumped only platform-socket.io to 12
+      # and the API would not start) breaks the others. One PR per release, majors included.
+      nestjs:
+        patterns: ["@nestjs/*"]
       minor-and-patch:
         update-types: [minor, patch]
   - package-ecosystem: github-actions

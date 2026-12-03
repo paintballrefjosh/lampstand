@@ -5,7 +5,14 @@ import { createPortal } from "react-dom";
 import Link from "next/link";
 import { Fragment, useCallback, useEffect, useState, type FormEvent } from "react";
 import { Pencil, Power, Trash2, AlertTriangle, CircleCheck, Download, KeyRound, Loader2, RefreshCw, X } from "lucide-react";
-import { DEFAULT_INFRA_UPDATE_RUN_OPTIONS, HOST_CARDS } from "@lampstand/shared";
+import {
+  DEFAULT_INFRA_UPDATE_RUN_OPTIONS,
+  HOST_CARDS,
+  formatTemperature,
+  temperatureUnitSymbol,
+  toDisplayTemperature,
+  type TemperatureUnit,
+} from "@lampstand/shared";
 import type {
   InfraUpdateRunOptions,
   InfraTarget,
@@ -19,6 +26,7 @@ import type {
 import { OS_META, StatusPill, Gauge, Stat, formatBytes, formatBps, formatUptime } from "../infra-ui";
 import { MetricChart, MultiSeriesChart } from "../charts";
 import { useRealtimeRoom } from "@/lib/use-realtime";
+import { diskBytesFrom, memBytesFrom, type Bytes, type DiskBytes } from "@/lib/infra-bytes";
 import { useCanWrite } from "../../network-cisco/cisco-ui";
 import { MONITORING_HEALTH_REFRESH } from "../../section-tabs";
 import { AcknowledgeButton } from "../../acknowledge-button";
@@ -48,6 +56,20 @@ const num = (o: Rec | null | undefined, k: string): number | null => {
 // scalars (metrics.loadOne.avg, metrics.temperatureC.avg) and no per-device
 // arrays — so network/disk populate at short ranges only.
 const metricsOf = (p: InfraMetricPoint): Rec => (p.metrics ?? {}) as Rec;
+
+// Text for the memory and disk figures: "3.1 GB of 8.0 GB", with the mount for disk. Points from rollups are
+// averages over their bucket, so they say so; points from before bytes were recorded get no text.
+function bytesText(b: Bytes | null, rolled: boolean): string | null {
+  if (!b) return null;
+  return `${formatBytes(b.used)} of ${formatBytes(b.total)}${rolled ? " (average)" : ""}`;
+}
+const isRolled = (p: InfraMetricPoint): boolean => !("memory" in metricsOf(p)) && !("busiestFs" in metricsOf(p));
+const memDetailOf = (p: InfraMetricPoint): string | null => bytesText(memBytesFrom(metricsOf(p)), isRolled(p));
+function diskText(d: DiskBytes | null, rolled: boolean): string | null {
+  const text = bytesText(d, rolled);
+  return d && text ? `${d.mount ? `${d.mount}: ` : ""}${text}` : null;
+}
+const diskDetailOf = (p: InfraMetricPoint): string | null => diskText(diskBytesFrom(metricsOf(p)), isRolled(p));
 
 function loadAt(p: InfraMetricPoint, which: "one" | "five" | "fifteen"): number | null {
   const m = metricsOf(p);
@@ -87,6 +109,7 @@ export function InfraDetailClient({
   initialIncidents,
   initialUpdateRuns,
   initialHostLayout,
+  temperatureUnit,
 }: {
   initialTarget: InfraTarget;
   initialEntities: InfraEntity[];
@@ -94,6 +117,8 @@ export function InfraDetailClient({
   initialUpdateRuns: InfraUpdateRun[];
   /** How this person arranged the cards, from the same place for every host. */
   initialHostLayout: HostLayout;
+  /** The site's unit (Admin > Settings > Site). Readings arrive in Celsius and are converted where shown. */
+  temperatureUnit: TemperatureUnit;
 }) {
   const router = useRouter();
   const [target, setTarget] = useState(initialTarget);
@@ -369,20 +394,20 @@ export function InfraDetailClient({
     ),
     "gauge.memory": (
       <div className="rounded-md border border-slate-300 p-3 dark:border-slate-800">
-        <Gauge label="Memory" pct={num(sample, "memPct")} />
+        <Gauge label="Memory" pct={num(sample, "memPct")} detail={bytesText(memBytesFrom(sampleMetrics), false)} />
       </div>
     ),
     "gauge.disk": (
       <div className="rounded-md border border-slate-300 p-3 dark:border-slate-800">
-        <Gauge label="Disk (max)" pct={num(sample, "diskPctMax")} />
+        <Gauge label="Disk (max)" pct={num(sample, "diskPctMax")} detail={diskText(diskBytesFrom(sampleMetrics), false)} />
       </div>
     ),
     "stat.last_poll": (
       <Stat label="Last poll" value={target.lastPolledAt ? new Date(target.lastPolledAt).toLocaleTimeString() : "—"} />
     ),
     "chart.cpu": <MetricChart points={points} field="cpuPct" color="#10b981" title="CPU %" domainMax={100} />,
-    "chart.memory": <MetricChart points={points} field="memPct" color="#0ea5e9" title="Memory %" domainMax={100} />,
-    "chart.disk": <MetricChart points={points} field="diskPctMax" color="#f59e0b" title="Disk % (max)" domainMax={100} />,
+    "chart.memory": <MetricChart points={points} field="memPct" color="#0ea5e9" title="Memory %" domainMax={100} detail={memDetailOf} />,
+    "chart.disk": <MetricChart points={points} field="diskPctMax" color="#f59e0b" title="Disk % (max)" domainMax={100} detail={diskDetailOf} />,
     ...(hypervisor
       ? {}
       : {
@@ -401,8 +426,17 @@ export function InfraDetailClient({
             <MultiSeriesChart
               points={points}
               title="Temperature"
-              format={(v) => `${Math.round(v)}°`}
-              series={[{ name: "temp", color: "#f97316", valueOf: tempAt }]}
+              format={(v) => `${Math.round(v)}${temperatureUnitSymbol(temperatureUnit)}`}
+              series={[
+                {
+                  name: "temp",
+                  color: "#f97316",
+                  valueOf: (p) => {
+                    const c = tempAt(p);
+                    return c === null ? null : toDisplayTemperature(c, temperatureUnit);
+                  },
+                },
+              ]}
             />
           ) : null,
           "chart.network": (
@@ -443,6 +477,7 @@ export function InfraDetailClient({
             onCheckForUpdates: () => void checkForUpdates(),
             onResolveSudo: (run) => setSudoRun(run),
             showTemp,
+            temperatureUnit,
             onToggleIgnoredMount: toggleIgnoredMount,
             onAddWatchedService: addWatchedService,
             onRemoveWatchedService: removeWatchedService,
@@ -664,6 +699,7 @@ function linuxCards({
   onCheckForUpdates,
   onResolveSudo,
   showTemp,
+  temperatureUnit,
   onToggleIgnoredMount,
   onAddWatchedService,
   onRemoveWatchedService,
@@ -676,6 +712,7 @@ function linuxCards({
   onCheckForUpdates: () => void;
   onResolveSudo: (run: InfraUpdateRun) => void;
   showTemp: boolean;
+  temperatureUnit: TemperatureUnit;
   onToggleIgnoredMount: (mount: string, ignore: boolean) => void;
   onAddWatchedService: (name: string) => void;
   onRemoveWatchedService: (name: string) => void;
@@ -697,7 +734,7 @@ function linuxCards({
     "stat.temperature": showTemp ? (
       <Stat
         label="Temp"
-        value={num(metrics, "temperatureC") !== null ? `${Math.round(num(metrics, "temperatureC")!)}°C` : "—"}
+        value={num(metrics, "temperatureC") !== null ? formatTemperature(num(metrics, "temperatureC")!, temperatureUnit) : "—"}
       />
     ) : null,
     // UpdatesCard is silent when there is nothing to show and nothing to check; the grid must not hold a place for it.

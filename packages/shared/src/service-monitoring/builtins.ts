@@ -8,7 +8,7 @@ import type { ServiceTemplateBody } from "./template";
  *
  * `BUILTIN_TEMPLATE_VERSION` goes up when any built-in changes, so an instance page can say "the template changed".
  */
-export const BUILTIN_TEMPLATE_VERSION = 3;
+export const BUILTIN_TEMPLATE_VERSION = 4;
 
 const port = (def: number) => ({ key: "port", label: "Port", type: "number" as const, default: def });
 const verify = { key: "verify_tls", label: "Check the TLS certificate", type: "bool" as const, default: true, help: "Turn off for a self-signed certificate." };
@@ -799,35 +799,54 @@ const postfix: ServiceTemplateBody = {
 
 const mdadm: ServiceTemplateBody = {
   name: "Linux software RAID (mdadm)",
-  description: "Every md array: its disks working of the total, and whether it is rebuilding, from /proc/mdstat.",
-  needs: "The host's SSH login; /proc/mdstat needs no root.",
+  description: "Every md array from /proc/mdstat, including inactive, RAID 0 and linear ones: state, disks working of the total, failed and spare disks, and rebuild progress, speed and time left.",
+  needs: "The host's SSH login; /proc/mdstat needs no root. Disk serials and mdadm --detail need root and are not read here.",
   detect: { units: ["mdmonitor", "mdadm"] },
   inputs: [],
   collect: {
+    // One row per array. The block after the header (blocks, [n/m] [UU_]) is optional: RAID 0, linear and inactive
+    // arrays have no [n/m] figures. Members are kept as the raw list, e.g. "sdb1[0] sdc1[1](F) sde1[4](S)".
     arrays: {
       transport: "ssh",
       command: "cat /proc/mdstat",
       parse: {
         type: "regex",
-        pattern:
-          "^(?<array>md\\w+) : (?<state>\\w+)(?: \\((?<mode>[^)]+)\\))? (?<level>\\w+)[^\\n]*\\n\\s+\\d+ blocks[^\\n]*?\\[(?<total>\\d+)/(?<working>\\d+)\\] \\[(?<map>[U_]+)\\](?:\\n\\s+\\[[^\\]]*\\]\\s+(?<sync>\\w+)\\s*=\\s*(?<sync_pct>[\\d.]+)%)?",
+        pattern: String.raw`^(?<array>md\w+) : (?<state>\w+)(?: \((?<mode>[^)]+)\))?(?: ?(?<level>raid\d+|linear|multipath|faulty))? (?<members>[^\n]*)\n(?:\s+\d+ blocks(?:[^\n]*?\[(?<total>\d+)\/(?<working>\d+)\] \[(?<map>[U_]+)\])?[^\n]*)?(?:\n\s+\[[^\n]*\]\s+(?<sync>\w+)\s*=\s*(?<sync_pct>[\d.]+)%(?:\s+\(\d+\/\d+\))?(?:\s+finish=(?<finish>[\d.]+)min)?(?:\s+speed=(?<speed>\d+)K\/sec)?)?`,
       },
     },
   },
   metrics: {
     arrays: { label: "Arrays", from: "arrays", agg: "count" },
-    degraded: { label: "Degraded", from: "arrays", where: "num(working) < num(total)", agg: "count" },
+    inactive: { label: "Inactive", from: "arrays", where: "state != 'active'", agg: "count" },
+    degraded: { label: "Degraded", from: "arrays", where: "contains(coalesce(map, ''), '_')", agg: "count" },
+    failed_disks: { label: "With a failed disk (F)", from: "arrays", where: "contains(members, '(F)')", agg: "count" },
     syncing: { label: "Rebuilding or checking", from: "arrays", where: "sync != null", agg: "count" },
+    rebuild_speed: { label: "Rebuild speed", from: "arrays", field: "speed", where: "sync != null", agg: "max", unit: "KiB/s" },
+    rebuild_left: { label: "Rebuild time left", from: "arrays", field: "finish", where: "sync != null", agg: "max", unit: "min" },
   },
   members: {
     label: "Arrays",
     from: "arrays",
     key: "array",
-    ok: "num(working) == num(total)",
-    columns: { level: "level", "disks working": "working", disks: "total", map: "map", rebuilding: "sync != null ? sync + ' ' + sync_pct + '%' : ''" },
+    // A row that is gone from /proc/mdstat since the last good poll is kept as a member marked missing (see `gone`).
+    gone: true,
+    ok: "state == 'active' && !contains(members, '(F)') && !contains(coalesce(map, ''), '_')",
+    columns: {
+      state: "state",
+      level: "coalesce(level, '-')",
+      "disks working": "coalesce(working, '-')",
+      disks: "coalesce(total, '-')",
+      "member disks": "members",
+      rebuilding: "sync != null ? sync + ' ' + sync_pct + '%, ' + coalesce(finish, '?') + ' min left, ' + coalesce(speed, '?') + ' KiB/s' : ''",
+    },
   },
-  checks: [{ id: "degraded", expr: "degraded > 0", severity: "critical", for: 60, text: "{{degraded}} array(s) degraded: a disk has failed or is missing" }],
-  display: { cards: ["arrays", "degraded", "syncing"] },
+  checks: [
+    { id: "inactive", expr: "inactive > 0", severity: "critical", for: 0, text: "{{inactive}} array(s) inactive: not running" },
+    { id: "degraded", expr: "degraded > 0", severity: "critical", for: 60, text: "{{degraded}} array(s) degraded: a disk has failed or is missing" },
+    { id: "failed", expr: "failed_disks > 0", severity: "warning", for: 60, text: "{{failed_disks}} array(s) list a failed disk (F): replace it" },
+    { id: "gone", expr: "gone > 0", severity: "critical", for: 0, text: "{{gone}} array(s) no longer in /proc/mdstat" },
+  ],
+  display: { cards: ["arrays", "inactive", "degraded", "failed_disks", "syncing"] },
 };
 
 const zfs: ServiceTemplateBody = {

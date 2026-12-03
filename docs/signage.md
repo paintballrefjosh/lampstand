@@ -271,7 +271,7 @@ skipped at once (it is not held on for), and a playlist edited to hold nothing p
 
 ### CPU use on the device page (agent 1.1.8, 2026-11-11)
 
-The device page's Status list has a CPU row ("37% busy") and, under the temperature bars, a bar strip of the last day's CPU use (0-100% of
+The device page's Status list has a CPU row ("37% busy") and, under the temperature bars (shown in the site's temperature unit, Admin > Settings > Site; the 80 °C limit itself stays Celsius), a bar strip of the last day's CPU use (0-100% of
 the bar, amber from 70%, red from 90%). The agent reports `cpuPct` in `signage-ctl status` (`status.cpu_percent`: all cores together from
 the first line of `/proc/stat`, iowait counted as idle). It is the average SINCE THE PREVIOUS STATUS READ (the reading is kept in
 `/run/signage/cpu.json`), so a spike between two polls still counts; when there is no usable earlier reading (first read, over 15 minutes,
@@ -384,7 +384,7 @@ the reason in words and the action beside it:
 | Host key changed | Trust new host key (refused logins until then) |
 | Content behind (manifest or media not synced for over an hour) | Sync now, see what is missing |
 | TV not responding (ECP/CEC failing) | `tv state`, `diag` |
-| Under-voltage or throttled, disk under 15%, clock not synced, temperature over 80 C | `diag` |
+| Under-voltage or throttled, disk under 15%, clock not synced, temperature over 80 °C | `diag` |
 | Agent out of date | Update |
 | OS updates pending | Update now |
 | The last OS update failed or was interrupted | logs, then Update now |

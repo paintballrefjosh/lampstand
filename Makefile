@@ -3,7 +3,7 @@ SHELL := /bin/bash
 # CockroachDB vs an external YugabyteDB/CockroachDB) from .env.
 COMPOSE := bash scripts/compose.sh
 COMPOSE_PROD := bash scripts/compose.sh --prod
-NODE_RUN := docker run --rm -v "$$PWD":/w -w /w -u $$(id -u):$$(id -g) -e HOME=/tmp -e npm_config_cache=/tmp/npm-cache node:20-alpine sh -c
+NODE_RUN := docker run --rm -v "$$PWD":/w -w /w -u $$(id -u):$$(id -g) -e HOME=/tmp -e npm_config_cache=/tmp/npm-cache node:22-alpine sh -c
 PNPM := npx -y pnpm@9.12.0
 
 .PHONY: hooks verify-restore help check-repo check-ports init-env init-data up down restart logs ps psql migrate seed reset-admin reset-test-user disable-test-user build install typecheck lint test test-smoke test-e2e regression nuke db-backup db-restore db-backup-s3 db-list-s3 db-restore-s3 prod-up prod-down prod-logs prod-migrate prod-seed rebuild rebuild-all upgrade
@@ -143,7 +143,7 @@ test:
 test-smoke:
 	docker run --rm --network=host -v "$$PWD":/w -w /w -u $$(id -u):$$(id -g) \
 	  -e HOME=/tmp -e BASE=http://localhost:$${EXTERNAL_PORT:-8100} \
-	  node:20-alpine node tests/smoke/run.mjs
+	  node:22-alpine node tests/smoke/run.mjs
 
 # E2E uses the official Playwright image (browsers pre-installed) on host
 # networking so it can reach the stack at http://localhost:$(EXTERNAL_PORT).
