@@ -13,9 +13,13 @@ export interface HostCardDef {
   defaultW: number;
   /** Smallest width (columns) the person can resize it to. */
   minW: number;
+  /** Set on cards whose content grows: the person can have it scroll inside. The value is where it starts. */
+  scroll?: "on" | "off";
 }
 
 export const HOST_GRID_COLS = 12;
+/** Rows a scrolling card that was never resized grows to before it scrolls. */
+export const HOST_SCROLL_ROWS = 10;
 
 /** In the order they appear on a host that never was arranged. */
 export const HOST_CARDS: readonly HostCardDef[] = [
@@ -35,16 +39,16 @@ export const HOST_CARDS: readonly HostCardDef[] = [
   { id: "stat.processes", title: "Processes", defaultW: 3, minW: 2 },
   { id: "stat.temperature", title: "Temperature", defaultW: 3, minW: 2 },
   { id: "quorum", title: "Cluster quorum", defaultW: 12, minW: 3 },
-  { id: "updates", title: "OS updates", defaultW: 12, minW: 4 },
-  { id: "filesystems", title: "Filesystems", defaultW: 6, minW: 4 },
-  { id: "interfaces", title: "Network interfaces", defaultW: 6, minW: 4 },
-  { id: "services.watched", title: "Services", defaultW: 6, minW: 4 },
-  { id: "containers", title: "Containers", defaultW: 12, minW: 4 },
-  { id: "pve.nodes", title: "Nodes", defaultW: 6, minW: 4 },
-  { id: "pve.guests", title: "Guests", defaultW: 6, minW: 4 },
-  { id: "pve.storage", title: "Storage pools", defaultW: 6, minW: 4 },
-  { id: "services.monitors", title: "Service monitors", defaultW: 12, minW: 4 },
-  { id: "alerts", title: "Alert history", defaultW: 12, minW: 4 },
+  { id: "updates", title: "OS updates", defaultW: 12, minW: 4, scroll: "off" },
+  { id: "filesystems", title: "Filesystems", defaultW: 6, minW: 4, scroll: "off" },
+  { id: "interfaces", title: "Network interfaces", defaultW: 6, minW: 4, scroll: "off" },
+  { id: "services.watched", title: "Services", defaultW: 6, minW: 4, scroll: "off" },
+  { id: "containers", title: "Containers", defaultW: 12, minW: 4, scroll: "off" },
+  { id: "pve.nodes", title: "Nodes", defaultW: 6, minW: 4, scroll: "off" },
+  { id: "pve.guests", title: "Guests", defaultW: 6, minW: 4, scroll: "off" },
+  { id: "pve.storage", title: "Storage pools", defaultW: 6, minW: 4, scroll: "off" },
+  { id: "services.monitors", title: "Service monitors", defaultW: 12, minW: 4, scroll: "off" },
+  { id: "alerts", title: "Alert history", defaultW: 12, minW: 4, scroll: "on" },
 ];
 
 export const HOST_CARD_IDS: readonly string[] = HOST_CARDS.map((c) => c.id);
@@ -53,13 +57,23 @@ export function findHostCard(id: string): HostCardDef | undefined {
   return HOST_CARDS.find((c) => c.id === id);
 }
 
-/** Where one card sits. `h` is null while the card fits its content, else rows of the 20 px grid (12 px between); a number once it was resized. */
+/** Whether a card scrolls inside: always once resized, else as the person chose or as the card starts. */
+export function hostCardScrolls(id: string, place: { h: number | null; scroll?: boolean }): boolean {
+  return place.h !== null || (place.scroll ?? findHostCard(id)?.scroll === "on");
+}
+
+/**
+ * Where one card sits. `h` is rows of the 20 px grid (12 px between) once the card was resized, and it then scrolls inside.
+ * While `h` is null the card follows its content: all of it, or up to `HOST_SCROLL_ROWS` when it scrolls. `scroll` is the
+ * person's choice for that; left out, the card's own default applies.
+ */
 export const hostCardPlacementSchema = z.object({
   id: z.string().min(1).max(64),
   x: z.number().int().min(0).max(HOST_GRID_COLS - 1),
   y: z.number().int().min(0).max(1000),
   w: z.number().int().min(1).max(HOST_GRID_COLS),
   h: z.number().int().min(1).max(500).nullable(),
+  scroll: z.boolean().optional(),
 });
 export type HostCardPlacement = z.infer<typeof hostCardPlacementSchema>;
 

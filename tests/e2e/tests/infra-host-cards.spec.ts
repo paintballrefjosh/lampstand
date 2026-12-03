@@ -66,6 +66,14 @@ test("host page: arrange the cards with the keyboard, hide one, keep it across r
     await page.keyboard.press("ArrowLeft");
     await expect(page.getByTestId("host-card-announce")).toContainText(/Service monitors moved to position \d+ of \d+/);
 
+    // A list card can be set to scroll inside; Alert history starts that way.
+    await expect(page.getByRole("button", { name: "Scroll inside Alert history" })).toHaveAttribute("aria-pressed", "true");
+    const scrollToggle = page.getByRole("button", { name: "Scroll inside Service monitors" });
+    await expect(scrollToggle).toHaveAttribute("aria-pressed", "false");
+    await scrollToggle.click();
+    await expect(scrollToggle).toHaveAttribute("aria-pressed", "true");
+    await expect(page.getByTestId("host-card-announce")).toContainText("Service monitors now scrolls inside");
+
     // Hide a card; it is listed to bring back.
     const put = page.waitForResponse((r) => r.url().includes("/api/dashboard/host-layout") && r.request().method() === "PUT" && (r.request().postData() ?? "").includes('"hidden":["alerts"]'));
     await page.getByRole("button", { name: "Hide Alert history" }).click();
@@ -82,7 +90,7 @@ test("host page: arrange the cards with the keyboard, hide one, keep it across r
     }
     const saved = await (await api.get("/api/dashboard/host-layout")).json();
     expect(saved.hidden).toEqual(["alerts"]);
-    expect(saved.cards.find((c: { id: string; w: number }) => c.id === "services.monitors")?.w).toBe(11);
+    expect(saved.cards.find((c: { id: string; w: number }) => c.id === "services.monitors")).toMatchObject({ w: 11, scroll: true });
 
     // Bring it back, then reset everything.
     await page.getByRole("button", { name: "Arrange cards" }).click();

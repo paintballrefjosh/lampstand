@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { HOST_CARDS, HOST_CARD_IDS, cleanHostLayout, placeNewCards } from "./host-cards";
+import { HOST_CARDS, HOST_CARD_IDS, cleanHostLayout, hostCardScrolls, hostLayoutSchema, placeNewCards } from "./host-cards";
 
 describe("host page cards", () => {
   it("has unique ids and sizes that fit the 12-column grid", () => {
@@ -26,6 +26,16 @@ describe("host page cards", () => {
     expect(out.cards[0]).toMatchObject({ x: 6, w: 6 });
     expect(out.cards[1]!.w).toBe(4);
     expect(out.hidden).toEqual(["interfaces"]);
+  });
+
+  it("scrolls alerts unless switched off, other lists only when asked, and a resized card always; the choice is saved", () => {
+    expect(hostCardScrolls("alerts", { h: null })).toBe(true);
+    expect(hostCardScrolls("alerts", { h: null, scroll: false })).toBe(false);
+    expect(hostCardScrolls("filesystems", { h: null })).toBe(false);
+    expect(hostCardScrolls("filesystems", { h: null, scroll: true })).toBe(true);
+    expect(hostCardScrolls("filesystems", { h: 8 })).toBe(true);
+    const doc = hostLayoutSchema.parse({ cards: [{ id: "alerts", x: 0, y: 0, w: 12, h: null, scroll: false }], hidden: [] });
+    expect(cleanHostLayout(doc).cards[0]!.scroll).toBe(false);
   });
 
   it("places cards without a place left to right, wrapping, below what is placed", () => {

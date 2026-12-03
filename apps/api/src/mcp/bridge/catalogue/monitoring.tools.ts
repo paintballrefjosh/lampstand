@@ -242,7 +242,7 @@ export const MONITORING_TOOLS = [
     name: "infra_get_metrics",
     title: "Host metric history",
     description:
-      "CPU, memory, disk and other readings of a host over time (default: the last hour). from and to are ISO timestamps. Network and disk-IO are kept for about 2 hours only. Use entityKind and entityId for one container or guest.",
+      "CPU, memory, disk and other readings of a host over time (default: the last hour). from and to are ISO timestamps. Ranges over 2 hours return rollups (min, avg, max). Use entityKind and entityId for one container or guest.",
     cls: "read",
     method: "GET",
     path: "/infra/targets/:id/metrics",

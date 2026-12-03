@@ -246,8 +246,10 @@ No decision was made between the two; revisit only on an explicit ask.
   `null` so the grid holds no place for it.
 - One arrangement per person for every host (table `infra_host_layouts`, routes `/dashboard/host-layout`, personal UI state: not audited,
   no MCP tool). A host that lacks a card leaves it out and the saved place is kept for the hosts that have it. Hiding a card changes
-  nothing that is collected or alerted on. A card never resized fits its content (`h` null; rows of 20 px with 12 px between, measured, so cards move in 32 px steps and snap to a drawing-board grid shown while arranging: dotted guides down the middle of the gaps, a point where they cross); a resized one has a fixed
-  height and scrolls inside.
+  nothing that is collected or alerted on. A card never resized fits its content and is stretched to the whole rows it takes, so its border lands on the grid (`h` null; rows of 20 px with 12 px between, measured, so cards move in 32 px steps and snap to a drawing-board grid shown while arranging: dotted guides down the middle of the gaps, a point where they cross); a resized one has a fixed
+  height and scrolls inside. Cards with `scroll` in the catalogue (the lists) have a toggle beside Hide: on, the card follows
+  its content up to `HOST_SCROLL_ROWS` and then scrolls (the placement's `scroll`; Alert history starts on); toggling also
+  gives up a resized height.
 - Keyboard: the handle chip is a button; arrows move a card earlier or later in reading order (the cards are then re-flowed), Shift and the
   arrows change width or height, each announced in a live region. Under 768 px the cards stack in reading order and cannot be arranged.
 - **A save still waiting must not outlive a reset** (it put the old arrangement back), and one waiting when the page is left is sent with

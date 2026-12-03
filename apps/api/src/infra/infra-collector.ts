@@ -489,6 +489,10 @@ export class InfraCollector implements OnModuleInit {
           'memTotalBytes', jsonb_build_object('min', min(mem_total), 'avg', avg(mem_total), 'max', max(mem_total)),
           'diskUsedBytes', jsonb_build_object('min', min(disk_used), 'avg', avg(disk_used), 'max', max(disk_used)),
           'diskTotalBytes', jsonb_build_object('min', min(disk_total), 'avg', avg(disk_total), 'max', max(disk_total)),
+          'netRxBytesPerSec', jsonb_build_object('min', min(net_rx), 'avg', avg(net_rx), 'max', max(net_rx)),
+          'netTxBytesPerSec', jsonb_build_object('min', min(net_tx), 'avg', avg(net_tx), 'max', max(net_tx)),
+          'diskReadBytesPerSec', jsonb_build_object('min', min(disk_read), 'avg', avg(disk_read), 'max', max(disk_read)),
+          'diskWriteBytesPerSec', jsonb_build_object('min', min(disk_write), 'avg', avg(disk_write), 'max', max(disk_write)),
           'diskMount', (array_agg(disk_mount ORDER BY sample_ts DESC))[1]
         ) AS metrics,
         count(*)::int AS samples
@@ -504,6 +508,11 @@ export class InfraCollector implements OnModuleInit {
           (metrics->'busiestFs'->>'usedBytes')::float8 AS disk_used,
           (metrics->'busiestFs'->>'totalBytes')::float8 AS disk_total,
           metrics->'busiestFs'->>'mount' AS disk_mount,
+          -- Network and disk I/O rates, summed over the devices of one sample.
+          (SELECT sum((d->>'rxBytesPerSec')::float8) FROM jsonb_array_elements(metrics->'interfaces') AS e(d)) AS net_rx,
+          (SELECT sum((d->>'txBytesPerSec')::float8) FROM jsonb_array_elements(metrics->'interfaces') AS e(d)) AS net_tx,
+          (SELECT sum((d->>'readBytesPerSec')::float8) FROM jsonb_array_elements(metrics->'disks') AS e(d)) AS disk_read,
+          (SELECT sum((d->>'writeBytesPerSec')::float8) FROM jsonb_array_elements(metrics->'disks') AS e(d)) AS disk_write,
           ts AS sample_ts,
           to_timestamp(floor(extract('epoch' from ts)::float8 / ${seconds}) * ${seconds})::timestamp AS bucket_ts
         FROM infra_metric_samples

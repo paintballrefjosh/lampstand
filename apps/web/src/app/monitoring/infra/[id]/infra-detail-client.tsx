@@ -53,8 +53,7 @@ const num = (o: Rec | null | undefined, k: string): number | null => {
 // Facet accessors for the extra history charts. `point.metrics` differs by
 // resolution: raw samples carry nested facets (metrics.load.one,
 // metrics.temperatureC, metrics.interfaces[]); rollups carry only aggregated
-// scalars (metrics.loadOne.avg, metrics.temperatureC.avg) and no per-device
-// arrays — so network/disk populate at short ranges only.
+// scalars (metrics.loadOne.avg, metrics.temperatureC.avg, metrics.netRxBytesPerSec.avg).
 const metricsOf = (p: InfraMetricPoint): Rec => (p.metrics ?? {}) as Rec;
 
 // Text for the memory and disk figures: "3.1 GB of 8.0 GB", with the mount for disk. Points from rollups are
@@ -88,9 +87,18 @@ function tempAt(p: InfraMetricPoint): number | null {
   return null;
 }
 
-function flowAgg(p: InfraMetricPoint, arrKey: "interfaces" | "disks", field: string): number | null {
+const FLOWS = {
+  netRxBytesPerSec: ["interfaces", "rxBytesPerSec"],
+  netTxBytesPerSec: ["interfaces", "txBytesPerSec"],
+  diskReadBytesPerSec: ["disks", "readBytesPerSec"],
+  diskWriteBytesPerSec: ["disks", "writeBytesPerSec"],
+} as const;
+
+/** A network or disk I/O rate over all devices: summed from a raw sample, or the average a rollup holds. */
+function flowAt(p: InfraMetricPoint, key: keyof typeof FLOWS): number | null {
+  const [arrKey, field] = FLOWS[key];
   const arr = metricsOf(p)[arrKey] as Array<Rec> | undefined;
-  if (!Array.isArray(arr)) return null;
+  if (!Array.isArray(arr)) return num(metricsOf(p)[key] as Rec | undefined, "avg");
   let sum = 0;
   let any = false;
   for (const it of arr) {
@@ -388,17 +396,17 @@ export function InfraDetailClient({
   const hypervisor = target.capabilities.includes("hypervisor");
   const cardNodes: Record<string, React.ReactNode> = {
     "gauge.cpu": (
-      <div className="rounded-md border border-slate-300 p-3 dark:border-slate-800">
+      <div className={GAUGE_CARD}>
         <Gauge label="CPU" pct={num(sample, "cpuPct")} />
       </div>
     ),
     "gauge.memory": (
-      <div className="rounded-md border border-slate-300 p-3 dark:border-slate-800">
+      <div className={GAUGE_CARD}>
         <Gauge label="Memory" pct={num(sample, "memPct")} detail={bytesText(memBytesFrom(sampleMetrics), false)} />
       </div>
     ),
     "gauge.disk": (
-      <div className="rounded-md border border-slate-300 p-3 dark:border-slate-800">
+      <div className={GAUGE_CARD}>
         <Gauge label="Disk (max)" pct={num(sample, "diskPctMax")} detail={diskText(diskBytesFrom(sampleMetrics), false)} />
       </div>
     ),
@@ -442,22 +450,22 @@ export function InfraDetailClient({
           "chart.network": (
             <MultiSeriesChart
               points={points}
-              title="Network throughput (recent)"
+              title="Network throughput"
               format={(v) => formatBps(v)}
               series={[
-                { name: "Rx", color: "#0ea5e9", valueOf: (p) => flowAgg(p, "interfaces", "rxBytesPerSec") },
-                { name: "Tx", color: "#f59e0b", valueOf: (p) => flowAgg(p, "interfaces", "txBytesPerSec") },
+                { name: "Rx", color: "#0ea5e9", valueOf: (p) => flowAt(p, "netRxBytesPerSec") },
+                { name: "Tx", color: "#f59e0b", valueOf: (p) => flowAt(p, "netTxBytesPerSec") },
               ]}
             />
           ),
           "chart.disk_io": (
             <MultiSeriesChart
               points={points}
-              title="Disk I/O (recent)"
+              title="Disk I/O"
               format={(v) => formatBps(v)}
               series={[
-                { name: "read", color: "#10b981", valueOf: (p) => flowAgg(p, "disks", "readBytesPerSec") },
-                { name: "write", color: "#ef4444", valueOf: (p) => flowAgg(p, "disks", "writeBytesPerSec") },
+                { name: "read", color: "#10b981", valueOf: (p) => flowAt(p, "diskReadBytesPerSec") },
+                { name: "write", color: "#ef4444", valueOf: (p) => flowAt(p, "diskWriteBytesPerSec") },
               ]}
             />
           ),
@@ -1639,6 +1647,9 @@ function InterfacesCard({ ifaces }: { ifaces: Rec[] }) {
     </Card>
   );
 }
+
+/** A gauge with no line of bytes is as tall as one with it (3 rows of the card grid, like the stat boxes beside them). */
+const GAUGE_CARD = "min-h-[5.25rem] rounded-md border border-slate-300 p-3 dark:border-slate-800";
 
 /** Entities of one kind: those there now, and those that disappeared without a same-named replacement. */
 function splitEntities(entities: InfraEntity[], kind: InfraEntity["entityKind"]) {

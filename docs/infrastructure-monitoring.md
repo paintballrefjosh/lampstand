@@ -91,7 +91,8 @@ status page by a plain name. Design, rules and what was verified:
 Raw samples are kept 7 days (pruned in batches by the collector's `infra-prune` job; there is no database row-level TTL, so
 it behaves the same on CockroachDB and YugabyteDB). The collector rolls raw
 data into 5-minute (kept 90 days) and 1-hour (kept 1 year) min/avg/max buckets;
-the metrics API serves raw for short ranges and rollups for longer ones.
+the metrics API serves raw for short ranges and rollups for longer ones. Network and disk I/O are rolled up as the total
+over a host's interfaces and disks.
 
 Containers, guests, nodes and storage pools that disappear are marked not present. The host page and the entities API show
 them for 24 hours (the page lists them apart and leaves them out of its counts), and `infra-prune` deletes them after 7
