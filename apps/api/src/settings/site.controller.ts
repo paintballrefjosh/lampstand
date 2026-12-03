@@ -1,5 +1,5 @@
 import { Controller, Get } from "@nestjs/common";
-import { findKnownSetting } from "@lampstand/shared";
+import { findKnownSetting, isColorTheme, type ColorTheme } from "@lampstand/shared";
 import { Public } from "../auth/public.decorator";
 import { SettingsService } from "./settings.service";
 
@@ -24,16 +24,18 @@ export class SiteController {
 
   @Public()
   @Get("identity")
-  async identity(): Promise<{ name: string; tagline: string; signinMessage: string }> {
-    const [name, tagline, signinMessage] = await Promise.all([
+  async identity(): Promise<{ name: string; tagline: string; signinMessage: string; colorTheme: ColorTheme }> {
+    const [name, tagline, signinMessage, colorTheme] = await Promise.all([
       this.settings.get("site.name"),
       this.settings.get("site.tagline"),
       this.settings.get("site.signin_message"),
+      this.settings.get("site.color_theme"),
     ]);
     return {
       name: typeof name === "string" && name.trim() ? name : "Lampstand",
       tagline: typeof tagline === "string" ? tagline : "",
       signinMessage: (typeof signinMessage === "string" ? signinMessage : defaultSigninMessage()).trim(),
+      colorTheme: isColorTheme(colorTheme) ? colorTheme : "dark",
     };
   }
 }

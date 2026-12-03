@@ -45,6 +45,7 @@ async function axeViolations(page: Page): Promise<string[]> {
 /** Sets the colour scheme before the page loads, so the first paint is the one under test. */
 async function setScheme(page: Page, scheme: "light" | "dark") {
   await page.emulateMedia({ colorScheme: scheme });
+  await page.addInitScript((t) => localStorage.setItem("theme", t), scheme);
 }
 
 test("load balancers: the module's pages load", async ({ page }) => {

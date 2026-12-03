@@ -715,6 +715,13 @@
       "when": 1796179531262,
       "tag": "0101_infra_host_layouts",
       "breakpoints": true
+    },
+    {
+      "idx": 102,
+      "version": "7",
+      "when": 1796179532262,
+      "tag": "0102_narrow_default_access",
+      "breakpoints": true
     }
   ]
 }

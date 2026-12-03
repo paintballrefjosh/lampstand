@@ -156,6 +156,7 @@ for (const size of SIZES) {
       let page: Page;
       test.beforeAll(async ({ browser }) => {
         context = await browser.newContext({ colorScheme: scheme, viewport: { width: size.width, height: size.height } });
+        await context.addInitScript((t) => localStorage.setItem("theme", t), scheme);
         page = await context.newPage();
         await signInAsTestUser(page);
       });

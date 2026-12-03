@@ -298,12 +298,6 @@ export const DEFAULT_GROUP_MODULE_ACCESS: Record<string, Record<string, ModuleTi
     notes: "user",
     tickets: "user",
     wiki: "user",
-    monitoring: "user",
-    printers: "user",
-    planning_center: "user",
-    checklists: "user",
-    assets: "user",
-    livestreams: "user",
   },
   // The people who run the TVs (docs/signage.md section 9). Not a system group: it may be renamed or deleted, and it starts
   // with no members. No other group gets Signage by default.

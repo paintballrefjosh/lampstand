@@ -24,16 +24,17 @@ test.describe("Phase 0 — auth + dashboard shell", () => {
   });
 
   test("theme toggle switches between light and dark", async ({ page }) => {
+    // Dark is the default even on a device that prefers light.
     await page.emulateMedia({ colorScheme: "light" });
     await page.goto("/signin");
     const html = page.locator("html");
     const toggle = page.getByLabel("Toggle theme");
     await expect(toggle).toBeVisible();
-    await expect(html).toHaveClass(/light/);
-    await toggle.click();
     await expect(html).toHaveClass(/dark/);
     await toggle.click();
     await expect(html).toHaveClass(/light/);
+    await toggle.click();
+    await expect(html).toHaveClass(/dark/);
   });
 
   test("test user with default password lands on /change-password", async ({ page }) => {

@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import type { CSSProperties, ReactNode } from "react";
+import { cache, type CSSProperties, type ReactNode } from "react";
 import { headers } from "next/headers";
 import "./globals.css";
 import { SkipLink } from "@/components/skip-link";
@@ -12,19 +12,21 @@ import { apiJson } from "@/lib/api";
 interface SiteIdentity {
   name: string;
   tagline: string;
+  colorTheme?: "dark" | "light" | "system";
 }
+
+/** Read once per request. Falls back so something sensible still renders if the API is unreachable (a cold start). */
+const siteIdentity = cache(
+  async (): Promise<SiteIdentity> =>
+    (await apiJson<SiteIdentity>("/api/v1/site/identity").catch(() => null)) ?? { name: "Lampstand", tagline: "" },
+);
 
 /**
  * Generated at request time so the browser tab title tracks the admin's
- * site.name setting. Falls back to "Lampstand" if the API is
- * unreachable so we still render something sensible during a cold start.
+ * site.name setting.
  */
 export async function generateMetadata(): Promise<Metadata> {
-  const identity =
-    (await apiJson<SiteIdentity>("/api/v1/site/identity").catch(() => null)) ?? {
-      name: "Lampstand",
-      tagline: "",
-    };
+  const identity = await siteIdentity();
   return {
     title: identity.name,
     description: identity.tagline || "A modular dashboard for our church.",
@@ -44,17 +46,23 @@ export async function generateMetadata(): Promise<Metadata> {
   };
 }
 
-export const viewport: Viewport = {
-  themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#ffffff" },
-    { media: "(prefers-color-scheme: dark)", color: "#020617" },
-  ],
-};
+/** The browser's own chrome follows the site's default theme. */
+export async function generateViewport(): Promise<Viewport> {
+  const { colorTheme = "dark" } = await siteIdentity();
+  if (colorTheme !== "system") return { themeColor: colorTheme === "light" ? "#ffffff" : "#020617" };
+  return {
+    themeColor: [
+      { media: "(prefers-color-scheme: light)", color: "#ffffff" },
+      { media: "(prefers-color-scheme: dark)", color: "#020617" },
+    ],
+  };
+}
 
 export default async function RootLayout({ children }: { children: ReactNode }) {
   // The per-request script nonce the middleware put in the Content-Security-Policy (see middleware.ts). Next
   // adds it to its own scripts; the one inline script that is ours (the theme bootstrap) is given it here.
   const nonce = (await headers()).get("x-nonce") ?? undefined;
+  const { colorTheme = "dark" } = await siteIdentity();
   const session = await auth();
   // Read page width from the DB (source of truth) rather than the JWT session:
   // the JWT snapshots the value at login and a client-side session refresh is
@@ -95,7 +103,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
           <main mx-auto max-w-*> becomes a flex item whose width shrinks to
           its content size (auto margins resolve to 0). Plain block ✔. */}
       <body className="flex min-h-screen flex-col">
-        <ThemeProvider nonce={nonce}>
+        <ThemeProvider nonce={nonce} defaultTheme={colorTheme}>
           <SkipLink />
           <div className="flex-1">{children}</div>
           <Footer />
