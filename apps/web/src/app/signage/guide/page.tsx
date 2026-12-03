@@ -206,7 +206,7 @@ export default async function SignageGuidePage() {
             rows={[
               {
                 symptom: <>Apply settings again</>,
-                cause: <>Makes the Pi match the current Signage settings: login account, SSH rules, firewall, read-only root, Wi-Fi, time server and OS update window. Brings the agent up to date if it is behind. Does not change what the screen plays; restarts the Pi only if a boot setting needs it.</>,
+                cause: <>Makes the Pi match the current Signage settings: login account, SSH rules, firewall, read-only root, Wi-Fi, time server, OS update window (and whether updates are automatic) and logs kept across restarts. Brings the agent up to date if it is behind. Does not change what the screen plays; restarts the Pi only if a boot setting needs it.</>,
                 fix: <>Use after changing a setting, or when the page says &quot;Settings: not yet applied&quot;. It checks with a second login and undoes itself within 2 minutes if the dashboard could not get back in. Safe to repeat.</>,
               },
               {
@@ -272,6 +272,21 @@ export default async function SignageGuidePage() {
               symptom: <>Under-voltage, low disk, clock not in sync, or a hot Pi</>,
               cause: <>A weak power supply, a nearly full card, no time source, or poor airflow.</>,
               fix: <>{admin ? "Run Diagnostics on the device page. " : ""}Replace the power supply with the official one, or move the Pi somewhere cooler. Until the clock is in sync the Pi plays the fallback and skips TV power times.</>,
+            },
+            {
+              symptom: <>The last OS update failed</>,
+              cause: <>The package mirrors could not be reached, apt reported an error, or the update was cut off by a restart or power cut. The Pi finishes or retries an interrupted update once by itself and turns the read-only system back on.</>,
+              fix: <>{admin ? "Look at the Pi's logs, then press Install OS updates. " : "Ask a Signage admin to look. "}The message goes when an update succeeds.</>,
+            },
+            {
+              symptom: <>A Pi dropped off the network</>,
+              cause: <>Wi-Fi or router trouble.</>,
+              fix: <>The Pi reconnects after 5 minutes by itself, and as a last resort restarts once after 30 minutes (it waits while something scheduled is showing, up to 6 hours). Its logs record each step.</>,
+            },
+            {
+              symptom: <>A TV came on after a Pi restarted</>,
+              cause: <>The Pi&apos;s picture can wake the TV.</>,
+              fix: <>If power times say it should be off, the Pi sends standby for a few minutes after starting. A TV that does not report its state is shown as not confirmed off.</>,
             },
           ]}
         />

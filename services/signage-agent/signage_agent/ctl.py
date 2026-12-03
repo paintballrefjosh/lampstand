@@ -163,7 +163,7 @@ def c_logs(args: List[str], conn: str) -> Dict:
     if not NUM.match(args[0]):
         raise Refused("logs: bad number")
     n = max(1, min(2000, int(args[0])))
-    code, o, e = run(["journalctl", "-u", "signage-agent", "-n", str(n), "--no-pager", "-o", "short-iso"], timeout=20)
+    code, o, e = run(["journalctl", "-u", "signage-agent", "-u", osupdate.UNIT, "-n", str(n), "--no-pager", "-o", "short-iso"], timeout=20)
     return {"lines": (o or e).splitlines()[-n:]}
 
 
@@ -264,10 +264,12 @@ def c_confirm(args: List[str], conn: str) -> Dict:
 
 
 def c_os_update(args: List[str], conn: str) -> Dict:
+    # A leftover phase with no job doing it does not block: the job recovers it.
     s = osupdate.state()
-    if s.get("phase"):
+    if osupdate.running() or osupdate.waiting_for_restart(s):
         return {"started": False, "state": s.get("state")}
-    spawn_detached(["os-update-run"])
+    if not osupdate.launch():
+        return {"error": "the update could not be started (see the Pi's logs)"}
     return {"started": True}
 
 
@@ -434,7 +436,7 @@ def c_rollback_check(args: List[str], conn: str) -> Dict:
 
 
 def c_os_update_run(args: List[str], conn: str) -> Dict:
-    return osupdate.start()
+    return osupdate.job()
 
 
 HANDLERS = {
@@ -475,6 +477,16 @@ def _user() -> str:
         return str(os.getuid())
 
 
+def _note_contact() -> None:
+    """The dashboard reached this Pi: the network works, whatever a ping says."""
+    try:
+        os.makedirs(paths.RUN, exist_ok=True)
+        with open(paths.CONTACT, "w", encoding="utf-8") as f:
+            f.write(str(time.time()))
+    except OSError:
+        pass
+
+
 def parse(argv: List[str], env: Dict[str, str]):
     """(command, args, from_ssh). A forced-command key gives the client's command in SSH_ORIGINAL_COMMAND."""
     original = env.get("SSH_ORIGINAL_COMMAND")
@@ -506,6 +518,8 @@ def main(argv: List[str] = None) -> None:
             if conn:
                 sudo.append("--ssh-connection=" + conn.replace(" ", "_"))
             os.execv(sudo[0], sudo + [cmd] + args)
+        if conn:
+            _note_contact()
         result = HANDLERS[cmd](args, conn)
     except Refused as e:
         out({"error": str(e), "refused": True}, 2)

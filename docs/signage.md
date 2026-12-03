@@ -370,10 +370,33 @@ the reason in words and the action beside it:
 | TV not responding (ECP/CEC failing) | `tv state`, `diag` |
 | Under-voltage or throttled, disk under 15%, clock not synced, temperature over 80 C | `diag` |
 | Agent out of date | Update |
-| OS updates pending for more than 30 days | Update now |
+| OS updates pending | Update now |
+| The last OS update failed or was interrupted | logs, then Update now |
 
 The Screens page and the Monitoring/home summaries use the same rules (pure `deviceProblems` in `packages/shared/src/signage/`,
 unit-tested).
+
+### OS updates, the network, logs and the TV after a restart (agent 1.2.0)
+
+Written after pi-lobby-tv6 (Pi 3B+, agent 1.1.12): on 2026-12-01 an update stopped at "updating packages" with the read-only
+root left off, and the Pi was off the network until restarted by hand. **Not yet run on a real Pi.**
+
+- **Updates run in their own transient unit** (`signage-os-update`, `systemd-run`). 1.1.12 ran a resumed update before
+  `READY=1` in a `Type=notify` service, so systemd's start time-out could kill it (inferred, not proven), and a detached
+  child is still in the agent's cgroup.
+- **Interrupted updates are recovered**: a phase in `os-update.json` with nobody holding the job's lock is picked up by the
+  agent (and no longer blocks "Update now"): `dpkg --configure -a`, one retry, then marked failed; the read-only root is
+  turned back on either way.
+- **Offline is a failure**: `apt-get --error-on=any update`, retried for 10 minutes after the restart, before any upgrade.
+- **`apt-get --with-new-pkgs upgrade`** (decided 2026-12-02): plain `upgrade` kept back 36 packages, the kernel among them.
+  It installs new dependencies and never removes a package. The pending count uses the same flag.
+- **Network** (`netwatch.py`): reachable = a dashboard command in the last 5 minutes, or the gateway answers. Only after it
+  has been seen working: reconnect at 5 minutes, one restart per outage at 30 (waits up to 6 hours while something scheduled
+  shows). After an offline restart the clock is unsynced, so only the fallback plays until the network returns.
+- **Logs**: apply sets `Storage=persistent`, 64 MB; `signage-data.service` binds `/var/log/journal` to the card when the
+  read-only root is on.
+- **TV after a start**: with the clock synced, a manifest that covers now and power "off", standby is sent five times over
+  about 4 minutes whatever the TV reports, then checked.
 
 ## 6. Security settings (Signage admin)
 
@@ -399,7 +422,8 @@ why a Pi locked down to keys only still took passwords (seen on tv1-pi as drift)
 | Restrict the dashboard key to signage commands [off] | `command="signage-ctl",restrict` on the key; setup steps and OS updates then go through `signage-ctl` subcommands too |
 | Pi firewall [off] | nftables: allow SSH only from the dashboard list, drop other inbound |
 | Read-only root (overlayfs) [on] | protects the SD card from power pulls; OS updates lift it in their window |
-| OS update window [Tue 02:00-04:00] | the agent lifts the overlay, reboots, `apt-get upgrade`, restores, reboots, reports |
+| Install OS updates automatically [on] | off: no updates in the window; "Install OS updates" on a device still works. In the apply config only when off (`osUpdates: false`) |
+| OS update window [Tue 02:00-04:00] | site time (the manifest's zone). The agent lifts the overlay, reboots, `apt-get --with-new-pkgs upgrade`, restores, reboots, reports (see "OS updates" below) |
 | Dashboard-managed Wi-Fi [off] | adds Wi-Fi networks through NetworkManager (`nmcli`) |
 | NTP server [the gateway] | systemd-timesyncd |
 

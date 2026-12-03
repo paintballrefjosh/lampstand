@@ -183,6 +183,19 @@ describe("signage needs attention", () => {
     expect(needsAttention(deviceProblems({ ...base, hasScreen: false }, now))).toBe(false);
   });
 
+  it("shows a failed or interrupted OS update, and says when automatic updates are off", () => {
+    const latest = { ...base.latest, osUpdatesPending: 2, osUpdateState: "failed: the update was interrupted, after 2 tries" };
+    const p = deviceProblems({ ...base, latest, osUpdatesOff: true }, now);
+    expect(p.map((x) => x.code)).toEqual(["os_update_failed", "os_updates"]);
+    expect(p[1]!.message).toContain("automatic updates are off");
+  });
+
+  it("puts automatic OS updates in the apply config only when they are off", () => {
+    const ctx = { setupUser: "pi", dashboardSources: [], timezone: "America/Chicago", deviceName: "tv", authorizedKeys: [] };
+    expect("osUpdates" in buildApplyConfig(readSignageSecurity(() => undefined), ctx)).toBe(false);
+    expect(buildApplyConfig(readSignageSecurity((k) => (k === SIGNAGE_KEYS.osUpdates ? false : undefined)), ctx).osUpdates).toBe(false);
+  });
+
   it("reports setup failures and a changed host key even when not active", () => {
     const p = deviceProblems({ ...base, status: "failed", lastError: "apt failed", hostKeyMismatch: true }, now);
     expect(p.map((x) => x.code)).toEqual(["setup_failed", "host_key"]);

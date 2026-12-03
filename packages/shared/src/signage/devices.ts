@@ -132,7 +132,9 @@ export interface SignageApplyConfig {
   restrictKey: boolean;
   firewall: boolean;
   readOnlyRoot: boolean;
-  /** Monitor-schedule syntax, e.g. "Tue 02:00-04:00". */
+  /** Only present (false) when automatic OS updates are switched off, so the hash of an unchanged config stays the same. */
+  osUpdates?: false;
+  /** Monitor-schedule syntax, e.g. "Tue 02:00-04:00", on the site's clock. */
   osUpdateWindow: string;
   ntpServer: string;
   timezone: string;
@@ -153,6 +155,8 @@ export interface SignageSecuritySettings {
   restrictKey: boolean;
   firewall: boolean;
   readOnlyRoot: boolean;
+  /** Install OS updates by itself in the window. */
+  osUpdates: boolean;
   osUpdateWindow: string;
   ntpServer: string;
   setHostname: boolean;
@@ -196,6 +200,7 @@ export function buildApplyConfig(s: SignageSecuritySettings, ctx: { setupUser: s
     restrictKey: s.restrictKey,
     firewall: s.firewall,
     readOnlyRoot: s.readOnlyRoot,
+    ...(s.osUpdates ? {} : { osUpdates: false as const }),
     osUpdateWindow: s.osUpdateWindow,
     ntpServer: s.ntpServer,
     timezone: ctx.timezone,
@@ -242,6 +247,8 @@ export interface DeviceProblemInput {
   latest: SignagePiStatus | null;
   agentOutOfDate: boolean;
   currentAgent: string | null;
+  /** Automatic OS updates are switched off in the Signage settings. */
+  osUpdatesOff?: boolean;
 }
 
 /** Everything about one device that needs a person, most serious first (`[]` = all fine). */
@@ -277,7 +284,9 @@ export function deviceProblems(d: DeviceProblemInput, now: Date): SignageDeviceP
     if (s.diskFreeMb !== null && s.diskFreeMb !== undefined && s.diskTotalMb && s.diskFreeMb / s.diskTotalMb < 0.15) out.push({ code: "disk", severity: "warning", message: `Disk ${Math.round((1 - s.diskFreeMb / s.diskTotalMb) * 100)}% full` });
     if (s.clockSynced === false) out.push({ code: "clock", severity: "warning", message: "Its clock is not synced: it plays the fallback and skips power times until it is" });
     if (s.cpuTempC !== null && s.cpuTempC !== undefined && s.cpuTempC >= 80) out.push({ code: "temperature", severity: "warning", message: `Running hot (${Math.round(s.cpuTempC)} C)` });
-    if ((s.osUpdatesPending ?? 0) > 0) out.push({ code: "os_updates", severity: "info", message: `${s.osUpdatesPending} OS update${s.osUpdatesPending === 1 ? "" : "s"} waiting for the update window` });
+    // The agent's words for an update that failed or was cut off (osupdate.py); they stay until one succeeds.
+    if (s.osUpdateState?.startsWith("failed")) out.push({ code: "os_update_failed", severity: "warning", message: `The last OS update ${s.osUpdateState}` });
+    if ((s.osUpdatesPending ?? 0) > 0) out.push({ code: "os_updates", severity: "info", message: `${s.osUpdatesPending} OS update${s.osUpdatesPending === 1 ? "" : "s"} waiting${d.osUpdatesOff ? " (automatic updates are off)" : " for the update window"}` });
   }
   if (d.agentOutOfDate) out.push({ code: "agent", severity: "info", message: `Agent ${s?.agentVersion ?? "unknown"} (current is ${d.currentAgent})` });
   const rank = { critical: 0, warning: 1, info: 2 } as const;

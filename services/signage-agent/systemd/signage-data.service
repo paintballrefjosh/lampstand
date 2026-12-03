@@ -2,6 +2,7 @@
 Description=Church signage: keep /var/lib/signage on the SD card when the read-only root is on
 DefaultDependencies=no
 After=local-fs.target
+After=systemd-journal-flush.service
 Before=signage-agent.service
 ConditionPathIsMountPoint=/media/root-ro
 
@@ -11,6 +12,9 @@ RemainAfterExit=yes
 # raspi-config's overlay mounts the real root read-only at /media/root-ro. Media and the manifest must survive a
 # reboot, so that folder is bind-mounted from the real root (made writable for it). Not tried on hardware yet.
 ExecStart=/bin/sh -c 'mount -o remount,rw /media/root-ro && mkdir -p /media/root-ro/var/lib/signage && mount --bind /media/root-ro/var/lib/signage /var/lib/signage'
+# The journal too, or it is in memory with the overlay and a restart erases what went wrong. journald lets go of
+# /var/log/journal, the card's folder is mounted over it, and it carries on there. "-": never fail the data mount for logs.
+ExecStart=-/bin/sh -c 'mkdir -p /media/root-ro/var/log/journal /var/log/journal && journalctl --relinquish-var && mount --bind /media/root-ro/var/log/journal /var/log/journal; systemd-tmpfiles --create --prefix /var/log/journal; journalctl --flush'
 
 [Install]
 WantedBy=multi-user.target

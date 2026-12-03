@@ -168,10 +168,11 @@ export class SignageDevices {
   async dtos(rows: DeviceRow[]): Promise<SignageDevice[]> {
     if (!rows.length) return [];
     const screenIds = rows.map((r) => r.screenId).filter((x): x is string => !!x);
-    const [screens, manifests, gen] = await Promise.all([
+    const [screens, manifests, gen, sec] = await Promise.all([
       screenIds.length ? this.db.select({ id: signageScreens.id, name: signageScreens.name, version: signageScreens.manifestVersion }).from(signageScreens).where(inArray(signageScreens.id, screenIds)) : Promise.resolve([]),
       this.compiler.latestManifests(screenIds),
       this.keyGeneration(),
+      this.security(),
     ]);
     const byScreen = new Map(screens.map((s) => [s.id, s]));
     const playing = await this.playingFor(rows);
@@ -203,6 +204,7 @@ export class SignageDevices {
           latest: d.latest,
           agentOutOfDate,
           currentAgent: current,
+          osUpdatesOff: !sec.osUpdates,
         },
         now,
       );

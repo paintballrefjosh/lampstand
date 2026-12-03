@@ -92,6 +92,7 @@ so a TV off by its power times is not a problem; problems link to the screen's p
 timer; the rules are the pure `liveStep` (only a CHANGE of the timer switches), the `signage-live` job decides and ONE claimed worker per
 screen carries decisions out (`seq`/`applied_seq`); a TV in standby is never switched. The two switch routes are moderator tier
 (volunteers), unlike the rest of TV control. A test never reaches a real TV or ProPresenter.
+(12) **OS updates run only in their own unit** (`osupdate.launch`, agent 1.2.0), never in the agent's process or before `READY=1`; slow work (apt, nmcli, ping) goes on the `care` thread, not the playback loop; an unfinished `phase` must stay recoverable (docs/signage.md "OS updates, the network...").
 Tests: `signage.integration.test.ts` (CockroachDB and YugabyteDB), `tests/signage/fake-pi.sh` (real setup, lock-down, sync and key rotation
 against two Debian containers over SSH; run by hand, not in `make regression`), the agent's pytest suite (`services/signage-agent/tests`),
 smoke `tests/smoke/signage.mjs` (never reaches a Pi), e2e `signage.spec.ts`.
