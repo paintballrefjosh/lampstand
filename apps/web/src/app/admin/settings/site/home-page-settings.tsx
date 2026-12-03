@@ -1,25 +1,14 @@
 "use client";
 
-import { useMemo, useState, useTransition } from "react";
+import { useState, useTransition } from "react";
 import { DASHBOARD_LOOKS, LOOK_IDS, type LookId } from "@lampstand/shared";
 
 export interface HomePageSettingsProps {
-  timezone: string;
   defaultTheme: LookId;
   enabledThemes: LookId[];
   streamMonitorIds: string[];
   /** Null when the admin cannot read monitors: the stream monitors field is then hidden. */
   monitors: Array<{ id: string; name: string }> | null;
-}
-
-function supportedZones(): string[] {
-  const fn = (Intl as unknown as { supportedValuesOf?: (key: string) => string[] }).supportedValuesOf;
-  try {
-    const zones = fn ? fn("timeZone") : [];
-    return zones.includes("UTC") ? zones : ["UTC", ...zones];
-  } catch {
-    return ["UTC"];
-  }
 }
 
 function sameSet(a: readonly string[], b: readonly string[]): boolean {
@@ -46,8 +35,6 @@ const field =
   "mt-1 block w-full max-w-sm rounded-md border border-slate-300 bg-white px-3 py-2 text-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-600 dark:border-slate-700 dark:bg-slate-900";
 
 export function HomePageSettings(props: HomePageSettingsProps) {
-  const zones = useMemo(supportedZones, []);
-  const [timezone, setTimezone] = useState(props.timezone);
   const [defaultTheme, setDefaultTheme] = useState<LookId>(props.defaultTheme);
   const [enabled, setEnabled] = useState<LookId[]>(props.enabledThemes);
   const [streamIds, setStreamIds] = useState<string[]>(props.streamMonitorIds);
@@ -61,17 +48,12 @@ export function HomePageSettings(props: HomePageSettingsProps) {
   function onSave(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setStatus(null);
-    if (!zones.includes(timezone)) {
-      setStatus({ ok: false, text: `"${timezone}" is not a known time zone. Pick one from the list.` });
-      return;
-    }
     if (enabled.length === 0) {
       setStatus({ ok: false, text: "Offer at least one look." });
       return;
     }
     startTransition(async () => {
       const tasks: Array<Promise<string | null>> = [];
-      if (timezone !== props.timezone) tasks.push(saveSetting("site.timezone", timezone));
       if (defaultTheme !== props.defaultTheme) tasks.push(saveSetting("dashboard.default_theme", defaultTheme));
       if (!sameSet(enabled, props.enabledThemes)) tasks.push(saveSetting("dashboard.enabled_themes", enabled));
       if (props.monitors && !sameSet(streamIds, props.streamMonitorIds)) {
@@ -96,34 +78,13 @@ export function HomePageSettings(props: HomePageSettingsProps) {
         Home page
       </h2>
       <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
-        Which looks people can choose from, which one they start with, and the time zone behind the greeting and the
-        week.
+        Which looks people can choose from and which one they start with.
       </p>
       <form
         onSubmit={onSave}
         className="mt-4 space-y-5 rounded-md border border-slate-300 p-4 dark:border-slate-800"
         data-testid="home-page-settings"
       >
-        <label className="block text-sm">
-          <span className="font-medium">Time zone</span>
-          <input
-            list="home-timezones"
-            value={timezone}
-            onChange={(e) => setTimezone(e.target.value)}
-            autoComplete="off"
-            spellCheck={false}
-            className={field}
-          />
-          <datalist id="home-timezones">
-            {zones.map((z) => (
-              <option key={z} value={z} />
-            ))}
-          </datalist>
-          <span className="mt-1 block text-xs text-slate-500 dark:text-slate-400">
-            Start typing a city or region, for example Europe/London. Sets the day boundaries and greeting.
-          </span>
-        </label>
-
         <label className="block text-sm">
           <span className="font-medium">Default look</span>
           <select

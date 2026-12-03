@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
 import { ArrowUpCircle, CheckCircle2, RefreshCw } from "lucide-react";
 import { describeUpdateInterval, type UpdateStatus } from "@lampstand/shared";
@@ -32,7 +33,11 @@ export function UpdatesView({ initial }: { initial: UpdateStatus }) {
     <div className="space-y-4" data-testid="updates-view">
       {!status.enabled ? (
         <p className={`${BOX} border-slate-300 text-slate-700 dark:border-slate-700 dark:text-slate-300`}>
-          Checking for new versions is switched off in Site settings.
+          Checking for new versions is switched off in{" "}
+          <Link href="/admin/settings/site/updates" className="underline">
+            Site settings
+          </Link>
+          .
         </p>
       ) : status.available ? (
         <p className={`${BOX} flex gap-2 border-amber-300 bg-amber-50 text-amber-900 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200`}>
@@ -65,7 +70,7 @@ export function UpdatesView({ initial }: { initial: UpdateStatus }) {
         <p className="text-xs text-slate-600 dark:text-slate-400">
           {check ? <>Last checked <LocalDateTime value={check.checkedAt} options={WHEN} />. </> : null}
           Source: the master branch of{" "}
-          <a className="underline" href={`https://github.com/${status.repository}`} target="_blank" rel="noreferrer">
+          <a className="underline" href={status.repository} target="_blank" rel="noreferrer">
             {status.repository}
           </a>
           . Checked {describeUpdateInterval(status.interval)}.
@@ -79,7 +84,7 @@ export function UpdatesView({ initial }: { initial: UpdateStatus }) {
           </h2>
           {check.approximate ? (
             <p className="mt-1 text-xs text-slate-600 dark:text-slate-400">
-              The running build could not be matched to a commit on GitHub, so some of these may already be installed.
+              The running build could not be matched to a commit in the repository, so some of these may already be installed.
             </p>
           ) : check.totalCommits > check.commits.length ? (
             <p className="mt-1 text-xs text-slate-600 dark:text-slate-400">
@@ -94,7 +99,7 @@ export function UpdatesView({ initial }: { initial: UpdateStatus }) {
                   {c.date ? <><LocalDateTime value={c.date} options={WHEN} /> &middot; </> : null}
                   <a
                     className="font-mono underline"
-                    href={`https://github.com/${status.repository}/commit/${c.sha}`}
+                    href={`${check.commitUrlBase}${c.sha}`}
                     target="_blank"
                     rel="noreferrer"
                   >
