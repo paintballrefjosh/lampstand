@@ -28,6 +28,7 @@ import { MetricChart, MultiSeriesChart } from "../charts";
 import { useRealtimeRoom } from "@/lib/use-realtime";
 import { diskBytesFrom, memBytesFrom, type Bytes, type DiskBytes } from "@/lib/infra-bytes";
 import { useCanWrite } from "../../network-cisco/cisco-ui";
+import { DialogFrame } from "@/components/modal";
 import { MONITORING_HEALTH_REFRESH } from "../../section-tabs";
 import { AcknowledgeButton } from "../../acknowledge-button";
 import { useModal } from "@/components/modal";
@@ -135,6 +136,7 @@ export function InfraDetailClient({
   const [points, setPoints] = useState<InfraMetricPoint[]>([]);
   const [range, setRange] = useState("1h");
   const [err, setErr] = useState<string | null>(null);
+  const [deleting, setDeleting] = useState(false);
   const meta = OS_META[target.os];
   const canWrite = useCanWrite();
   const [togglingEnabled, setTogglingEnabled] = useState(false);
@@ -377,9 +379,20 @@ export function InfraDetailClient({
 
   async function destroy() {
     if (!confirm(`Delete target "${target.name}"? All metrics history is removed. This cannot be undone.`)) return;
-    const r = await fetch(`/api/infra/targets/${target.id}`, { method: "DELETE", credentials: "same-origin" });
-    if (r.ok) router.push("/monitoring/infra");
-    else setErr(`Delete failed (${r.status})`);
+    // Say what is happening until the list page takes over (the history is cleared afterwards, in the background).
+    setErr(null);
+    setDeleting(true);
+    try {
+      const r = await fetch(`/api/infra/targets/${target.id}`, { method: "DELETE", credentials: "same-origin" });
+      if (r.ok) {
+        router.push("/monitoring/infra");
+        return;
+      }
+      setErr(`Delete failed (${r.status})`);
+    } catch {
+      setErr("Delete failed: no answer from the server. Reload to see whether the target is still there.");
+    }
+    setDeleting(false);
   }
 
   const sample = (target.lastSample ?? null) as Rec | null;
@@ -646,6 +659,8 @@ export function InfraDetailClient({
       <HostCardGrid entries={cardEntries} initialLayout={initialHostLayout} />
       </div>
 
+      {deleting ? <DeletingDialog targetName={target.name} /> : null}
+
       {runDefaults ? (
         <RunUpdatesModal
           targetName={target.name}
@@ -694,6 +709,25 @@ export function InfraDetailClient({
       </section>
       {err ? <p className="text-rose-600 dark:text-rose-400">{err}</p> : null}
     </div>
+  );
+}
+
+/** Shown while a target is being deleted. It cannot be dismissed: the request cannot be taken back. */
+function DeletingDialog({ targetName }: { targetName: string }) {
+  return (
+    <DialogFrame
+      onClose={() => undefined}
+      escape={false}
+      closeOnBackdrop={false}
+      label={`Deleting ${targetName}`}
+      testId="deleting-target"
+      className="w-full max-w-sm rounded-lg border border-slate-300 bg-white p-5 shadow-xl dark:border-slate-700 dark:bg-slate-900"
+    >
+      <div role="status" className="flex items-center gap-3 text-sm">
+        <Loader2 className="h-5 w-5 shrink-0 animate-spin text-brand-600 motion-reduce:animate-none dark:text-brand-400" aria-hidden />
+        <p className="min-w-0 break-words font-medium">Deleting {targetName}…</p>
+      </div>
+    </DialogFrame>
   );
 }
 

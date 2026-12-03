@@ -276,7 +276,7 @@ What was built and how it behaves. Code is in `apps/api/src/cluster/`.
   `setInterval` behaviour, runs may overlap) and `fixed-delay` (the self-rescheduling
   `setTimeout` behaviour) are both supported. 15 jobs: `audit-prune`,
   `checklist-generate`, `cisco-poll`, `dns-health`, `dns-search-index`, `dns-sync`,
-  `infra-prune`, `infra-rollup`, `infra-tick`, `infra-update-reconcile`, `ipam-scan`,
+  `infra-orphan-purge`, `infra-prune`, `infra-rollup`, `infra-tick`, `infra-update-reconcile`, `ipam-scan`,
   `printers-poll`, `ups-poll`, `unifi-poll`. A fresh install logs one warning per job until
   migrations are applied, then the jobs start.
 - **Persisted job state**: the UniFi alert baseline is read from `job_state` on every pass (so

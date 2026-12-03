@@ -28,6 +28,14 @@ const ROLLUP_MS = parseInt(process.env.INFRA_ROLLUP_MS ?? `${5 * 60_000}`, 10);
 // on CockroachDB and YugabyteDB (Cockroach row-level TTL has no YSQL
 // equivalent). Raw samples back the <=24h charts; rollups the longer ranges.
 const PRUNE_MS = 60 * 60_000;
+const ORPHAN_PURGE_MS = 60_000;
+/** History tables that outlive a deleted parent until purged: the column naming the parent, and the rest of the key. */
+const ORPHANABLE = [
+  { table: "infra_metric_samples", column: "target_id", key: "target_id, entity_kind, entity_id, ts", parent: "infra_targets" },
+  { table: "infra_metric_rollups", column: "target_id", key: "target_id, entity_kind, entity_id, bucket, ts", parent: "infra_targets" },
+  { table: "service_metric_samples", column: "instance_id", key: "instance_id, ts", parent: "service_instances" },
+  { table: "service_metric_rollups", column: "instance_id", key: "instance_id, bucket, ts, metric", parent: "service_instances" },
+] as const;
 const RETAIN_RAW_DAYS = 7;
 const RETAIN_5M_DAYS = 90;
 const RETAIN_1H_DAYS = 365;
@@ -74,6 +82,7 @@ export class InfraCollector implements OnModuleInit {
     // don't compete with boot / readiness.
     this.jobs.register({ name: "infra-tick", everyMs: Math.max(5_000, tickSec * 1000), initialDelayMs: 8_000, run: () => this.tick() });
     this.jobs.register({ name: "infra-rollup", everyMs: ROLLUP_MS, run: () => this.rollup() });
+    this.jobs.register({ name: "infra-orphan-purge", everyMs: ORPHAN_PURGE_MS, initialDelayMs: 30_000, schedule: "fixed-delay", run: () => this.purgeOrphans() });
     this.jobs.register({ name: "infra-prune", everyMs: PRUNE_MS, initialDelayMs: 5 * 60_000, run: () => this.prune() });
   }
 
@@ -180,6 +189,10 @@ export class InfraCollector implements OnModuleInit {
     result: CollectResult,
   ): Promise<void> {
     const now = new Date();
+
+    // The target may have been deleted while it was being polled: record and announce nothing.
+    const [still] = await this.db.select({ id: infraTargets.id }).from(infraTargets).where(eq(infraTargets.id, target.id)).limit(1);
+    if (!still) return;
 
     if (result.ok) {
       // Target-level time-series row.
@@ -432,6 +445,38 @@ export class InfraCollector implements OnModuleInit {
       new Date(now - RETAIN_GONE_ENTITY_DAYS * day),
     );
     if (raw + rollups + gone > 0) this.logger.log(`pruned ${raw} raw samples, ${rollups} rollups, ${gone} gone entities`);
+  }
+
+  /**
+   * Remove the history of deleted hosts and services, in short batches so it may take as long as it needs. The parents
+   * present in a table are walked one index seek at a time, which stays cheap however many rows there are.
+   */
+  async purgeOrphans(): Promise<void> {
+    for (const t of ORPHANABLE) {
+      const table = sql.raw(t.table);
+      const column = sql.raw(t.column);
+      const key = sql.raw(t.key);
+      let after: string | null = null;
+      for (;;) {
+        const next: unknown = await this.db.execute(
+          after === null
+            ? sql`SELECT ${column} AS id FROM ${table} ORDER BY ${column} LIMIT 1`
+            : sql`SELECT ${column} AS id FROM ${table} WHERE ${column} > ${after} ORDER BY ${column} LIMIT 1`,
+        );
+        const id: string | undefined = (next as { rows: Array<{ id: string }> }).rows[0]?.id;
+        if (!id) break;
+        after = id;
+        const parent = await this.db.execute(sql`SELECT 1 FROM ${sql.raw(t.parent)} WHERE id = ${id}`);
+        if ((parent as unknown as { rows: unknown[] }).rows.length) continue;
+        const removed = await this.pruneBatches(
+          () => sql`
+            DELETE FROM ${table}
+            WHERE (${key}) IN (SELECT ${key} FROM ${table} WHERE ${column} = ${id} LIMIT ${PRUNE_BATCH})`,
+          new Date(),
+        );
+        this.logger.log(`removed ${removed} rows of ${t.table} left by a deleted ${t.parent === "infra_targets" ? "host" : "service"}`);
+      }
+    }
   }
 
   /**

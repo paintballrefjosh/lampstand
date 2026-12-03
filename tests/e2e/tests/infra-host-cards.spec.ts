@@ -39,6 +39,15 @@ async function axe(page: Page) {
   expect(r.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`)).toEqual([]);
 }
 
+// Runs even when the test failed or timed out, and clears hosts an earlier run could not.
+test.afterEach(async ({ page }) => {
+  const res = await page.request.get("/api/infra/targets");
+  if (!res.ok()) return;
+  for (const t of (await res.json()) as Array<{ id: string; name: string }>) {
+    if (t.name.startsWith("[e2e] host cards")) await page.request.delete(`/api/infra/targets/${t.id}`);
+  }
+});
+
 test("host page: arrange the cards with the keyboard, hide one, keep it across reloads and hosts, reset", async ({ page }) => {
   test.setTimeout(120_000);
   await signInAsTestUser(page);
@@ -106,7 +115,5 @@ test("host page: arrange the cards with the keyboard, hide one, keep it across r
     expect(bad.status()).toBe(400);
   } finally {
     await api.delete("/api/dashboard/host-layout", { timeout: 10_000 });
-    await api.delete(`/api/infra/targets/${host.id}`, { timeout: 10_000 });
-    await api.delete(`/api/infra/targets/${other.id}`, { timeout: 10_000 });
   }
 });

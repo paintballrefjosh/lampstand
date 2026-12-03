@@ -316,7 +316,9 @@ LIMIT n)` loops, capped per run), by cluster jobs, each window a setting where 0
 feed (`activity.retention_days`, 90), the last two in `RetentionService`, which also removes FINISHED monitoring history
 (`monitoring.history_retention_days`, 365, edited at `/monitoring/settings`: resolved incidents, resolved Cisco drift, finished host update runs with their
 output) and runtime rows on fixed windows (spent or expired invite/reset links after 30 days, finished backup operations after
-180). An open incident or a running operation is never removed. The probe worker prunes `monitor_checks` itself, in batches
+180). An open incident or a running operation is never removed. **The infra and service metric history tables have no foreign key to their
+host or service** (deleting one would otherwise wait for millions of rows): `infra-orphan-purge` removes what is left behind.
+Do not add the constraint back; a new large history table is added to that job. The probe worker prunes `monitor_checks` itself, in batches
 through `monitor_checks_ts_idx` (migration 0076). A new table that grows without bound needs a
 window here (or in its own service, as infra metrics and mail do), not a one-off `DELETE`. Test:
 `apps/api/test/retention.integration.test.ts`.

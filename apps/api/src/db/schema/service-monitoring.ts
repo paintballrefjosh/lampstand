@@ -108,9 +108,8 @@ export const serviceInstances = pgTable(
 export const serviceMetricSamples = pgTable(
   "service_metric_samples",
   {
-    instanceId: uuid("instance_id")
-      .notNull()
-      .references(() => serviceInstances.id, { onDelete: "cascade" }),
+    // No foreign key: deleting the parent must not wait for its history (InfraCollector.purgeOrphans removes it).
+    instanceId: uuid("instance_id").notNull(),
     ts: timestamp("ts").notNull().defaultNow(),
     values: jsonb("values").$type<Record<string, number>>().notNull().default({}),
   },
@@ -124,9 +123,8 @@ export const serviceMetricSamples = pgTable(
 export const serviceMetricRollups = pgTable(
   "service_metric_rollups",
   {
-    instanceId: uuid("instance_id")
-      .notNull()
-      .references(() => serviceInstances.id, { onDelete: "cascade" }),
+    // No foreign key: deleting the parent must not wait for its history (InfraCollector.purgeOrphans removes it).
+    instanceId: uuid("instance_id").notNull(),
     bucket: text("bucket").notNull(),
     ts: timestamp("ts").notNull(),
     metric: text("metric").notNull(),

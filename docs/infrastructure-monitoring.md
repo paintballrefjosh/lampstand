@@ -98,6 +98,9 @@ Containers, guests, nodes and storage pools that disappear are marked not presen
 them for 24 hours (the page lists them apart and leaves them out of its counts), and `infra-prune` deletes them after 7
 days unseen. A poll whose Docker listing fails leaves the containers as they were.
 
+Deleting a host (or a service) does not wait for its history: the four history tables have no foreign key to their parent,
+and the `infra-orphan-purge` job removes what is left behind, in batches, within minutes.
+
 ## Collector tuning
 
 `/monitoring/settings`:

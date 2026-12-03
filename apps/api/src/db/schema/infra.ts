@@ -104,9 +104,8 @@ export const infraTargetCredentials = pgTable("infra_target_credentials", {
 export const infraMetricSamples = pgTable(
   "infra_metric_samples",
   {
-    targetId: uuid("target_id")
-      .notNull()
-      .references(() => infraTargets.id, { onDelete: "cascade" }),
+    // No foreign key: deleting the parent must not wait for its history (InfraCollector.purgeOrphans removes it).
+    targetId: uuid("target_id").notNull(),
     entityKind: text("entity_kind").notNull(), // "target" | "container" | "guest" | "node"
     entityId: text("entity_id").notNull().default(""), // "" for target-level
     ts: timestamp("ts").notNull().defaultNow(),
@@ -130,9 +129,8 @@ export const infraMetricSamples = pgTable(
 export const infraMetricRollups = pgTable(
   "infra_metric_rollups",
   {
-    targetId: uuid("target_id")
-      .notNull()
-      .references(() => infraTargets.id, { onDelete: "cascade" }),
+    // No foreign key: deleting the parent must not wait for its history (InfraCollector.purgeOrphans removes it).
+    targetId: uuid("target_id").notNull(),
     entityKind: text("entity_kind").notNull(),
     entityId: text("entity_id").notNull().default(""),
     bucket: text("bucket").notNull(), // "5m" | "1h"
