@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { Pool } from "pg";
 import { drizzle } from "drizzle-orm/node-postgres";
-import { InfraCollector } from "../src/infra/infra-collector";
+import { InfraCollector, flowTotals } from "../src/infra/infra-collector";
 import * as schema from "../src/db/schema";
 
 /**
@@ -39,8 +39,8 @@ describe.skipIf(!url)("infra rollups", () => {
     await add(1_000, "new", { memory: { usedBytes: 1000, totalBytes: 4000 }, busiestFs: { mount: "/old", usedBytes: 10, totalBytes: 100 } });
     await add(2_000, "new", { memory: { usedBytes: 3000, totalBytes: 4000 }, busiestFs: { mount: "/data", usedBytes: 30, totalBytes: 100 } });
     await add(1_000, "old", {});
-    await add(1_000, "flow", { interfaces: [{ rxBytesPerSec: 10, txBytesPerSec: 1 }, { rxBytesPerSec: 30, txBytesPerSec: 3 }], disks: [{ readBytesPerSec: 5, writeBytesPerSec: 7 }] });
-    await add(2_000, "flow", { interfaces: [{ rxBytesPerSec: 60, txBytesPerSec: 6 }], disks: [] });
+    await add(1_000, "flow", flowTotals({ interfaces: [{ rxBytesPerSec: 10, txBytesPerSec: 1 }, { rxBytesPerSec: 30, txBytesPerSec: 3 }], disks: [{ readBytesPerSec: 5, writeBytesPerSec: 7 }] }));
+    await add(2_000, "flow", flowTotals({ interfaces: [{ rxBytesPerSec: 60, txBytesPerSec: 6 }], disks: [] }));
     const collector = new InfraCollector(db as never, null as never, null as never, null as never, null as never, null as never, null as never);
     await collector["rollup"]();
     await collector["rollup"]();

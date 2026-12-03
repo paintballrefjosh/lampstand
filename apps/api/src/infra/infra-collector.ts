@@ -204,7 +204,8 @@ export class InfraCollector implements OnModuleInit {
         cpuPct: result.target.cpuPct,
         memPct: result.target.memPct,
         diskPctMax: result.target.diskPctMax,
-        metrics: result.target.metrics,
+        // The totals are added up here: summing the device arrays inside the rollup query is far too slow.
+        metrics: { ...result.target.metrics, ...flowTotals(result.target.metrics) },
       });
 
       // Entity time-series rows (batched).
@@ -553,11 +554,10 @@ export class InfraCollector implements OnModuleInit {
           (metrics->'busiestFs'->>'usedBytes')::float8 AS disk_used,
           (metrics->'busiestFs'->>'totalBytes')::float8 AS disk_total,
           metrics->'busiestFs'->>'mount' AS disk_mount,
-          -- Network and disk I/O rates, summed over the devices of one sample.
-          (SELECT sum((d->>'rxBytesPerSec')::float8) FROM jsonb_array_elements(metrics->'interfaces') AS e(d)) AS net_rx,
-          (SELECT sum((d->>'txBytesPerSec')::float8) FROM jsonb_array_elements(metrics->'interfaces') AS e(d)) AS net_tx,
-          (SELECT sum((d->>'readBytesPerSec')::float8) FROM jsonb_array_elements(metrics->'disks') AS e(d)) AS disk_read,
-          (SELECT sum((d->>'writeBytesPerSec')::float8) FROM jsonb_array_elements(metrics->'disks') AS e(d)) AS disk_write,
+          (metrics->>'netRxBytesPerSec')::float8 AS net_rx,
+          (metrics->>'netTxBytesPerSec')::float8 AS net_tx,
+          (metrics->>'diskReadBytesPerSec')::float8 AS disk_read,
+          (metrics->>'diskWriteBytesPerSec')::float8 AS disk_write,
           ts AS sample_ts,
           to_timestamp(floor(extract('epoch' from ts)::float8 / ${seconds}) * ${seconds})::timestamp AS bucket_ts
         FROM infra_metric_samples
@@ -568,6 +568,23 @@ export class InfraCollector implements OnModuleInit {
       DO UPDATE SET metrics = excluded.metrics, samples = excluded.samples
     `);
   }
+}
+
+/** Network and disk I/O rates summed over a sample's devices, for the rollups. A rate with no reading is left out. */
+export function flowTotals(metrics: Record<string, unknown>): Record<string, number> {
+  const out: Record<string, number> = {};
+  for (const [key, list, field] of [
+    ["netRxBytesPerSec", "interfaces", "rxBytesPerSec"],
+    ["netTxBytesPerSec", "interfaces", "txBytesPerSec"],
+    ["diskReadBytesPerSec", "disks", "readBytesPerSec"],
+    ["diskWriteBytesPerSec", "disks", "writeBytesPerSec"],
+  ] as const) {
+    const devices = metrics[list];
+    if (!Array.isArray(devices)) continue;
+    const rates = (devices as Array<Record<string, unknown>>).map((d) => d[field]).filter((v): v is number => typeof v === "number");
+    if (rates.length) out[key] = rates.reduce((a, b) => a + b, 0);
+  }
+  return out;
 }
 
 function resolveMetric(
