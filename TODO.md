@@ -60,28 +60,6 @@ Added 2026-11-30, to tackle later. The ProPresenter page shows the active presen
 - [ ] Decide about remote extras, proposed with it: clear single layers, timers, macros, looks, stage messages
 - Seen on ProPresenter 21.4.2; commands there are GETs, so never try one without the operator's go-ahead
 
-## Signage enhancements: folder tree and drag and drop
-
-Added 2026-12-03. Folders already nest (`signage_folders.parent_id`; `apps/web/src/app/signage/media-folders.tsx`
-and `media/page.tsx`; "Media folders" in `docs/signage.md`).
-
-- [ ] Show the folders as a tree view; one like the wiki's page tree is probably best, open to suggestions
-- [ ] On the Media page, drag and drop the media shown onto any other folder in the tree to move it there
-- [ ] Moving must also work from the keyboard (see the accessibility rules)
-- [ ] Dragging media must not be mistaken for dropping files to upload (the page already has an upload drop area)
-- [ ] Update the Signage Guide in the app and `docs/signage.md`
-- [ ] In a playlist, make the picture time box of a folder item the same width as a standard photo's
-      (`apps/web/src/app/signage/playlists/[id]/page.tsx`)
-- [ ] Playlist page: save changes to the media on a playlist as soon as they are made (today the playlist is saved
-      as a whole with a Save button)
-- [ ] Playlist page: replace the Delete and Save buttons with an Edit button that opens the name, description and
-      default picture time
-- [ ] Decide where deleting a playlist goes (proposed: inside Edit, keeping the confirmation)
-- [ ] Playlist page: remove the "The folder ... is empty." warning and show the note on the empty folder's own
-      entry in the list (the warning comes from `apps/api/src/signage/signage.service.ts`)
-- [ ] Playlist page: rename the "Add pictures or videos" button to "Add media from library" (or similar), so it is
-      clear what it does; update the Signage Guide and tests that use the old name
-
 ## More home page looks
 
 Added 2026-12-03. Six looks exist (`apps/web/src/app/home/looks/`); rules under "Home page looks" in

@@ -340,7 +340,12 @@ one folder or at the top level (`signage_media.folder_id`). A playlist item name
   plain files and **the Pi agent needs no change**. Moving, renaming, uploading or deleting marks screens to compile.
 - A folder can be deleted only when empty and in no playlist. A file played only through a folder can be deleted (the page says
   which playlists play it); a file a playlist names itself cannot.
-- Uploads made on a playlist page go to the top level and are appended to the playlist, which still needs Save.
+- Uploads made on a playlist page go to the top level and are appended to the playlist.
+- The Media page shows the folders as a tree; media is dragged onto a folder to move it (its own drag type, so it is never
+  taken for an upload), or ticked and moved with the button, which is the keyboard and touch way.
+- A playlist page saves item changes as they are made, one request at a time (typed times and dates after a pause or on
+  leaving the field). Name, description, default picture time and delete are behind Edit. An empty folder is noted on its
+  own entry; the API sends no warning for it.
 - Backups hold the folders with the rest of Signage.
 
 ## Live feed switching (2026-11-30)

@@ -51,10 +51,10 @@ export default async function SignageGuidePage() {
         </p>
         <Bullets>
           <li>
-            <strong>Media</strong> are the pictures and videos you upload. They are converted once so every Pi can play them. Folders (and folders inside them) keep a large library tidy: make one with <em>New folder</em>, tick files and <em>Move</em> them into it, and uploads made inside a folder stay there. <em>Find</em> looks through every folder.
+            <strong>Media</strong> are the pictures and videos you upload. They are converted once so every Pi can play them. Folders (and folders inside them) keep a large library tidy: they are shown as a tree beside the files. Make one with <em>New folder</em>. Drag files onto a folder in the tree to move them (dragging a ticked file takes every ticked one), or tick files and use <em>Move</em>. Uploads made inside a folder stay there. <em>Find</em> looks through every folder.
           </li>
           <li>
-            <strong>Playlists</strong> put media in order, with how long each item shows. An item is one file or a whole folder. A folder plays everything in it and in its folders as they are at that moment (its own files first, by name, then each folder inside), so adding, moving or deleting files there changes the screens without editing the playlist. You can also drop files onto a playlist page: they are stored at the top level of Media and added to the end; press <em>Save</em>.
+            <strong>Playlists</strong> put media in order, with how long each item shows. Add them with <em>Add media from library</em>; changes to the items are saved as you make them, and <em>Edit</em> changes the name, description and default picture time, or deletes the playlist. An item is one file or a whole folder. A folder plays everything in it and in its folders as they are at that moment (its own files first, by name, then each folder inside), so adding, moving or deleting files there changes the screens without editing the playlist. You can also drop files onto a playlist page: they are stored at the top level of Media and added to the end.
           </li>
           <li>
             <strong>Screens</strong> are the places a TV hangs (Foyer, Cafe). A screen is what you plan for; the Pi behind it can be swapped without changing the plan.
