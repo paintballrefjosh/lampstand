@@ -22,7 +22,7 @@
     "@lampstand/shared": "workspace:*",
     "@modelcontextprotocol/sdk": "1.32.2",
     "@nestjs/common": "12.5.0",
-    "@nestjs/core": "12.5.0",
+    "@nestjs/core": "12.5.1",
     "@nestjs/platform-fastify": "12.5.0",
     "@nestjs/platform-socket.io": "12.5.0",
     "@nestjs/websockets": "12.5.0",
