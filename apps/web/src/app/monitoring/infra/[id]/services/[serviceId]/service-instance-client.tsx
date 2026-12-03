@@ -9,6 +9,7 @@ import { GoneNotice } from "@/components/gone-notice";
 import { usePoll } from "@/lib/use-poll";
 import { ToastStack, cardCls, useCanWrite, useToasts } from "../../../../network-cisco/cisco-ui";
 import { AcknowledgeButton } from "../../../../acknowledge-button";
+import { MONITORING_HEALTH_REFRESH } from "../../../../section-tabs";
 import { MultiSeriesChart } from "../../../charts";
 import {
   ConfirmCommandsBox,
@@ -102,6 +103,8 @@ export function ServiceInstanceClient({ targetId, id }: { targetId: string; id: 
     try {
       setS(await svcSend<ServiceInstance>(`/instances/${id}`, "PATCH", { enabled, confirmCommands }));
       setEnableCommands(null);
+      // Switching off closes its incidents: the tab badges and the top menu re-read now.
+      window.dispatchEvent(new Event(MONITORING_HEALTH_REFRESH));
       show(true, enabled ? "Switched on." : "Switched off: its open alerts are closed.");
     } catch (e) {
       if (e instanceof ConfirmCommandsNeeded) {

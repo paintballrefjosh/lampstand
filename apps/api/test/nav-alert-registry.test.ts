@@ -18,7 +18,7 @@ describe("NavAlertRegistry", () => {
     expect(() => registry.register(source(async () => []))).toThrow(/twice/);
   });
 
-  it("reuses an answer until it is stale, then answers with the old one while it refetches", async () => {
+  it("reuses an answer until it is stale, then fetches a new one for that reader", async () => {
     vi.useFakeTimers();
     try {
       const registry = new NavAlertRegistry();
@@ -27,9 +27,29 @@ describe("NavAlertRegistry", () => {
       registry.register(s);
       expect((await registry.read(s))?.[0]?.id).toBe("demo:1");
       expect((await registry.read(s))?.[0]?.id).toBe("demo:1");
-      vi.advanceTimersByTime(25_000);
+      vi.advanceTimersByTime(6_000);
+      expect((await registry.read(s))?.[0]?.id).toBe("demo:2");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("answers with the old one when the new one is slow", async () => {
+    vi.useFakeTimers();
+    try {
+      const registry = new NavAlertRegistry();
+      let n = 0;
+      const s = source(async () => {
+        if (++n > 1) await new Promise((r) => setTimeout(r, 3_000));
+        return [{ id: String(n), severity: "critical", text: "x", dismissible: false }];
+      });
+      registry.register(s);
       expect((await registry.read(s))?.[0]?.id).toBe("demo:1");
-      await vi.advanceTimersByTimeAsync(0);
+      vi.advanceTimersByTime(6_000);
+      const slow = registry.read(s);
+      await vi.advanceTimersByTimeAsync(1_000);
+      expect((await slow)?.[0]?.id).toBe("demo:1");
+      await vi.advanceTimersByTimeAsync(2_000);
       expect((await registry.read(s))?.[0]?.id).toBe("demo:2");
     } finally {
       vi.useRealTimers();
