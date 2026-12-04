@@ -164,7 +164,7 @@ function MediaLibrary() {
       <ErrorLine text={err} />
 
       <div className="flex flex-col gap-4 md:flex-row md:items-start">
-        <div className="md:sticky md:top-4 md:w-64 md:shrink-0">
+        <div className="md:sticky md:top-[calc(var(--header-h,0px)+1rem)] md:w-64 md:shrink-0">
           <FolderTree folders={folders} media={rows ?? []} current={here} onOpen={() => setFilter("")} onDrop={perms.write ? (folderId, ids) => void moveTo(folderId, ids) : undefined} />
           {perms.write ? <p className="mt-1 hidden text-xs text-slate-500 dark:text-slate-400 md:block">Drag media onto a folder to move it there.</p> : null}
           <p role="status" className="mt-1 text-xs text-slate-600 dark:text-slate-300">

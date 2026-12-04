@@ -208,6 +208,23 @@ export const KNOWN_SETTINGS: ReadonlyArray<KnownSetting> = [
     category: "site",
   },
   {
+    key: "site.sticky_header",
+    type: "boolean",
+    label: "Keep the header visible",
+    description: "The top bar stays at the top of the window while a page scrolls. Reload to see a change.",
+    defaultValue: true,
+    category: "site",
+  },
+  {
+    key: "site.sticky_footer",
+    type: "boolean",
+    label: "Keep the footer visible",
+    description:
+      "The footer stays at the bottom of the window while a page scrolls, except on the sign-in page. Reload to see a change.",
+    defaultValue: true,
+    category: "site",
+  },
+  {
     key: "site.timezone",
     type: "string",
     label: "Time zone",

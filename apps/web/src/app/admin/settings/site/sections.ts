@@ -24,7 +24,7 @@ export interface SiteSection {
 export const GENERAL_SECTION: SiteSection = {
   slug: "",
   label: "General",
-  description: "Site name, address, sign-in page text, colour theme, footer, time zone and units.",
+  description: "Site name, address, sign-in page text, colour theme, footer, fixed header and footer, time zone and units.",
   keys: [],
 };
 

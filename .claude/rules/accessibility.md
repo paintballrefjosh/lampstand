@@ -23,3 +23,9 @@ horizontally scrolling table wrapper with nothing focusable inside needs `tabInd
 targets are at least 24 px (WCAG 2.2). (7) Ctrl+K belongs to the command palette alone (the top-bar search used to answer it too), and the palette hands focus back to
 what had it. (8) A control that needs a sentence of explanation gets `HoverTip` (`components/hover-tip.tsx`: shows on hover and focus, `aria-describedby`, Escape dismisses, hangs off a wrapper so a disabled button still shows it; drawn in a portal with `position: fixed`, flips above the control when there is no room below; the device page's Apply / Update the agent / Set up again use it). (9) `prefers-reduced-motion` switches off the app's transitions and pulses (`globals.css`); spinners keep turning. axe finds about a third of real
 problems: keyboard order, focus and what a screen reader says are checked by the keyboard tests and by hand, and no assistive technology was run against the app.
+
+**Sticky header and footer.** `TopBar` and the footer stay visible unless an admin switches off `site.sticky_header` / `site.sticky_footer`
+(never the footer on sign-in). While sticky, their heights are the CSS variables
+`--header-h` and `--footer-h` (`components/chrome-height.tsx`). Anything else that sticks or is fixed to the top or bottom of the window
+offsets by them (`top-[var(--header-h,0px)]`); jumps and focus are kept clear by `scroll-padding` in `globals.css`, so do not add a
+`scroll-mt-*` for the header.

@@ -87,7 +87,7 @@ export default async function ProfilePage() {
           </div>
 
           {homePrefs ? (
-            <div id="home-look" className="mt-6 scroll-mt-20 border-t border-slate-200 pt-4 dark:border-slate-800">
+            <div id="home-look" className="mt-6 scroll-mt-4 border-t border-slate-200 pt-4 dark:border-slate-800">
               <h3 className="font-medium">Home page look</h3>
               <p className="mt-1 mb-3 text-sm text-slate-500 dark:text-slate-400">
                 How the home page is laid out. You can also switch from the home page itself.

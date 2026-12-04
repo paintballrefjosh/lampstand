@@ -232,7 +232,7 @@ export function ToastStack({ toasts, onDismiss }: { toasts: Toast[]; onDismiss: 
       data-testid="toast-stack"
       role="status"
       aria-live="polite"
-      className="pointer-events-none fixed bottom-4 right-4 z-[1100] flex max-h-[calc(100dvh-2rem)] w-96 max-w-[calc(100vw-2rem)] flex-col gap-2 overflow-y-auto"
+      className="pointer-events-none fixed bottom-[calc(var(--footer-h,0px)+1rem)] right-4 z-[1100] flex max-h-[calc(100dvh-var(--header-h,0px)-var(--footer-h,0px)-2rem)] w-96 max-w-[calc(100vw-2rem)] flex-col gap-2 overflow-y-auto"
     >
       {toasts.map((t) =>
         t.pending ? (
