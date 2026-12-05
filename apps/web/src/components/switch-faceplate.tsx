@@ -385,11 +385,13 @@ function Popover({
 
   // Pinned by keyboard or touch: move focus in so its buttons are reachable (it sits at the end of the page).
   const focused = useRef(false);
+  const placed = pos !== null;
   useEffect(() => {
-    if (!pinned || focused.current) return;
+    // Not before it is placed: focus() does nothing while the popover is still `visibility: hidden`.
+    if (!pinned || !placed || focused.current) return;
     focused.current = true;
     ref.current?.querySelector<HTMLElement>("button, a, input, select")?.focus();
-  }, [pinned]);
+  }, [pinned, placed]);
 
   return createPortal(
     <div

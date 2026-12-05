@@ -394,7 +394,7 @@ export function NotesBoard({ initial, initialArchived, initialQuery }: Props) {
             onClick={() => setArchived((v) => !v)}
             className={`inline-flex items-center gap-1.5 rounded-md border px-3 py-1.5 text-sm ${
               archived
-                ? "border-brand-600 bg-brand-50 text-brand-700 dark:bg-brand-700/20"
+                ? "border-brand-600 bg-brand-50 text-brand-700 dark:bg-brand-700/20 dark:text-brand-300"
                 : "border-slate-300 text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
             }`}
             aria-pressed={archived}

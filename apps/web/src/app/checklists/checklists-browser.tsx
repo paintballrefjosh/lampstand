@@ -149,7 +149,7 @@ function CalendarView({
           Today
         </button>
       </div>
-      <div className="overflow-x-auto">
+      <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Calendar">
         <div className="grid min-w-[640px] grid-cols-7 overflow-hidden rounded-md border border-slate-300 dark:border-slate-800">
           {WEEKDAYS.map((w) => (
             <div key={w} className="border-b border-slate-300 bg-slate-50 px-2 py-1 text-xs font-medium text-slate-500 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-400">
@@ -164,7 +164,7 @@ function CalendarView({
               <div
                 key={d.toISOString()}
                 className={`min-h-24 border-b border-r border-slate-200 p-1 dark:border-slate-800 ${
-                  inMonth ? "" : "bg-slate-50/60 text-slate-400 dark:bg-slate-900/40 dark:text-slate-600"
+                  inMonth ? "" : "bg-slate-50/60 text-slate-500 dark:bg-slate-900/40 dark:text-slate-400"
                 }`}
               >
                 <div

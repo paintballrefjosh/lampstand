@@ -113,7 +113,7 @@ export function InfraOverviewClient({
           <ServerIcon className="mx-auto h-8 w-8 text-slate-500 dark:text-slate-400" aria-hidden />
           <p className="mt-3 text-sm text-slate-500 dark:text-slate-400">
             No infrastructure targets yet.{" "}
-            <Link href="/monitoring/infra/new" className="text-brand-600 dark:text-brand-400 hover:underline">
+            <Link href="/monitoring/infra/new" className="text-brand-600 underline hover:no-underline dark:text-brand-400">
               Add your first one
             </Link>
             .

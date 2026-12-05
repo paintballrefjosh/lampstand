@@ -51,11 +51,11 @@ export default async function AdminApiTokensPage({
           Every user&apos;s API tokens. A token acts as its owner, so revoke any you don&apos;t
           recognise. To give a script or an agent its own identity, create a user for it and
           issue the token from that user&apos;s page in{" "}
-          <Link href="/admin/users" className="text-brand-600 hover:underline dark:text-brand-400">
+          <Link href="/admin/users" className="text-brand-600 underline hover:no-underline dark:text-brand-400">
             Users
           </Link>
           . Lifetime limits and the on/off switch are in{" "}
-          <Link href="/admin/settings/auth" className="text-brand-600 hover:underline dark:text-brand-400">
+          <Link href="/admin/settings/auth" className="text-brand-600 underline hover:no-underline dark:text-brand-400">
             Auth settings
           </Link>
           .

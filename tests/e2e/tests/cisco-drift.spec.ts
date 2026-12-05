@@ -89,7 +89,10 @@ test.describe("Cisco drift push", () => {
     const box = (await toastB.boundingBox())!;
     const viewport = page.viewportSize()!;
     expect(box.x + box.width).toBeGreaterThan(viewport.width - 40);
-    expect(box.y + box.height).toBeGreaterThan(viewport.height - 40);
+    // It sits just above the footer, which stays on screen.
+    const footer = (await page.getByRole("contentinfo").boundingBox())!;
+    expect(box.y + box.height).toBeGreaterThan(footer.y - 40);
+    expect(box.y + box.height).toBeLessThanOrEqual(footer.y);
     await expect(rowFor("Gi1/0/9").getByRole("button", { name: /Pushing/ })).toBeVisible();
 
     releases[ROW(1, SW_A, "", "").id]!();

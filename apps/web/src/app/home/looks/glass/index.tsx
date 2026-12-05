@@ -186,7 +186,7 @@ export default function GlassLook(props: LookProps) {
             </p>
             <h1 className={styles.h1}>
               {tokens.length === 0
-                ? snapshot.site.name
+                ? snapshot.site.name || "Lampstand"
                 : tokens.map((t, i) =>
                     t.kind === "link" ? (
                       <Link key={i} href={t.href} className={TONE_CLASS[t.tone]}>

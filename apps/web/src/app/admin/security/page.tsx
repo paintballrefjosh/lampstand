@@ -84,11 +84,11 @@ export default async function SecurityOverviewPage() {
         <p className="mt-1 max-w-3xl text-sm text-slate-600 dark:text-slate-400">
           How this site is set up, checked against a short list of things that matter. It reads settings and counts only:
           nothing here changes anything, and no secret is shown. People sign out their own browsers from their{" "}
-          <Link href="/me/security" className="text-brand-600 hover:underline dark:text-brand-400">
+          <Link href="/me/security" className="text-brand-600 underline hover:no-underline dark:text-brand-400">
             Security page
           </Link>
           ; an administrator can sign someone out from{" "}
-          <Link href="/admin/users" className="text-brand-600 hover:underline dark:text-brand-400">
+          <Link href="/admin/users" className="text-brand-600 underline hover:no-underline dark:text-brand-400">
             Users
           </Link>
           .

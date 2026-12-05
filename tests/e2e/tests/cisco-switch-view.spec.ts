@@ -97,6 +97,11 @@ async function fakeApi(page: Page, model: string | null) {
 }
 
 test.describe("Cisco switch page: switch view", () => {
+  // A faked route may still be answering when a test ends ("Response has been disposed"): drop the handlers first.
+  test.afterEach(async ({ page }) => {
+    await page.unrouteAll({ behavior: "ignoreErrors" });
+  });
+
   test("opens on the picture of the switch, with a popover per port", async ({ page }) => {
     await signInAsTestUser(page);
     await fakeApi(page, "WS-C3850-48F-E");

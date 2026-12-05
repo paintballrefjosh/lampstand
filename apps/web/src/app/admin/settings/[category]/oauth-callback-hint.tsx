@@ -43,7 +43,7 @@ export function OAuthCallbackHint({
           href={consoleUrl}
           target="_blank"
           rel="noopener noreferrer"
-          className="inline-flex items-center gap-1 font-medium text-brand-600 underline hover:no-underline dark:text-brand-500"
+          className="inline-flex items-center gap-1 font-medium text-brand-600 underline hover:no-underline dark:text-brand-400"
         >
           Open console <ExternalLink className="h-3 w-3" aria-hidden />
         </a>

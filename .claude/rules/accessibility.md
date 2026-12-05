@@ -15,6 +15,7 @@ A reference such as "see ## Search" means the section of that name in CLAUDE.md 
 violation**: a new screen cannot add one, and an exception goes in `ACCEPTED` with a reason. With a drop-down open, a page control flagged by target-size only because the menu partly covers it is left out (`menuOpen` in `scan`); nothing else is. Rules the code now follows: (1) *text colour pairs*: muted text is
 `text-slate-500 dark:text-slate-400` (never `slate-400` alone on a light page, never `slate-500` alone on a dark one); links `text-brand-600 dark:text-brand-400`;
 status colours `-700` in light with a `dark:` partner (`-600` on white fails); text on a `brand-50/100` tint uses `slate-600`; never dim text with `opacity-*`.
+A link inside a sentence is underlined (`underline hover:no-underline`): colour alone does not set it apart. A popup that takes focus waits until it is visible (`focus()` does nothing under `visibility: hidden`), and a link's `aria-label` must contain its visible text (add `sr-only` text instead).
 (2) *Every control has a name*: an icon-only button needs `aria-label` (say what it acts on: `Remove <thing>`), a blank table heading needs `sr-only` text (`Column.srLabel`
 in `DataTable`), a form field needs a real `<label htmlFor>` (the Settings fields tie label, description and input together). (3) *Landmarks*: two `<nav>`s on a page need
 different `aria-label`s; each page has one `<main>`; `SkipLink` (first Tab stop) focuses it. (4) *Hand-built dialogs* use `DialogFrame`/`useModal`

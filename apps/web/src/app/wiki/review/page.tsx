@@ -33,7 +33,7 @@ export default async function WikiReviewPage({ searchParams }: { searchParams: P
   const pill = (active: boolean) =>
     `rounded-md border px-2 py-0.5 text-xs ${
       active
-        ? "border-brand-600 bg-brand-50 text-brand-700 dark:bg-brand-700/20"
+        ? "border-brand-600 bg-brand-50 text-brand-700 dark:bg-brand-700/20 dark:text-brand-300"
         : "border-slate-300 text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
     }`;
 

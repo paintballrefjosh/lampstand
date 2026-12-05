@@ -556,7 +556,7 @@ function ItemDialog({
           </select>
         </Field>
         <p className="-mt-2 text-xs text-slate-500 dark:text-slate-400">
-          Front and rear pictures come from <Link href="/device-profiles" className="text-brand-600 hover:underline dark:text-brand-400">Device profiles</Link>. Any profile can be used for any item.
+          Front and rear pictures come from <Link href="/device-profiles" className="text-brand-600 underline hover:no-underline dark:text-brand-400">Device profiles</Link>. Any profile can be used for any item.
         </p>
 
         <Field label="Notes">

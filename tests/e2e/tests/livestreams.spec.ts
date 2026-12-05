@@ -65,6 +65,8 @@ test("livestreams: the wall, a stream's page and its form, for a switched-off st
     // Check now refuses a switched-off stream and says so.
     await page.getByRole("button", { name: "Check now" }).click();
     await expect(page.getByText(/switched off/i).last()).toBeVisible();
+    // An error toast stays until dismissed, and sits over the corner where the dialog's Save button is.
+    await page.getByTestId("toast-stack").getByRole("button", { name: "Dismiss" }).click();
 
     await page.getByRole("button", { name: "Edit" }).click();
     const dialog = page.getByRole("dialog");

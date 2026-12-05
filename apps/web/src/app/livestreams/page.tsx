@@ -69,8 +69,10 @@ export default function LivestreamsPage() {
         <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {rows.map((s) => (
             <li key={s.id} className="flex flex-col rounded-md border border-slate-300 dark:border-slate-800">
-              <Link href={`/livestreams/${s.id}`} aria-label={`${s.name}: open`} className="block focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-500">
+              <Link href={`/livestreams/${s.id}`} className="block focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-500">
                 <Picture s={s} />
+                {/* Added to the link's text, not an aria-label: the name must include what is shown on the picture. */}
+                <span className="sr-only">{s.name}: open</span>
               </Link>
               <div className="flex flex-1 flex-col gap-2 p-3">
                 <div>
