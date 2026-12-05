@@ -128,6 +128,10 @@ export class SessionGuard implements CanActivate {
   ) {}
 
   async canActivate(ctx: ExecutionContext): Promise<boolean> {
+    // Since NestJS 12, global guards also run on WebSocket messages, where there is no HTTP request to judge. A socket
+    // is authenticated in its handshake and each room join is checked (RealtimeGateway.afterInit and mayJoin).
+    if (ctx.getType() === "ws") return true;
+
     const isPublic = this.reflector.getAllAndOverride<boolean>(IS_PUBLIC_KEY, [
       ctx.getHandler(),
       ctx.getClass(),

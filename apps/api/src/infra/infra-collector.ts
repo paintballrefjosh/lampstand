@@ -6,13 +6,14 @@ import {
   BadRequestException,
   type OnModuleInit,
 } from "@nestjs/common";
-import { eq, sql } from "drizzle-orm";
+import { and, eq, gte, lt, notInArray, sql } from "drizzle-orm";
 import { DB, type Db } from "../db/db.module";
 import { infraTargets, infraMetricSamples, infraEntities, monitorIncidents } from "../db/schema";
 import { NotificationsService } from "../notifications/notifications.service";
 import { ActivityService } from "../activity/activity.service";
 import { SettingsService } from "../settings/settings.service";
 import { maintenanceActive } from "../monitors/maintenance";
+import { rollupSince } from "../retention/rollup-window";
 import { ClusterJobs } from "../cluster/cluster-jobs.service";
 import { RealtimeGateway } from "../realtime/realtime.gateway";
 import { InfraService } from "./infra.service";
@@ -28,9 +29,19 @@ const ROLLUP_MS = parseInt(process.env.INFRA_ROLLUP_MS ?? `${5 * 60_000}`, 10);
 // on CockroachDB and YugabyteDB (Cockroach row-level TTL has no YSQL
 // equivalent). Raw samples back the <=24h charts; rollups the longer ranges.
 const PRUNE_MS = 60 * 60_000;
+const ORPHAN_PURGE_MS = 60_000;
+/** History tables that outlive a deleted parent until purged: the column naming the parent, and the rest of the key. */
+const ORPHANABLE = [
+  { table: "infra_metric_samples", column: "target_id", key: "target_id, entity_kind, entity_id, ts", parent: "infra_targets" },
+  { table: "infra_metric_rollups", column: "target_id", key: "target_id, entity_kind, entity_id, bucket, ts", parent: "infra_targets" },
+  { table: "service_metric_samples", column: "instance_id", key: "instance_id, ts", parent: "service_instances" },
+  { table: "service_metric_rollups", column: "instance_id", key: "instance_id, bucket, ts, metric", parent: "service_instances" },
+] as const;
 const RETAIN_RAW_DAYS = 7;
 const RETAIN_5M_DAYS = 90;
 const RETAIN_1H_DAYS = 365;
+/** A container, guest, node or storage pool not seen for this long is forgotten. */
+const RETAIN_GONE_ENTITY_DAYS = 7;
 // Delete in batches so one pass never holds a huge transaction, and cap the
 // batches per pass so a large backlog (first run after migrating) drains over
 // a few hours instead of hammering the database.
@@ -72,6 +83,7 @@ export class InfraCollector implements OnModuleInit {
     // don't compete with boot / readiness.
     this.jobs.register({ name: "infra-tick", everyMs: Math.max(5_000, tickSec * 1000), initialDelayMs: 8_000, run: () => this.tick() });
     this.jobs.register({ name: "infra-rollup", everyMs: ROLLUP_MS, run: () => this.rollup() });
+    this.jobs.register({ name: "infra-orphan-purge", everyMs: ORPHAN_PURGE_MS, initialDelayMs: 30_000, schedule: "fixed-delay", run: () => this.purgeOrphans() });
     this.jobs.register({ name: "infra-prune", everyMs: PRUNE_MS, initialDelayMs: 5 * 60_000, run: () => this.prune() });
   }
 
@@ -179,6 +191,10 @@ export class InfraCollector implements OnModuleInit {
   ): Promise<void> {
     const now = new Date();
 
+    // The target may have been deleted while it was being polled: record and announce nothing.
+    const [still] = await this.db.select({ id: infraTargets.id }).from(infraTargets).where(eq(infraTargets.id, target.id)).limit(1);
+    if (!still) return;
+
     if (result.ok) {
       // Target-level time-series row.
       await this.db.insert(infraMetricSamples).values({
@@ -189,7 +205,8 @@ export class InfraCollector implements OnModuleInit {
         cpuPct: result.target.cpuPct,
         memPct: result.target.memPct,
         diskPctMax: result.target.diskPctMax,
-        metrics: result.target.metrics,
+        // The totals are added up here: summing the device arrays inside the rollup query is far too slow.
+        metrics: { ...result.target.metrics, ...flowTotals(result.target.metrics) },
       });
 
       // Entity time-series rows (batched).
@@ -207,11 +224,8 @@ export class InfraCollector implements OnModuleInit {
         }));
       if (entitySamples.length) await this.db.insert(infraMetricSamples).values(entitySamples);
 
-      // Upsert discovered entities; mark anything not seen this poll absent.
-      await this.db
-        .update(infraEntities)
-        .set({ present: false })
-        .where(eq(infraEntities.targetId, target.id));
+      // Upsert discovered entities, then mark anything not seen this poll absent. In that order, so a reader never
+      // catches everything absent halfway through.
       for (const e of result.entities) {
         await this.db
           .insert(infraEntities)
@@ -240,6 +254,19 @@ export class InfraCollector implements OnModuleInit {
             },
           });
       }
+      // A kind this poll failed to list says nothing about what is gone.
+      const skipped = result.skippedKinds ?? [];
+      await this.db
+        .update(infraEntities)
+        .set({ present: false })
+        .where(
+          and(
+            eq(infraEntities.targetId, target.id),
+            eq(infraEntities.present, true),
+            lt(infraEntities.lastSeenAt, now),
+            skipped.length ? notInArray(infraEntities.entityKind, skipped) : undefined,
+          ),
+        );
     }
 
     // Denormalised current state on the target row.
@@ -385,7 +412,7 @@ export class InfraCollector implements OnModuleInit {
 
   // ---- retention ----
 
-  /** Drop raw samples and rollups past their retention window. */
+  /** Drop raw samples, rollups and long-gone entities past their retention window. */
   async prune(): Promise<void> {
     const day = 86_400_000;
     const now = Date.now();
@@ -410,7 +437,48 @@ export class InfraCollector implements OnModuleInit {
         new Date(now - days * day),
       );
     }
-    if (raw + rollups > 0) this.logger.log(`pruned ${raw} raw samples, ${rollups} rollups`);
+    const gone = await this.pruneBatches(
+      (cutoff) => sql`
+        DELETE FROM infra_entities
+        WHERE id IN (
+          SELECT id FROM infra_entities
+          WHERE present = false AND last_seen_at < ${cutoff} LIMIT ${PRUNE_BATCH}
+        )`,
+      new Date(now - RETAIN_GONE_ENTITY_DAYS * day),
+    );
+    if (raw + rollups + gone > 0) this.logger.log(`pruned ${raw} raw samples, ${rollups} rollups, ${gone} gone entities`);
+  }
+
+  /**
+   * Remove the history of deleted hosts and services, in short batches so it may take as long as it needs. The parents
+   * present in a table are walked one index seek at a time, which stays cheap however many rows there are.
+   */
+  async purgeOrphans(): Promise<void> {
+    for (const t of ORPHANABLE) {
+      const table = sql.raw(t.table);
+      const column = sql.raw(t.column);
+      const key = sql.raw(t.key);
+      let after: string | null = null;
+      for (;;) {
+        const next: unknown = await this.db.execute(
+          after === null
+            ? sql`SELECT ${column} AS id FROM ${table} ORDER BY ${column} LIMIT 1`
+            : sql`SELECT ${column} AS id FROM ${table} WHERE ${column} > ${after} ORDER BY ${column} LIMIT 1`,
+        );
+        const id: string | undefined = (next as { rows: Array<{ id: string }> }).rows[0]?.id;
+        if (!id) break;
+        after = id;
+        const parent = await this.db.execute(sql`SELECT 1 FROM ${sql.raw(t.parent)} WHERE id = ${id}`);
+        if ((parent as unknown as { rows: unknown[] }).rows.length) continue;
+        const removed = await this.pruneBatches(
+          () => sql`
+            DELETE FROM ${table}
+            WHERE (${key}) IN (SELECT ${key} FROM ${table} WHERE ${column} = ${id} LIMIT ${PRUNE_BATCH})`,
+          new Date(),
+        );
+        this.logger.log(`removed ${removed} rows of ${t.table} left by a deleted ${t.parent === "infra_targets" ? "host" : "service"}`);
+      }
+    }
   }
 
   /**
@@ -435,6 +503,10 @@ export class InfraCollector implements OnModuleInit {
    * Aggregate raw samples into 5m and 1h min/avg/max buckets. Server-side
    * INSERT..SELECT..GROUP BY so no rows travel to Node; ON CONFLICT keeps the
    * most-recent aggregate for buckets still filling.
+   *
+   * One statement per series, so each reads a contiguous range of the primary key. A single statement over all series
+   * reads through the `ts` index and then looks every row up on its own: about a millisecond a row on network storage,
+   * which passed the query timeout.
    */
   private async rollup(): Promise<void> {
     await this.rollupBucket("5m", 300, 15 * 60_000);
@@ -442,7 +514,20 @@ export class InfraCollector implements OnModuleInit {
   }
 
   private async rollupBucket(bucket: string, seconds: number, lookbackMs: number): Promise<void> {
-    const since = new Date(Date.now() - lookbackMs);
+    const since = rollupSince(seconds, lookbackMs);
+    const series = await this.db
+      .selectDistinct({ targetId: infraMetricSamples.targetId, entityKind: infraMetricSamples.entityKind, entityId: infraMetricSamples.entityId })
+      .from(infraMetricSamples)
+      .where(gte(infraMetricSamples.ts, since));
+    for (const one of series) await this.rollupSeries(one, bucket, seconds, since);
+  }
+
+  private async rollupSeries(
+    one: { targetId: string; entityKind: string; entityId: string },
+    bucket: string,
+    seconds: number,
+    since: Date,
+  ): Promise<void> {
     // Compute the bucket start in an inner subquery under a distinct name
     // (bucket_ts), then GROUP BY that plain column. Doing the flooring inline in
     // both the SELECT (aliased AS ts) and the GROUP BY made CockroachDB fail to
@@ -468,6 +553,10 @@ export class InfraCollector implements OnModuleInit {
           'memTotalBytes', jsonb_build_object('min', min(mem_total), 'avg', avg(mem_total), 'max', max(mem_total)),
           'diskUsedBytes', jsonb_build_object('min', min(disk_used), 'avg', avg(disk_used), 'max', max(disk_used)),
           'diskTotalBytes', jsonb_build_object('min', min(disk_total), 'avg', avg(disk_total), 'max', max(disk_total)),
+          'netRxBytesPerSec', jsonb_build_object('min', min(net_rx), 'avg', avg(net_rx), 'max', max(net_rx)),
+          'netTxBytesPerSec', jsonb_build_object('min', min(net_tx), 'avg', avg(net_tx), 'max', max(net_tx)),
+          'diskReadBytesPerSec', jsonb_build_object('min', min(disk_read), 'avg', avg(disk_read), 'max', max(disk_read)),
+          'diskWriteBytesPerSec', jsonb_build_object('min', min(disk_write), 'avg', avg(disk_write), 'max', max(disk_write)),
           'diskMount', (array_agg(disk_mount ORDER BY sample_ts DESC))[1]
         ) AS metrics,
         count(*)::int AS samples
@@ -483,16 +572,37 @@ export class InfraCollector implements OnModuleInit {
           (metrics->'busiestFs'->>'usedBytes')::float8 AS disk_used,
           (metrics->'busiestFs'->>'totalBytes')::float8 AS disk_total,
           metrics->'busiestFs'->>'mount' AS disk_mount,
+          (metrics->>'netRxBytesPerSec')::float8 AS net_rx,
+          (metrics->>'netTxBytesPerSec')::float8 AS net_tx,
+          (metrics->>'diskReadBytesPerSec')::float8 AS disk_read,
+          (metrics->>'diskWriteBytesPerSec')::float8 AS disk_write,
           ts AS sample_ts,
           to_timestamp(floor(extract('epoch' from ts)::float8 / ${seconds}) * ${seconds})::timestamp AS bucket_ts
         FROM infra_metric_samples
-        WHERE ts >= ${since}
+        WHERE target_id = ${one.targetId} AND entity_kind = ${one.entityKind} AND entity_id = ${one.entityId} AND ts >= ${since}
       ) s
       GROUP BY target_id, entity_kind, entity_id, bucket_ts
       ON CONFLICT (target_id, entity_kind, entity_id, bucket, ts)
       DO UPDATE SET metrics = excluded.metrics, samples = excluded.samples
     `);
   }
+}
+
+/** Network and disk I/O rates summed over a sample's devices, for the rollups. A rate with no reading is left out. */
+export function flowTotals(metrics: Record<string, unknown>): Record<string, number> {
+  const out: Record<string, number> = {};
+  for (const [key, list, field] of [
+    ["netRxBytesPerSec", "interfaces", "rxBytesPerSec"],
+    ["netTxBytesPerSec", "interfaces", "txBytesPerSec"],
+    ["diskReadBytesPerSec", "disks", "readBytesPerSec"],
+    ["diskWriteBytesPerSec", "disks", "writeBytesPerSec"],
+  ] as const) {
+    const devices = metrics[list];
+    if (!Array.isArray(devices)) continue;
+    const rates = (devices as Array<Record<string, unknown>>).map((d) => d[field]).filter((v): v is number => typeof v === "number");
+    if (rates.length) out[key] = rates.reduce((a, b) => a + b, 0);
+  }
+  return out;
 }
 
 function resolveMetric(

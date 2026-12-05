@@ -256,6 +256,9 @@ visible to its actor only. **A new kind of event must be added to `visibleTo`**,
 
 ## Realtime rooms, mentions and polling
 
+- **Global guards and interceptors also run on socket messages** (NestJS 12): one that reads the HTTP request must pass a
+  `ws` context through (`ctx.getType()`). Until 2026-12-03 `SessionGuard` did not, so every `subscribe` failed and no page
+  updated live: a connected socket also stops the fallback polling. Tests: `session-guard-ws.test.ts`, e2e `realtime.spec.ts`.
 - **A browser joins only the rooms `ROOM_PERMISSIONS` lists** (`realtime.gateway.ts`), and `mayJoin` also checks the thing
   itself: `ticket:<id>` needs the ticket to be the person's or `tickets:read:any`, re-judged every 30 s. A room that holds
   people with different rights (a ticket's requester and its staff) carries **no content**: `ticket:changed {ticketId}`
@@ -299,7 +302,7 @@ Portability rules for new SQL (verified against Cockroach 24.2, YugabyteDB
 2024.2 LTS and 2026.1):
 - No CockroachDB row-level TTL (`ttl_expiration_expression`). Retention lives in
   the app: infra metrics are pruned by `InfraCollector.prune()` (raw 7d, 5m
-  rollups 90d, 1h rollups 365d). Migration 0030 originally set Cockroach TTL;
+  rollups 90d, 1h rollups 365d; containers and other entities 7d after last seen). Migration 0030 originally set Cockroach TTL;
   installs that ran it keep it, harmlessly.
 - No `DELETE … LIMIT` (Cockroach-only): batch with
   `WHERE (pk…) IN (SELECT pk… LIMIT n)`.
@@ -316,7 +319,9 @@ LIMIT n)` loops, capped per run), by cluster jobs, each window a setting where 0
 feed (`activity.retention_days`, 90), the last two in `RetentionService`, which also removes FINISHED monitoring history
 (`monitoring.history_retention_days`, 365, edited at `/monitoring/settings`: resolved incidents, resolved Cisco drift, finished host update runs with their
 output) and runtime rows on fixed windows (spent or expired invite/reset links after 30 days, finished backup operations after
-180). An open incident or a running operation is never removed. The probe worker prunes `monitor_checks` itself, in batches
+180). An open incident or a running operation is never removed. **The infra and service metric history tables have no foreign key to their
+host or service** (deleting one would otherwise wait for millions of rows): `infra-orphan-purge` removes what is left behind.
+Do not add the constraint back; a new large history table is added to that job. The probe worker prunes `monitor_checks` itself, in batches
 through `monitor_checks_ts_idx` (migration 0076). A new table that grows without bound needs a
 window here (or in its own service, as infra metrics and mail do), not a one-off `DELETE`. Test:
 `apps/api/test/retention.integration.test.ts`.
@@ -354,11 +359,12 @@ is typed, so a mixed-case row could never be matched.
 ## Version
 
 The footer shows `APP_VERSION` (`packages/shared/src/version.ts`, `vMAJOR.MINOR`), and each node reports it to Admin > Cluster
-(`cluster_nodes.app_version`). **Every commit raises it.**
+(`cluster_nodes.app_version`). **Every commit raises it.** **The version pill in `README.md` always shows the same number:** every
+change to `APP_VERSION` changes the pill in the same commit.
 
 - **Minor: automatic.** `.githooks/pre-commit` runs `scripts/bump-version.sh`. Run `make hooks` once in each clone, and check
   `git config core.hooksPath` says `.githooks` before committing. Do not skip it (`--no-verify`). Commit what is staged, not
-  `git commit <paths>`. Amending raises the number again.
+  `git commit <paths>`. Amending raises the number again. The hook also rewrites the README pill, after a hand-made major bump too.
 - **Major: by hand,** for a larger improvement (a new module, a major feature or redesign, a change that needs operator
   action to upgrade). Set `vN.0` in the same commit and the hook leaves it. Say so when proposing the commit; if it is
   unclear whether a change is that large, ask.

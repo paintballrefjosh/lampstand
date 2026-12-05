@@ -71,7 +71,7 @@ export function MetricChart({
                 type="number"
                 scale="time"
                 domain={["dataMin", "dataMax"]}
-                tickFormatter={fmtTime}
+                {...timeTicks(data)}
                 tick={{ fontSize: 10, fill: "#94a3b8" }}
                 minTickGap={40}
                 stroke="#94a3b8"
@@ -176,7 +176,7 @@ export function MultiSeriesChart({
                 type="number"
                 scale="time"
                 domain={["dataMin", "dataMax"]}
-                tickFormatter={fmtTime}
+                {...timeTicks(data)}
                 tick={{ fontSize: 10, fill: "#94a3b8" }}
                 minTickGap={40}
                 stroke="#94a3b8"
@@ -233,6 +233,22 @@ export function MultiSeriesChart({
 function fmtTime(t: number): string {
   const d = new Date(t);
   return d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+}
+
+function fmtDate(t: number): string {
+  return new Date(t).toLocaleDateString([], { month: "short", day: "numeric" });
+}
+
+/** Times along the axis; once the points span days, one tick at each midnight with its date. */
+function timeTicks(data: ReadonlyArray<{ t?: number | null }>): { tickFormatter: (t: number) => string; ticks?: number[] } {
+  const first = data[0]?.t;
+  const last = data[data.length - 1]?.t;
+  if (first == null || last == null || last - first <= 36 * 3_600_000) return { tickFormatter: fmtTime };
+  const ticks: number[] = [];
+  const day = new Date(first);
+  day.setHours(24, 0, 0, 0);
+  for (; day.getTime() <= last; day.setDate(day.getDate() + 1)) ticks.push(day.getTime());
+  return { tickFormatter: fmtDate, ticks };
 }
 
 function round(v: number | null | undefined): string {

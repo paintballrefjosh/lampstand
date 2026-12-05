@@ -62,6 +62,8 @@ export interface CollectResult {
     metrics: Record<string, unknown>;
   };
   entities: CollectedEntity[];
+  /** Entity kinds this poll could not list; their stored rows are left as they were. */
+  skippedKinds?: CollectedEntity["entityKind"][];
   /** Carried into the next poll's `ctx.prev` for rate computation. */
   prev?: Record<string, unknown>;
 }

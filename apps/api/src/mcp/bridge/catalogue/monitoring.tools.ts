@@ -231,7 +231,7 @@ export const MONITORING_TOOLS = [
     name: "infra_list_entities",
     title: "Containers, guests and storage of a host",
     description:
-      "What runs on a host: Docker containers, Proxmox guests, nodes and storage pools. Filter with kind to keep the answer small.",
+      "What runs on a host: Docker containers, Proxmox guests, nodes and storage pools. Rows with present=false no longer exist (they disappeared in the last 24 hours; lastSeenAt says when): leave them out of counts. Filter with kind to keep the answer small.",
     cls: "read",
     method: "GET",
     path: "/infra/targets/:id/entities",
@@ -242,7 +242,7 @@ export const MONITORING_TOOLS = [
     name: "infra_get_metrics",
     title: "Host metric history",
     description:
-      "CPU, memory, disk and other readings of a host over time (default: the last hour). from and to are ISO timestamps. Network and disk-IO are kept for about 2 hours only. Use entityKind and entityId for one container or guest.",
+      "CPU, memory, disk and other readings of a host over time (default: the last hour). from and to are ISO timestamps. Ranges over 2 hours return rollups (min, avg, max). Use entityKind and entityId for one container or guest.",
     cls: "read",
     method: "GET",
     path: "/infra/targets/:id/metrics",

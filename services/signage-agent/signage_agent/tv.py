@@ -5,6 +5,7 @@ The wanted state comes from the manifest's `tv` block; the agent retries until t
 import ipaddress
 import re
 import socket
+import time
 import urllib.error
 import urllib.request
 import xml.etree.ElementTree as ET
@@ -14,6 +15,12 @@ from .util import have, run
 
 INPUTS = {"InputHDMI1", "InputHDMI2", "InputHDMI3", "InputHDMI4", "InputAV1", "InputTuner"}
 CEC_INPUTS = {"InputHDMI1": "1.0.0.0", "InputHDMI2": "2.0.0.0", "InputHDMI3": "3.0.0.0", "InputHDMI4": "4.0.0.0"}
+
+
+# CEC "user control" codes that mean exactly off and exactly on (never the toggles, 0x40 and 0x6b, which could wake a TV).
+CEC_KEY = {"off": "0x6c", "on": "0x6d"}
+CEC_SETTLE_POLLS = 4
+CEC_SETTLE_S = 2.0
 
 
 class TvError(Exception):
@@ -79,18 +86,40 @@ class Cec:
 
     def info(self) -> Dict[str, Optional[str]]:
         self.setup()
+        return {"power": self._power_state(), "serial": None, "model": None, "input": None}
+
+    def _power_state(self) -> str:
         out = self._ctl("--to", "0", "--give-device-power-status")
         m = re.search(r"pwr-state:\s*(\S+)", out)
         state = (m.group(1) if m else "").lower()
-        power = "on" if state == "on" else ("standby" if state in ("standby", "to-standby") else "unknown")
-        return {"power": power, "serial": None, "model": None, "input": None}
+        return "on" if state in ("on", "to-on") else ("standby" if state in ("standby", "to-standby") else "unknown")
+
+    def _settled(self, wanted: str) -> str:
+        """The TV's power state, given a few seconds to reach `wanted`."""
+        found = "unknown"
+        for _ in range(CEC_SETTLE_POLLS):
+            time.sleep(CEC_SETTLE_S)
+            try:
+                found = self._power_state()
+            except TvError:
+                found = "unknown"
+            if found == wanted:
+                break
+        return found
 
     def power(self, state: str) -> None:
+        """Send the standard message, then ask. Some TVs (a Roku 55R4AX) acknowledge `standby` and stay on, but obey the
+        remote's "power off" key: send that when the TV does not report the wanted state."""
         self.setup()
-        if state == "on":
-            self._ctl("--to", "0", "--image-view-on")
-        else:
-            self._ctl("--to", "0", "--standby")
+        self._ctl("--to", "0", "--image-view-on" if state == "on" else "--standby")
+        wanted = "on" if state == "on" else "standby"
+        if self._settled(wanted) == wanted:
+            return
+        self._ctl("--to", "0", "--user-control-pressed", f"ui-cmd={CEC_KEY[state]}")
+        self._ctl("--to", "0", "--user-control-released")
+        # A TV that does not say is given the benefit of the doubt; one that says the opposite did not do it.
+        if self._settled(wanted) == ("standby" if state == "on" else "on"):
+            raise TvError(f"the TV was told to switch {state} over HDMI-CEC but still reports it is {'off' if state == 'on' else 'on'}")
 
     def input(self, name: str) -> None:
         addr = CEC_INPUTS.get(name)

@@ -369,7 +369,7 @@ export function CommandPalette({ access }: { access: Access }) {
           surface, which would make "fixed" mean "inside the top bar". Only after mount, so the server and first client render agree. */}
       {mounted
         ? createPortal(
-      <div aria-live="polite" className="pointer-events-none fixed inset-x-0 bottom-6 z-50 flex justify-center px-4">
+      <div aria-live="polite" className="pointer-events-none fixed inset-x-0 bottom-[calc(var(--footer-h,0px)+1.5rem)] z-50 flex justify-center px-4">
         {toast ? (
           <div
             role={toast.tone === "err" ? "alert" : "status"}
