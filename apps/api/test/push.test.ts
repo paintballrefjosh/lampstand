@@ -1,5 +1,5 @@
 import { createECDH, createPublicKey, createVerify, randomBytes } from "node:crypto";
-import webpush from "web-push";
+import { generateRequestDetails } from "web-push";
 import { describe, expect, it } from "vitest";
 import { isAllowedPushEndpoint, pushPayloadFor, pushSubscribeSchema } from "@lampstand/shared";
 import { deriveVapidKeys } from "../src/notifications/vapid";
@@ -32,7 +32,7 @@ describe("deriveVapidKeys", () => {
       endpoint: "https://fcm.googleapis.com/fcm/send/abc",
       keys: { p256dh: browser.getPublicKey().toString("base64url"), auth: randomBytes(16).toString("base64url") },
     };
-    const details = webpush.generateRequestDetails(sub, JSON.stringify({ title: "hi" }), {
+    const details = generateRequestDetails(sub, JSON.stringify({ title: "hi" }), {
       vapidDetails: { subject: "https://church.example.org", publicKey: k.publicKey, privateKey: k.privateKey },
       TTL: 60,
     });
