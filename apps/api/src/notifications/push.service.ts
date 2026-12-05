@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { Inject, Injectable, Logger } from "@nestjs/common";
 import { and, desc, eq, inArray } from "drizzle-orm";
-import webpush from "web-push";
+import { sendNotification } from "web-push";
 import { isUrgentNotificationKind, pushPayloadFor, type PushPayload, type PushSubscribeInput } from "@lampstand/shared";
 import { DB, type Db } from "../db/db.module";
 import { pushSubscriptions } from "../db/schema";
@@ -23,7 +23,7 @@ export interface PushSendOptions {
 export type PushSender = (target: PushTarget, payload: string, options: PushSendOptions) => Promise<void>;
 
 const realSender: PushSender = async (target, payload, options) => {
-  await webpush.sendNotification({ endpoint: target.endpoint, keys: target.keys }, payload, {
+  await sendNotification({ endpoint: target.endpoint, keys: target.keys }, payload, {
     vapidDetails: { subject: options.subject, publicKey: options.keys.publicKey, privateKey: options.keys.privateKey },
     // A notice that could not be delivered within the hour is stale: let the push service drop it.
     TTL: 3600,
