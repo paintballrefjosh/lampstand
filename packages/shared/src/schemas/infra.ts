@@ -179,9 +179,8 @@ export type InfraThresholdRule = z.infer<typeof infraThresholdRuleSchema>;
  * Catalogue of target-level metrics an alert rule can watch, with human labels
  * so the threshold editor can offer a dropdown instead of a raw metric-path
  * text box. `path` is exactly what the collector's `resolveMetric` understands
- * (a promoted scalar or a dotted path into the metrics blob). `kinds` gates
- * which targets expose the metric — e.g. a Docker host only surfaces aggregate
- * CPU at the target level, so memory/disk aren't offered there.
+ * (a promoted scalar or a dotted path into the metrics blob). `capability`
+ * gates which targets are offered the metric.
  *
  * This constrains the UI only; `metricPath` stays a free string on the wire so
  * existing rules and advanced dotted paths keep working.
