@@ -256,6 +256,9 @@ visible to its actor only. **A new kind of event must be added to `visibleTo`**,
 
 ## Realtime rooms, mentions and polling
 
+- **Global guards and interceptors also run on socket messages** (NestJS 12): one that reads the HTTP request must pass a
+  `ws` context through (`ctx.getType()`). Until 2026-12-03 `SessionGuard` did not, so every `subscribe` failed and no page
+  updated live: a connected socket also stops the fallback polling. Tests: `session-guard-ws.test.ts`, e2e `realtime.spec.ts`.
 - **A browser joins only the rooms `ROOM_PERMISSIONS` lists** (`realtime.gateway.ts`), and `mayJoin` also checks the thing
   itself: `ticket:<id>` needs the ticket to be the person's or `tickets:read:any`, re-judged every 30 s. A room that holds
   people with different rights (a ticket's requester and its staff) carries **no content**: `ticket:changed {ticketId}`

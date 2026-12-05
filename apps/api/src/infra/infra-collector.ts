@@ -6,13 +6,14 @@ import {
   BadRequestException,
   type OnModuleInit,
 } from "@nestjs/common";
-import { and, eq, lt, notInArray, sql } from "drizzle-orm";
+import { and, eq, gte, lt, notInArray, sql } from "drizzle-orm";
 import { DB, type Db } from "../db/db.module";
 import { infraTargets, infraMetricSamples, infraEntities, monitorIncidents } from "../db/schema";
 import { NotificationsService } from "../notifications/notifications.service";
 import { ActivityService } from "../activity/activity.service";
 import { SettingsService } from "../settings/settings.service";
 import { maintenanceActive } from "../monitors/maintenance";
+import { rollupSince } from "../retention/rollup-window";
 import { ClusterJobs } from "../cluster/cluster-jobs.service";
 import { RealtimeGateway } from "../realtime/realtime.gateway";
 import { InfraService } from "./infra.service";
@@ -502,6 +503,10 @@ export class InfraCollector implements OnModuleInit {
    * Aggregate raw samples into 5m and 1h min/avg/max buckets. Server-side
    * INSERT..SELECT..GROUP BY so no rows travel to Node; ON CONFLICT keeps the
    * most-recent aggregate for buckets still filling.
+   *
+   * One statement per series, so each reads a contiguous range of the primary key. A single statement over all series
+   * reads through the `ts` index and then looks every row up on its own: about a millisecond a row on network storage,
+   * which passed the query timeout.
    */
   private async rollup(): Promise<void> {
     await this.rollupBucket("5m", 300, 15 * 60_000);
@@ -509,7 +514,20 @@ export class InfraCollector implements OnModuleInit {
   }
 
   private async rollupBucket(bucket: string, seconds: number, lookbackMs: number): Promise<void> {
-    const since = new Date(Date.now() - lookbackMs);
+    const since = rollupSince(seconds, lookbackMs);
+    const series = await this.db
+      .selectDistinct({ targetId: infraMetricSamples.targetId, entityKind: infraMetricSamples.entityKind, entityId: infraMetricSamples.entityId })
+      .from(infraMetricSamples)
+      .where(gte(infraMetricSamples.ts, since));
+    for (const one of series) await this.rollupSeries(one, bucket, seconds, since);
+  }
+
+  private async rollupSeries(
+    one: { targetId: string; entityKind: string; entityId: string },
+    bucket: string,
+    seconds: number,
+    since: Date,
+  ): Promise<void> {
     // Compute the bucket start in an inner subquery under a distinct name
     // (bucket_ts), then GROUP BY that plain column. Doing the flooring inline in
     // both the SELECT (aliased AS ts) and the GROUP BY made CockroachDB fail to
@@ -561,7 +579,7 @@ export class InfraCollector implements OnModuleInit {
           ts AS sample_ts,
           to_timestamp(floor(extract('epoch' from ts)::float8 / ${seconds}) * ${seconds})::timestamp AS bucket_ts
         FROM infra_metric_samples
-        WHERE ts >= ${since}
+        WHERE target_id = ${one.targetId} AND entity_kind = ${one.entityKind} AND entity_id = ${one.entityId} AND ts >= ${since}
       ) s
       GROUP BY target_id, entity_kind, entity_id, bucket_ts
       ON CONFLICT (target_id, entity_kind, entity_id, bucket, ts)
