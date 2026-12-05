@@ -58,6 +58,9 @@ def validate(raw: bytes) -> dict:
         parse_instant(p["at"])
         if p.get("state") not in ("on", "off"):
             raise ManifestError("bad power entry")
+    for w in m.get("offWindows", []):
+        parse_instant(w["from"])
+        parse_instant(w["until"])
     return m
 
 
@@ -80,6 +83,10 @@ def power_at(m: dict, at: float) -> Optional[str]:
     """The TV's wanted power at `at`: "on", "off", or None when this screen's power is not managed."""
     state = m.get("powerInitial")
     if state is None:
+        # Power not managed, except for a short while after an entry that switches the TV off when it ends.
+        for w in m.get("offWindows", []):
+            if parse_instant(w["from"]) <= at < parse_instant(w["until"]):
+                return "off"
         return None
     for e in m.get("power", []):
         if parse_instant(e["at"]) > at:

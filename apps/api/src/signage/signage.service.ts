@@ -392,6 +392,7 @@ export class SignageService {
         startDate: r.startDate,
         endDate: r.endDate,
         forcePowerOn: r.forcePowerOn,
+        offAtEnd: r.offAtEnd,
         enabled: r.enabled,
         state,
         createdAt: r.createdAt.toISOString(),
@@ -428,6 +429,7 @@ export class SignageService {
       startDate: v.startDate,
       endDate: v.endDate,
       forcePowerOn: false,
+      offAtEnd: false,
       enabled: true,
       createdBy: null,
       createdAt: new Date(),
@@ -481,6 +483,7 @@ export class SignageService {
         startDate: merged.startDate,
         endDate: merged.endDate,
         forcePowerOn: merged.forcePowerOn,
+        offAtEnd: merged.offAtEnd,
         enabled: merged.enabled,
         updatedAt: new Date(),
       })
@@ -639,6 +642,7 @@ export function scheduleRowToCompile(r: typeof signageSchedules.$inferSelect): C
     startDate: r.startDate,
     endDate: r.endDate,
     forcePowerOn: r.forcePowerOn,
+    offAtEnd: r.offAtEnd,
     enabled: r.enabled,
     createdAt: r.createdAt,
   };

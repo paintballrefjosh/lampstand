@@ -26,6 +26,7 @@ function entry(over: Partial<SignageSchedule>): SignageSchedule {
     startDate: null,
     endDate: null,
     forcePowerOn: false,
+    offAtEnd: false,
     enabled: true,
     state: null,
     createdAt: "2026-01-01T00:00:00Z",

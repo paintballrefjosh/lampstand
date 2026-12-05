@@ -346,6 +346,7 @@ export function DayPanel({ day, items, tz, canEdit, onEdit, onAdd }: { day: stri
                 <p className="text-xs">
                   {whenText(o.entry, tz)} · {signagePriorityLabel(o.entry.priority)} priority
                   {o.entry.forcePowerOn ? " · switches TVs on" : ""}
+                  {o.entry.offAtEnd ? " · switches TVs off after" : ""}
                 </p>
               </div>
               {canEdit ? (

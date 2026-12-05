@@ -17,6 +17,12 @@ import { SIGNAGE_LIMITS, type SignageMediaKind, type SignageMediaStatus, type Si
  * Power: when any power schedule applies to the screen (on the screen, a group of it, or all screens), the TV is on during
  * the union of their on-windows and off outside them; an entry with `forcePowerOn` adds its own windows. With none, the
  * manifest says nothing about power and the Pi leaves the TV alone.
+ *
+ * Off at the end (`offAtEnd`), judged per screen: when such an entry ends and no entry is on for the screen at that moment,
+ * the TV is switched off. With power managed that cuts the on-time short until the next entry starts or the next power
+ * window or forced window begins; with power not managed the manifest names a short `offWindows` entry, so the TV is told
+ * once and then left alone. When another entry IS on at that moment, nothing is switched off, and an entry that switched
+ * the TVs on (`forcePowerOn`) keeps them on through the one that follows.
  */
 
 export interface CompileMedia {
@@ -61,6 +67,7 @@ export interface CompileSchedule {
   startDate: string | null;
   endDate: string | null;
   forcePowerOn: boolean;
+  offAtEnd: boolean;
   enabled: boolean;
   createdAt: Date;
 }
@@ -132,6 +139,8 @@ export interface SignageManifest {
   /** null = power is not managed for this screen. */
   powerInitial: "on" | "off" | null;
   power: Array<{ at: string; state: "on" | "off" }>;
+  /** Only when power is not managed: when to switch the TV off because an `offAtEnd` entry ended (agent 1.2.1). */
+  offWindows?: Array<{ from: string; until: string }>;
   tv: { control: SignageTvControl; rokuIp: string | null; input: string | null };
 }
 
@@ -149,6 +158,8 @@ export interface Interval {
 }
 
 const DAY_MS = 86_400_000;
+/** How long an unmanaged TV is held off after an `offAtEnd` entry: long enough for the Pi to retry a TV that did not answer. */
+const OFF_AT_END_MS = 10 * 60_000;
 
 function hm(t: string): [number, number] {
   const [h, m] = t.split(":").map(Number);
@@ -263,6 +274,7 @@ interface Prepared {
   schedules: Array<{ s: CompileSchedule; ivs: Interval[]; level: number }>;
   powerIvs: Interval[];
   powerManaged: boolean;
+  offWindows: Interval[];
 }
 
 function levelOf(targetType: SignageTargetType, targetId: string | null, screen: CompileScreen): number | null {
@@ -284,7 +296,52 @@ function prepare(input: CompileInput, from: Date, to: Date): Prepared {
   for (const p of powerRules) powerIvs.push(...weeklyWindows({ daysOfWeek: p.daysOfWeek, start: p.onTime, end: p.offTime, startDate: p.startDate, endDate: p.endDate }, from, to, timezone));
   const forced = schedules.filter((x) => x.s.forcePowerOn);
   for (const x of forced) powerIvs.push(...x.ivs);
-  return { input, schedules, powerIvs, powerManaged: powerRules.length > 0 || forced.length > 0 };
+  const powerManaged = powerRules.length > 0 || forced.length > 0;
+  const off = offAtEnd(input, powerRules, from, to);
+  powerIvs.push(...off.carried);
+  if (powerManaged) return { input, schedules, powerIvs: subtractIntervals(mergeIntervals(powerIvs), off.cuts), powerManaged, offWindows: [] };
+  const offWindows = off.cuts.map((c) => ({ start: c.start, end: Math.min(c.end, c.start + OFF_AT_END_MS) })).filter((c) => c.end > from.getTime() && c.start < to.getTime());
+  return { input, schedules, powerIvs, powerManaged, offWindows: mergeIntervals(offWindows) };
+}
+
+/**
+ * What the `offAtEnd` entries do to one screen's power. `cuts` run from the end of such an entry, when nothing else is on
+ * then, to the next moment something may want the TV on again. `carried` keeps a TV on through the entries that follow one
+ * that switched it on. It looks two days back, so a cut that began yesterday still holds in a manifest compiled today.
+ */
+function offAtEnd(input: CompileInput, powerRules: CompilePowerSchedule[], from: Date, to: Date): { cuts: Interval[]; carried: Interval[] } {
+  const { screen, timezone } = input;
+  const back = new Date(from.getTime() - 2 * DAY_MS);
+  const ahead = new Date(to.getTime() + DAY_MS);
+  const entries = input.schedules
+    .filter((s) => s.enabled && levelOf(s.targetType, s.targetId, screen) !== null)
+    .flatMap((s) => scheduleWindows(s, back, ahead, timezone).map((iv) => ({ ...iv, off: s.offAtEnd, forced: s.forcePowerOn })));
+  if (!entries.some((e) => e.off)) return { cuts: [], carried: [] };
+  const onAgain = [
+    ...entries.map((e) => e.start),
+    ...powerRules.flatMap((p) => weeklyWindows({ daysOfWeek: p.daysOfWeek, start: p.onTime, end: p.offTime, startDate: p.startDate, endDate: p.endDate }, back, ahead, timezone).map((iv) => iv.start)),
+  ];
+  const onAt = (t: number) => entries.filter((e) => e.start <= t && t < e.end);
+
+  const carried: Interval[] = [];
+  const handOvers = entries.filter((e) => e.off && e.forced).map((e) => e.end);
+  const seen = new Set<number>();
+  for (let t = handOvers.pop(); t !== undefined; t = handOvers.pop()) {
+    if (seen.has(t)) continue;
+    seen.add(t);
+    for (const next of onAt(t)) {
+      carried.push({ start: t, end: next.end });
+      if (next.off) handOvers.push(next.end);
+    }
+  }
+
+  const cuts: Interval[] = [];
+  for (const e of entries) {
+    if (!e.off || onAt(e.end).length) continue;
+    const until = onAgain.reduce((min, t) => (t >= e.end && t < min ? t : min), ahead.getTime());
+    if (until > e.end) cuts.push({ start: e.end, end: until });
+  }
+  return { cuts, carried };
 }
 
 /** Every candidate at instant `t`, best first, each marked with whether it has anything to play. */
@@ -327,7 +384,7 @@ export function resolveAt(input: CompileInput, at: Date): ResolveResult {
   return {
     winner: win ? { source: win.source, name: win.name, playlistId: win.playlistId, empty: null, items: win.compiled!.items } : null,
     candidates: cands.map(({ compiled: _c, ...c }) => c),
-    power: p.powerManaged ? (within(p.powerIvs, at.getTime()) ? "on" : "off") : "unmanaged",
+    power: p.powerManaged ? (within(p.powerIvs, at.getTime()) ? "on" : "off") : within(p.offWindows, at.getTime()) ? "off" : "unmanaged",
   };
 }
 
@@ -411,6 +468,7 @@ export function compileManifest(input: CompileInput, opts: { from: Date; version
       fallbackPlaylist: fallbackKey,
       powerInitial,
       power,
+      ...(p.offWindows.length ? { offWindows: p.offWindows.map((w) => ({ from: new Date(w.start).toISOString(), until: new Date(w.end).toISOString() })) } : {}),
       tv: { control: screen.tvControl, rokuIp: screen.tvControl === "roku_ecp" ? screen.rokuIp : null, input: screen.hdmiInput },
     },
     warnings: [...warnings],
@@ -428,6 +486,15 @@ function mergeIntervals(ivs: Interval[]): Interval[] {
   return out;
 }
 
+/** `ivs` (merged) with every one of `cuts` taken out. */
+function subtractIntervals(ivs: Interval[], cuts: Interval[]): Interval[] {
+  let out = ivs;
+  for (const c of cuts) {
+    out = out.flatMap((iv) => (c.end <= iv.start || c.start >= iv.end ? [iv] : [{ start: iv.start, end: c.start }, { start: c.end, end: iv.end }].filter((x) => x.end > x.start)));
+  }
+  return out;
+}
+
 /**
  * Two entries on at the same moment, at the same priority, on this screen. Saving refuses this, so it only happens when
  * something changed afterwards (a screen joined a group, an entry was restored); the order above still picks one.
@@ -439,8 +506,8 @@ function tieWarning(p: Prepared, t: number, screenName: string): string | null {
 }
 
 /** The TV power state the manifest wants at `at` (null when power is not managed). */
-export function manifestPowerAt(m: Pick<SignageManifest, "powerInitial" | "power">, at: Date): "on" | "off" | null {
-  if (m.powerInitial === null) return null;
+export function manifestPowerAt(m: Pick<SignageManifest, "powerInitial" | "power" | "offWindows">, at: Date): "on" | "off" | null {
+  if (m.powerInitial === null) return m.offWindows?.some((w) => Date.parse(w.from) <= at.getTime() && at.getTime() < Date.parse(w.until)) ? "off" : null;
   let state = m.powerInitial;
   for (const e of m.power) {
     if (Date.parse(e.at) > at.getTime()) break;
