@@ -81,6 +81,12 @@ node root or storage pool) are stored in the raw sample's jsonb. Rollups carry `
 `diskTotalBytes` (min/avg/max) and `diskMount` (the latest sample's). Rows from before this have percentages only: the page says so
 (`apps/web/src/lib/infra-bytes.ts`). Docker has bytes per container only, not for the host. Alert thresholds still read the percentages.
 
+**Rollups** (fixed 2026-12-04). (1) A rollup replaces a bucket's row with what it read, so it must start on a bucket boundary
+(`rollupSince`, `retention/rollup-window.ts`, used by the infra and service rollups); starting `now - lookback` left most buckets
+holding only their last few samples. (2) The infra rollup runs one statement per series, so each reads a range of the primary key:
+one statement over all series went through the `ts` index and looked rows up one by one, which passed the query timeout on network
+storage. Tests: `rollup-window.test.ts`, `infra-rollup.integration.test.ts`.
+
 **Maintenance mode:** the `monitoring.maintenance_mode` boolean setting silences
 alert *notifications* across infra thresholds, service up/down, UniFi
 device-offline, DNS, cluster-node and Cisco switch alerts — incidents are still recorded, only the

@@ -54,4 +54,19 @@ describe.skipIf(!url)("infra rollups", () => {
     expect(rows.some((r) => r.bucket === "1h")).toBe(true);
   });
 
+  it("recomputes the oldest bucket of the lookback from the whole bucket, not just its tail", async () => {
+    // The hour the 2 h lookback starts in: one sample at its start, one at its end.
+    const hour = Math.floor((Date.now() - 2 * 3_600_000) / 3_600_000) * 3_600_000;
+    for (const offsetMs of [0, 3_599_000]) {
+      await db.insert(schema.infraMetricSamples).values({
+        targetId: target, entityKind: "target", entityId: "edge", ts: new Date(hour + offsetMs),
+        cpuPct: 10, memPct: 50, diskPctMax: 60, metrics: {} as never,
+      });
+    }
+    const collector = new InfraCollector(db as never, null as never, null as never, null as never, null as never, null as never, null as never);
+    await collector["rollup"]();
+    const rows = await db.select().from(schema.infraMetricRollups);
+    expect(rows.find((r) => r.entityId === "edge" && r.bucket === "1h")?.samples).toBe(2);
+  });
+
 });
