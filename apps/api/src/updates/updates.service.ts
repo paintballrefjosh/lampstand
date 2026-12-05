@@ -4,10 +4,10 @@ import {
   APP_VERSION,
   DEFAULT_GROUPS,
   DEFAULT_UPDATE_INTERVAL,
-  DEFAULT_UPDATE_REPOSITORY,
   UPDATE_KEYS,
   compareAppVersions,
-  isRepositoryName,
+  parseUpdateRepository,
+  resolveUpdateRepository,
   updateIntervalMinutes,
   type UpdateCheck,
   type UpdateStatus,
@@ -19,21 +19,21 @@ import { JobStateService } from "../cluster/job-state.service";
 import { NODE_LIVE_SEC } from "../cluster/node.service";
 import { NotificationsService } from "../notifications/notifications.service";
 import { SettingsService } from "../settings/settings.service";
-import { changesSince, githubFetch, latestVersion, type Fetcher } from "./github";
+import { changesSince, commitUrlBase, latestVersion, repositoryFetch, type Fetcher } from "./source";
 
 const JOB = "update-check";
 /** How often the job looks whether a check is due, so a changed interval applies within a minute. */
 const TICK_MS = 60 * 1000;
 
 /**
- * Looks for a newer version on the master branch of the GitHub repository and tells the site admins once per version
- * (.claude/rules/platform.md, "New version notice"). It only reads from GitHub; it never changes the installation.
+ * Looks for a newer version on the master branch of the update repository and tells the site admins once per version
+ * (.claude/rules/platform.md, "New version notice"). It only reads from it; it never changes the installation.
  */
 @Injectable()
 export class UpdatesService implements OnModuleInit {
   private readonly logger = new Logger(UpdatesService.name);
   /** A field so tests can answer without the network. */
-  fetcher: Fetcher = githubFetch;
+  fetcher: Fetcher = repositoryFetch;
 
   constructor(
     @Inject(DB) private readonly db: Db,
@@ -52,8 +52,7 @@ export class UpdatesService implements OnModuleInit {
   }
 
   private async repository(): Promise<string> {
-    const v = await this.settings.get(UPDATE_KEYS.repository);
-    return typeof v === "string" && isRepositoryName(v.trim()) ? v.trim() : DEFAULT_UPDATE_REPOSITORY;
+    return resolveUpdateRepository(await this.settings.get(UPDATE_KEYS.repository));
   }
 
   private async interval(): Promise<string> {
@@ -81,22 +80,24 @@ export class UpdatesService implements OnModuleInit {
     };
   }
 
-  /** Asks GitHub and stores the answer. A failure is stored too, so the page can say why. */
+  /** Asks the repository and stores the answer. A failure is stored too, so the page can say why. */
   async check(): Promise<UpdateStatus> {
     if (!(await this.enabled())) return this.status();
     const repository = await this.repository();
     let result: UpdateCheck;
     try {
-      const latest = await latestVersion(repository, this.fetcher);
+      // `resolveUpdateRepository` only returns addresses that parse.
+      const repo = parseUpdateRepository(repository)!;
+      const { version: latest, kind } = await latestVersion(repo, this.fetcher);
       const changes =
         compareAppVersions(latest, APP_VERSION) > 0
-          ? await changesSince(repository, process.env.BUILD_ID ?? null, this.fetcher)
+          ? await changesSince(repo, kind, process.env.BUILD_ID ?? null, this.fetcher)
           : { commits: [], totalCommits: 0, approximate: false, baseBuild: null };
-      result = { checkedAt: new Date().toISOString(), repository, latestVersion: latest, ...changes, error: null };
+      result = { checkedAt: new Date().toISOString(), repository, commitUrlBase: commitUrlBase(repo, kind), latestVersion: latest, ...changes, error: null };
     } catch (err) {
       const message = (err as Error).message;
       this.logger.warn(`update check failed: ${message}`);
-      result = { checkedAt: new Date().toISOString(), repository, latestVersion: null, baseBuild: null, commits: [], totalCommits: 0, approximate: false, error: message };
+      result = { checkedAt: new Date().toISOString(), repository, commitUrlBase: null, latestVersion: null, baseBuild: null, commits: [], totalCommits: 0, approximate: false, error: message };
     }
     await this.jobState.set(JOB, "last", result);
     return this.status();

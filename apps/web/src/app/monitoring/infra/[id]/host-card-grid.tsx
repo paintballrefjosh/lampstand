@@ -2,10 +2,12 @@
 
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import GridLayout, { WidthProvider, type Layout } from "react-grid-layout";
-import { Check, Eye, EyeOff, GripVertical, LayoutGrid, RotateCcw } from "lucide-react";
+import { Check, Eye, EyeOff, GripVertical, LayoutGrid, RotateCcw, ScrollText } from "lucide-react";
 import {
   HOST_GRID_COLS,
+  HOST_SCROLL_ROWS,
   findHostCard,
+  hostCardScrolls,
   placeNewCards,
   type HostCardPlacement,
   type HostLayout,
@@ -17,8 +19,9 @@ import "react-resizable/css/styles.css";
 /**
  * The cards of a host's detail page, which each person can move, resize and hide (docs: .claude/rules/monitoring.md, "Host
  * page cards"). One arrangement per person for every host, saved through /api/dashboard/host-layout. A card that was never
- * resized fits its content; resizing it fixes its height and the card then scrolls inside. Under 768 px the cards stack in
- * reading order and cannot be arranged.
+ * resized follows its content; resizing it fixes its height and the card then scrolls inside. A list card can also be set to
+ * scroll without resizing: it follows its content up to HOST_SCROLL_ROWS. Under 768 px the cards stack in reading order and
+ * cannot be arranged.
  */
 const ReactGridLayout = WidthProvider(GridLayout);
 // A coarse grid on purpose: 12 columns across and rows of 20 px with 12 px between, so a card moves and resizes in clear steps
@@ -37,7 +40,7 @@ export interface HostCardEntry {
   w?: number;
 }
 
-type Placement = { x: number; y: number; w: number; h: number | null };
+type Placement = { x: number; y: number; w: number; h: number | null; scroll?: boolean };
 
 function useNarrow(): boolean {
   const [narrow, setNarrow] = useState(false);
@@ -51,22 +54,74 @@ function useNarrow(): boolean {
   return narrow;
 }
 
-/** Reports the natural height of its content, so a card that was never resized fits it. */
-function Fit({ onHeight, children }: { onHeight: (px: number) => void; children: ReactNode }) {
+const rowsFor = (px: number) => Math.max(MIN_ROWS, Math.ceil((px + GAP) / (ROW_HEIGHT + GAP)));
+const pxFor = (rows: number) => rows * (ROW_HEIGHT + GAP) - GAP;
+
+/** Rows a card takes now: as resized, else what its content needs, capped while it scrolls. */
+function shownRows(id: string, p: Placement, natural: number | undefined): number {
+  if (p.h !== null) return p.h;
+  const rows = natural ?? FALLBACK_ROWS;
+  return hostCardScrolls(id, p) ? Math.min(rows, HOST_SCROLL_ROWS) : rows;
+}
+
+/**
+ * A card in its slot. Reports the natural height of its content, and sizes the card to the whole rows it takes, so its
+ * bottom edge lands on the grid. `fixed` is the height of a resized card; `max` is where a scrolling card stops growing.
+ */
+function CardBody({
+  onHeight,
+  fixed,
+  max,
+  className,
+  children,
+}: {
+  onHeight: (px: number) => void;
+  fixed: number | null;
+  max: number | null;
+  className: string;
+  children: ReactNode;
+}) {
   const ref = useRef<HTMLDivElement>(null);
+  const scrolls = fixed !== null || max !== null;
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
-    const report = () => onHeight(el.offsetHeight);
+    const content = new MutationObserver(() => report());
+    function report() {
+      if (!el) return;
+      const card = el.firstElementChild as HTMLElement | null;
+      const scrolled = card?.scrollTop ?? 0;
+      // Measured without the sizing, or a card could never get shorter again.
+      el.style.minHeight = "";
+      el.style.height = "";
+      const px = el.offsetHeight;
+      const rows = fixed ?? Math.min(rowsFor(px), max ?? Infinity);
+      el.style[scrolls ? "height" : "minHeight"] = `${pxFor(rows)}px`;
+      if (card) {
+        card.scrollTop = scrolled;
+        // A box that scrolls must be reachable by keyboard.
+        if (card.scrollHeight > card.clientHeight + 1) card.tabIndex = 0;
+        else card.removeAttribute("tabindex");
+      }
+      content.takeRecords(); // our own changes
+      onHeight(px);
+    }
     report();
-    const ro = new ResizeObserver(report);
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, [onHeight]);
-  return <div ref={ref}>{children}</div>;
+    // The observer of sizes sees a change of width; what happens inside a sized card need not change its size.
+    const size = new ResizeObserver(report);
+    size.observe(el);
+    content.observe(el, { subtree: true, childList: true, characterData: true, attributes: true });
+    return () => {
+      size.disconnect();
+      content.disconnect();
+    };
+  }, [onHeight, fixed, max, scrolls]);
+  return (
+    <div ref={ref} className={`flex flex-col [&>*]:grow ${scrolls ? "[&>*]:min-h-0 [&>*]:overflow-auto" : ""} ${className}`}>
+      {children}
+    </div>
+  );
 }
-
-const rowsFor = (px: number) => Math.max(MIN_ROWS, Math.ceil((px + GAP) / (ROW_HEIGHT + GAP)));
 
 /**
  * While arranging: a drawing-board grid behind the cards, dotted guides with a heavier point where they cross. A guide runs down
@@ -114,7 +169,7 @@ export function HostCardGrid({ entries, initialLayout }: { entries: HostCardEntr
   const stored = useRef<HostLayout>(initialLayout);
   const [hidden, setHidden] = useState<string[]>(initialLayout.hidden);
   const [placed, setPlaced] = useState<Record<string, Placement>>(() =>
-    Object.fromEntries(initialLayout.cards.map((c) => [c.id, { x: c.x, y: c.y, w: c.w, h: c.h }])),
+    Object.fromEntries(initialLayout.cards.map((c) => [c.id, { x: c.x, y: c.y, w: c.w, h: c.h, scroll: c.scroll }])),
   );
   const [rows, setRows] = useState<Record<string, number>>({});
 
@@ -129,7 +184,7 @@ export function HostCardGrid({ entries, initialLayout }: { entries: HostCardEntr
     const widths = Object.fromEntries(missing.flatMap((e) => (e.w ? [[e.id, e.w]] : [])));
     const fresh = placeNewCards(missing.map((e) => e.id), base, widths);
     const out: Record<string, Placement> = {};
-    for (const p of [...base, ...fresh]) out[p.id] = { x: p.x, y: p.y, w: p.w, h: p.h };
+    for (const p of [...base, ...fresh]) out[p.id] = { x: p.x, y: p.y, w: p.w, h: p.h, scroll: p.scroll };
     return out;
   }, [shown, placed]);
 
@@ -143,7 +198,7 @@ export function HostCardGrid({ entries, initialLayout }: { entries: HostCardEntr
           x: p.x,
           y: p.y,
           w: p.w,
-          h: p.h ?? rows[e.id] ?? FALLBACK_ROWS,
+          h: shownRows(e.id, p, rows[e.id]),
           minW: def?.minW ?? 2,
           minH: MIN_ROWS,
         };
@@ -213,7 +268,7 @@ export function HostCardGrid({ entries, initialLayout }: { entries: HostCardEntr
       for (const l of next) {
         const before = prev[l.i];
         const manual = fixed?.id === l.i ? fixed.h : before?.h ?? null;
-        out[l.i] = { x: l.x, y: l.y, w: l.w, h: manual === null ? null : l.h };
+        out[l.i] = { x: l.x, y: l.y, w: l.w, h: manual === null ? null : l.h, scroll: before?.scroll };
       }
       return out;
     },
@@ -226,7 +281,7 @@ export function HostCardGrid({ entries, initialLayout }: { entries: HostCardEntr
         const merged = fromLayout(next, prev);
         const same = Object.keys(merged).length === Object.keys(prev).length && Object.entries(merged).every(([id, p]) => {
           const o = prev[id];
-          return o && o.x === p.x && o.y === p.y && o.w === p.w && o.h === p.h;
+          return o && o.x === p.x && o.y === p.y && o.w === p.w && o.h === p.h && o.scroll === p.scroll;
         });
         return same ? prev : merged;
       });
@@ -258,6 +313,17 @@ export function HostCardGrid({ entries, initialLayout }: { entries: HostCardEntr
     setPlaced(nextPlaced);
     persist(nextPlaced, nextHidden);
     setAnnounce(`${findHostCard(id)?.title ?? id} shown again, at the end.`);
+  }
+
+  /** Turning scrolling on or off also gives up a resized height. */
+  function toggleScroll(id: string) {
+    const p = positions[id]!;
+    const scroll = !hostCardScrolls(id, p);
+    const merged = { ...positions, [id]: { ...p, h: null, scroll } };
+    setPlaced(merged);
+    persist(merged, hidden);
+    const title = findHostCard(id)?.title ?? id;
+    setAnnounce(scroll ? `${title} now scrolls inside.` : `${title} now grows to show everything.`);
   }
 
   async function reset() {
@@ -298,7 +364,7 @@ export function HostCardGrid({ entries, initialLayout }: { entries: HostCardEntr
         next = { ...p, w, x: Math.min(p.x, HOST_GRID_COLS - w) };
         said = `${title} is now ${w} of ${HOST_GRID_COLS} columns wide.`;
       } else {
-        const h = Math.max(MIN_ROWS, (p.h ?? rows[id] ?? FALLBACK_ROWS) + (e.key === "ArrowDown" ? KEY_ROWS : -KEY_ROWS));
+        const h = Math.max(MIN_ROWS, shownRows(id, p, rows[id]) + (e.key === "ArrowDown" ? KEY_ROWS : -KEY_ROWS));
         next = { ...p, h };
         said = `${title} is now ${e.key === "ArrowDown" ? "taller" : "shorter"}, ${h} rows high.`;
       }
@@ -319,7 +385,7 @@ export function HostCardGrid({ entries, initialLayout }: { entries: HostCardEntr
     nextOrder.splice(to, 0, id);
     const fresh = placeNewCards(nextOrder, [], Object.fromEntries(nextOrder.map((x) => [x, positions[x]!.w])));
     const merged = { ...positions };
-    for (const f of fresh) merged[f.id] = { x: f.x, y: f.y, w: f.w, h: positions[f.id]!.h };
+    for (const f of fresh) merged[f.id] = { ...positions[f.id]!, x: f.x, y: f.y, w: f.w };
     setPlaced(merged);
     persist(merged, hidden);
     setAnnounce(`${title} moved to position ${to + 1} of ${order.length}.`);
@@ -379,7 +445,7 @@ export function HostCardGrid({ entries, initialLayout }: { entries: HostCardEntr
       {edit && !narrow ? (
         <div className="rounded-md border border-dashed border-slate-300 p-3 text-xs dark:border-slate-700">
           <p className="text-slate-600 dark:text-slate-300">
-            Drag a card by its handle to move it, and pull its corner to resize it. Cards snap to the guides (12 columns across), and the gaps close up by themselves. With the keyboard, focus a handle and use the
+            Drag a card by its handle to move it, and pull its corner to resize it. Cards snap to the guides (12 columns across), and the gaps close up by themselves. A list card has a button to make it scroll inside instead of growing. With the keyboard, focus a handle and use the
             arrow keys to move a card earlier or later, and Shift with the arrow keys to change its width or height. The same arrangement is used for every host and
             is kept for you only. Hiding a card changes nothing about what is collected or alerted on.
           </p>
@@ -437,6 +503,22 @@ export function HostCardGrid({ entries, initialLayout }: { entries: HostCardEntr
                       <GripVertical className="h-3.5 w-3.5" aria-hidden />
                       <span className="max-w-[10rem] truncate">{title}</span>
                     </button>
+                    {findHostCard(e.id)?.scroll ? (
+                      <button
+                        type="button"
+                        onClick={() => toggleScroll(e.id)}
+                        aria-label={`Scroll inside ${title}`}
+                        aria-pressed={hostCardScrolls(e.id, p)}
+                        title={hostCardScrolls(e.id, p) ? "Scrolls inside. Press to grow to show everything." : "Grows to show everything. Press to scroll inside."}
+                        className={`inline-flex h-6 w-6 items-center justify-center rounded focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-500 ${
+                          hostCardScrolls(e.id, p)
+                            ? "bg-brand-600 text-white hover:bg-brand-700"
+                            : "text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800"
+                        }`}
+                      >
+                        <ScrollText className="h-3.5 w-3.5" aria-hidden />
+                      </button>
+                    ) : null}
                     <button
                       type="button"
                       onClick={() => hide(e.id)}
@@ -448,13 +530,14 @@ export function HostCardGrid({ entries, initialLayout }: { entries: HostCardEntr
                     </button>
                   </div>
                 ) : null}
-                {p.h === null ? (
-                  <Fit onHeight={heightFor(e.id)}>
-                    <div className={ring}>{e.node}</div>
-                  </Fit>
-                ) : (
-                  <div className={`h-full [&>*]:h-full [&>*]:overflow-auto ${ring}`}>{e.node}</div>
-                )}
+                <CardBody
+                  onHeight={heightFor(e.id)}
+                  fixed={p.h}
+                  max={p.h === null && hostCardScrolls(e.id, p) ? HOST_SCROLL_ROWS : null}
+                  className={ring}
+                >
+                  {e.node}
+                </CardBody>
               </div>
             );
           })}

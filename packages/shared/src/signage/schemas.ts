@@ -311,6 +311,7 @@ export const signageScheduleShape = {
   startDate: dateOnly.nullable().default(null),
   endDate: dateOnly.nullable().default(null),
   forcePowerOn: z.boolean().default(false),
+  offAtEnd: z.boolean().default(false),
   enabled: z.boolean().default(true),
 };
 
@@ -340,6 +341,7 @@ export const updateSignageScheduleSchema = z
     startDate: dateOnly.nullable().optional(),
     endDate: dateOnly.nullable().optional(),
     forcePowerOn: z.boolean().optional(),
+    offAtEnd: z.boolean().optional(),
     enabled: z.boolean().optional(),
   })
   .strict();
@@ -397,6 +399,7 @@ export interface SignageSchedule extends SignageScheduleRule {
   /** 1 (lowest) to 5 (highest). */
   priority: number;
   forcePowerOn: boolean;
+  offAtEnd: boolean;
   enabled: boolean;
   /** One-time entries: by the clock. Repeating ones: "ended" once their last day has passed, otherwise null. */
   state: "upcoming" | "active" | "ended" | null;

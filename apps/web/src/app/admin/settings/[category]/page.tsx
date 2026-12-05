@@ -5,31 +5,11 @@ import { auth } from "@/lib/auth";
 import { apiJson } from "@/lib/api";
 import { TopBar } from "@/components/topbar";
 import { PageTitle } from "@/components/page-title";
-import {
-  DEFAULT_LOOK,
-  KNOWN_SETTINGS,
-  LOOK_IDS,
-  isLookId,
-  resolveAllowedAttachmentTypes,
-  resolveCustomAttachmentExtensions,
-  type LookId,
-} from "@lampstand/shared";
+import { KNOWN_SETTINGS } from "@lampstand/shared";
 import { headers } from "next/headers";
 import { SettingsForm } from "@/components/settings-form";
 import { findCategory } from "../categories";
 import { OAuthCallbackHint } from "./oauth-callback-hint";
-import { HomePageSettings } from "./home-page-settings";
-import { AttachmentSettings } from "./attachment-settings";
-
-/** Shown by the Home page and Attachments sections on the Site page, so the generic form leaves them out. */
-const HOME_PAGE_KEYS = new Set([
-  "site.timezone",
-  "dashboard.default_theme",
-  "dashboard.enabled_themes",
-  "dashboard.stream_monitor_ids",
-  "attachments.allowed_types",
-  "attachments.custom_extensions",
-]);
 
 /**
  * Compute the OAuth redirect URL the user needs to paste into Google/MS
@@ -66,9 +46,7 @@ export default async function AdminSettingsCategoryPage({
   // Filter the catalogue down to just this category's settings. If there are
   // none we render the page with an empty-state message rather than 404 — the
   // category is real, just unused for this deployment.
-  const scoped = KNOWN_SETTINGS.filter(
-    (s) => s.category === slug && !(slug === "site" && HOME_PAGE_KEYS.has(s.key)),
-  );
+  const scoped = KNOWN_SETTINGS.filter((s) => s.category === slug);
 
   let current: Record<string, unknown> = {};
   try {
@@ -88,23 +66,6 @@ export default async function AdminSettingsCategoryPage({
       </>
     );
   }
-
-  const rawEnabled = current["dashboard.enabled_themes"];
-  const enabledThemes: LookId[] = Array.isArray(rawEnabled)
-    ? LOOK_IDS.filter((id) => rawEnabled.includes(id))
-    : [...LOOK_IDS];
-  const rawStream = current["dashboard.stream_monitor_ids"];
-  const streamMonitorIds = Array.isArray(rawStream)
-    ? rawStream.filter((v): v is string => typeof v === "string")
-    : [];
-  // Only admins who can read monitors get the picker; the call fails for anyone else.
-  const monitors =
-    slug === "site"
-      ? await apiJson<Array<{ id: string; name: string }>>("/api/v1/monitors")
-          .then((rows) => rows.map((m) => ({ id: m.id, name: m.name })))
-          .catch(() => null)
-      : null;
-  const defaultTheme = current["dashboard.default_theme"];
 
   return (
     <>
@@ -136,25 +97,7 @@ export default async function AdminSettingsCategoryPage({
           />
         ) : null}
 
-        {slug === "site" ? (
-          <HomePageSettings
-            timezone={typeof current["site.timezone"] === "string" ? current["site.timezone"] : "UTC"}
-            defaultTheme={isLookId(defaultTheme) ? defaultTheme : DEFAULT_LOOK}
-            enabledThemes={enabledThemes}
-            streamMonitorIds={streamMonitorIds}
-            monitors={monitors}
-          />
-        ) : null}
-
-        {slug === "site" ? (
-          <AttachmentSettings
-            allowed={resolveAllowedAttachmentTypes(current["attachments.allowed_types"])}
-            custom={resolveCustomAttachmentExtensions(current["attachments.custom_extensions"])}
-          />
-        ) : null}
-
-
-        {scoped.length === 0 && slug === "site" ? null : scoped.length === 0 ? (
+        {scoped.length === 0 ? (
           <p className="mt-6 rounded-md border border-dashed border-slate-300 p-8 text-center text-sm text-slate-500 dark:text-slate-400 dark:border-slate-700">
             No settings registered in this category yet.
           </p>

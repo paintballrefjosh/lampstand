@@ -19,6 +19,7 @@ import { SettingsService } from "../settings/settings.service";
 import { RealtimeGateway } from "../realtime/realtime.gateway";
 import { InfraService } from "../infra/infra.service";
 import { maintenanceActive } from "../monitors/maintenance";
+import { rollupSince } from "../retention/rollup-window";
 import { UnreadableSecretError } from "../settings/crypto";
 import { ServiceMonitoringService, serviceRuleId, type InstanceRow } from "./service-monitoring.service";
 
@@ -218,7 +219,7 @@ export class ServicePoller implements OnModuleInit {
    */
   async rollup(): Promise<void> {
     for (const [bucket, seconds, lookbackMs] of [["5m", 300, 15 * 60_000], ["1h", 3600, 2 * 3_600_000]] as const) {
-      const since = new Date(Date.now() - lookbackMs);
+      const since = rollupSince(seconds, lookbackMs);
       await this.db.execute(sql`
         INSERT INTO service_metric_rollups (instance_id, bucket, ts, metric, min, avg, max, samples)
         SELECT instance_id, ${bucket} AS bucket, bucket_ts AS ts, metric, min(v), avg(v), max(v), count(*)::int

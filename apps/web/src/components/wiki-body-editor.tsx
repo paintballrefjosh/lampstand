@@ -741,7 +741,7 @@ const Toolbar = forwardRef<
     [editor],
   );
   return (
-    <div ref={ref} className="sticky top-0 z-10 flex flex-wrap items-center gap-0.5 rounded-t-md border-b border-slate-300 bg-slate-50 px-2 py-1.5 dark:border-slate-800 dark:bg-slate-900">
+    <div ref={ref} className="sticky top-[var(--header-h,0px)] z-10 flex flex-wrap items-center gap-0.5 rounded-t-md border-b border-slate-300 bg-slate-50 px-2 py-1.5 dark:border-slate-800 dark:bg-slate-900">
       <ToolBtn
         title="Bold (Ctrl/Cmd+B)"
         onClick={c((chain) => chain.toggleBold())}

@@ -174,3 +174,82 @@ test("signage: every page of the module, its forms and its own settings pages", 
     for (const p of made) await api.delete(`/api/signage/${p}`, { timeout: 15_000 }).catch(() => undefined);
   }
 });
+
+// A 2 x 2 PNG: enough for the library to take it.
+const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAFklEQVR4nGP8z8DAwMDAxMDAwMDAAAANHQEDasKb6QAAAABJRU5ErkJggg==", "base64");
+
+test("signage: the folder tree, moving media by drag and drop, and a playlist that saves as it is edited", async ({ page }) => {
+  test.setTimeout(120_000);
+  await signInAsTestUser(page);
+  const api = page.request;
+  const me = await (await api.get("/api/me")).json().catch(() => null);
+  test.skip(!!me && Array.isArray(me.permissions) && !me.permissions.includes("signage:admin"), "the regression account is not a Signage admin here");
+
+  const folder = await (await api.post("/api/signage/folders", { data: { name: `[e2e] Folder ${STAMP}`, parentId: null } })).json();
+  const inner = await (await api.post("/api/signage/folders", { data: { name: "Inner", parentId: folder.id } })).json();
+  const empty = await (await api.post("/api/signage/folders", { data: { name: `[e2e] Empty ${STAMP}`, parentId: null } })).json();
+  const up = await api.post("/api/v1/signage/media", { multipart: { file: { name: `e2e-${STAMP}.png`, mimeType: "image/png", buffer: PNG } } });
+  expect(up.status()).toBeLessThan(300);
+  const media = await up.json();
+  const playlist = await (await api.post("/api/signage/playlists", { data: { name: `[e2e] Tree ${STAMP}` } })).json();
+  const items = async () => (await (await api.get(`/api/signage/playlists/${playlist.id}`)).json()).items as Array<{ durationS: number | null; folderId: string | null }>;
+  const folderOf = async () => ((await (await api.get("/api/signage/media")).json()) as Array<{ id: string; folderId: string | null }>).find((m) => m.id === media.id)!.folderId;
+  try {
+    await page.goto("/signage/media");
+    const tree = page.getByRole("navigation", { name: "Folders" });
+    await expect(tree.getByRole("link", { name: /Inner/ })).toBeVisible();
+    await axe(page);
+    const toggle = tree.getByRole("button", { name: `Folders in ${folder.name}` });
+    await toggle.click();
+    await expect(tree.getByRole("link", { name: /Inner/ })).toBeHidden();
+    await toggle.click();
+
+    // Dragged onto a folder inside another: moved there, and nothing is uploaded.
+    const tile = page.getByRole("list", { name: "Media" }).getByRole("listitem").filter({ has: page.getByRole("checkbox", { name: `Select ${media.name}` }) });
+    await tile.dragTo(tree.getByRole("link", { name: /Inner/ }));
+    await expect(page.getByText(`Moved 1 file to ${folder.name} / Inner.`)).toBeVisible();
+    expect(await folderOf()).toBe(inner.id);
+    await tree.getByRole("link", { name: /Inner/ }).click();
+    await expect(tile).toBeVisible();
+    // And back to the top level.
+    await tile.dragTo(tree.getByRole("link", { name: /All media/ }));
+    await expect.poll(folderOf).toBeNull();
+
+    await page.goto(`/signage/playlists/${playlist.id}`);
+    await expect(page.getByRole("button", { name: "Save", exact: true })).toHaveCount(0);
+    await page.getByRole("button", { name: "Add media from library" }).click();
+    await page.getByRole("checkbox", { name: `Add the whole folder ${empty.name}` }).check();
+    await page.getByRole("button", { name: "Add 1" }).click();
+    await expect(page.getByText(/empty folder: nothing plays from it/i)).toBeVisible();
+    await expect(page.getByText(/the folder .* is empty/i)).toHaveCount(0);
+    await expect.poll(async () => (await items()).length).toBe(1);
+
+    // A typed time is saved without leaving the field, and survives a reload.
+    await page.getByLabel("Picture time (s)").fill("12");
+    await expect.poll(async () => (await items())[0]!.durationS).toBe(12);
+    await page.reload();
+    await expect(page.getByLabel("Picture time (s)")).toHaveValue("12");
+    await axe(page);
+
+    await page.getByRole("button", { name: "Edit", exact: true }).click();
+    const dialog = page.getByRole("dialog");
+    await dialog.getByLabel("Description").fill("Lobby loop");
+    await dialog.getByLabel("Default picture time (s)").fill("20");
+    await axe(page);
+    await dialog.getByRole("button", { name: "Save" }).click();
+    await expect(dialog).toHaveCount(0);
+    await expect(page.getByText("Lobby loop")).toBeVisible();
+    // Editing the details leaves the items alone.
+    expect((await items())[0]!.durationS).toBe(12);
+
+    await page.getByRole("button", { name: /^Remove .* from the playlist$/ }).click();
+    await expect.poll(async () => (await items()).length).toBe(0);
+
+    page.once("dialog", (d) => void d.accept());
+    await page.getByRole("button", { name: "Edit", exact: true }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "Delete playlist" }).click();
+    await page.waitForURL("**/signage/playlists");
+  } finally {
+    for (const p of [`playlists/${playlist.id}`, `media/${media.id}`, `folders/${inner.id}`, `folders/${folder.id}`, `folders/${empty.id}`]) await api.delete(`/api/signage/${p}`, { timeout: 15_000 }).catch(() => undefined);
+  }
+});

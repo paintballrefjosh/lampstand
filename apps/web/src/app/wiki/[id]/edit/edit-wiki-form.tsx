@@ -224,7 +224,7 @@ export function EditWikiForm({
           body itself. Sticks in place on scroll (md:self-start keeps it from
           stretching to the row height, which is what lets sticky work) so
           it's always reachable while editing a long page. */}
-      <aside className="space-y-4 md:sticky md:top-4 md:order-first md:max-h-[calc(100vh-2rem)] md:self-start md:overflow-y-auto md:overflow-x-hidden">
+      <aside className="space-y-4 md:sticky md:top-[calc(var(--header-h,0px)+1rem)] md:order-first md:max-h-[calc(100vh-var(--header-h,0px)-var(--footer-h,0px)-2rem)] md:self-start md:overflow-y-auto md:overflow-x-hidden">
         <div className="flex items-center gap-3">
           <button
             type="submit"

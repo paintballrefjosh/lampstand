@@ -12,7 +12,7 @@ export type PickedItem = { mediaId: string; folderId: null } | { mediaId: null; 
 
 /**
  * The media library to add from: browse folder by folder, or search all of it. A file or a whole folder can be chosen. What
- * the playlist already names (including items added but not saved yet) is not offered again.
+ * the playlist already names is not offered again.
  */
 export function MediaPicker({
   media,

@@ -139,7 +139,7 @@ export function TicketsListClient({
       </ul>
 
       {canAdmin && selected.size > 0 ? (
-        <div className="sticky bottom-4 z-30 mt-4 flex flex-wrap items-center gap-3 rounded-md border border-slate-300 bg-white p-3 shadow-lg dark:border-slate-700 dark:bg-slate-900">
+        <div className="sticky bottom-[calc(var(--footer-h,0px)+1rem)] z-30 mt-4 flex flex-wrap items-center gap-3 rounded-md border border-slate-300 bg-white p-3 shadow-lg dark:border-slate-700 dark:bg-slate-900">
           <span className="text-sm">
             <strong>{selected.size}</strong> selected
           </span>

@@ -99,7 +99,9 @@ export function HoverTip({ tip, children }: { tip: ReactNode; children: ReactEle
       className="inline-flex"
       onMouseEnter={enter}
       onMouseLeave={leave}
-      onFocus={() => setFocus(true)}
+      // Keyboard focus only: pressing a button with the mouse focuses it too, and that focus would hold the tip open after
+      // the pointer has left (press, drag off the button).
+      onFocus={(e) => setFocus(e.target.matches(":focus-visible"))}
       onBlur={() => setFocus(false)}
       onKeyDown={(e) => {
         if (e.key === "Escape" && open) setDismissed(true);
@@ -118,7 +120,7 @@ export function HoverTip({ tip, children }: { tip: ReactNode; children: ReactEle
               className="z-[60] block w-72 max-w-[calc(100vw-1rem)] overflow-y-auto py-1.5 text-left"
             >
               {/* The padding above and below belongs to the tip's box, so the pointer can travel from the control onto the tip without it closing. */}
-              <span className="block rounded-md border border-slate-700 bg-slate-900 p-3 text-xs font-normal leading-relaxed text-slate-50 shadow-lg dark:border-slate-300 dark:bg-slate-100 dark:text-slate-900">{tip}</span>
+              <span className="block rounded-md border border-slate-700 bg-slate-900 p-3 text-xs font-normal leading-relaxed text-slate-50 shadow-lg dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100">{tip}</span>
             </span>,
             document.body,
           )
@@ -127,10 +129,10 @@ export function HoverTip({ tip, children }: { tip: ReactNode; children: ReactEle
   );
 }
 
-/** A link inside a tip, coloured for the tip's own background (dark in light mode, light in dark mode). */
+/** A link inside a tip, coloured for the tip's own background (dark in both themes). */
 export function TipLink({ href, children }: { href: string; children: ReactNode }) {
   return (
-    <Link href={href} className="font-medium text-brand-300 underline hover:no-underline dark:text-brand-700">
+    <Link href={href} className="font-medium text-brand-300 underline hover:no-underline">
       {children}
     </Link>
   );
