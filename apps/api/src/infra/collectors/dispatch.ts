@@ -44,8 +44,11 @@ export async function collect(
         const dm = d.target.metrics as { counts?: unknown };
         (base.target.metrics as Record<string, unknown>).docker =
           dm.counts ?? { containers: d.entities.length };
+      } else {
+        base.skippedKinds = ["container"];
       }
     } catch {
+      base.skippedKinds = ["container"];
       // Docker add-on is best-effort; host metrics still report if it fails.
     }
   }

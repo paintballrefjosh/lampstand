@@ -48,7 +48,7 @@ export default async function SignInPage({
     "group inline-flex w-full items-center justify-center gap-2.5 rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm font-medium text-slate-700 shadow-sm transition hover:-translate-y-px hover:border-slate-400 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:border-slate-600 dark:focus-visible:ring-offset-slate-950";
 
   return (
-    <main className="relative grid min-h-screen lg:grid-cols-[1.05fr_1fr]">
+    <main data-signin className="relative grid min-h-screen lg:grid-cols-[1.05fr_1fr]">
       <div className="fixed right-4 top-4 z-20">
         <ThemeToggle />
       </div>

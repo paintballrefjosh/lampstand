@@ -177,3 +177,11 @@ def test_a_long_gap_catches_up_with_the_clock():
     # Stopped for ten minutes: 600 s = 25 cycles of 24 s, so A again, as if it had played all along.
     assert s.current(man, start + 601, True, have)["item"]["m"] == A
     assert s.current(man, start + 609, True, have)["item"]["m"] == B
+
+
+def test_off_windows_apply_only_while_power_is_not_managed():
+    m = {"powerInitial": None, "power": [], "offWindows": [{"from": "2026-11-08T16:00:00Z", "until": "2026-11-08T16:10:00Z"}]}
+    at = mf.parse_instant("2026-11-08T16:00:00Z")
+    assert mf.power_at(m, at - 1) is None
+    assert mf.power_at(m, at) == "off"
+    assert mf.power_at(m, at + 600) is None

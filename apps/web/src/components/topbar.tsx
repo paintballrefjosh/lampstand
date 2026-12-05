@@ -2,6 +2,8 @@ import Link from "next/link";
 import { Cross } from "lucide-react";
 import { auth } from "@/lib/auth";
 import { apiJson } from "@/lib/api";
+import { publicChrome } from "@/lib/public-chrome";
+import { ChromeHeight } from "./chrome-height";
 import { ThemeToggle } from "./theme-toggle";
 import { SearchBar } from "./search-bar";
 import { TopBarNav } from "./topbar-nav";
@@ -23,8 +25,9 @@ export type TopBarAppearance = "default" | "overlay" | "console";
 
 const APPEARANCE_CLASSES: Record<TopBarAppearance, string> = {
   default: "border-b border-slate-300 bg-white/80 backdrop-blur dark:border-slate-800 dark:bg-slate-950/80",
-  // Transparent with no rule, for a hero image or artwork sitting underneath.
-  overlay: "border-b border-transparent bg-transparent",
+  // Transparent with no rule, for a hero image or artwork sitting underneath; solid once the page scrolls under it.
+  overlay:
+    "border-b border-transparent bg-transparent data-[scrolled]:border-slate-300 data-[scrolled]:bg-white/90 data-[scrolled]:backdrop-blur dark:data-[scrolled]:border-slate-800 dark:data-[scrolled]:bg-slate-950/90",
   // A neutral grey bar: light grey in light mode, dark grey in dark mode.
   console: "border-b border-slate-300 bg-slate-200 dark:border-slate-700 dark:bg-slate-800",
 };
@@ -59,13 +62,14 @@ export async function TopBar({
       name: "Lampstand",
       tagline: "",
     };
+  const { stickyHeader } = await publicChrome();
   return (
     <header
-      // `relative z-30` gives the header its own stacking context, sitting
-      // above react-grid-layout's transformed dashboard tiles. Without this
+      // `site.sticky_header` keeps it at the top of the window. `z-40` gives the header its own stacking
+      // context either way, sitting above react-grid-layout's transformed dashboard tiles. Without this
       // UserMenu / NavDropdown panels render *below* tiles on the dashboard
       // because each tile creates its own stacking context via `transform`.
-      className={`relative z-30 ${APPEARANCE_CLASSES[appearance]}`}
+      className={`${stickyHeader ? "sticky top-0 print:static" : "relative"} z-40 ${APPEARANCE_CLASSES[appearance]}`}
       data-appearance={appearance}
     >
       {/* One wrapping row. Phones: brand and the user menu, then the nav, then search, each on
@@ -116,6 +120,7 @@ export async function TopBar({
           )}
         </nav>
       </div>
+      {stickyHeader ? <ChromeHeight name="--header-h" /> : null}
     </header>
   );
 }

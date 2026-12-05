@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useMemo, useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
 import { COLOR_THEMES, UPDATE_INTERVAL_UNITS, UPDATE_KEYS, findKnownSetting, findTogglePrerequisite, isColorTheme } from "@lampstand/shared";
 
 type Known = {
@@ -115,6 +116,7 @@ export function SettingsForm({
   // round-trip the stored ciphertext to the browser), so we can't distinguish
   // "leave it alone" from "clear it" via the field value itself.
   const [clearedSecrets, setClearedSecrets] = useState<Set<string>>(new Set());
+  const router = useRouter();
   const [saving, startTransition] = useTransition();
   const [testing, setTesting] = useState(false);
   const [status, setStatus] = useState<{ kind: "ok" | "err"; text: string } | null>(null);
@@ -229,6 +231,9 @@ export function SettingsForm({
         return;
       }
       const results = await Promise.all(tasks);
+      // Moving between pages keeps the shared layout (header, footer, tab title) as it was drawn, so redraw it now: a
+      // saved setting shows without a reload.
+      if (results.some((r) => r.ok)) router.refresh();
       const failures = results.filter((r) => !r.ok);
       if (failures.length) {
         // Surface the API's reason (e.g. "Set the Google OAuth Client ID … first")
@@ -398,6 +403,8 @@ function SettingField({
               </option>
             ))}
           </select>
+        ) : setting.key === "site.timezone" ? (
+          <TimeZoneInput id={inputId} descId={descId} value={String(value ?? "")} onChange={onChange} />
         ) : setting.key === UPDATE_KEYS.interval ? (
           <DurationInput id={inputId} labelId={labelId} descId={descId} value={String(value ?? "")} onChange={onChange} />
         ) : setting.type === "number" ? (
@@ -506,6 +513,40 @@ function SettingField({
         )}
       </div>
     </div>
+  );
+}
+
+function supportedZones(): string[] {
+  const fn = (Intl as unknown as { supportedValuesOf?: (key: string) => string[] }).supportedValuesOf;
+  try {
+    const zones = fn ? fn("timeZone") : [];
+    return zones.includes("UTC") ? zones : ["UTC", ...zones];
+  } catch {
+    return ["UTC"];
+  }
+}
+
+/** A text box that suggests IANA zone names. The API refuses a name it does not know. */
+function TimeZoneInput({ id, descId, value, onChange }: { id: string; descId: string; value: string; onChange: (v: string) => void }) {
+  const zones = useMemo(supportedZones, []);
+  return (
+    <>
+      <input
+        id={id}
+        aria-describedby={descId}
+        list={`${id}__zones`}
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        autoComplete="off"
+        spellCheck={false}
+        className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-950"
+      />
+      <datalist id={`${id}__zones`}>
+        {zones.map((z) => (
+          <option key={z} value={z} />
+        ))}
+      </datalist>
+    </>
   );
 }
 

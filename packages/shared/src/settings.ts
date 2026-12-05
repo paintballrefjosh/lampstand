@@ -9,7 +9,7 @@
 
 import { z } from "zod";
 import { PERMISSIONS, type PermissionString } from "./permissions";
-import { DEFAULT_UPDATE_INTERVAL, DEFAULT_UPDATE_REPOSITORY, UPDATE_KEYS, isRepositoryName, updateIntervalMinutes } from "./updates";
+import { DEFAULT_UPDATE_INTERVAL, DEFAULT_UPDATE_REPOSITORY, UPDATE_KEYS, parseUpdateRepository, updateIntervalMinutes } from "./updates";
 import { DEFAULT_LOOK, LOOK_IDS } from "./dashboard/themes";
 import { INBOUND_AUTH_MODES, INBOUND_KEYS } from "./inbound-mail";
 import { contactHostProblem, contactUrlProblem } from "./contact-host";
@@ -208,6 +208,23 @@ export const KNOWN_SETTINGS: ReadonlyArray<KnownSetting> = [
     category: "site",
   },
   {
+    key: "site.sticky_header",
+    type: "boolean",
+    label: "Keep the header visible",
+    description: "The top bar stays at the top of the window while a page scrolls. Reload to see a change.",
+    defaultValue: true,
+    category: "site",
+  },
+  {
+    key: "site.sticky_footer",
+    type: "boolean",
+    label: "Keep the footer visible",
+    description:
+      "The footer stays at the bottom of the window while a page scrolls, except on the sign-in page. Reload to see a change.",
+    defaultValue: true,
+    category: "site",
+  },
+  {
     key: "site.timezone",
     type: "string",
     label: "Time zone",
@@ -234,7 +251,7 @@ export const KNOWN_SETTINGS: ReadonlyArray<KnownSetting> = [
     type: "boolean",
     label: "Check for new versions",
     description:
-      "Regularly ask GitHub whether the master branch of the repository below has a newer version, and tell the site admins. Nothing about this site is sent beyond the request itself, which names the commit it runs. Nothing is installed.",
+      "Regularly ask the server of the repository below whether its master branch has a newer version, and tell the site admins. Nothing about this site is sent beyond the request itself, which names the commit it runs. Nothing is installed.",
     defaultValue: true,
     category: "site",
   },
@@ -250,7 +267,7 @@ export const KNOWN_SETTINGS: ReadonlyArray<KnownSetting> = [
     key: UPDATE_KEYS.repository,
     type: "string",
     label: "Update repository",
-    description: "The public GitHub repository checked for new versions, as owner/name. Change it if you run your own fork.",
+    description: "The web address of the public repository checked for new versions: GitHub, GitLab, or Gitea/Forgejo, including one on your own network. Change it if you run your own fork or mirror.",
     defaultValue: DEFAULT_UPDATE_REPOSITORY,
     category: "site",
   },
@@ -1714,8 +1731,12 @@ export function validateSettingValue(key: string, value: unknown): string | null
       return typeof value === "number" && Number.isInteger(value) && value >= 1 ? null : "A whole number, 1 or more.";
     case UPDATE_KEYS.interval:
       return updateIntervalMinutes(value) !== null ? null : "Enter a time from 15 minutes to 30 days.";
-    case UPDATE_KEYS.repository:
-      return typeof value === "string" && (value.trim() === "" || isRepositoryName(value.trim())) ? null : "Enter a GitHub repository as owner/name.";
+    case UPDATE_KEYS.repository: {
+      const form = "Enter the repository's full web address, for example https://github.com/owner/name.";
+      if (typeof value !== "string") return form;
+      if (value.trim() === "") return null;
+      return parseUpdateRepository(value) ? contactUrlProblem(value) : form;
+    }
     case "site.color_theme":
       return isColorTheme(value) ? null : `Choose one of: ${Object.keys(COLOR_THEMES).join(", ")}.`;
     case "site.timezone": {

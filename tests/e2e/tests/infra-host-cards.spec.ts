@@ -39,6 +39,15 @@ async function axe(page: Page) {
   expect(r.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`)).toEqual([]);
 }
 
+// Runs even when the test failed or timed out, and clears hosts an earlier run could not.
+test.afterEach(async ({ page }) => {
+  const res = await page.request.get("/api/infra/targets");
+  if (!res.ok()) return;
+  for (const t of (await res.json()) as Array<{ id: string; name: string }>) {
+    if (t.name.startsWith("[e2e] host cards")) await page.request.delete(`/api/infra/targets/${t.id}`);
+  }
+});
+
 test("host page: arrange the cards with the keyboard, hide one, keep it across reloads and hosts, reset", async ({ page }) => {
   test.setTimeout(120_000);
   await signInAsTestUser(page);
@@ -66,6 +75,14 @@ test("host page: arrange the cards with the keyboard, hide one, keep it across r
     await page.keyboard.press("ArrowLeft");
     await expect(page.getByTestId("host-card-announce")).toContainText(/Service monitors moved to position \d+ of \d+/);
 
+    // A list card can be set to scroll inside; Alert history starts that way.
+    await expect(page.getByRole("button", { name: "Scroll inside Alert history" })).toHaveAttribute("aria-pressed", "true");
+    const scrollToggle = page.getByRole("button", { name: "Scroll inside Service monitors" });
+    await expect(scrollToggle).toHaveAttribute("aria-pressed", "false");
+    await scrollToggle.click();
+    await expect(scrollToggle).toHaveAttribute("aria-pressed", "true");
+    await expect(page.getByTestId("host-card-announce")).toContainText("Service monitors now scrolls inside");
+
     // Hide a card; it is listed to bring back.
     const put = page.waitForResponse((r) => r.url().includes("/api/dashboard/host-layout") && r.request().method() === "PUT" && (r.request().postData() ?? "").includes('"hidden":["alerts"]'));
     await page.getByRole("button", { name: "Hide Alert history" }).click();
@@ -82,7 +99,7 @@ test("host page: arrange the cards with the keyboard, hide one, keep it across r
     }
     const saved = await (await api.get("/api/dashboard/host-layout")).json();
     expect(saved.hidden).toEqual(["alerts"]);
-    expect(saved.cards.find((c: { id: string; w: number }) => c.id === "services.monitors")?.w).toBe(11);
+    expect(saved.cards.find((c: { id: string; w: number }) => c.id === "services.monitors")).toMatchObject({ w: 11, scroll: true });
 
     // Bring it back, then reset everything.
     await page.getByRole("button", { name: "Arrange cards" }).click();
@@ -98,7 +115,5 @@ test("host page: arrange the cards with the keyboard, hide one, keep it across r
     expect(bad.status()).toBe(400);
   } finally {
     await api.delete("/api/dashboard/host-layout", { timeout: 10_000 });
-    await api.delete(`/api/infra/targets/${host.id}`, { timeout: 10_000 });
-    await api.delete(`/api/infra/targets/${other.id}`, { timeout: 10_000 });
   }
 });

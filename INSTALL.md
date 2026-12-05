@@ -1215,7 +1215,7 @@ to the people who may use it.
 
 | Where | What is edited | Who |
 |---|---|---|
-| `/admin/settings` (Admin menu) | **Site** (name, URL, time zone, home page defaults and looks, upload types, audit / notification / activity retention, push on or off, monthly report), **Authentication**, **Google**, **Microsoft**, **SMTP**, **Backups** (offsite copies), **Experimental** | site admins |
+| `/admin/settings` (Admin menu) | **Site**, in sections: General (name, URL, time zone, units), Home page (looks, stream monitors), Attachments (upload types), Notifications and reports (push, monthly report), Data retention (audit / notification / activity), Updates, **Authentication**, **Google**, **Microsoft**, **SMTP**, **Backups** (offsite copies), **Experimental** | site admins |
 | `/tickets/settings` | SLA targets, the mailbox tickets are made from; `/tickets/categories` | Tickets admins |
 | `/wiki/settings` | How long before a page is flagged for review; links to templates | Wiki admins |
 | `/monitoring/settings` | Check timing, history retention, alert rules (flapping, reminders, escalation, status notice, public status) | Monitoring admins |
@@ -1739,7 +1739,7 @@ download and upload, and let a schedule fire.
 ### What is kept, and for how long
 
 Tables that only grow are cleaned by age in the background (small batches, one node at a
-time). Each window is a setting, and 0 keeps everything (the first three under `/admin/settings` > Site; the monitoring one under **Monitoring > Settings**):
+time). Each window is a setting, and 0 keeps everything (the first three under `/admin/settings` > Site > Data retention; the monitoring one under **Monitoring > Settings**):
 
 | Setting | Default | What it removes |
 |---|---|---|

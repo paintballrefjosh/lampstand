@@ -12,6 +12,23 @@
 
 html {
   height: 100%;
+  /* In-page jumps and keyboard focus stop clear of the sticky header and footer (see ChromeHeight). */
+  scroll-padding-top: var(--header-h, 0px);
+  scroll-padding-bottom: var(--footer-h, 0px);
+}
+
+/* A footer kept visible (`site.sticky_footer`), except on the sign-in page. */
+.app-footer {
+  position: sticky;
+  bottom: 0;
+  z-index: 20;
+}
+body:has(main[data-signin]) .app-footer {
+  position: static;
+}
+/* Routed content is its own layer (.fx-surface), so drop the footer under it while a dialog or a top-bar menu is open. */
+body:has([aria-modal="true"], .fixed.inset-0, header [aria-expanded="true"]) .app-footer {
+  z-index: 0;
 }
 
 body {

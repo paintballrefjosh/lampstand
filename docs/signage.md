@@ -340,7 +340,12 @@ one folder or at the top level (`signage_media.folder_id`). A playlist item name
   plain files and **the Pi agent needs no change**. Moving, renaming, uploading or deleting marks screens to compile.
 - A folder can be deleted only when empty and in no playlist. A file played only through a folder can be deleted (the page says
   which playlists play it); a file a playlist names itself cannot.
-- Uploads made on a playlist page go to the top level and are appended to the playlist, which still needs Save.
+- Uploads made on a playlist page go to the top level and are appended to the playlist.
+- The Media page shows the folders as a tree; media is dragged onto a folder to move it (its own drag type, so it is never
+  taken for an upload), or ticked and moved with the button, which is the keyboard and touch way.
+- A playlist page saves item changes as they are made, one request at a time (typed times and dates after a pause or on
+  leaving the field). Name, description, default picture time and delete are behind Edit. An empty folder is noted on its
+  own entry; the API sends no warning for it.
 - Backups hold the folders with the rest of Signage.
 
 ## Live feed switching (2026-11-30)
@@ -472,7 +477,7 @@ works once the key is restricted), `os-update`, `release` (above), `key add|remo
 - `signage_groups` + `signage_screen_groups` (shown as **screen groups**).
 - `signage_schedules` (one row per schedule entry: `kind` `once|weekly|monthly`; `starts_at`/`ends_at` for once; `days_of_week`
   jsonb, `month_weeks` jsonb (1-4, -1 = last), `start_time`/`end_time` wall-clock on `site.timezone` and optional
-  `start_date`/`end_date` for repeats; `priority` 1-5; `force_power_on`; `target_id` null = all screens), `signage_power_schedules`.
+  `start_date`/`end_date` for repeats; `priority` 1-5; `force_power_on`; `off_at_end`; `target_id` null = all screens), `signage_power_schedules`.
   `signage_overrides` held the one-off events until migration 0093; the `signage-schedule-adopt` job moves any row it finds
   (also from an old backup) into `signage_schedules` with the same id, and a later release drops the table.
 - `signage_devices`: `screen_id`, `name`, `ip`, `ssh_port`, `known_host_key`, `login_user`, `key_generation`, `serial`, `model`,
@@ -540,6 +545,19 @@ through, an entry with `force_power_on` adds its windows to the power times. Tim
 from before the merge also say `override:` and `group-schedule:`; the names still resolve). Contiguous timeline, a playlist
 restarts at each entry, a video's time loops or cuts it, `media` lists every hash in the window. Unit tests: priority across
 kinds and targets, ties, monthly weeks, midnight crossings, both DST changes, item windows, empty playlists, power.
+
+**Off at the end** (`off_at_end`, migration 0105, agent 1.2.1), judged per screen. When such an entry ends and no enabled entry
+is on for the screen at that moment (starting then or already running), the TV is switched off. Where power is managed (power
+times, or any `force_power_on` entry), the on-time is cut from that moment until the next entry starts or the next power window
+begins, even in the middle of a power window. Where it is not managed, the manifest carries `offWindows` (10 minutes, shorter if
+an entry starts sooner): the Pi switches the TV off and then leaves it alone. Agents before 1.2.1 ignore `offWindows`. When
+another entry IS on at the end, nothing is switched off, and if the ending entry also has `force_power_on` the TV stays on
+through the following one (and on through further ones while each also has `off_at_end`).
+
+**CEC power** (agent 1.2.1): `image-view-on` or `standby` first, then the TV is asked (about 8 s); if it does not report the
+wanted state, the remote's discrete power key is sent (`user-control-pressed` 0x6d on, 0x6c off; never a toggle), and a TV that
+still reports the opposite is an error. Found on a Roku 55R4AX (2026-12-04): it acknowledges `standby` and stays on, and obeys
+0x6c.
 
 **ECP fallback**: `tv power`/`tv input` on a Roku screen whose Pi does not answer go from the API to the Roku (5 s, private
 address only).

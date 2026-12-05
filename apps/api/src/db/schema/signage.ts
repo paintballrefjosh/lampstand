@@ -149,6 +149,7 @@ export const signageSchedules = pgTable("signage_schedules", {
   startTime: text("start_time"),
   endTime: text("end_time"),
   forcePowerOn: boolean("force_power_on").notNull().default(false),
+  offAtEnd: boolean("off_at_end").notNull().default(false),
   startDate: text("start_date"),
   endDate: text("end_date"),
   enabled: boolean("enabled").notNull().default(true),

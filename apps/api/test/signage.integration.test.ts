@@ -255,7 +255,8 @@ describe.skipIf(!url)("signage against a real database", () => {
     await folders.moveMedia({ mediaIds: [a, b], folderId: null });
     await folders.remove(sub.id);
     await expect(folders.remove(top.id)).rejects.toThrow(/Season/);
-    expect((await content.getPlaylist(pl.id)).warnings.join(" ")).toMatch(/Christmas is empty/);
+    // The page notes an empty folder on its own entry, from this count.
+    expect((await content.getPlaylist(pl.id)).items[0]).toMatchObject({ folderId: top.id, folderCount: 0 });
     await content.updatePlaylist(pl.id, { items: [] });
     await folders.remove(top.id);
   });

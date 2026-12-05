@@ -141,9 +141,6 @@ export class SignageService {
       const compiled = compilePlaylist({ id: r.id, name: r.name, defaultImageDurationS: r.defaultImageDurationS, items: expandSignagePlaylistItems(mine, folders, library) }, compileMedia, today);
       const warnings: string[] = [];
       if (compiled.skipped) warnings.push(`${compiled.skipped} item${compiled.skipped === 1 ? " is" : "s are"} not ready (still converting, failed, or the file is missing) and will be skipped.`);
-      for (const x of mine) {
-        if (x.folderId && !signageFolderMedia(x.folderId, folders, library).length) warnings.push(`The folder ${signageFolderPath(x.folderId, folders)} is empty.`);
-      }
       if (mine.length && !compiled.items.length) warnings.push("Nothing in this playlist plays today: screens fall through to their next rule.");
       return {
         id: r.id,
@@ -181,10 +178,13 @@ export class SignageService {
   }
 
   private async writeItems(playlistId: string, items: SignagePlaylistItemInput[]): Promise<void> {
-    await this.db.delete(signagePlaylistItems).where(eq(signagePlaylistItems.playlistId, playlistId));
-    if (items.length) {
-      await this.db.insert(signagePlaylistItems).values(items.map((it, i) => ({ playlistId, mediaId: it.mediaId, folderId: it.folderId, position: i, durationS: it.durationS, enabled: it.enabled, validFrom: it.validFrom, validUntil: it.validUntil })));
-    }
+    // One transaction: the page saves on every change, and a compile in between must not see an empty playlist.
+    await this.db.transaction(async (tx) => {
+      await tx.delete(signagePlaylistItems).where(eq(signagePlaylistItems.playlistId, playlistId));
+      if (items.length) {
+        await tx.insert(signagePlaylistItems).values(items.map((it, i) => ({ playlistId, mediaId: it.mediaId, folderId: it.folderId, position: i, durationS: it.durationS, enabled: it.enabled, validFrom: it.validFrom, validUntil: it.validUntil })));
+      }
+    });
   }
 
   async createPlaylist(input: CreateSignagePlaylistInput, userId: string | null): Promise<SignagePlaylist> {
@@ -392,6 +392,7 @@ export class SignageService {
         startDate: r.startDate,
         endDate: r.endDate,
         forcePowerOn: r.forcePowerOn,
+        offAtEnd: r.offAtEnd,
         enabled: r.enabled,
         state,
         createdAt: r.createdAt.toISOString(),
@@ -428,6 +429,7 @@ export class SignageService {
       startDate: v.startDate,
       endDate: v.endDate,
       forcePowerOn: false,
+      offAtEnd: false,
       enabled: true,
       createdBy: null,
       createdAt: new Date(),
@@ -481,6 +483,7 @@ export class SignageService {
         startDate: merged.startDate,
         endDate: merged.endDate,
         forcePowerOn: merged.forcePowerOn,
+        offAtEnd: merged.offAtEnd,
         enabled: merged.enabled,
         updatedAt: new Date(),
       })
@@ -639,6 +642,7 @@ export function scheduleRowToCompile(r: typeof signageSchedules.$inferSelect): C
     startDate: r.startDate,
     endDate: r.endDate,
     forcePowerOn: r.forcePowerOn,
+    offAtEnd: r.offAtEnd,
     enabled: r.enabled,
     createdAt: r.createdAt,
   };

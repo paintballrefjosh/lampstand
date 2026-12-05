@@ -1,8 +1,10 @@
 "use client";
 
 import { useId, useState } from "react";
+import { Info } from "lucide-react";
 import { SIGNAGE_MONTH_WEEKS, SIGNAGE_PRIORITIES, SIGNAGE_PRIORITY_DEFAULT, localDate, type SignagePlaylist, type SignageSchedule, type SignageScheduleKind, type SignageScreen, type SignageScreenGroup } from "@lampstand/shared";
 import { sendJson } from "@/components/assets-ui";
+import { HoverTip } from "@/components/hover-tip";
 import { Modal } from "../../monitoring/network-cisco/cisco-ui";
 import { DayPicker, ErrorLine, Label, PlaylistSelect, TargetPicker, btnCls, dangerCls, inputCls, primaryCls } from "../signage-ui";
 import { addDays, hmOf, siteInstant, ymdOf } from "./schedule-model";
@@ -16,6 +18,9 @@ function nextHour(tz: string): { day: string; hm: string } {
   const t = Math.ceil(Date.now() / 3_600_000) * 3_600_000;
   return { day: ymdOf(t, tz), hm: hmOf(t, tz) };
 }
+
+const OFF_AT_END_TIP =
+  "A TV is not switched off if another entry is on for its screen when this one ends: with 9:00-10:00 followed by 10:00-12:00, it stays on at 10:00. Otherwise it goes off, even during a power time. A later entry brings it back if a power time covers it or that entry has \"Switch the TVs on for it\".";
 
 export function ScheduleModal({
   initial,
@@ -64,6 +69,7 @@ export function ScheduleModal({
   const [lastDay, setLastDay] = useState(initial?.endDate ?? "");
   const [priority, setPriority] = useState(initial?.priority ?? (urgent ? 5 : SIGNAGE_PRIORITY_DEFAULT));
   const [forcePowerOn, setForcePowerOn] = useState(initial?.forcePowerOn ?? urgent);
+  const [offAtEnd, setOffAtEnd] = useState(initial?.offAtEnd ?? false);
   const [enabled, setEnabled] = useState(initial?.enabled ?? true);
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -74,7 +80,7 @@ export function ScheduleModal({
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     setErr(null);
-    const base = { name: name.trim(), kind: effectiveKind, targetType, targetId: targetType === "all" ? null : targetId, playlistId, priority, forcePowerOn, enabled };
+    const base = { name: name.trim(), kind: effectiveKind, targetType, targetId: targetType === "all" ? null : targetId, playlistId, priority, forcePowerOn, offAtEnd, enabled };
     const body = once
       ? { ...base, startsAt: siteInstant(startDay, startHm, tz), endsAt: siteInstant(endDay, endHm, tz) }
       : { ...base, daysOfWeek: days, monthWeeks: effectiveKind === "monthly" ? weeks : null, startTime, endTime, startDate: firstDay || null, endDate: lastDay || null };
@@ -264,6 +270,16 @@ export function ScheduleModal({
             <label className="inline-flex items-center gap-2 text-sm text-slate-700 dark:text-slate-200">
               <input type="checkbox" checked={forcePowerOn} onChange={(e) => setForcePowerOn(e.target.checked)} /> Switch the TVs on for it
             </label>
+            <div className="flex items-center gap-1">
+              <label className="inline-flex items-center gap-2 text-sm text-slate-700 dark:text-slate-200">
+                <input type="checkbox" checked={offAtEnd} onChange={(e) => setOffAtEnd(e.target.checked)} /> Switch the TVs off when it ends
+              </label>
+              <HoverTip tip={OFF_AT_END_TIP}>
+                <button type="button" aria-label="About switching the TVs off" className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-100">
+                  <Info className="h-4 w-4" aria-hidden />
+                </button>
+              </HoverTip>
+            </div>
             <label className="inline-flex items-center gap-2 text-sm text-slate-700 dark:text-slate-200">
               <input type="checkbox" checked={enabled} onChange={(e) => setEnabled(e.target.checked)} /> On
             </label>

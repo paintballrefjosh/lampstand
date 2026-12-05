@@ -81,6 +81,12 @@ node root or storage pool) are stored in the raw sample's jsonb. Rollups carry `
 `diskTotalBytes` (min/avg/max) and `diskMount` (the latest sample's). Rows from before this have percentages only: the page says so
 (`apps/web/src/lib/infra-bytes.ts`). Docker has bytes per container only, not for the host. Alert thresholds still read the percentages.
 
+**Rollups** (fixed 2026-12-04). (1) A rollup replaces a bucket's row with what it read, so it must start on a bucket boundary
+(`rollupSince`, `retention/rollup-window.ts`, used by the infra and service rollups); starting `now - lookback` left most buckets
+holding only their last few samples. (2) The infra rollup runs one statement per series, so each reads a range of the primary key:
+one statement over all series went through the `ts` index and looked rows up one by one, which passed the query timeout on network
+storage. Tests: `rollup-window.test.ts`, `infra-rollup.integration.test.ts`.
+
 **Maintenance mode:** the `monitoring.maintenance_mode` boolean setting silences
 alert *notifications* across infra thresholds, service up/down, UniFi
 device-offline, DNS, cluster-node and Cisco switch alerts — incidents are still recorded, only the
@@ -246,8 +252,10 @@ No decision was made between the two; revisit only on an explicit ask.
   `null` so the grid holds no place for it.
 - One arrangement per person for every host (table `infra_host_layouts`, routes `/dashboard/host-layout`, personal UI state: not audited,
   no MCP tool). A host that lacks a card leaves it out and the saved place is kept for the hosts that have it. Hiding a card changes
-  nothing that is collected or alerted on. A card never resized fits its content (`h` null; rows of 20 px with 12 px between, measured, so cards move in 32 px steps and snap to a drawing-board grid shown while arranging: dotted guides down the middle of the gaps, a point where they cross); a resized one has a fixed
-  height and scrolls inside.
+  nothing that is collected or alerted on. A card never resized fits its content and is stretched to the whole rows it takes, so its border lands on the grid (`h` null; rows of 20 px with 12 px between, measured, so cards move in 32 px steps and snap to a drawing-board grid shown while arranging: dotted guides down the middle of the gaps, a point where they cross); a resized one has a fixed
+  height and scrolls inside. Cards with `scroll` in the catalogue (the lists) have a toggle beside Hide: on, the card follows
+  its content up to `HOST_SCROLL_ROWS` and then scrolls (the placement's `scroll`; Alert history starts on); toggling also
+  gives up a resized height.
 - Keyboard: the handle chip is a button; arrows move a card earlier or later in reading order (the cards are then re-flowed), Shift and the
   arrows change width or height, each announced in a live region. Under 768 px the cards stack in reading order and cannot be arranged.
 - **A save still waiting must not outlive a reset** (it put the old arrangement back), and one waiting when the page is left is sent with

@@ -25,7 +25,7 @@ export function GuidePage({ title, icon = BookOpen, intro, contents, children }:
         <p className="mt-1 max-w-3xl text-sm text-slate-600 dark:text-slate-300">{intro}</p>
       </div>
       <div className="fx-reading-block grid gap-8 p-4 sm:p-6 lg:grid-cols-[14rem_1fr]">
-        <nav aria-label={`${title} contents`} className="lg:sticky lg:top-20 lg:self-start">
+        <nav aria-label={`${title} contents`} className="lg:sticky lg:top-[calc(var(--header-h,0px)+1rem)] lg:self-start">
           <ol className="space-y-1 text-sm">
             {contents.map((c) => (
               <li key={c.id}>
@@ -44,7 +44,7 @@ export function GuidePage({ title, icon = BookOpen, intro, contents, children }:
 
 export function GuideSection({ id, title, adminOnly, children }: { id: string; title: string; adminOnly?: boolean; children: ReactNode }) {
   return (
-    <section id={id} aria-labelledby={`${id}-h`} className="scroll-mt-20 space-y-3">
+    <section id={id} aria-labelledby={`${id}-h`} className="scroll-mt-4 space-y-3">
       <h2 id={`${id}-h`} className="text-lg font-semibold text-slate-900 dark:text-slate-100">
         {title}
         {adminOnly ? <span className="ml-2 rounded-full bg-slate-200 px-2 py-0.5 align-middle text-xs font-medium text-slate-700 dark:bg-slate-800 dark:text-slate-200">Administrators</span> : null}

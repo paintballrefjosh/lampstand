@@ -77,7 +77,7 @@ then manages them with its own Ed25519 key, DERIVED from `AUTH_SECRET` per gener
 pages mask secrets before they reach the browser. (3) **Applying settings can never lock the dashboard out**: the Pi starts a 120 s undo
 (`revert-after`) and keeps the change only after a SECOND key login confirms it. (4) The manifest is compiled on the server (`compileManifest`,
 14 days, schedule entries by priority 1-5 > fallback > logo slide; **one-time and weekly/monthly entries are one Schedule since 2026-11-11, and saving refuses two entries that would meet on a screen at the same priority** (`signageScheduleConflicts`; old events and rows are converted by the `signage-schedule-adopt` job, migration 0093)) and the Pi plays it on its own, power times included, while the
-dashboard or Wi-Fi is down; a new version is stored only when the content differs, five kept, and `manifest_dirty_at` is cleared only if unchanged.
+dashboard or Wi-Fi is down (an entry's `offAtEnd` switches the TV off at its end only when no other entry is on for that screen; CEC power asks the TV afterwards and falls back to the discrete power key, never a toggle; docs/signage.md section 9); a new version is stored only when the content differs, five kept, and `manifest_dirty_at` is cleared only if unchanged.
 (5) Work is CLAIMED (`claimed_until`): setup runs (`signage-setup`), media conversion (`signage-media`, ffmpeg), sync; jobs `signage-compile`,
 `signage-sync`, `signage-poll`, `signage-watch` (offline = `signage.device_offline`, an urgent outage kind), `signage-prune`, `signage-media-check`.
 (6) Passwords typed for a Pi (login, sudo) are used for that run only, encrypted while it waits, redacted from the audit log and scrubbed from run

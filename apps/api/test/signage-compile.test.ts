@@ -48,6 +48,7 @@ function sched(id: string, over: Partial<CompileSchedule>): CompileSchedule {
     startDate: null,
     endDate: null,
     forcePowerOn: false,
+    offAtEnd: false,
     enabled: true,
     createdAt: new Date("2026-01-01T00:00:00Z"),
     ...over,
@@ -237,6 +238,48 @@ describe("signage manifest", () => {
     const forced = compileManifest(input({ power, schedules: [ov("late", { startsAt: new Date("2026-11-09T01:00:00Z"), endsAt: new Date("2026-11-09T02:00:00Z"), forcePowerOn: true })] }), { from, version: 1, days: 1 }).manifest;
     expect(manifestPowerAt(forced, new Date("2026-11-09T01:30:00Z"))).toBe("on");
     expect(resolveAt(input({ power }), SUN_10).power).toBe("on");
+  });
+
+  describe("switching the TV off when an entry ends", () => {
+    // Sunday 8 Nov: "a" is 09:00-10:00 Chicago (15:00-16:00Z).
+    const at = (hhmm: string) => new Date(`2026-11-08T${hhmm}:00Z`);
+    const a = (over: Partial<CompileSchedule> = {}) => ov("a", { startsAt: at("15:00"), endsAt: at("16:00"), offAtEnd: true, ...over });
+    const b = (over: Partial<CompileSchedule> = {}) => ov("b", { startsAt: at("16:00"), endsAt: at("18:00"), ...over });
+    const power = [{ id: "pw", name: "pw", targetType: "all" as const, targetId: null, daysOfWeek: [7], onTime: "08:00", offTime: "13:00", startDate: null, endDate: null, enabled: true }];
+    const build = (over: Partial<CompileInput>) => compileManifest(input(over), { from, version: 1, days: 1 }).manifest;
+    const states = (m: ReturnType<typeof build>, ...times: string[]) => times.map((t) => manifestPowerAt(m, at(t)));
+
+    it("switches an unmanaged TV off once, then leaves it alone", () => {
+      const m = build({ schedules: [a()] });
+      expect(m.powerInitial).toBeNull();
+      expect(m.offWindows).toEqual([{ from: "2026-11-08T16:00:00.000Z", until: "2026-11-08T16:10:00.000Z" }]);
+      expect(states(m, "15:30", "16:00", "16:10")).toEqual([null, "off", null]);
+      expect(resolveAt(input({ schedules: [a()] }), at("16:05")).power).toBe("off");
+      expect(build({ schedules: [a({ offAtEnd: false })] }).offWindows).toBeUndefined();
+    });
+
+    it("does not switch off when another entry is on at that moment", () => {
+      expect(build({ schedules: [a(), b()] }).offWindows).toBeUndefined();
+      expect(build({ schedules: [a(), b({ startsAt: at("15:30"), priority: 2 })] }).offWindows).toBeUndefined();
+      // A gap is not "right behind", and the next entry cuts the off short.
+      expect(build({ schedules: [a(), b({ startsAt: at("16:05") })] }).offWindows).toEqual([{ from: "2026-11-08T16:00:00.000Z", until: "2026-11-08T16:05:00.000Z" }]);
+      // An entry for some other screen, or one switched off, does not count.
+      expect(build({ schedules: [a(), b({ targetId: "00000000-0000-4000-8000-0000000000ff" })] }).offWindows).toHaveLength(1);
+      expect(build({ schedules: [a(), b({ enabled: false })] }).offWindows).toHaveLength(1);
+    });
+
+    it("keeps a TV it switched on going through the entry that follows", () => {
+      const m = build({ schedules: [a({ forcePowerOn: true }), b()] });
+      expect(states(m, "15:30", "16:00", "17:59", "18:00")).toEqual(["on", "on", "on", "off"]);
+    });
+
+    it("ends a power time early, until an entry or the next power time", () => {
+      expect(states(build({ power, schedules: [a()] }), "15:30", "16:00", "18:30")).toEqual(["on", "off", "off"]);
+      expect(states(build({ power, schedules: [a(), b({ startsAt: at("17:00"), offAtEnd: false })] }), "16:30", "17:00", "18:30")).toEqual(["off", "on", "on"]);
+      expect(states(build({ power, schedules: [a(), b()] }), "16:00", "18:30")).toEqual(["on", "on"]);
+      const later = [...power, { ...power[0]!, id: "pm", onTime: "11:00", offTime: "12:00" }];
+      expect(states(build({ power: later, schedules: [a()] }), "16:30", "17:00")).toEqual(["off", "on"]);
+    });
   });
 
   it("tells the Pi the TV settings, with the Roku address only for a Roku TV", () => {

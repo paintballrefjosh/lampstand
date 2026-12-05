@@ -87,7 +87,7 @@ export function WikiSidebarPane({ children }: { children: React.ReactNode }) {
       // otherwise computes overflow-x to auto too (CSS overflow spec: one
       // non-visible axis pulls the other off visible), which would clip a
       // handle sitting outside these bounds and swallow its pointer events.
-      className="relative w-full shrink-0 pr-2 md:sticky md:top-4 md:max-h-[80vh] md:w-[var(--wiki-sidebar-w)] md:overflow-y-auto"
+      className="relative w-full shrink-0 pr-2 md:sticky md:top-[calc(var(--header-h,0px)+1rem)] md:max-h-[calc(100vh-var(--header-h,0px)-var(--footer-h,0px)-2rem)] md:w-[var(--wiki-sidebar-w)] md:overflow-y-auto"
     >
       {children}
       <div

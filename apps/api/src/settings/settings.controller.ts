@@ -79,16 +79,21 @@ export class SettingsController {
   @Public()
   @Get("public")
   async publicChrome() {
-    const [siteName, siteTagline, footerMessage, temperatureUnit] = await Promise.all([
+    const [siteName, siteTagline, footerMessage, temperatureUnit, stickyHeader, stickyFooter] = await Promise.all([
       this.settings.get("site.name"),
       this.settings.get("site.tagline"),
       this.settings.get("site.footer_message"),
       this.settings.get(TEMPERATURE_UNIT_KEY),
+      this.settings.get("site.sticky_header"),
+      this.settings.get("site.sticky_footer"),
     ]);
     return {
       siteName: typeof siteName === "string" ? siteName : "",
       siteTagline: typeof siteTagline === "string" ? siteTagline : "",
       footerMessage: typeof footerMessage === "string" ? footerMessage : "",
+      // On unless switched off.
+      stickyHeader: stickyHeader !== false,
+      stickyFooter: stickyFooter !== false,
       // A display unit, not a secret: every page reads it, signed in or not.
       temperatureUnit: parseTemperatureUnit(temperatureUnit),
     };

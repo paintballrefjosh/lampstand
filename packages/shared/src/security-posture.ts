@@ -423,9 +423,9 @@ export function evaluatePosture(f: PostureFacts): PostureReport {
     }
   }
   if (f.auditRetentionDays === 0) {
-    add({ id: "audit-retention", title: "The audit log is kept forever", severity: "info", detail: "It grows without limit. Set a retention window in the site settings.", fix: { label: "Site settings", href: "/admin/settings/site" } });
+    add({ id: "audit-retention", title: "The audit log is kept forever", severity: "info", detail: "It grows without limit. Set a retention window in the site settings.", fix: { label: "Site settings", href: "/admin/settings/site/retention" } });
   } else if (f.auditRetentionDays < 90) {
-    add({ id: "audit-retention", title: `The audit log keeps only ${f.auditRetentionDays} days`, severity: "warn", detail: "A problem found later than that cannot be traced.", fix: { label: "Site settings", href: "/admin/settings/site" } });
+    add({ id: "audit-retention", title: `The audit log keeps only ${f.auditRetentionDays} days`, severity: "warn", detail: "A problem found later than that cannot be traced.", fix: { label: "Site settings", href: "/admin/settings/site/retention" } });
   } else {
     add({ id: "audit-retention", title: `The audit log keeps ${f.auditRetentionDays} days`, severity: "ok", detail: "Long enough to trace a problem found later." });
   }

@@ -1,5 +1,5 @@
 import { Injectable, Inject, NotFoundException } from "@nestjs/common";
-import { and, asc, desc, eq, gte, lte, isNull, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gt, gte, lte, isNull, or, sql } from "drizzle-orm";
 import { DB, type Db } from "../db/db.module";
 import { checkRunbookPage } from "../wiki/runbook";
 import { checkLocation } from "../assets/locations.service";
@@ -33,6 +33,8 @@ import type {
 import type { DecryptedCredential } from "./collectors/types";
 
 const MAX_POINTS = 500;
+
+const SHOW_GONE_ENTITY_MS = 24 * 3_600_000;
 
 @Injectable()
 export class InfraService {
@@ -201,7 +203,12 @@ export class InfraService {
   // ---- reads for the UI ----
 
   async entities(id: string, entityKind?: InfraEntityKind): Promise<InfraEntity[]> {
-    const conds = [eq(infraEntities.targetId, id)];
+    // What is there now, plus what disappeared recently (present: false).
+    const goneSince = new Date(Date.now() - SHOW_GONE_ENTITY_MS);
+    const conds = [
+      eq(infraEntities.targetId, id),
+      or(eq(infraEntities.present, true), gt(infraEntities.lastSeenAt, goneSince))!,
+    ];
     if (entityKind) conds.push(eq(infraEntities.entityKind, entityKind));
     const rows = await this.db
       .select()

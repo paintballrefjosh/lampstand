@@ -154,7 +154,7 @@ export const SIGNAGE_TOOLS = [
     name: "signage_schedules_create",
     title: "Add a signage schedule entry",
     description:
-      "Add a schedule entry. kind once: startsAt and endsAt (ISO with offset). kind weekly: daysOfWeek (1 = Monday ... 7 = Sunday), startTime and endTime as HH:MM on the site's time zone (an end before the start runs past midnight), optional startDate/endDate. kind monthly: as weekly plus monthWeeks (1-4 = first to fourth, -1 = last), e.g. [1, -1] with daysOfWeek [6] = the first and last Saturday. targetType all has no targetId. priority 1-5 (default 3, Normal). Refused (409) when it would be on at the same moment as another entry on a common screen at the same priority: pick another priority. forcePowerOn turns the TVs on for it. Check signage_screens_preview afterwards.",
+      "Add a schedule entry. kind once: startsAt and endsAt (ISO with offset). kind weekly: daysOfWeek (1 = Monday ... 7 = Sunday), startTime and endTime as HH:MM on the site's time zone (an end before the start runs past midnight), optional startDate/endDate. kind monthly: as weekly plus monthWeeks (1-4 = first to fourth, -1 = last), e.g. [1, -1] with daysOfWeek [6] = the first and last Saturday. targetType all has no targetId. priority 1-5 (default 3, Normal). Refused (409) when it would be on at the same moment as another entry on a common screen at the same priority: pick another priority. forcePowerOn turns the TVs on for it. offAtEnd switches them off when it ends, unless another entry is on for that screen at that moment. Check signage_screens_preview afterwards.",
     cls: "write",
     method: "POST",
     path: "/signage/schedules",

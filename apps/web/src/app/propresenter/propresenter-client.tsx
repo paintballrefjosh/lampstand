@@ -81,7 +81,7 @@ export function PropresenterClient({ canControl }: { canControl: boolean }) {
 
   return (
     <div className="space-y-4">
-      <div className="sticky top-0 z-10 flex flex-wrap items-center gap-3 rounded-md border border-slate-300 bg-white p-3 dark:border-slate-800 dark:bg-slate-950">
+      <div className="sticky top-[var(--header-h,0px)] z-10 flex flex-wrap items-center gap-3 rounded-md border border-slate-300 bg-white p-3 dark:border-slate-800 dark:bg-slate-950">
         <span role="status" className="mr-auto text-sm">
           {!position ? (
             <span className="text-slate-500 dark:text-slate-400">Connecting…</span>

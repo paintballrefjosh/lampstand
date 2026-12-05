@@ -28,6 +28,7 @@ import { MetricChart, MultiSeriesChart } from "../charts";
 import { useRealtimeRoom } from "@/lib/use-realtime";
 import { diskBytesFrom, memBytesFrom, type Bytes, type DiskBytes } from "@/lib/infra-bytes";
 import { useCanWrite } from "../../network-cisco/cisco-ui";
+import { DialogFrame } from "@/components/modal";
 import { MONITORING_HEALTH_REFRESH } from "../../section-tabs";
 import { AcknowledgeButton } from "../../acknowledge-button";
 import { useModal } from "@/components/modal";
@@ -53,8 +54,7 @@ const num = (o: Rec | null | undefined, k: string): number | null => {
 // Facet accessors for the extra history charts. `point.metrics` differs by
 // resolution: raw samples carry nested facets (metrics.load.one,
 // metrics.temperatureC, metrics.interfaces[]); rollups carry only aggregated
-// scalars (metrics.loadOne.avg, metrics.temperatureC.avg) and no per-device
-// arrays — so network/disk populate at short ranges only.
+// scalars (metrics.loadOne.avg, metrics.temperatureC.avg, metrics.netRxBytesPerSec.avg).
 const metricsOf = (p: InfraMetricPoint): Rec => (p.metrics ?? {}) as Rec;
 
 // Text for the memory and disk figures: "3.1 GB of 8.0 GB", with the mount for disk. Points from rollups are
@@ -88,9 +88,18 @@ function tempAt(p: InfraMetricPoint): number | null {
   return null;
 }
 
-function flowAgg(p: InfraMetricPoint, arrKey: "interfaces" | "disks", field: string): number | null {
+const FLOWS = {
+  netRxBytesPerSec: ["interfaces", "rxBytesPerSec"],
+  netTxBytesPerSec: ["interfaces", "txBytesPerSec"],
+  diskReadBytesPerSec: ["disks", "readBytesPerSec"],
+  diskWriteBytesPerSec: ["disks", "writeBytesPerSec"],
+} as const;
+
+/** A network or disk I/O rate over all devices: summed from a raw sample, or the average a rollup holds. */
+function flowAt(p: InfraMetricPoint, key: keyof typeof FLOWS): number | null {
+  const [arrKey, field] = FLOWS[key];
   const arr = metricsOf(p)[arrKey] as Array<Rec> | undefined;
-  if (!Array.isArray(arr)) return null;
+  if (!Array.isArray(arr)) return num(metricsOf(p)[key] as Rec | undefined, "avg");
   let sum = 0;
   let any = false;
   for (const it of arr) {
@@ -127,6 +136,7 @@ export function InfraDetailClient({
   const [points, setPoints] = useState<InfraMetricPoint[]>([]);
   const [range, setRange] = useState("1h");
   const [err, setErr] = useState<string | null>(null);
+  const [deleting, setDeleting] = useState(false);
   const meta = OS_META[target.os];
   const canWrite = useCanWrite();
   const [togglingEnabled, setTogglingEnabled] = useState(false);
@@ -369,9 +379,20 @@ export function InfraDetailClient({
 
   async function destroy() {
     if (!confirm(`Delete target "${target.name}"? All metrics history is removed. This cannot be undone.`)) return;
-    const r = await fetch(`/api/infra/targets/${target.id}`, { method: "DELETE", credentials: "same-origin" });
-    if (r.ok) router.push("/monitoring/infra");
-    else setErr(`Delete failed (${r.status})`);
+    // Say what is happening until the list page takes over (the history is cleared afterwards, in the background).
+    setErr(null);
+    setDeleting(true);
+    try {
+      const r = await fetch(`/api/infra/targets/${target.id}`, { method: "DELETE", credentials: "same-origin" });
+      if (r.ok) {
+        router.push("/monitoring/infra");
+        return;
+      }
+      setErr(`Delete failed (${r.status})`);
+    } catch {
+      setErr("Delete failed: no answer from the server. Reload to see whether the target is still there.");
+    }
+    setDeleting(false);
   }
 
   const sample = (target.lastSample ?? null) as Rec | null;
@@ -388,17 +409,17 @@ export function InfraDetailClient({
   const hypervisor = target.capabilities.includes("hypervisor");
   const cardNodes: Record<string, React.ReactNode> = {
     "gauge.cpu": (
-      <div className="rounded-md border border-slate-300 p-3 dark:border-slate-800">
+      <div className={GAUGE_CARD}>
         <Gauge label="CPU" pct={num(sample, "cpuPct")} />
       </div>
     ),
     "gauge.memory": (
-      <div className="rounded-md border border-slate-300 p-3 dark:border-slate-800">
+      <div className={GAUGE_CARD}>
         <Gauge label="Memory" pct={num(sample, "memPct")} detail={bytesText(memBytesFrom(sampleMetrics), false)} />
       </div>
     ),
     "gauge.disk": (
-      <div className="rounded-md border border-slate-300 p-3 dark:border-slate-800">
+      <div className={GAUGE_CARD}>
         <Gauge label="Disk (max)" pct={num(sample, "diskPctMax")} detail={diskText(diskBytesFrom(sampleMetrics), false)} />
       </div>
     ),
@@ -442,22 +463,22 @@ export function InfraDetailClient({
           "chart.network": (
             <MultiSeriesChart
               points={points}
-              title="Network throughput (recent)"
+              title="Network throughput"
               format={(v) => formatBps(v)}
               series={[
-                { name: "Rx", color: "#0ea5e9", valueOf: (p) => flowAgg(p, "interfaces", "rxBytesPerSec") },
-                { name: "Tx", color: "#f59e0b", valueOf: (p) => flowAgg(p, "interfaces", "txBytesPerSec") },
+                { name: "Rx", color: "#0ea5e9", valueOf: (p) => flowAt(p, "netRxBytesPerSec") },
+                { name: "Tx", color: "#f59e0b", valueOf: (p) => flowAt(p, "netTxBytesPerSec") },
               ]}
             />
           ),
           "chart.disk_io": (
             <MultiSeriesChart
               points={points}
-              title="Disk I/O (recent)"
+              title="Disk I/O"
               format={(v) => formatBps(v)}
               series={[
-                { name: "read", color: "#10b981", valueOf: (p) => flowAgg(p, "disks", "readBytesPerSec") },
-                { name: "write", color: "#ef4444", valueOf: (p) => flowAgg(p, "disks", "writeBytesPerSec") },
+                { name: "read", color: "#10b981", valueOf: (p) => flowAt(p, "diskReadBytesPerSec") },
+                { name: "write", color: "#ef4444", valueOf: (p) => flowAt(p, "diskWriteBytesPerSec") },
               ]}
             />
           ),
@@ -638,6 +659,8 @@ export function InfraDetailClient({
       <HostCardGrid entries={cardEntries} initialLayout={initialHostLayout} />
       </div>
 
+      {deleting ? <DeletingDialog targetName={target.name} /> : null}
+
       {runDefaults ? (
         <RunUpdatesModal
           targetName={target.name}
@@ -686,6 +709,25 @@ export function InfraDetailClient({
       </section>
       {err ? <p className="text-rose-600 dark:text-rose-400">{err}</p> : null}
     </div>
+  );
+}
+
+/** Shown while a target is being deleted. It cannot be dismissed: the request cannot be taken back. */
+function DeletingDialog({ targetName }: { targetName: string }) {
+  return (
+    <DialogFrame
+      onClose={() => undefined}
+      escape={false}
+      closeOnBackdrop={false}
+      label={`Deleting ${targetName}`}
+      testId="deleting-target"
+      className="w-full max-w-sm rounded-lg border border-slate-300 bg-white p-5 shadow-xl dark:border-slate-700 dark:bg-slate-900"
+    >
+      <div role="status" className="flex items-center gap-3 text-sm">
+        <Loader2 className="h-5 w-5 shrink-0 animate-spin text-brand-600 motion-reduce:animate-none dark:text-brand-400" aria-hidden />
+        <p className="min-w-0 break-words font-medium">Deleting {targetName}…</p>
+      </div>
+    </DialogFrame>
   );
 }
 
@@ -1640,8 +1682,45 @@ function InterfacesCard({ ifaces }: { ifaces: Rec[] }) {
   );
 }
 
+/** A gauge with no line of bytes is as tall as one with it (3 rows of the card grid, like the stat boxes beside them). */
+const GAUGE_CARD = "min-h-[5.25rem] rounded-md border border-slate-300 p-3 dark:border-slate-800";
+
+/** Entities of one kind: those there now, and those that disappeared without a same-named replacement. */
+function splitEntities(entities: InfraEntity[], kind: InfraEntity["entityKind"]) {
+  const key = (e: InfraEntity) => JSON.stringify([e.groupKey, e.name]);
+  const ofKind = entities.filter((e) => e.entityKind === kind);
+  const present = ofKind.filter((e) => e.present);
+  const here = new Set(present.map(key));
+  const gone = new Map<string, InfraEntity>();
+  for (const e of ofKind) {
+    if (e.present || here.has(key(e))) continue;
+    const seen = gone.get(key(e));
+    if (!seen || seen.lastSeenAt < e.lastSeenAt) gone.set(key(e), e);
+  }
+  return { present, gone: [...gone.values()] };
+}
+
+function GoneList({ gone }: { gone: InfraEntity[] }) {
+  if (gone.length === 0) return null;
+  return (
+    <details className="mt-3 text-xs text-slate-500 dark:text-slate-400">
+      <summary className="cursor-pointer">Gone in the last 24 hours ({gone.length})</summary>
+      <ul className="mt-1 space-y-1">
+        {gone.map((e) => (
+          <li key={e.id} className="flex justify-between gap-2">
+            <span className="truncate">{e.groupKey ? `${e.groupKey} / ${e.name}` : e.name}</span>
+            <span className="shrink-0" suppressHydrationWarning>
+              last seen {new Date(e.lastSeenAt).toLocaleString()}
+            </span>
+          </li>
+        ))}
+      </ul>
+    </details>
+  );
+}
+
 function ContainersCard({ entities }: { entities: InfraEntity[] }) {
-  const containers = entities.filter((e) => e.entityKind === "container");
+  const { present: containers, gone } = splitEntities(entities, "container");
   // Group by compose project (groupKey); ungrouped last.
   const groups = new Map<string, InfraEntity[]>();
   for (const c of containers) {
@@ -1704,15 +1783,16 @@ function ContainersCard({ entities }: { entities: InfraEntity[] }) {
           </tbody>
         </table>
       )}
+      <GoneList gone={gone} />
     </Card>
   );
 }
 
 /** The Proxmox cards: nodes, guests, storage pools and (for a cluster) whether it has quorum. */
 function proxmoxCards(entities: InfraEntity[], metrics: Rec | null): Record<"quorum" | "nodes" | "guests" | "storage", React.ReactNode> {
-  const nodes = entities.filter((e) => e.entityKind === "node");
-  const guests = entities.filter((e) => e.entityKind === "guest");
-  const storage = entities.filter((e) => e.entityKind === "storage");
+  const { present: nodes, gone: goneNodes } = splitEntities(entities, "node");
+  const { present: guests, gone: goneGuests } = splitEntities(entities, "guest");
+  const { present: storage, gone: goneStorage } = splitEntities(entities, "storage");
   const quorate = (metrics?.quorate as boolean | null | undefined) ?? null;
   return {
     quorum:
@@ -1750,6 +1830,7 @@ function proxmoxCards(entities: InfraEntity[], metrics: Rec | null): Record<"quo
               </tbody>
             </table>
           )}
+          <GoneList gone={goneNodes} />
         </Card>
     ),
     guests: (
@@ -1782,10 +1863,11 @@ function proxmoxCards(entities: InfraEntity[], metrics: Rec | null): Record<"quo
               </tbody>
             </table>
           )}
+          <GoneList gone={goneGuests} />
         </Card>
     ),
     storage:
-      storage.length > 0 ? (
+      storage.length > 0 || goneStorage.length > 0 ? (
         <Card title="Storage pools">
           <div className="space-y-2">
             {storage.map((s) => (
@@ -1794,6 +1876,7 @@ function proxmoxCards(entities: InfraEntity[], metrics: Rec | null): Record<"quo
               </div>
             ))}
           </div>
+          <GoneList gone={goneStorage} />
         </Card>
       ) : null,
   };

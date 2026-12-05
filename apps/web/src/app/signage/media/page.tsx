@@ -13,6 +13,7 @@ import { Modal } from "../../monitoring/network-cisco/cisco-ui";
 import { ErrorLine, Forbidden, Label, btnCls, bytes, dangerCls, inputCls, primaryCls, seconds, useSignagePerms } from "../signage-ui";
 import { UploadList, useFileDrop, useMediaUploads } from "../media-upload";
 import { FolderSelect, TOP_LEVEL } from "../media-folders";
+import { FolderTree, MEDIA_DRAG, folderHref } from "./folder-tree";
 
 const STATUS_TEXT: Record<SignageMedia["status"], string> = {
   uploaded: "Waiting to be converted",
@@ -32,8 +33,6 @@ export default function SignageMediaPage() {
   );
 }
 
-const folderHref = (id: string | null) => (id ? `/signage/media?folder=${id}` : "/signage/media");
-
 function MediaLibrary() {
   const perms = useSignagePerms();
   const router = useRouter();
@@ -47,6 +46,7 @@ function MediaLibrary() {
   const [selected, setSelected] = useState<string[]>([]);
   const [filter, setFilter] = useState("");
   const [err, setErr] = useState<string | null>(null);
+  const [movedNote, setMovedNote] = useState("");
   const fileRef = useRef<HTMLInputElement>(null);
   const filterId = useId();
 
@@ -77,6 +77,22 @@ function MediaLibrary() {
     } catch (e) {
       setErr((e as Error).message);
     }
+  }
+
+  /** Media dropped on a folder of the tree. */
+  async function moveTo(folderId: string | null, ids: string[]) {
+    const moving = ids.filter((id) => rows?.some((m) => m.id === id && m.folderId !== folderId));
+    if (!moving.length) return;
+    setErr(null);
+    setMovedNote("");
+    try {
+      await sendMove(moving, folderId);
+      setSelected([]);
+      setMovedNote(`Moved ${moving.length} file${moving.length === 1 ? "" : "s"} to ${signageFolderPath(folderId, folders) || TOP_LEVEL}.`);
+    } catch (e) {
+      setErr((e as Error).message);
+    }
+    void load();
   }
 
   async function removeFolder(f: SignageFolder) {
@@ -147,6 +163,15 @@ function MediaLibrary() {
       <UploadList uploads={uploads} onDismiss={dismiss} />
       <ErrorLine text={err} />
 
+      <div className="flex flex-col gap-4 md:flex-row md:items-start">
+        <div className="md:sticky md:top-[calc(var(--header-h,0px)+1rem)] md:w-64 md:shrink-0">
+          <FolderTree folders={folders} media={rows ?? []} current={here} onOpen={() => setFilter("")} onDrop={perms.write ? (folderId, ids) => void moveTo(folderId, ids) : undefined} />
+          {perms.write ? <p className="mt-1 hidden text-xs text-slate-500 dark:text-slate-400 md:block">Drag media onto a folder to move it there.</p> : null}
+          <p role="status" className="mt-1 text-xs text-slate-600 dark:text-slate-300">
+            {movedNote}
+          </p>
+        </div>
+        <div className="min-w-0 flex-1 space-y-4">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <nav aria-label="Folder path" className="flex flex-wrap items-center gap-1 text-sm">
           {[null, ...signageFolderChain(here, folders)].map((f, i, all) => (
@@ -180,8 +205,8 @@ function MediaLibrary() {
         </div>
       </div>
 
-      {shownFolders.length ? (
-        <ul aria-label="Folders" className="grid gap-2 sm:grid-cols-3 lg:grid-cols-4">
+      {q && shownFolders.length ? (
+        <ul aria-label="Matching folders" className="grid gap-2 sm:grid-cols-3 lg:grid-cols-4">
           {shownFolders.map((f) => {
             const n = signageFolderMedia(f.id, folders, rows ?? []).length;
             return (
@@ -189,7 +214,7 @@ function MediaLibrary() {
                 <Link href={folderHref(f.id)} onClick={() => setFilter("")} className="flex items-center gap-2 rounded-md border border-slate-300 p-3 hover:bg-slate-100 dark:border-slate-800 dark:hover:bg-slate-800">
                   <Folder className="h-5 w-5 shrink-0 text-slate-500 dark:text-slate-400" aria-hidden />
                   <span className="min-w-0">
-                    <span className="block truncate text-sm font-medium text-slate-900 dark:text-slate-100">{q ? signageFolderPath(f.id, folders) : f.name}</span>
+                    <span className="block truncate text-sm font-medium text-slate-900 dark:text-slate-100">{signageFolderPath(f.id, folders)}</span>
                     <span className="block text-xs text-slate-500 dark:text-slate-400">
                       {n} file{n === 1 ? "" : "s"}
                     </span>
@@ -231,6 +256,8 @@ function MediaLibrary() {
           onDelete={(m) => void remove(m)}
         />
       ) : null}
+        </div>
+      </div>
 
       {editing ? (
         <RenameModal
@@ -310,6 +337,11 @@ function FolderModal({ folder, parent, folders, onClose, onSaved }: { folder: Si
   );
 }
 
+/** The API takes 500 at a time. */
+async function sendMove(ids: string[], folderId: string | null) {
+  for (let i = 0; i < ids.length; i += 500) await sendJson("/api/signage/media/move", "POST", { mediaIds: ids.slice(i, i + 500), folderId });
+}
+
 function MoveModal({ ids, from, folders, onClose, onSaved }: { ids: string[]; from: string | null; folders: SignageFolder[]; onClose: () => void; onSaved: () => void }) {
   const id = useId();
   const [folderId, setFolderId] = useState(from);
@@ -317,8 +349,7 @@ function MoveModal({ ids, from, folders, onClose, onSaved }: { ids: string[]; fr
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     try {
-      // The API takes 500 at a time.
-      for (let i = 0; i < ids.length; i += 500) await sendJson("/api/signage/media/move", "POST", { mediaIds: ids.slice(i, i + 500), folderId });
+      await sendMove(ids, folderId);
       onSaved();
     } catch (e2) {
       setErr((e2 as Error).message);
@@ -388,7 +419,7 @@ function MediaRows({ items, folders, selected, ...actions }: { items: SignageMed
         {rows.map((row, r) => [
           ...row.map((b) => {
             const m = items[b.index]!;
-            return <MediaTile key={m.id} m={m} width={b.width} height={b.height} where={folders ? signageFolderPath(m.folderId, folders) || TOP_LEVEL : null} selected={selected.includes(m.id)} {...actions} />;
+            return <MediaTile key={m.id} m={m} width={b.width} height={b.height} where={folders ? signageFolderPath(m.folderId, folders) || TOP_LEVEL : null} selected={selected.includes(m.id)} dragIds={selected.includes(m.id) ? selected : [m.id]} {...actions} />;
           }),
           r < rows.length - 1 ? <li key={`break-${r}`} aria-hidden="true" className="h-0 basis-full" /> : null,
         ])}
@@ -399,7 +430,7 @@ function MediaRows({ items, folders, selected, ...actions }: { items: SignageMed
 
 const reveal = "opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100 [@media(hover:none)]:opacity-100";
 
-function MediaTile({ m, width, height, where, selected, write, onSelect, onRename, onDelete }: { m: SignageMedia; width: number; height: number; where: string | null; selected: boolean } & TileActions) {
+function MediaTile({ m, width, height, where, selected, dragIds, write, onSelect, onRename, onDelete }: { m: SignageMedia; width: number; height: number; where: string | null; selected: boolean; dragIds: string[] } & TileActions) {
   const problem = m.status === "failed" || m.status === "missing";
   const kindDims = [m.kind === "video" ? "Video" : "Picture", m.width && m.height ? `${m.width}x${m.height}` : null].filter(Boolean).join(" ");
   const used = m.usedBy.length ? `In ${m.usedBy.map((u) => u.playlistName).join(", ")}` : "Not in a playlist";
@@ -408,6 +439,11 @@ function MediaTile({ m, width, height, where, selected, write, onSelect, onRenam
   const tooltip = [m.name, ...(where ? [where] : []), m.status === "ready" ? `${kindDims}, ${bytes(m.sizeBytes)}` : STATUS_TEXT[m.status], used].join("\n");
   return (
     <li
+      draggable={write}
+      onDragStart={(e) => {
+        e.dataTransfer.setData(MEDIA_DRAG, JSON.stringify(dragIds));
+        e.dataTransfer.effectAllowed = "move";
+      }}
       tabIndex={write ? undefined : 0}
       aria-label={write ? undefined : tooltip.replaceAll("\n", ". ")}
       className={`group relative shrink-0 overflow-hidden rounded-md bg-slate-900 outline-none focus-visible:ring-2 focus-visible:ring-brand-500 ${selected ? "ring-4 ring-brand-500" : ""}`}
@@ -416,7 +452,7 @@ function MediaTile({ m, width, height, where, selected, write, onSelect, onRenam
     >
       {m.hasThumb ? (
         // eslint-disable-next-line @next/next/no-img-element
-        <img src={`/api/signage/media/${m.id}/thumb`} alt="" className="h-full w-full object-cover" loading="lazy" />
+        <img src={`/api/signage/media/${m.id}/thumb`} alt="" draggable={false} className="h-full w-full object-cover" loading="lazy" />
       ) : (
         <div className="flex h-full items-center justify-center p-2 text-center text-xs text-slate-200">{STATUS_TEXT[m.status]}</div>
       )}

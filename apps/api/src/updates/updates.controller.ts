@@ -15,7 +15,7 @@ export class UpdatesController {
     return this.updates.status();
   }
 
-  /** Ask GitHub now. The periodic job sends any notification, within a minute. */
+  /** Ask the repository now. The periodic job sends any notification, within a minute. */
   @Post("check")
   @Audited({ action: "system.update_check", resourceType: "system" })
   async check() {
