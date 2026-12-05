@@ -26,6 +26,9 @@ export function MermaidDiagram({ chart }: { chart: string }) {
           startOnLoad: false,
           securityLevel: "strict",
           theme: resolvedTheme === "dark" ? "dark" : "default",
+          // Mermaid 12 changed its default layout engine and appearance: keep the ones existing wiki diagrams were drawn with.
+          layout: "dagre",
+          look: "classic",
           fontFamily: "inherit",
         });
         // Mermaid uses the id as a DOM id; useId() output contains colons.
