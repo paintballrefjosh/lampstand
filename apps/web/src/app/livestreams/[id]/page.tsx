@@ -9,7 +9,7 @@ import { can, sendJson, useViewer } from "@/components/assets-ui";
 import { GoneNotice } from "@/components/gone-notice";
 import { usePoll } from "@/lib/use-poll";
 import { ToastStack, cardCls, useToasts } from "../../monitoring/network-cisco/cisco-ui";
-import { Meter, Picture, ProblemLines, STATE_LABEL, Tally, ago, inMinutes, platformLabel, problemText, representative } from "../livestream-ui";
+import { Meter, Picture, ProblemLines, STATE_LABEL, Tally, ago, inMinutes, platformLabel, problemText, representative, destinationTone } from "../livestream-ui";
 import { LivestreamFormModal } from "../livestream-form";
 
 const HOURS = [3, 24, 168] as const;
@@ -123,7 +123,7 @@ export default function LivestreamPage({ params }: { params: Promise<{ id: strin
                     type="button"
                     aria-pressed={on}
                     onClick={() => setPicked(x.id)}
-                    className={`flex w-full flex-col items-start gap-1 rounded-md border p-2 text-left text-sm ${on ? "border-brand-600 bg-brand-50 dark:border-brand-400 dark:bg-slate-900" : "border-slate-300 hover:bg-slate-100 dark:border-slate-700 dark:hover:bg-slate-800"}`}
+                    className={`flex w-full flex-col items-start gap-1 rounded-md border p-2 text-left text-sm ${destinationTone(x.state, on)}`}
                   >
                     <span className="flex w-full items-center justify-between gap-2">
                       <span className="font-medium">{platformLabel(x)}</span>
@@ -266,7 +266,7 @@ export default function LivestreamPage({ params }: { params: Promise<{ id: strin
 
 /**
  * The stream's recent past: a band that is red while it was live and grey while it was not, a dot per sample at its loudness
- * (amber when the sample found a problem), and a short list of the problems underneath for anyone who cannot see the chart.
+ * (red when the sample found a problem), and a short list of the problems underneath for anyone who cannot see the chart.
  */
 function HistoryStrip({ rows, hours }: { rows: LivestreamCheck[]; hours: number }) {
   const W = 1000;
@@ -288,17 +288,17 @@ function HistoryStrip({ rows, hours }: { rows: LivestreamCheck[]; hours: number 
     <div className="space-y-2">
       <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" role="img" aria-label={summary} className="h-32 w-full rounded-md border border-slate-300 bg-white dark:border-slate-800 dark:bg-slate-950">
         {bands.map((b, i) => (
-          <rect key={i} x={b.x0} y={H - 12} width={Math.max(0.5, b.x1 - b.x0)} height={12} className={b.live ? "fill-rose-600" : b.live === false ? "fill-slate-300 dark:fill-slate-700" : "fill-transparent"} />
+          <rect key={i} x={b.x0} y={H - 12} width={Math.max(0.5, b.x1 - b.x0)} height={12} className={b.live ? "fill-emerald-600" : b.live === false ? "fill-slate-300 dark:fill-slate-700" : "fill-transparent"} />
         ))}
         {[-14, -24].map((l) => (
           <line key={l} x1={0} x2={W} y1={y(l)} y2={y(l)} className="stroke-slate-300 dark:stroke-slate-700" strokeDasharray="6 6" vectorEffect="non-scaling-stroke" />
         ))}
         {samples.map((r, i) => (
-          <circle key={i} cx={x(r.ts)} cy={y(r.loudnessLufs!)} r={4} vectorEffect="non-scaling-stroke" className={r.problems.length ? "fill-amber-500" : "fill-emerald-600 dark:fill-emerald-500"} />
+          <circle key={i} cx={x(r.ts)} cy={y(r.loudnessLufs!)} r={4} vectorEffect="non-scaling-stroke" className={r.problems.length ? "fill-red-600" : "fill-emerald-600 dark:fill-emerald-500"} />
         ))}
       </svg>
       <p className="text-xs text-slate-500 dark:text-slate-400">
-        {summary} Bottom band: red = live, grey = not live. Dots: loudness of each sample (dashed lines at -14 and -24 LUFS); amber = a problem.
+        {summary} Bottom band: green = live, grey = not live. Dots: loudness of each sample (dashed lines at -14 and -24 LUFS); red = a problem.
       </p>
       {bad.length ? (
         <ul className="space-y-0.5 text-xs text-slate-600 dark:text-slate-300">

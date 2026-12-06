@@ -32,10 +32,13 @@ import { deleteInBatches } from "../retention/batched-delete";
 import { LivestreamsService, type DestinationRow, type LivestreamRow } from "./livestreams.service";
 import {
   facebookLive,
+  facebookVideoLink,
   looksLikeManifest,
   readLink,
   readPage,
   resiEncoders,
+  resiPlayerId,
+  resolveResiPlayer,
   sampleStream,
   twitchStream,
   youtubeDetails,
@@ -45,6 +48,16 @@ import {
 const TICK_MS = 10_000;
 /** A claimed stream is left alone by other nodes this long (a check with a 30 s sample takes well under it). */
 const CLAIM_SEC = 240;
+/** "yourchurch" from https://www.facebook.com/yourchurch/live, for the Graph API when no page ID was typed; null for anything else. */
+function facebookPageName(url: string): string | null {
+  try {
+    const first = new URL(url).pathname.split("/").filter(Boolean)[0] ?? "";
+    return /^[0-9A-Za-z._-]{1,100}$/.test(first) && !["watch", "share", "reel", "reels", "videos", "profile.php"].includes(first) ? first : null;
+  } catch {
+    return null;
+  }
+}
+
 /** Status checks (yt-dlp, a playlist fetch) at once on one node; samples have their own, smaller limit. */
 const MAX_STATUS_AT_ONCE = 6;
 const RETENTION_DAYS = 30;
@@ -166,7 +179,40 @@ export class LivestreamChecker implements OnModuleInit {
         return { live: null, viewers: null, title: null, startedAt: null, source: "api", picked: null, error: `Facebook: ${(err as Error).message}`, videoId: null };
       }
     }
-    const byLink = !LIVESTREAM_PLATFORM_INFO[platform].pageResolves || looksLikeManifest(url);
+    // A Resi web player link is a script shell: its playlist is found through Resi's player API each time (the event changes).
+    const resiId = platform === "resi" ? resiPlayerId(url) : null;
+    if (resiId) {
+      try {
+        url = await resolveResiPlayer(resiId);
+      } catch (err) {
+        return { live: null, viewers: null, title: null, startedAt: null, source: "link", picked: null, error: (err as Error).message, videoId: null };
+      }
+    }
+    // Facebook shows a page's live video at no address yt-dlp can read: the Graph API names the live video, then yt-dlp reads that.
+    if (platform === "facebook" && url && !facebookVideoLink(url)) {
+      const ref = r.platformRef || facebookPageName(url);
+      if (!keys.facebookToken || !ref) {
+        return { live: null, viewers: null, title: null, startedAt: null, source: "page", picked: null, error: "Facebook cannot be read from a page address alone: paste a link to one video, or add a page token (Livestreams settings) and the page ID here.", videoId: null };
+      }
+      try {
+        const fb = await facebookLive(keys.facebookToken, ref);
+        if (!fb.live) return { live: false, viewers: null, title: null, startedAt: null, source: "api", picked: null, error: null, videoId: null };
+        const video = fb.videoUrl ? await readPage(fb.videoUrl) : null;
+        return {
+          live: true,
+          viewers: fb.viewers ?? video?.viewers ?? null,
+          title: fb.title ?? video?.title ?? null,
+          startedAt: video?.startedAt ?? null,
+          source: "api",
+          picked: video?.live ? video.picked : null,
+          error: null,
+          videoId: null,
+        };
+      } catch (err) {
+        return { live: null, viewers: null, title: null, startedAt: null, source: "api", picked: null, error: `Facebook: ${(err as Error).message}`, videoId: null };
+      }
+    }
+    const byLink = !LIVESTREAM_PLATFORM_INFO[platform].pageResolves || looksLikeManifest(url) || !!resiId;
     const reading = byLink ? await readLink(url) : await readPage(url);
     // The platform's API adds the viewer count (and corrects "live" when the page could not be read).
     try {

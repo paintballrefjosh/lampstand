@@ -29,7 +29,7 @@ import {
   type YtdlpInfo,
 } from "@lampstand/shared";
 import { applyAtemCommands, emptyAtemState, judgeAtem, probeAtem } from "../../../services/monitor/src/av-probes";
-import { looksLikeManifest } from "../src/livestreams/livestream-reader";
+import { facebookVideoLink, looksLikeManifest, resiPlayerId } from "../src/livestreams/livestream-reader";
 
 /**
  * Livestream checks (docs/livestreams.md). The ffmpeg reports are real: captured from ffmpeg 8.1 on a live YouTube
@@ -351,5 +351,46 @@ describe("schedule text for the day and time picker", () => {
     expect(describeMonitorSchedule("Sat 22:00-02:00")).toBe("Saturdays 22:00 to 02:00 (next day)");
     expect(describeMonitorSchedule("")).toBe("");
     expect(describeMonitorSchedule("nonsense")).toBe("nonsense");
+  });
+});
+
+describe("addresses the readers cannot take as they are", () => {
+  it("finds the id in a Resi web player link", () => {
+    expect(resiPlayerId("https://control.resi.io/webplayer/video.html?id=AEB5A20B-cd3b-4c7e-8263-2b42ab420448")).toBe("aeb5a20b-cd3b-4c7e-8263-2b42ab420448");
+    expect(resiPlayerId("https://resi.media/NP/abc/Manifest.m3u8")).toBeNull();
+    expect(resiPlayerId("https://evil.example/webplayer/video.html?id=aeb5a20b-cd3b-4c7e-8263-2b42ab420448")).toBeNull();
+    expect(resiPlayerId("https://control.resi.io/webplayer/video.html?id=nope")).toBeNull();
+  });
+  it("tells a Facebook video link from a page address", () => {
+    expect(facebookVideoLink("https://www.facebook.com/yourchurch/videos/1234567890")).toBe(true);
+    expect(facebookVideoLink("https://www.facebook.com/watch/?v=1234567890")).toBe(true);
+    expect(facebookVideoLink("https://www.facebook.com/reel/1234567890")).toBe(true);
+    expect(facebookVideoLink("https://www.facebook.com/yourchurch/live")).toBe(false);
+    expect(facebookVideoLink("https://www.facebook.com/yourchurch/videos")).toBe(false);
+    expect(facebookVideoLink("https://www.facebook.com/yourchurch")).toBe(false);
+  });
+});
+
+describe("a master playlist with its sound apart", () => {
+  const master = [
+    "#EXTM3U",
+    '#EXT-X-STREAM-INF:AVERAGE-BANDWIDTH=323000,BANDWIDTH=646000,RESOLUTION=256x144,AUDIO="aud1"',
+    "Manifest_0_3.m3u8",
+    '#EXT-X-STREAM-INF:AVERAGE-BANDWIDTH=1088000,BANDWIDTH=2176000,RESOLUTION=864x486,AUDIO="aud1"',
+    "Manifest_0_2.m3u8",
+    '#EXT-X-STREAM-INF:AVERAGE-BANDWIDTH=4000000,BANDWIDTH=8000000,RESOLUTION=1920x1080,AUDIO="aud1"',
+    "Manifest_0_0.m3u8",
+    '#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="aud1",LANGUAGE="en",NAME="English",AUTOSELECT=YES,DEFAULT=YES,CHANNELS="2",URI="Manifest_1_1.m3u8"',
+  ].join("\n");
+  it("picks the picture nearest 480p and the audio rendition of its group", () => {
+    const s = manifestLiveState(master);
+    expect(s.variant).toBe("Manifest_0_2.m3u8");
+    expect(s.bandwidth).toBe(2176000);
+    expect(s.audio).toBe("Manifest_1_1.m3u8");
+  });
+  it("has no separate audio when the variants carry it", () => {
+    const s = manifestLiveState("#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=1000\nlow.m3u8\n");
+    expect(s.variant).toBe("low.m3u8");
+    expect(s.audio).toBeNull();
   });
 });

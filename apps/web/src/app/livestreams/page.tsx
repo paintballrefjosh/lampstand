@@ -93,7 +93,7 @@ export default function LivestreamsPage() {
                       {s.destinations.map((d) => (
                         <li key={d.id} className="flex flex-wrap items-baseline justify-between gap-x-2">
                           <span className="text-slate-700 dark:text-slate-200">{platformLabel(d)}</span>
-                          <span className={d.state === "problem" ? "font-medium text-rose-700 dark:text-rose-300" : "text-slate-500 dark:text-slate-400"}>
+                          <span className={d.state === "problem" ? "font-medium text-red-700 dark:text-red-300" : d.state === "live" ? "font-medium text-emerald-700 dark:text-emerald-300" : "text-slate-500 dark:text-slate-400"}>
                             {d.state === "problem" && d.live ? "Live, problem" : STATE_LABEL[d.state]}
                             {d.live && d.viewers !== null ? `, ${d.viewers.toLocaleString()} watching` : ""}
                           </span>

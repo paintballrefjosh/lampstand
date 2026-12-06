@@ -31,8 +31,8 @@ restoring it leaves its streams for the adopt job to convert (readings are not k
 | Platform | Public | Private / unlisted | API (optional, Livestreams settings) |
 |---|---|---|---|
 | YouTube | the channel's `/live` page or a watch link, read by yt-dlp | an unlisted watch link (sign-in-only streams cannot be read) | Data API key: viewers and start time |
-| Facebook | the page's live videos, by yt-dlp | no link exists: only "is it live" from the Graph API (page ID + page token) | page token: live and viewers |
-| Resi | its HLS link (`.m3u8`): Resi's player has no page yt-dlp reads | the HLS link | client ID + secret: lists encoders to link a stream to one (read only) |
+| Facebook | one video's link, by yt-dlp. A page address (`/live`, `/videos`) is NOT readable by yt-dlp: with a page token the Graph API names the live video, and yt-dlp reads its permalink | no link exists: only "is it live" from the Graph API (page ID + page token) | page token: live and viewers |
+| Resi | the web player link (`control.resi.io/webplayer/video.html?id=...`): its playlist is looked up each check at `webevents.resi.io/api/v1/eventprofiles/latest/<id>` (`cloud.hlsUrl`), or paste an HLS link (`.m3u8`) | the HLS link | client ID + secret: lists encoders to link a stream to one (read only) |
 | BoxCast, Vimeo, Subsplash | the page, by yt-dlp, or an HLS link | the private link / HLS link | none |
 | Twitch | the channel link, by yt-dlp | (Twitch streams are public) | client ID + secret: viewers |
 | Other | any HLS (`.m3u8`) or DASH (`.mpd`) link: Dacast, StreamSpot, a website's player, an encoder's own output | the same with its token | none |

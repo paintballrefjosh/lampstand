@@ -36,7 +36,7 @@ export const LIVESTREAM_PLATFORM_INFO: Record<LivestreamPlatform, LivestreamPlat
   },
   facebook: {
     label: "Facebook",
-    publicHint: "The page's live videos (https://www.facebook.com/yourchurch/live) or a video link.",
+    publicHint: "A link to one live video, or the page (https://www.facebook.com/yourchurch/live) with a page token in the settings: Facebook shows no page's live video to a program without one.",
     privateHint: "Facebook offers no link to a private stream: with a page token in the settings, only whether it is live is checked.",
     pageResolves: true,
     api: true,
@@ -44,8 +44,8 @@ export const LIVESTREAM_PLATFORM_INFO: Record<LivestreamPlatform, LivestreamPlat
   },
   resi: {
     label: "Resi",
-    publicHint: "Resi's web player has no public page to read: paste the stream's HLS link (ends in .m3u8).",
-    privateHint: "The stream's HLS link (.m3u8) from Resi Studio or the web player.",
+    publicHint: "The web player link (https://control.resi.io/webplayer/video.html?id=...) or the stream's HLS link (ends in .m3u8).",
+    privateHint: "The web player link or the stream's HLS link (.m3u8) from Resi Studio.",
     pageResolves: false,
     api: true,
     refLabel: "Resi encoder (for the Go Live API)",
@@ -599,21 +599,46 @@ export function ytdlpOffline(stderr: string): { offline: boolean; message: strin
 }
 
 /** A direct link's playlist: live when it lists segments and is not finished (HLS), or is a dynamic manifest (DASH). */
-export function manifestLiveState(text: string): { kind: "hls-master" | "hls" | "dash" | "unknown"; live: boolean; variant: string | null; bandwidth: number | null } {
+export function manifestLiveState(text: string): {
+  kind: "hls-master" | "hls" | "dash" | "unknown";
+  live: boolean;
+  variant: string | null;
+  bandwidth: number | null;
+  /** A master playlist whose sound is a separate rendition (Resi, most CDNs): that playlist's address, else null. */
+  audio: string | null;
+} {
   const t = text.trimStart();
   if (t.startsWith("#EXTM3U")) {
     const lines = t.split(/\r?\n/).map((l) => l.trim());
-    const inf = lines.findIndex((l) => l.startsWith("#EXT-X-STREAM-INF"));
-    if (inf >= 0) {
-      const bw = /BANDWIDTH=(\d+)/.exec(lines[inf]!);
-      const next = lines.slice(inf + 1).find((l) => l && !l.startsWith("#")) ?? null;
-      return { kind: "hls-master", live: true, variant: next, bandwidth: bw ? Number(bw[1]) : null };
+    const variants: Array<{ uri: string; bandwidth: number | null; height: number | null; audioGroup: string | null }> = [];
+    lines.forEach((l, i) => {
+      if (!l.startsWith("#EXT-X-STREAM-INF")) return;
+      const uri = lines.slice(i + 1).find((x) => x && !x.startsWith("#"));
+      if (!uri) return;
+      const bw = /(?:^|[:,])BANDWIDTH=(\d+)/.exec(l);
+      const res = /RESOLUTION=\d+x(\d+)/.exec(l);
+      const grp = /AUDIO="([^"]*)"/.exec(l);
+      variants.push({ uri, bandwidth: bw ? Number(bw[1]) : null, height: res ? Number(res[1]) : null, audioGroup: grp ? grp[1]! : null });
+    });
+    if (variants.length) {
+      // The picture nearest 480p (the sample is small and the picture is only a still); with no sizes listed, the first.
+      const sized = variants.filter((v) => v.height !== null);
+      const pick = sized.length ? sized.reduce((best, v) => (Math.abs(v.height! - 480) < Math.abs(best.height! - 480) ? v : best)) : variants[0]!;
+      let audio: string | null = null;
+      if (pick.audioGroup) {
+        const media = lines
+          .filter((l) => l.startsWith("#EXT-X-MEDIA") && /TYPE=AUDIO/.test(l) && l.includes(`GROUP-ID="${pick.audioGroup}"`))
+          .map((l) => ({ uri: /URI="([^"]*)"/.exec(l)?.[1] ?? null, def: /DEFAULT=YES/.test(l) }))
+          .filter((m): m is { uri: string; def: boolean } => !!m.uri);
+        audio = (media.find((m) => m.def) ?? media[0])?.uri ?? null;
+      }
+      return { kind: "hls-master", live: true, variant: pick.uri, bandwidth: pick.bandwidth, audio };
     }
     const segments = lines.filter((l) => l && !l.startsWith("#")).length;
-    return { kind: "hls", live: segments > 0 && !lines.includes("#EXT-X-ENDLIST"), variant: null, bandwidth: null };
+    return { kind: "hls", live: segments > 0 && !lines.includes("#EXT-X-ENDLIST"), variant: null, bandwidth: null, audio: null };
   }
-  if (/<MPD[\s>]/.test(t)) return { kind: "dash", live: /type\s*=\s*"dynamic"/.test(t), variant: null, bandwidth: null };
-  return { kind: "unknown", live: false, variant: null, bandwidth: null };
+  if (/<MPD[\s>]/.test(t)) return { kind: "dash", live: /type\s*=\s*"dynamic"/.test(t), variant: null, bandwidth: null, audio: null };
+  return { kind: "unknown", live: false, variant: null, bandwidth: null, audio: null };
 }
 
 /** `https://www.twitch.tv/<login>` -> login, for the Twitch API. */

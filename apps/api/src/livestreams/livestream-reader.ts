@@ -112,6 +112,42 @@ export function looksLikeManifest(url: string): boolean {
   }
 }
 
+/**
+ * The id in a Resi web player link (https://control.resi.io/webplayer/video.html?id=...), or null for any other address.
+ * That page is a script shell with nothing for yt-dlp to read; the stream's playlist is found through Resi's player API.
+ */
+export function resiPlayerId(url: string): string | null {
+  try {
+    const u = new URL(url);
+    if (u.hostname !== "resi.io" && !u.hostname.endsWith(".resi.io")) return null;
+    const id = u.searchParams.get("id");
+    return id && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id) ? id.toLowerCase() : null;
+  } catch {
+    return null;
+  }
+}
+
+/** The HLS playlist of what a Resi web player is showing now (its latest event); an event that is not running answers 404 at the playlist. */
+export async function resolveResiPlayer(id: string): Promise<string> {
+  let res: Response;
+  try {
+    res = await guardedFetch(`https://webevents.resi.io/api/v1/eventprofiles/latest/${id}`, { headers: { Accept: "application/json" } });
+  } catch (err) {
+    throw new StreamReadError(err instanceof StreamReadError ? err.message : `Resi could not be reached (${(err as Error).name === "TimeoutError" ? "no answer" : (err as Error).message}).`);
+  }
+  if (res.status === 404) throw new StreamReadError("Resi does not know that web player link (check the id in it).");
+  if (!res.ok) throw new StreamReadError(`Resi answered HTTP ${res.status}.`);
+  let body: { cloud?: { hlsUrl?: string } };
+  try {
+    body = JSON.parse(await readCapped(res, MANIFEST_MAX_BYTES)) as { cloud?: { hlsUrl?: string } };
+  } catch {
+    throw new StreamReadError("Resi's answer could not be read.");
+  }
+  const hls = body.cloud?.hlsUrl;
+  if (!hls) throw new StreamReadError("Resi gave no stream link for that web player.");
+  return hls;
+}
+
 /** yt-dlp on a page: is it live, and which streams carry it. "Not live yet" is an answer, not a failure. */
 export async function readPage(url: string): Promise<StatusReading> {
   await assertFetchableHost(url);
@@ -199,7 +235,7 @@ export async function readLink(url: string): Promise<StatusReading> {
   const finalUrl = res.finalUrl ?? url;
   // A master playlist: sample its first variant (the services list the smallest or the default first).
   const videoUrl = state.variant ? new URL(state.variant, finalUrl).toString() : finalUrl;
-  return { ...base, live: state.live, picked: state.live ? { videoUrl, audioUrl: null, headers: null, bitrate: state.bandwidth } : null, error: null };
+  return { ...base, live: state.live, picked: state.live ? { videoUrl, audioUrl: state.audio ? new URL(state.audio, finalUrl).toString() : null, headers: null, bitrate: state.bandwidth } : null, error: null };
 }
 
 export interface SampleResult {
@@ -305,14 +341,24 @@ export async function twitchStream(clientId: string, secret: string, pageUrl: st
 }
 
 /** Facebook Graph: the page's live videos now. Private streams have no readable link, so this is all a private one gets. */
-export async function facebookLive(pageToken: string, pageId: string): Promise<{ live: boolean; viewers: number | null; title: string | null }> {
+export async function facebookLive(pageToken: string, pageId: string): Promise<{ live: boolean; viewers: number | null; title: string | null; videoUrl: string | null }> {
   if (!/^[0-9A-Za-z._-]{1,100}$/.test(pageId)) throw new StreamReadError("The Facebook page ID is not valid.");
-  const body = await getJson<{ data?: Array<{ status?: string; live_views?: number; title?: string }> }>(
-    `https://graph.facebook.com/${encodeURIComponent(pageId)}/live_videos?broadcast_status=${encodeURIComponent('["LIVE"]')}&fields=id,title,status,live_views`,
+  const body = await getJson<{ data?: Array<{ status?: string; live_views?: number; title?: string; permalink_url?: string }> }>(
+    `https://graph.facebook.com/${encodeURIComponent(pageId)}/live_videos?broadcast_status=${encodeURIComponent('["LIVE"]')}&fields=id,title,status,live_views,permalink_url`,
     { headers: { Authorization: `Bearer ${pageToken}` } },
   );
   const v = body.data?.find((x) => x.status === "LIVE") ?? body.data?.[0];
-  return { live: !!v, viewers: typeof v?.live_views === "number" ? v.live_views : null, title: v?.title ?? null };
+  return { live: !!v, viewers: typeof v?.live_views === "number" ? v.live_views : null, title: v?.title ?? null, videoUrl: v?.permalink_url ? new URL(v.permalink_url, "https://www.facebook.com").toString() : null };
+}
+
+/** Whether a Facebook address names one video (which yt-dlp reads), rather than a page, its /live or its /videos (which it cannot). */
+export function facebookVideoLink(url: string): boolean {
+  try {
+    const u = new URL(url);
+    return /\/(videos|reels?)\/\d+/.test(u.pathname) || /^\/share\/[vr]\//.test(u.pathname) || (u.pathname.startsWith("/watch") && u.searchParams.has("v"));
+  } catch {
+    return false;
+  }
 }
 
 const RESI = "https://api.resi.io/v1";
