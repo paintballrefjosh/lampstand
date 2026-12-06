@@ -10,7 +10,8 @@ export async function livestreamTests({ test, assert, fetchWithCookies, jar }) {
   const stamp = Date.now();
   const made = [];
   let volunteer = null;
-  const base = { platform: "other", access: "public", pageUrl: "https://cdn.example.invalid/live/index.m3u8", schedule: "Sun 10:00-12:00", enabled: false };
+  const dest = { platform: "other", access: "public", pageUrl: "https://cdn.example.invalid/live/index.m3u8" };
+  const base = { destinations: [dest], schedule: "Sun 10:00-12:00", enabled: false };
 
   try {
     await test("livestreams: need a session", async () => {
@@ -25,13 +26,13 @@ export async function livestreamTests({ test, assert, fetchWithCookies, jar }) {
       assert(res.status === 200 || res.status === 201, `create ${res.status}: ${text}`);
       stream = JSON.parse(text);
       made.push(stream.id);
-      assert(stream.state === "disabled" && stream.hasStreamUrl === false, `new stream: ${text}`);
+      assert(stream.state === "disabled" && stream.destinations.length === 1 && stream.destinations[0].hasStreamUrl === false, `new stream: ${text}`);
       const secret = "https://cdn.example.invalid/live/index.m3u8?token=smoke-secret-token";
-      const upd = await admin(`/api/v1/livestreams/${stream.id}`, { method: "PATCH", ...json({ access: "private", streamUrl: secret }) });
+      const upd = await admin(`/api/v1/livestreams/${stream.id}`, { method: "PATCH", ...json({ destinations: [{ id: stream.destinations[0].id, ...dest, access: "private", streamUrl: secret }] }) });
       const updText = await upd.res.text();
       assert(upd.res.status === 200, `update ${upd.res.status}: ${updText}`);
       assert(!updText.includes("smoke-secret-token"), "the private link came back in the answer");
-      assert(JSON.parse(updText).hasStreamUrl === true, "hasStreamUrl should be true");
+      assert(JSON.parse(updText).destinations[0].hasStreamUrl === true, "hasStreamUrl should be true");
       const list = await admin("/api/v1/livestreams").then(({ res: r }) => r.text());
       assert(!list.includes("smoke-secret-token"), "the private link is in the list");
       const audit = await admin(`/api/v1/audit?resourceType=livestream&resourceId=${stream.id}`).then(({ res: r }) => r.text());
@@ -40,11 +41,25 @@ export async function livestreamTests({ test, assert, fetchWithCookies, jar }) {
 
     await test("livestreams: links to this server, metadata addresses or with a password are refused", async () => {
       for (const pageUrl of ["http://127.0.0.1:3001/api/v1/me", "http://169.254.169.254/latest/meta-data", "http://localhost/x.m3u8", "http://api:3001/api/v1/me", "https://u:p@cdn.example.invalid/x.m3u8", "file:///etc/passwd"]) {
-        const { res } = await admin("/api/v1/livestreams", { method: "POST", ...json({ ...base, name: `[smoke] bad ${stamp}`, pageUrl }) });
+        const { res } = await admin("/api/v1/livestreams", { method: "POST", ...json({ ...base, name: `[smoke] bad ${stamp}`, destinations: [{ ...dest, pageUrl }] }) });
         assert(res.status === 400, `${pageUrl} gave ${res.status}`);
       }
       const sched = await admin("/api/v1/livestreams", { method: "POST", ...json({ ...base, name: `[smoke] bad ${stamp}`, schedule: "every Sunday" }) });
       assert(sched.res.status === 400, `a bad schedule gave ${sched.res.status}`);
+      const none = await admin("/api/v1/livestreams", { method: "POST", ...json({ ...base, name: `[smoke] bad ${stamp}`, destinations: [] }) });
+      assert(none.res.status === 400, `no destination gave ${none.res.status}`);
+    });
+
+    await test("livestreams: a stream can have several destinations, added and removed by editing", async () => {
+      const add = await admin(`/api/v1/livestreams/${stream.id}`, {
+        method: "PATCH",
+        ...json({ destinations: [{ id: stream.destinations[0].id, ...dest }, { platform: "other", pageUrl: "https://cdn2.example.invalid/live/index.m3u8" }] }),
+      });
+      const added = await add.res.json();
+      assert(add.res.status === 200 && added.destinations.length === 2, `add gave ${add.res.status}`);
+      const drop = await admin(`/api/v1/livestreams/${stream.id}`, { method: "PATCH", ...json({ destinations: [{ id: added.destinations[1].id, platform: "other", pageUrl: "https://cdn2.example.invalid/live/index.m3u8" }] }) });
+      const dropped = await drop.res.json();
+      assert(drop.res.status === 200 && dropped.destinations.length === 1 && dropped.destinations[0].id === added.destinations[1].id, "the first destination should be gone");
     });
 
     await test("livestreams: check now refuses a switched-off stream; history and picture answer", async () => {

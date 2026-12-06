@@ -95,7 +95,7 @@ export const CHURCH_TOOLS = [
     name: "livestreams_list",
     title: "Livestreams",
     description:
-      "Every livestream that is checked: whether it is live, viewers, the last sound-and-picture sample (loudness, frozen/black picture, silence) and any confirmed problem. A private stream's link is never returned.",
+      "Every livestream (a service with one or more destinations: YouTube, Facebook, Resi ...) that is checked: whether it is live, viewers, the last sound-and-picture sample (loudness, frozen/black picture, silence) and any confirmed problem. A private stream's link is never returned.",
     cls: "read",
     method: "GET",
     path: "/livestreams",
@@ -105,7 +105,7 @@ export const CHURCH_TOOLS = [
   defineTool({
     name: "livestreams_get",
     title: "One livestream",
-    description: "One livestream's state, last sample, problems and linked encoder monitor.",
+    description: "One livestream's schedule and settings and, for each destination, its state, last sample and problems; plus the linked encoder monitor.",
     cls: "read",
     method: "GET",
     path: "/livestreams/:id",

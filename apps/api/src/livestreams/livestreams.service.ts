@@ -1,11 +1,13 @@
 import { BadRequestException, Inject, Injectable, NotFoundException } from "@nestjs/common";
-import { and, asc, desc, eq, gte, inArray } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, sql } from "drizzle-orm";
 import {
   LIVESTREAM_PLATFORM_INFO,
   SAVED_SECRET,
   livestreamSetupProblem,
+  summariseDestinations,
   type CreateLivestreamInput,
   type Livestream,
+  type LivestreamDestination,
   type LivestreamAccess,
   type LivestreamCheck,
   type LivestreamPlatform,
@@ -16,18 +18,20 @@ import {
   type UpdateLivestreamInput,
 } from "@lampstand/shared";
 import { DB, type Db } from "../db/db.module";
-import { groups, livestreamChecks, livestreamSnapshots, livestreams, monitorChecks, monitors } from "../db/schema";
+import { groups, livestreamChecks, livestreamDestinations, livestreamPictures, livestreams, monitorChecks, monitors } from "../db/schema";
 import { encryptSecret } from "../settings/crypto";
 import { SettingsService } from "../settings/settings.service";
 import { facebookLive, resiEncoders, twitchStream, youtubeDetails } from "./livestream-reader";
 
 export type LivestreamRow = typeof livestreams.$inferSelect;
+export type DestinationRow = typeof livestreamDestinations.$inferSelect;
 
 const iso = (d: Date | null) => (d ? d.toISOString() : null);
 
 /**
- * Livestreams: the list and its settings (docs/livestreams.md). The checking itself is `LivestreamChecker`. The private
- * link is stored encrypted and never returned (`hasStreamUrl`), like a monitor's secret options.
+ * Livestreams: the list and its settings (docs/livestreams.md). A stream holds what is shared (schedule, intervals, who is
+ * told) and its destinations, one per platform it goes to; the checking itself is `LivestreamChecker`, per destination. A
+ * private link is stored encrypted and never returned (`hasStreamUrl`), like a monitor's secret options.
  */
 @Injectable()
 export class LivestreamsService {
@@ -35,6 +39,66 @@ export class LivestreamsService {
     @Inject(DB) private readonly db: Db,
     private readonly settings: SettingsService,
   ) {}
+
+  destinationDto(r: DestinationRow, enabled: boolean, pictureAt: Date | undefined): LivestreamDestination {
+    const hasStreamUrl = !!r.streamUrlEnc;
+    const setupProblem = livestreamSetupProblem({ platform: r.platform as LivestreamPlatform, access: r.access as LivestreamAccess, pageUrl: r.pageUrl, hasStreamUrl, platformRef: r.platformRef });
+    return {
+      id: r.id,
+      label: r.label,
+      platform: r.platform as LivestreamPlatform,
+      access: r.access as LivestreamAccess,
+      pageUrl: r.pageUrl,
+      hasStreamUrl,
+      platformRef: r.platformRef,
+      setupProblem,
+      state: !enabled ? "disabled" : setupProblem ? "setup" : (r.state as LivestreamState),
+      live: r.live,
+      liveTitle: r.liveTitle,
+      liveStartedAt: iso(r.liveStartedAt),
+      viewers: r.viewers,
+      source: (r.source as LivestreamDestination["source"]) ?? null,
+      platformStatus: r.platformStatus,
+      statusCheckedAt: iso(r.statusCheckedAt),
+      sampledAt: iso(r.sampledAt),
+      nextSampleAt: iso(r.nextSampleAt),
+      sample: (r.lastSample as LivestreamSample | null) ?? null,
+      sampleProblems: (r.sampleProblems ?? []) as LivestreamProblem[],
+      problems: (r.problems ?? []) as LivestreamProblem[],
+      problemSince: iso(r.problemSince),
+      lastError: r.lastError,
+      hasSnapshot: !!pictureAt,
+      snapshotAt: iso(pictureAt ?? null),
+    };
+  }
+
+  /**
+   * Streams made before destinations existed (or by a node still on the previous release) have their platform in the
+   * stream's own row: each becomes one destination with the stream's id, carrying its readings and picture, so history rows
+   * written without a destination still belong to it. Idempotent; returns how many were adopted.
+   */
+  async adoptLegacy(): Promise<number> {
+    const missing = await this.db.execute(sql`SELECT l.id FROM livestreams l WHERE NOT EXISTS (SELECT 1 FROM livestream_destinations d WHERE d.livestream_id = l.id)`);
+    const ids = (missing.rows as Array<{ id: string }>).map((r) => r.id);
+    for (const id of ids) {
+      await this.db.transaction(async (tx) => {
+        await tx.execute(sql`
+          INSERT INTO livestream_destinations (id, livestream_id, position, platform, access, page_url, stream_url_enc, platform_ref, created_at,
+            status_checked_at, sampled_at, next_sample_at, claimed_until, state, live, viewers, live_title, live_started_at, source, platform_status,
+            last_error, last_sample, sample_problems, prev_sample_problems, offline_streak, unreachable_streak, problems, problem_since, alerted_problem)
+          SELECT id, id, 0, platform, access, page_url, stream_url_enc, platform_ref, created_at,
+            status_checked_at, sampled_at, next_sample_at, claimed_until, state, live, viewers, live_title, live_started_at, source, platform_status,
+            last_error, last_sample, sample_problems, prev_sample_problems, offline_streak, unreachable_streak, problems, problem_since, alerted_problem
+          FROM livestreams WHERE id = ${id}::uuid
+          ON CONFLICT (id) DO NOTHING`);
+        await tx.execute(sql`
+          INSERT INTO livestream_pictures (destination_id, jpeg_b64, taken_at)
+          SELECT livestream_id, jpeg_b64, taken_at FROM livestream_snapshots WHERE livestream_id = ${id}::uuid
+          ON CONFLICT (destination_id) DO NOTHING`);
+      });
+    }
+    return ids.length;
+  }
 
   async toDto(rows: LivestreamRow[]): Promise<Livestream[]> {
     const groupIds = [...new Set(rows.map((r) => r.alertGroupId).filter((x): x is string => !!x))];
@@ -49,21 +113,15 @@ export class LivestreamsService {
         encoders.set(m.id, { id: m.id, name: m.name, status: m.enabled ? m.status : "disabled", info: last?.info ?? "", checkedAt: iso(m.lastCheckedAt) });
       }
     }
-    const snaps = new Map<string, Date>();
     const ids = rows.map((r) => r.id);
-    if (ids.length) for (const s of await this.db.select({ id: livestreamSnapshots.livestreamId, at: livestreamSnapshots.takenAt }).from(livestreamSnapshots).where(inArray(livestreamSnapshots.livestreamId, ids))) snaps.set(s.id, s.at);
+    const dests = ids.length ? await this.db.select().from(livestreamDestinations).where(inArray(livestreamDestinations.livestreamId, ids)).orderBy(asc(livestreamDestinations.position), asc(livestreamDestinations.createdAt)) : [];
+    const pictures = new Map<string, Date>();
+    if (dests.length) for (const s of await this.db.select({ id: livestreamPictures.destinationId, at: livestreamPictures.takenAt }).from(livestreamPictures).where(inArray(livestreamPictures.destinationId, dests.map((d) => d.id)))) pictures.set(s.id, s.at);
     return rows.map((r) => {
-      const hasStreamUrl = !!r.streamUrlEnc;
-      const setupProblem = livestreamSetupProblem({ platform: r.platform as LivestreamPlatform, access: r.access as LivestreamAccess, pageUrl: r.pageUrl, hasStreamUrl, platformRef: r.platformRef });
-      const state: LivestreamState = !r.enabled ? "disabled" : setupProblem ? "setup" : (r.state as LivestreamState);
+      const mine = dests.filter((d) => d.livestreamId === r.id).map((d) => this.destinationDto(d, r.enabled, pictures.get(d.id)));
       return {
         id: r.id,
         name: r.name,
-        platform: r.platform as LivestreamPlatform,
-        access: r.access as LivestreamAccess,
-        pageUrl: r.pageUrl,
-        hasStreamUrl,
-        platformRef: r.platformRef,
         statusIntervalSec: r.statusIntervalSec,
         sampleIntervalSec: r.sampleIntervalSec,
         sampleSeconds: r.sampleSeconds,
@@ -76,24 +134,8 @@ export class LivestreamsService {
         encoderMonitorId: r.encoderMonitorId,
         encoder: r.encoderMonitorId ? (encoders.get(r.encoderMonitorId) ?? null) : null,
         enabled: r.enabled,
-        setupProblem,
-        state,
-        live: r.live,
-        liveTitle: r.liveTitle,
-        liveStartedAt: iso(r.liveStartedAt),
-        viewers: r.viewers,
-        source: (r.source as Livestream["source"]) ?? null,
-        platformStatus: r.platformStatus,
-        statusCheckedAt: iso(r.statusCheckedAt),
-        sampledAt: iso(r.sampledAt),
-        nextSampleAt: iso(r.nextSampleAt),
-        sample: (r.lastSample as LivestreamSample | null) ?? null,
-        sampleProblems: (r.sampleProblems ?? []) as LivestreamProblem[],
-        problems: (r.problems ?? []) as LivestreamProblem[],
-        problemSince: iso(r.problemSince),
-        lastError: r.lastError,
-        hasSnapshot: snaps.has(r.id),
-        snapshotAt: iso(snaps.get(r.id) ?? null),
+        destinations: mine,
+        ...summariseDestinations(r.enabled, mine),
         createdAt: r.createdAt.toISOString(),
         updatedAt: r.updatedAt.toISOString(),
       };
@@ -108,6 +150,10 @@ export class LivestreamsService {
     const [r] = await this.db.select().from(livestreams).where(eq(livestreams.id, id)).limit(1);
     if (!r) throw new NotFoundException("Livestream not found");
     return r;
+  }
+
+  async destinations(streamId: string): Promise<DestinationRow[]> {
+    return this.db.select().from(livestreamDestinations).where(eq(livestreamDestinations.livestreamId, streamId)).orderBy(asc(livestreamDestinations.position), asc(livestreamDestinations.createdAt));
   }
 
   async get(id: string): Promise<Livestream> {
@@ -127,57 +173,88 @@ export class LivestreamsService {
 
   async create(input: CreateLivestreamInput, userId: string | null): Promise<Livestream> {
     await this.checkLinks(input);
-    const { streamUrl, ...rest } = input;
-    const [r] = await this.db
-      .insert(livestreams)
-      .values({ ...rest, streamUrlEnc: streamUrl && streamUrl !== SAVED_SECRET ? encryptSecret(streamUrl.trim()) : null, createdBy: userId })
-      .returning();
-    return this.get(r!.id);
+    const { destinations, ...rest } = input;
+    const id = await this.db.transaction(async (tx) => {
+      const [r] = await tx.insert(livestreams).values({ ...rest, platform: destinations[0]!.platform, createdBy: userId }).returning({ id: livestreams.id });
+      await tx.insert(livestreamDestinations).values(
+        destinations.map((d, i) => ({
+          livestreamId: r!.id,
+          position: i,
+          label: d.label,
+          platform: d.platform,
+          access: d.access,
+          pageUrl: d.pageUrl,
+          platformRef: d.platformRef,
+          streamUrlEnc: d.streamUrl && d.streamUrl !== SAVED_SECRET ? encryptSecret(d.streamUrl.trim()) : null,
+        })),
+      );
+      return r!.id;
+    });
+    return this.get(id);
   }
+
+  /** What a destination's readings are cleared to when what is read, or when, changes: they described something else. */
+  private static readonly FRESH = {
+    statusCheckedAt: null,
+    nextSampleAt: null,
+    state: "unknown",
+    live: null,
+    viewers: null,
+    liveTitle: null,
+    liveStartedAt: null,
+    source: null,
+    platformStatus: null,
+    lastError: null,
+    lastSample: null,
+    sampleProblems: null,
+    prevSampleProblems: null,
+    offlineStreak: 0,
+    unreachableStreak: 0,
+    problems: null,
+    problemSince: null,
+  } satisfies Partial<typeof livestreamDestinations.$inferInsert>;
 
   /**
    * An edit. Anything that changes what is read, or when, starts the readings afresh: the old ones described another stream
    * (or another schedule), and a problem confirmed against them would be wrong. The alert marker is kept, so a problem that
-   * is still there is not announced twice, and one that went away is announced as over by the next check.
+   * is still there is not announced twice, and one that went away is announced as over by the next check. `destinations`,
+   * when sent, is the whole list: ones left out are removed (their history with them).
    */
   async update(id: string, input: UpdateLivestreamInput): Promise<Livestream> {
     const before = await this.row(id);
     await this.checkLinks(input);
-    const { streamUrl, ...rest } = input;
-    const patch: Partial<typeof livestreams.$inferInsert> = { ...rest, updatedAt: new Date() };
-    if (streamUrl === null || streamUrl === "") patch.streamUrlEnc = null;
-    else if (typeof streamUrl === "string" && streamUrl !== SAVED_SECRET) patch.streamUrlEnc = encryptSecret(streamUrl.trim());
-    const readsDiffer =
-      (input.platform !== undefined && input.platform !== before.platform) ||
-      (input.access !== undefined && input.access !== before.access) ||
-      (input.pageUrl !== undefined && input.pageUrl !== before.pageUrl) ||
-      (input.platformRef !== undefined && input.platformRef !== before.platformRef) ||
-      patch.streamUrlEnc !== undefined ||
-      (input.schedule !== undefined && input.schedule !== before.schedule) ||
-      (input.enabled !== undefined && input.enabled !== before.enabled);
-    if (readsDiffer) {
-      Object.assign(patch, {
-        statusCheckedAt: null,
-        nextSampleAt: null,
-        state: "unknown",
-        live: null,
-        viewers: null,
-        liveTitle: null,
-        liveStartedAt: null,
-        source: null,
-        platformStatus: null,
-        lastError: null,
-        lastSample: null,
-        sampleProblems: null,
-        prevSampleProblems: null,
-        offlineStreak: 0,
-        unreachableStreak: 0,
-        problems: null,
-        problemSince: null,
-      });
-    }
-    await this.db.update(livestreams).set(patch).where(eq(livestreams.id, id));
-    if (readsDiffer) await this.db.delete(livestreamSnapshots).where(eq(livestreamSnapshots.livestreamId, id));
+    const { destinations, ...rest } = input;
+    const sharedReads =
+      (input.schedule !== undefined && input.schedule !== before.schedule) || (input.enabled !== undefined && input.enabled !== before.enabled);
+    await this.db.transaction(async (tx) => {
+      await tx.update(livestreams).set({ ...rest, updatedAt: new Date() }).where(eq(livestreams.id, id));
+      const existing = await tx.select().from(livestreamDestinations).where(eq(livestreamDestinations.livestreamId, id));
+      const cleared: string[] = [];
+      if (destinations) {
+        const keep = new Set(destinations.map((d) => d.id).filter((x): x is string => !!x));
+        for (const d of destinations) if (d.id && !existing.some((e) => e.id === d.id)) throw new BadRequestException("A destination in the list does not belong to this stream.");
+        const gone = existing.filter((e) => !keep.has(e.id)).map((e) => e.id);
+        if (gone.length) await tx.delete(livestreamDestinations).where(inArray(livestreamDestinations.id, gone));
+        for (const [i, d] of destinations.entries()) {
+          const link = d.streamUrl === null || d.streamUrl === "" ? { streamUrlEnc: null } : typeof d.streamUrl === "string" && d.streamUrl !== SAVED_SECRET ? { streamUrlEnc: encryptSecret(d.streamUrl.trim()) } : {};
+          const values = { position: i, label: d.label, platform: d.platform, access: d.access, pageUrl: d.pageUrl, platformRef: d.platformRef, ...link };
+          const old = d.id ? existing.find((e) => e.id === d.id) : undefined;
+          if (!old) {
+            await tx.insert(livestreamDestinations).values({ livestreamId: id, ...values });
+            continue;
+          }
+          const differs = old.platform !== d.platform || old.access !== d.access || old.pageUrl !== d.pageUrl || old.platformRef !== d.platformRef || "streamUrlEnc" in link;
+          await tx.update(livestreamDestinations).set(differs ? { ...values, ...LivestreamsService.FRESH } : values).where(eq(livestreamDestinations.id, old.id));
+          if (differs) cleared.push(old.id);
+        }
+        if (destinations[0]) await tx.update(livestreams).set({ platform: destinations[0].platform }).where(eq(livestreams.id, id));
+      }
+      if (sharedReads) {
+        await tx.update(livestreamDestinations).set(LivestreamsService.FRESH).where(eq(livestreamDestinations.livestreamId, id));
+        cleared.push(...existing.map((e) => e.id));
+      }
+      if (cleared.length) await tx.delete(livestreamPictures).where(inArray(livestreamPictures.destinationId, cleared));
+    });
     return this.get(id);
   }
 
@@ -186,12 +263,17 @@ export class LivestreamsService {
     await this.db.delete(livestreams).where(eq(livestreams.id, id));
   }
 
-  async snapshot(id: string): Promise<{ jpeg: Buffer; takenAt: Date } | null> {
-    const [s] = await this.db.select().from(livestreamSnapshots).where(eq(livestreamSnapshots.livestreamId, id)).limit(1);
+  /** A destination's still; with none named, the first destination that has one. */
+  async snapshot(streamId: string, destinationId?: string): Promise<{ jpeg: Buffer; takenAt: Date } | null> {
+    const dests = await this.destinations(streamId);
+    const wanted = destinationId ? dests.filter((d) => d.id === destinationId) : dests;
+    if (wanted.length === 0) return null;
+    const [s] = await this.db.select().from(livestreamPictures).where(inArray(livestreamPictures.destinationId, wanted.map((d) => d.id))).limit(1);
     return s ? { jpeg: Buffer.from(s.jpegB64, "base64"), takenAt: s.takenAt } : null;
   }
 
-  async history(id: string, hours: number): Promise<LivestreamCheck[]> {
+  /** Readings of every destination (or one), oldest first. A reading from before destinations existed carries none: it is the first's. */
+  async history(id: string, hours: number, destinationId?: string): Promise<LivestreamCheck[]> {
     await this.row(id);
     const since = new Date(Date.now() - hours * 3_600_000);
     const rows = await this.db
@@ -200,16 +282,19 @@ export class LivestreamsService {
       .where(and(eq(livestreamChecks.livestreamId, id), gte(livestreamChecks.ts, since)))
       .orderBy(asc(livestreamChecks.ts))
       .limit(5000);
-    return rows.map((r) => ({
-      ts: r.ts.toISOString(),
-      kind: r.kind as LivestreamCheck["kind"],
-      live: r.live,
-      viewers: r.viewers,
-      loudnessLufs: r.loudnessLufs,
-      peakDb: r.peakDb,
-      problems: (r.problems ?? []) as LivestreamProblem[],
-      error: r.error,
-    }));
+    return rows
+      .map((r) => ({
+        ts: r.ts.toISOString(),
+        destinationId: r.destinationId ?? id,
+        kind: r.kind as LivestreamCheck["kind"],
+        live: r.live,
+        viewers: r.viewers,
+        loudnessLufs: r.loudnessLufs,
+        peakDb: r.peakDb,
+        problems: (r.problems ?? []) as LivestreamProblem[],
+        error: r.error,
+      }))
+      .filter((r) => !destinationId || r.destinationId === destinationId);
   }
 
   async choices(): Promise<{ groups: Array<{ id: string; name: string }>; monitors: Array<{ id: string; name: string; kind: string }> }> {
@@ -255,7 +340,7 @@ export class LivestreamsService {
         }
         case "facebook": {
           if (!k.facebookToken) return fail("Enter the page token first.");
-          const pageIds = (await this.db.select({ ref: livestreams.platformRef }).from(livestreams).where(eq(livestreams.platform, "facebook"))).map((r) => r.ref).filter(Boolean);
+          const pageIds = (await this.db.select({ ref: livestreamDestinations.platformRef }).from(livestreamDestinations).where(eq(livestreamDestinations.platform, "facebook"))).map((r) => r.ref).filter(Boolean);
           if (!pageIds[0]) return { ok: true, message: "Saved. Add a Facebook stream with its page ID to try the token.", items: [] };
           await facebookLive(k.facebookToken, pageIds[0]);
           return { ok: true, message: "The page token works.", items: [] };

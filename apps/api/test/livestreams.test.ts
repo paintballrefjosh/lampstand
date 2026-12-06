@@ -17,6 +17,10 @@ import {
   pickStreams,
   sampleProblems,
   streamUrlProblem,
+  describeMonitorSchedule,
+  formatMonitorSchedule,
+  parseMonitorSchedule,
+  summariseDestinations,
   twitchLogin,
   updateLivestreamSchema,
   ytdlpLiveInfo,
@@ -158,11 +162,26 @@ describe("stream links", () => {
 
 describe("a stream's settings", () => {
   it("checks the schedule and links, and keeps a saved private link unless replaced", () => {
-    expect(createLivestreamSchema.safeParse({ name: "x", platform: "youtube", schedule: "Sunday at ten" }).success).toBe(false);
-    expect(createLivestreamSchema.safeParse({ name: "x", platform: "resi", access: "private", streamUrl: "ftp://x" }).success).toBe(false);
-    expect(updateLivestreamSchema.safeParse({ streamUrl: "[saved]" }).success).toBe(true);
-    const ok = createLivestreamSchema.parse({ name: "Sunday", platform: "youtube", pageUrl: "https://www.youtube.com/@lampstand/live", schedule: "Sun 10:15-12:15" });
-    expect(ok).toMatchObject({ access: "public", statusIntervalSec: 60, sampleIntervalSec: 300, sampleSeconds: 10, enabled: true });
+    const dest = { platform: "youtube" as const, pageUrl: "https://www.youtube.com/@lampstand/live" };
+    expect(createLivestreamSchema.safeParse({ name: "x", destinations: [dest], schedule: "Sunday at ten" }).success).toBe(false);
+    expect(createLivestreamSchema.safeParse({ name: "x", destinations: [{ platform: "resi", access: "private", streamUrl: "ftp://x" }] }).success).toBe(false);
+    expect(createLivestreamSchema.safeParse({ name: "x", destinations: [] }).success).toBe(false);
+    expect(updateLivestreamSchema.safeParse({ destinations: [{ platform: "resi", streamUrl: "[saved]" }] }).success).toBe(true);
+    expect(updateLivestreamSchema.safeParse({ name: "renamed" }).success).toBe(true);
+    const ok = createLivestreamSchema.parse({ name: "Sunday", destinations: [dest, { platform: "facebook", pageUrl: "https://www.facebook.com/lampstand/live" }], schedule: "Sun 10:15-12:15" });
+    expect(ok).toMatchObject({ statusIntervalSec: 60, sampleIntervalSec: 300, sampleSeconds: 10, enabled: true });
+    expect(ok.destinations).toHaveLength(2);
+    expect(ok.destinations[0]).toMatchObject({ access: "public", label: "" });
+  });
+
+  it("sums a stream up from its destinations", () => {
+    const d = (o: Partial<Parameters<typeof summariseDestinations>[1][number]>) => ({ state: "unknown" as const, live: null, viewers: null, problems: [], problemSince: null, statusCheckedAt: null, setupProblem: null, ...o });
+    expect(summariseDestinations(true, [d({ state: "live", live: true, viewers: 5 }), d({ state: "live", live: true, viewers: 7 })])).toMatchObject({ state: "live", live: true, viewers: 12 });
+    // One destination with a problem shows on the stream, and the other being fine does not hide it.
+    expect(summariseDestinations(true, [d({ state: "live", live: true }), d({ state: "problem", live: false, problems: ["not_live"] })])).toMatchObject({ state: "problem", problems: ["not_live"] });
+    expect(summariseDestinations(false, [d({ state: "live", live: true })]).state).toBe("disabled");
+    expect(summariseDestinations(true, [d({ state: "outside_hours" }), d({ state: "outside_hours" })]).state).toBe("outside_hours");
+    expect(summariseDestinations(true, []).state).toBe("setup");
   });
 
   it("says what a stream still needs", () => {
@@ -319,5 +338,18 @@ describe("ATEM switcher", () => {
   it("times out plainly when nothing answers", async () => {
     const r = await probeAtem({ target: "127.0.0.1:9", options: { timeoutMs: 400 } });
     expect(r.ok).toBe(false);
+  });
+});
+
+describe("schedule text for the day and time picker", () => {
+  it("writes windows the parser reads back, and says them for a person", () => {
+    const text = "Wed,Sun 10:15-12:15; Mon-Fri 19:00-20:30; Sat 22:00-02:00";
+    expect(formatMonitorSchedule(parseMonitorSchedule(text))).toBe(text);
+    expect(formatMonitorSchedule([{ days: [7, 1, 2, 3, 4, 5, 6], start: 0, end: 60 }])).toBe("Mon-Sun 00:00-01:00");
+    expect(formatMonitorSchedule([{ days: [], start: 60, end: 120 }])).toBe("");
+    expect(describeMonitorSchedule("Sun 10:15-12:15")).toBe("Sundays 10:15 to 12:15");
+    expect(describeMonitorSchedule("Sat 22:00-02:00")).toBe("Saturdays 22:00 to 02:00 (next day)");
+    expect(describeMonitorSchedule("")).toBe("");
+    expect(describeMonitorSchedule("nonsense")).toBe("nonsense");
   });
 });

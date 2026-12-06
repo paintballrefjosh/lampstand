@@ -9,6 +9,23 @@ Decided with Josh on 2026-10-25: the stream is read with **yt-dlp plus the platf
 **a link plus the Go Live API**, and alerts go to **a group chosen per stream**. The church uses Resi and an ATEM switcher, so
 the ATEM got its own monitor kind (below).
 
+## One stream, several destinations (2026-12-06)
+
+A **stream** is one service going out: its name, schedule, grace minutes, check intervals, silence level, "frozen or black is a
+problem", alert group and encoder monitor are set once. It has 1 to 8 **destinations** (YouTube, Facebook, Resi ...), each with its
+own platform, public or private, page or private link and platform id, so the schedule and monitor settings are not repeated per
+platform. Each destination is read, sampled, confirmed and alerted **on its own** (a notice says "Sunday on Facebook: not live"),
+and has its own picture and readings; the stream's tile and tally sum them up (`summariseDestinations`: a problem anywhere shows,
+then live, then off air; viewers are added). Days and times are picked with day buttons and time inputs (`SchedulePicker`) and
+stored as the same schedule text as before.
+
+Tables: `livestream_destinations` (platform fields and every reading, volatile in the backup registry) and `livestream_pictures`
+(one still per destination). `livestream_checks.destination_id` is null on readings from before; they belong to the destination
+whose id equals the stream's. **A stream made before this (or by a node still on the previous release) has no destination row:** the
+`livestream-adopt` job (60 s) makes one with the stream's own id from the old columns of `livestreams`, which stay in place and are
+no longer written (contract them in a later release). A backup taken before this holds the platform only in those old columns, so
+restoring it leaves its streams for the adopt job to convert (readings are not kept anyway).
+
 ## How a stream is read
 
 | Platform | Public | Private / unlisted | API (optional, Livestreams settings) |
@@ -100,8 +117,9 @@ removes that grant.
 
 ## Tables and the rest
 
-- `livestreams` (settings + the checker's readings, all volatile in the backup registry, `stream_url_enc` sensitive),
-  `livestream_snapshots` and `livestream_checks` (`skip`: a picture and history are remade). Backup section "Livestreams".
+- `livestreams` (the settings shared by a stream), `livestream_destinations` (where it goes, plus the checker's readings, all
+  volatile in the backup registry, `stream_url_enc` sensitive), `livestream_pictures`, `livestream_snapshots` (superseded) and
+  `livestream_checks` (`skip`: a picture and history are remade). Backup section "Livestreams".
 - MCP: `livestreams_list`, `livestreams_get`, `livestreams_get_history` (read only); create/edit/delete, check now, the
   picture, the pickers and the key tests are excluded (`route-rules.ts`).
 - Tests: `apps/api/test/livestreams.test.ts` (the rules against ffmpeg output captured from a real YouTube stream and from

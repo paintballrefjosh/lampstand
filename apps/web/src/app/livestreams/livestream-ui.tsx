@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { LIVESTREAM_PLATFORM_INFO, LIVESTREAM_PROBLEM_LABELS, type Livestream, type LivestreamProblem, type LivestreamState } from "@lampstand/shared";
+import { LIVESTREAM_PROBLEM_LABELS, destinationName, type Livestream, type LivestreamDestination, type LivestreamProblem, type LivestreamState } from "@lampstand/shared";
 
 /**
  * Pieces shared by the livestream wall and a stream's page (docs/livestreams.md). The picture area is black in both
@@ -55,34 +55,47 @@ export function inMinutes(iso: string | null, now = Date.now()): string | null {
   return s < 90 ? `in ${s} s` : `in ${Math.round(s / 60)} min`;
 }
 
-export function platformLabel(s: Pick<Livestream, "platform" | "access">): string {
-  return `${LIVESTREAM_PLATFORM_INFO[s.platform].label}${s.access === "private" ? " (private)" : ""}`;
+/** What a destination is called: its label, else its platform (and "private"). */
+export function platformLabel(d: Pick<LivestreamDestination, "label" | "platform" | "access">): string {
+  return destinationName(d);
 }
 
-/** The latest still, black-framed 16:9, with what to say when there is none. */
-export function Picture({ s, size = "tile" }: { s: Livestream; size?: "tile" | "big" }) {
+/** The destination to draw for a stream as a whole: one that is live with a picture, else any picture, else the first. */
+export function representative(s: Livestream): LivestreamDestination | null {
+  return s.destinations.find((d) => d.live && d.hasSnapshot) ?? s.destinations.find((d) => d.hasSnapshot) ?? s.destinations.find((d) => d.live) ?? s.destinations[0] ?? null;
+}
+
+/**
+ * The latest still, black-framed 16:9, with what to say when there is none. `d` is the destination to show; without it the
+ * stream's most telling one is drawn under the stream's overall tally.
+ */
+export function Picture({ s, d, size = "tile" }: { s: Livestream; d?: LivestreamDestination; size?: "tile" | "big" }) {
   const [broken, setBroken] = useState(false);
+  const shown = d ?? representative(s);
+  const tally = d ?? s;
+  const state = tally.state;
   const empty =
-    s.state === "outside_hours" ? "Outside its hours" : s.state === "disabled" ? "Switched off" : s.state === "setup" ? "Needs setting up" : s.live === false ? "Not live" : s.sample && !s.sample.video ? "No picture in the stream" : "No picture yet";
-  const showImg = s.hasSnapshot && s.live !== false && !broken;
+    state === "outside_hours" ? "Outside its hours" : state === "disabled" ? "Switched off" : state === "setup" ? "Needs setting up" : shown?.live === false ? "Not live" : shown?.sample && !shown.sample.video ? "No picture in the stream" : "No picture yet";
+  const showImg = !!shown?.hasSnapshot && shown.live !== false && !broken;
   return (
     <div className={`relative aspect-video w-full overflow-hidden bg-black ${size === "big" ? "rounded-lg" : "rounded-t-md"}`}>
-      {showImg ? (
+      {showImg && shown ? (
         // A still made by the checker; not next/image (the optimizer is off in this app).
         // eslint-disable-next-line @next/next/no-img-element
         <img
-          src={`/api/livestreams/${s.id}/snapshot?t=${encodeURIComponent(s.snapshotAt ?? "")}`}
-          alt={`Still from ${s.name}, ${ago(s.snapshotAt)}`}
+          key={shown.id}
+          src={`/api/livestreams/${s.id}/snapshot?destination=${shown.id}&t=${encodeURIComponent(shown.snapshotAt ?? "")}`}
+          alt={`Still from ${s.name} on ${platformLabel(shown)}, ${ago(shown.snapshotAt)}`}
           className="h-full w-full object-contain"
           onError={() => setBroken(true)}
         />
       ) : (
         <div className="flex h-full w-full items-center justify-center text-sm text-slate-300">{empty}</div>
       )}
-      <Tally s={s} className="absolute left-2 top-2" />
-      {s.live && s.viewers !== null ? (
+      <Tally s={tally} className="absolute left-2 top-2" />
+      {tally.live && tally.viewers !== null ? (
         <span className="absolute right-2 top-2 rounded bg-black/75 px-2 py-0.5 text-xs font-medium text-white">
-          {s.viewers.toLocaleString()} watching
+          {tally.viewers.toLocaleString()} watching
         </span>
       ) : null}
     </div>
@@ -142,7 +155,7 @@ export function problemText(p: LivestreamProblem[]): string {
 }
 
 /** Problems as plain sentences: confirmed ones first, then what the last sample saw and is being looked at again. */
-export function ProblemLines({ s }: { s: Livestream }) {
+export function ProblemLines({ s }: { s: Pick<LivestreamDestination, "problems" | "problemSince" | "sampleProblems" | "nextSampleAt" | "lastError"> }) {
   const pending = s.sampleProblems.filter((p) => !s.problems.includes(p));
   if (!s.problems.length && !pending.length && !s.lastError) return null;
   return (

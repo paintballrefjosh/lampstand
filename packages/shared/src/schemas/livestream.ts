@@ -199,12 +199,9 @@ export function blockedAddress(ip: string): boolean {
 
 const urlField = z.string().trim().max(4000);
 
+/** What a stream is checked for, whichever platform carries it. Shared by every destination of the stream. */
 const baseFields = {
   name: z.string().trim().min(1, "A name is needed").max(120),
-  platform: z.enum(LIVESTREAM_PLATFORMS),
-  access: z.enum(LIVESTREAM_ACCESS).default("public"),
-  pageUrl: urlField.default(""),
-  platformRef: z.string().trim().max(200).default(""),
   statusIntervalSec: z.number().int().min(LIVESTREAM_LIMITS.statusMinSec).max(LIVESTREAM_LIMITS.statusMaxSec).default(60),
   sampleIntervalSec: z.number().int().min(LIVESTREAM_LIMITS.sampleMinSec).max(LIVESTREAM_LIMITS.sampleMaxSec).default(300),
   sampleSeconds: z.number().int().min(LIVESTREAM_LIMITS.sampleSecondsMin).max(LIVESTREAM_LIMITS.sampleSecondsMax).default(10),
@@ -217,41 +214,57 @@ const baseFields = {
   enabled: z.boolean().default(true),
 };
 
-function refine<T extends z.ZodTypeAny>(schema: T) {
-  return schema.superRefine((v: { schedule?: string; pageUrl?: string; streamUrl?: string | null }, ctx) => {
-    const sched = monitorScheduleProblem(v.schedule);
-    if (sched) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["schedule"], message: sched });
-    if (v.pageUrl) {
-      const p = streamUrlProblem(v.pageUrl);
-      if (p) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["pageUrl"], message: p });
-    }
-    if (typeof v.streamUrl === "string" && v.streamUrl !== "" && v.streamUrl !== SAVED_SECRET) {
-      const p = streamUrlProblem(v.streamUrl);
-      if (p) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["streamUrl"], message: p });
-    }
-  });
-}
-
 /** What the form sends for a saved private link that was not retyped. */
 export const SAVED_SECRET = "[saved]";
 
-export const createLivestreamSchema = refine(
-  z.object({
-    ...baseFields,
-    /** The private direct link. Stored encrypted, never returned (`hasStreamUrl`). */
-    streamUrl: urlField.nullable().default(null),
-  }),
-);
+/** One place the stream goes to (a YouTube channel, a Facebook page, a Resi encoder ...). */
+export const LIVESTREAM_MAX_DESTINATIONS = 8;
+
+/**
+ * One destination. `id` names an existing one (absent = a new one). `streamUrl`: absent or "[saved]" keeps the saved private
+ * link, "" or null removes it.
+ */
+export const livestreamDestinationSchema = z.object({
+  id: z.string().uuid().optional(),
+  label: z.string().trim().max(60).default(""),
+  platform: z.enum(LIVESTREAM_PLATFORMS),
+  access: z.enum(LIVESTREAM_ACCESS).default("public"),
+  pageUrl: urlField.default(""),
+  platformRef: z.string().trim().max(200).default(""),
+  streamUrl: urlField.nullable().optional(),
+});
+export type LivestreamDestinationInput = z.infer<typeof livestreamDestinationSchema>;
+
+function refine<T extends z.ZodTypeAny>(schema: T): z.ZodEffects<T, z.output<T>, z.input<T>> {
+  return schema.superRefine((value: unknown, ctx) => {
+    const v = value as { schedule?: string; destinations?: LivestreamDestinationInput[] };
+    const sched = monitorScheduleProblem(v.schedule);
+    if (sched) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["schedule"], message: sched });
+    (v.destinations ?? []).forEach((d, i) => {
+      if (d.pageUrl) {
+        const p = streamUrlProblem(d.pageUrl);
+        if (p) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["destinations", i, "pageUrl"], message: p });
+      }
+      if (typeof d.streamUrl === "string" && d.streamUrl !== "" && d.streamUrl !== SAVED_SECRET) {
+        const p = streamUrlProblem(d.streamUrl);
+        if (p) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["destinations", i, "streamUrl"], message: p });
+      }
+    });
+  });
+}
+
+const destinationList = z.array(livestreamDestinationSchema).min(1, "Add at least one destination").max(LIVESTREAM_MAX_DESTINATIONS);
+
+export const createLivestreamSchema = refine(z.object({ ...baseFields, destinations: destinationList }));
 export type CreateLivestreamInput = z.infer<typeof createLivestreamSchema>;
 
-/** Every field optional. `streamUrl`: absent or "[saved]" keeps the saved link, "" or null removes it. */
+/**
+ * Every field optional. `destinations`, when sent, is the whole list: one with an `id` is updated, one without is added, an
+ * existing one left out is removed.
+ */
 export const updateLivestreamSchema = refine(
   z.object({
     name: baseFields.name.optional(),
-    platform: z.enum(LIVESTREAM_PLATFORMS).optional(),
-    access: z.enum(LIVESTREAM_ACCESS).optional(),
-    pageUrl: urlField.optional(),
-    platformRef: z.string().trim().max(200).optional(),
     statusIntervalSec: z.number().int().min(LIVESTREAM_LIMITS.statusMinSec).max(LIVESTREAM_LIMITS.statusMaxSec).optional(),
     sampleIntervalSec: z.number().int().min(LIVESTREAM_LIMITS.sampleMinSec).max(LIVESTREAM_LIMITS.sampleMaxSec).optional(),
     sampleSeconds: z.number().int().min(LIVESTREAM_LIMITS.sampleSecondsMin).max(LIVESTREAM_LIMITS.sampleSecondsMax).optional(),
@@ -262,7 +275,7 @@ export const updateLivestreamSchema = refine(
     alertGroupId: z.string().uuid().nullable().optional(),
     encoderMonitorId: z.string().uuid().nullable().optional(),
     enabled: z.boolean().optional(),
-    streamUrl: urlField.nullable().optional(),
+    destinations: destinationList.optional(),
   }),
 );
 export type UpdateLivestreamInput = z.infer<typeof updateLivestreamSchema>;
@@ -670,26 +683,15 @@ export interface LivestreamEncoder {
   checkedAt: string | null;
 }
 
-export interface Livestream {
+/** One destination of a stream with what the checker last found there. */
+export interface LivestreamDestination {
   id: string;
-  name: string;
+  label: string;
   platform: LivestreamPlatform;
   access: LivestreamAccess;
   pageUrl: string;
   hasStreamUrl: boolean;
   platformRef: string;
-  statusIntervalSec: number;
-  sampleIntervalSec: number;
-  sampleSeconds: number;
-  schedule: string;
-  graceMin: number;
-  silenceDb: number;
-  checkVideo: boolean;
-  alertGroupId: string | null;
-  alertGroupName: string | null;
-  encoderMonitorId: string | null;
-  encoder: LivestreamEncoder | null;
-  enabled: boolean;
   setupProblem: string | null;
   state: LivestreamState;
   live: boolean | null;
@@ -710,12 +712,73 @@ export interface Livestream {
   lastError: string | null;
   hasSnapshot: boolean;
   snapshotAt: string | null;
+}
+
+/**
+ * A stream: the settings that are the same wherever it goes (schedule, intervals, what counts as a problem, who is told)
+ * and its destinations. The top-level state, live, viewers and problems sum up the destinations (`summariseDestinations`).
+ */
+export interface Livestream {
+  id: string;
+  name: string;
+  statusIntervalSec: number;
+  sampleIntervalSec: number;
+  sampleSeconds: number;
+  schedule: string;
+  graceMin: number;
+  silenceDb: number;
+  checkVideo: boolean;
+  alertGroupId: string | null;
+  alertGroupName: string | null;
+  encoderMonitorId: string | null;
+  encoder: LivestreamEncoder | null;
+  enabled: boolean;
+  destinations: LivestreamDestination[];
+  setupProblem: string | null;
+  state: LivestreamState;
+  live: boolean | null;
+  viewers: number | null;
+  problems: LivestreamProblem[];
+  problemSince: string | null;
+  statusCheckedAt: string | null;
   createdAt: string;
   updatedAt: string;
 }
 
+/** How a stream as a whole looks, from its destinations: a problem anywhere shows, then live, then off air. */
+export function summariseDestinations(
+  enabled: boolean,
+  dests: Array<Pick<LivestreamDestination, "state" | "live" | "viewers" | "problems" | "problemSince" | "statusCheckedAt" | "setupProblem">>,
+): Pick<Livestream, "state" | "live" | "viewers" | "problems" | "problemSince" | "statusCheckedAt" | "setupProblem"> {
+  const problems = [...new Set(dests.flatMap((d) => d.problems))];
+  const since = dests.map((d) => d.problemSince).filter((x): x is string => !!x).sort()[0] ?? null;
+  const checked = dests.map((d) => d.statusCheckedAt).filter((x): x is string => !!x).sort().pop() ?? null;
+  const known = dests.filter((d) => d.live !== null);
+  const live = known.length === 0 ? null : known.some((d) => d.live);
+  const viewerCounts = dests.map((d) => d.viewers).filter((x): x is number => x !== null);
+  const states = dests.map((d) => d.state);
+  const setup = dests.find((d) => d.setupProblem)?.setupProblem ?? null;
+  let state: LivestreamState;
+  if (!enabled) state = "disabled";
+  else if (dests.length === 0) state = "setup";
+  else if (states.includes("problem")) state = "problem";
+  else if (states.includes("live")) state = "live";
+  else if (states.includes("offline")) state = "offline";
+  else if (states.every((x) => x === "outside_hours")) state = "outside_hours";
+  else if (states.every((x) => x === "setup")) state = "setup";
+  else state = "unknown";
+  return { state, live, viewers: viewerCounts.length ? viewerCounts.reduce((a, b) => a + b, 0) : null, problems, problemSince: since, statusCheckedAt: checked, setupProblem: setup };
+}
+
+/** What to call a destination: its own label, else the platform (and "private"). */
+export function destinationName(d: { label: string; platform: LivestreamPlatform; access: LivestreamAccess }): string {
+  return d.label || `${LIVESTREAM_PLATFORM_INFO[d.platform].label}${d.access === "private" ? " (private)" : ""}`;
+}
+
 export interface LivestreamCheck {
   ts: string;
+  /** Which destination was read (a reading from before streams had several belongs to the stream's first). */
+  destinationId: string;
   kind: "status" | "sample";
   live: boolean | null;
   viewers: number | null;

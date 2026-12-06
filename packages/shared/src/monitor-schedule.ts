@@ -111,3 +111,60 @@ export function monitorScheduleActive(windows: ScheduleWindow[], now: Date, tz: 
     return (w.days.includes(p.weekday) && minute >= w.start) || (w.days.includes(yesterday) && minute < w.end);
   });
 }
+
+const DAY_NAMES = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"] as const;
+
+const pad2 = (n: number) => String(n).padStart(2, "0");
+
+/** 540 -> "09:00". */
+export function scheduleClock(minutes: number): string {
+  return `${pad2(Math.floor(minutes / 60) % 24)}:${pad2(minutes % 60)}`;
+}
+
+/** "10:15" -> 615, or null when it is not a time of day (what a time input gives, and what the schedule text holds). */
+export function scheduleMinutes(text: string): number | null {
+  const m = /^([01]?\d|2[0-3]):([0-5]\d)$/.exec(text.trim());
+  return m ? Number(m[1]) * 60 + Number(m[2]) : null;
+}
+
+/** ISO weekdays as the text's day list: `Sun`, `Sun,Wed`, `Mon-Fri` (three or more in a row become a range). */
+function dayList(days: number[]): string {
+  const sorted = [...new Set(days)].filter((d) => d >= 1 && d <= 7).sort((a, b) => a - b);
+  const parts: string[] = [];
+  for (let i = 0; i < sorted.length; ) {
+    let j = i;
+    while (j + 1 < sorted.length && sorted[j + 1] === sorted[j]! + 1) j++;
+    const a = DAYS[sorted[i]! - 1]!;
+    const b = DAYS[sorted[j]! - 1]!;
+    if (j - i >= 2) parts.push(`${a}-${b}`);
+    else for (let k = i; k <= j; k++) parts.push(DAYS[sorted[k]! - 1]!);
+    i = j + 1;
+  }
+  return parts.join(",");
+}
+
+/** The schedule text for windows (the inverse of `parseMonitorSchedule`); a window with no day is left out. */
+export function formatMonitorSchedule(windows: ScheduleWindow[]): string {
+  return windows
+    .filter((w) => w.days.length > 0)
+    .map((w) => `${dayList(w.days)} ${scheduleClock(w.start)}-${scheduleClock(w.end)}`)
+    .join("; ");
+}
+
+/** A schedule said for a person: "Sundays 10:15 to 12:15; Mon, Wed 19:00 to 20:30". Text that cannot be read comes back as it is. */
+export function describeMonitorSchedule(text: string): string {
+  let windows: ScheduleWindow[];
+  try {
+    windows = parseMonitorSchedule(text);
+  } catch {
+    return text;
+  }
+  if (windows.length === 0) return "";
+  return windows
+    .map((w) => {
+      const days =
+        w.days.length === 7 ? "Every day" : w.days.length === 1 ? `${DAY_NAMES[w.days[0]! - 1]}s` : w.days.map((d) => DAY_NAMES[d - 1]!.slice(0, 3)).join(", ");
+      return `${days} ${scheduleClock(w.start)} to ${scheduleClock(w.end)}${w.end < w.start ? " (next day)" : ""}`;
+    })
+    .join("; ");
+}

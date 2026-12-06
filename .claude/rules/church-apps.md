@@ -49,8 +49,12 @@ read and create/update tools (`catalogue/assets.tools.ts`); check-out, return, d
 **Livestreams** (`apps/api/src/livestreams/`, page `/livestreams` in the Church Apps menu, migration 0084; design, platforms and what was not
 verified in [docs/livestreams.md](../../docs/livestreams.md); rules in `packages/shared/src/schemas/livestream.ts`, unit-tested in
 `apps/api/test/livestreams.test.ts` against REAL ffmpeg output in `test/fixtures/livestreams/`). Module `livestreams` (user reads, moderator
-adds/edits/checks now, admin deletes and owns the `livestreams` settings: optional YouTube/Twitch/Facebook/Resi keys). Rules: (1) **it runs in
-the API** (`livestream-checks` job, 10 s ticks; the worker cannot decrypt a private link or notify): a stream is CLAIMED with `claimed_until`
+adds/edits/checks now, admin deletes and owns the `livestreams` settings: optional YouTube/Twitch/Facebook/Resi keys). **A stream has 1-8 destinations (migration 0106, 2026-12-06):** `livestreams` holds what is shared (schedule, intervals, alert group),
+`livestream_destinations` holds the platform, the private link and every reading; **the checker, claims, confirmation, alert marker
+and pictures are all per destination**, the stream's own state is `summariseDestinations`. The old platform and reading columns on
+`livestreams` are not written any more (the `livestream-adopt` job converts a stream that has no destination, with the stream's id; a
+history row with a null `destination_id` belongs to that one). Rules: (1) **it runs in
+the API** (`livestream-checks` job, 10 s ticks; the worker cannot decrypt a private link or notify): a destination is CLAIMED with `claimed_until`
 before it is read; status on its own clock (yt-dlp `-J` on a page, or a GET of an HLS/DASH link), and while live a sample (ffmpeg:
 freeze/black/loudness/silence/per-channel level plus one JPEG still) on another. (2) **A problem is confirmed by two samples in a row**
 (the second 30 s after the first), "not live" only inside a schedule window past its grace minutes, "cannot be read" after three

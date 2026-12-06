@@ -1,19 +1,22 @@
 "use client";
 
 import { useEffect, useId, useState } from "react";
-import { Save } from "lucide-react";
+import { Plus, Save, Trash2 } from "lucide-react";
 import {
   LIVESTREAM_LIMITS,
   LIVESTREAM_PLATFORMS,
   LIVESTREAM_PLATFORM_INFO,
   SAVED_SECRET,
+  LIVESTREAM_MAX_DESTINATIONS,
   type Livestream,
+  type LivestreamDestination,
   type LivestreamAccess,
   type LivestreamPlatform,
   type LivestreamPlatformTest,
 } from "@lampstand/shared";
 import { Modal, inputCls } from "../monitoring/network-cisco/cisco-ui";
 import { sendJson } from "@/components/assets-ui";
+import { SchedulePicker } from "@/components/schedule-picker";
 
 interface Choices {
   groups: Array<{ id: string; name: string }>;
@@ -28,16 +31,150 @@ const ENCODER_KINDS = ["atem", "obs", "vmix", "hyperdeck", "hls"];
 
 const every = (s: number) => (s < 60 ? `${s} seconds` : s < 3600 ? `${s / 60} minute${s === 60 ? "" : "s"}` : "hour");
 
-/** Add or edit a stream. A saved private link is never shown: the field stays empty and keeps it unless something is typed. */
+/** One destination as the form holds it. A saved private link is never shown: `streamUrl` stays empty and keeps it unless something is typed. */
+interface DestState {
+  key: number;
+  id?: string;
+  label: string;
+  platform: LivestreamPlatform;
+  access: LivestreamAccess;
+  pageUrl: string;
+  platformRef: string;
+  streamUrl: string;
+  hasStreamUrl: boolean;
+  removeLink: boolean;
+}
+
+let keySeed = 0;
+const fromDestination = (d: LivestreamDestination): DestState => ({
+  key: ++keySeed, id: d.id, label: d.label, platform: d.platform, access: d.access, pageUrl: d.pageUrl, platformRef: d.platformRef, streamUrl: "", hasStreamUrl: d.hasStreamUrl, removeLink: false,
+});
+const blankDestination = (platform: LivestreamPlatform): DestState => ({
+  key: ++keySeed, label: "", platform, access: "public", pageUrl: "", platformRef: "", streamUrl: "", hasStreamUrl: false, removeLink: false,
+});
+
+/** One place the stream goes to: its platform, who can watch, and the page or private link that is read. */
+function DestinationFields({ d, n, canRemove, onChange, onRemove }: { d: DestState; n: number; canRemove: boolean; onChange: (p: Partial<DestState>) => void; onRemove: () => void }) {
+  const base = useId();
+  const ids = { platform: `${base}-p`, page: `${base}-u`, link: `${base}-l`, ref: `${base}-r`, label: `${base}-n` };
+  const [resi, setResi] = useState<LivestreamPlatformTest | null>(null);
+  const info = LIVESTREAM_PLATFORM_INFO[d.platform];
+
+  async function loadResi() {
+    setResi(null);
+    const r = await fetch("/api/livestreams/platforms/resi/encoders", { credentials: "same-origin", cache: "no-store" });
+    setResi(r.ok ? ((await r.json()) as LivestreamPlatformTest) : { ok: false, message: `Resi could not be asked (${r.status}).`, items: [] });
+  }
+
+  return (
+    <fieldset className="space-y-3 rounded-md border border-slate-300 p-3 dark:border-slate-700">
+      <legend className="px-1 text-xs font-semibold uppercase tracking-wide text-slate-600 dark:text-slate-300">Destination {n}</legend>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <div>
+          <label htmlFor={ids.platform} className="text-xs text-slate-600 dark:text-slate-300">Platform</label>
+          <select id={ids.platform} value={d.platform} onChange={(e) => onChange({ platform: e.target.value as LivestreamPlatform })} className={inputCls}>
+            {LIVESTREAM_PLATFORMS.map((p) => (
+              <option key={p} value={p}>{LIVESTREAM_PLATFORM_INFO[p].label}</option>
+            ))}
+          </select>
+        </div>
+        <fieldset>
+          <legend className="text-xs text-slate-600 dark:text-slate-300">Who can watch it</legend>
+          <div className="mt-2 flex gap-4">
+            {(["public", "private"] as const).map((a) => (
+              <label key={a} className="inline-flex items-center gap-1.5">
+                <input type="radio" name={`${base}-access`} value={a} checked={d.access === a} onChange={() => onChange({ access: a })} />
+                {a === "public" ? "Anyone (public)" : "Private or unlisted"}
+              </label>
+            ))}
+          </div>
+        </fieldset>
+      </div>
+
+      <div>
+        <label htmlFor={ids.page} className="text-xs text-slate-600 dark:text-slate-300">
+          {info.pageResolves ? "The stream's page" : "The stream's link"}{d.access === "private" && d.platform !== "youtube" ? " (optional, for the link on this page)" : ""}
+        </label>
+        <input id={ids.page} type="url" maxLength={4000} value={d.pageUrl} onChange={(e) => onChange({ pageUrl: e.target.value })} className={`${inputCls} font-mono text-xs`} placeholder="https://" aria-describedby={`${ids.page}-hint`} />
+        <p id={`${ids.page}-hint`} className="mt-1 text-xs text-slate-500 dark:text-slate-400">{info.publicHint}</p>
+      </div>
+
+      {d.access === "private" ? (
+        <div>
+          <label htmlFor={ids.link} className="text-xs text-slate-600 dark:text-slate-300">Private link (kept encrypted, never shown again)</label>
+          <input
+            id={ids.link}
+            type="password"
+            autoComplete="off"
+            maxLength={4000}
+            value={d.streamUrl}
+            onChange={(e) => onChange({ streamUrl: e.target.value })}
+            disabled={d.removeLink}
+            placeholder={d.hasStreamUrl ? "A link is saved: paste a new one to replace it" : "https://...m3u8?token=..."}
+            className={`${inputCls} font-mono text-xs`}
+            aria-describedby={`${ids.link}-hint`}
+          />
+          <p id={`${ids.link}-hint`} className="mt-1 text-xs text-slate-500 dark:text-slate-400">{info.privateHint}</p>
+          {d.hasStreamUrl ? (
+            <label className="mt-1 inline-flex items-center gap-1.5 text-xs">
+              <input type="checkbox" checked={d.removeLink} onChange={(e) => onChange({ removeLink: e.target.checked })} /> Remove the saved link
+            </label>
+          ) : null}
+        </div>
+      ) : null}
+
+      {info.refLabel ? (
+        <div>
+          <label htmlFor={ids.ref} className="text-xs text-slate-600 dark:text-slate-300">{info.refLabel} (optional)</label>
+          <div className="flex gap-2">
+            <input id={ids.ref} maxLength={200} value={d.platformRef} onChange={(e) => onChange({ platformRef: e.target.value })} className={`${inputCls} font-mono text-xs`} />
+            {d.platform === "resi" ? (
+              <button type="button" onClick={() => void loadResi()} className="mt-1 shrink-0 rounded-md border border-slate-300 px-3 text-xs hover:bg-slate-100 dark:border-slate-700 dark:hover:bg-slate-800">
+                List encoders
+              </button>
+            ) : null}
+          </div>
+          {resi ? (
+            <div className="mt-1 text-xs">
+              <p className={resi.ok ? "text-slate-600 dark:text-slate-300" : "text-rose-700 dark:text-rose-300"}>{resi.message}</p>
+              <ul className="mt-1 space-y-1">
+                {resi.items.map((it) => (
+                  <li key={it.id}>
+                    <button type="button" onClick={() => onChange({ platformRef: it.id })} className="text-brand-600 hover:underline dark:text-brand-400">
+                      {it.name}
+                    </button>
+                    {it.detail ? <span className="text-slate-500 dark:text-slate-400"> ({it.detail})</span> : null}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ) : null}
+        </div>
+      ) : null}
+
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <label className="block min-w-48 flex-1" htmlFor={ids.label}>
+          <span className="text-xs text-slate-600 dark:text-slate-300">Label (optional, to tell two of the same platform apart)</span>
+          <input id={ids.label} maxLength={60} value={d.label} onChange={(e) => onChange({ label: e.target.value })} className={inputCls} />
+        </label>
+        {canRemove ? (
+          <button type="button" onClick={onRemove} className="inline-flex items-center gap-1.5 rounded-md border border-rose-300 px-3 py-1.5 text-xs text-rose-700 hover:bg-rose-50 dark:border-rose-800 dark:text-rose-300 dark:hover:bg-rose-950">
+            <Trash2 className="h-3.5 w-3.5" aria-hidden /> Remove destination {n}
+          </button>
+        ) : null}
+      </div>
+    </fieldset>
+  );
+}
+
+/**
+ * Add or edit a stream: one set of settings (when it should be live, how often it is read, who is told) and the places it
+ * goes to. Every destination is read and judged on its own, on the stream's schedule.
+ */
 export function LivestreamFormModal({ initial, onClose, onSaved }: { initial: Livestream | null; onClose: () => void; onSaved: (s: Livestream) => void }) {
-  const ids = { platform: useId(), page: useId(), link: useId(), ref: useId(), sched: useId(), group: useId(), enc: useId() };
+  const ids = { group: useId(), enc: useId() };
   const [name, setName] = useState(initial?.name ?? "");
-  const [platform, setPlatform] = useState<LivestreamPlatform>(initial?.platform ?? "youtube");
-  const [access, setAccess] = useState<LivestreamAccess>(initial?.access ?? "public");
-  const [pageUrl, setPageUrl] = useState(initial?.pageUrl ?? "");
-  const [streamUrl, setStreamUrl] = useState("");
-  const [removeLink, setRemoveLink] = useState(false);
-  const [platformRef, setPlatformRef] = useState(initial?.platformRef ?? "");
+  const [dests, setDests] = useState<DestState[]>(() => (initial?.destinations.length ? initial.destinations.map(fromDestination) : [blankDestination("youtube")]));
   const [schedule, setSchedule] = useState(initial?.schedule ?? "");
   const [graceMin, setGraceMin] = useState(initial?.graceMin ?? 5);
   const [statusIntervalSec, setStatusIntervalSec] = useState(initial?.statusIntervalSec ?? 60);
@@ -49,10 +186,8 @@ export function LivestreamFormModal({ initial, onClose, onSaved }: { initial: Li
   const [encoderMonitorId, setEncoderMonitorId] = useState<string | null>(initial?.encoderMonitorId ?? null);
   const [enabled, setEnabled] = useState(initial?.enabled ?? true);
   const [choices, setChoices] = useState<Choices | null>(null);
-  const [resi, setResi] = useState<LivestreamPlatformTest | null>(null);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
-  const info = LIVESTREAM_PLATFORM_INFO[platform];
 
   useEffect(() => {
     fetch("/api/livestreams/choices", { credentials: "same-origin", cache: "no-store" })
@@ -61,10 +196,11 @@ export function LivestreamFormModal({ initial, onClose, onSaved }: { initial: Li
       .catch(() => setChoices(null));
   }, []);
 
-  async function loadResi() {
-    setResi(null);
-    const r = await fetch("/api/livestreams/platforms/resi/encoders", { credentials: "same-origin", cache: "no-store" });
-    setResi(r.ok ? ((await r.json()) as LivestreamPlatformTest) : { ok: false, message: `Resi could not be asked (${r.status}).`, items: [] });
+  const patchDest = (key: number, p: Partial<DestState>) => setDests((all) => all.map((d) => (d.key === key ? { ...d, ...p } : d)));
+  function addDestination() {
+    const used = new Set(dests.map((d) => d.platform));
+    const next = LIVESTREAM_PLATFORMS.find((p) => !used.has(p)) ?? "other";
+    setDests((all) => [...all, blankDestination(next)]);
   }
 
   async function submit(e: React.FormEvent) {
@@ -74,10 +210,6 @@ export function LivestreamFormModal({ initial, onClose, onSaved }: { initial: Li
     try {
       const body = {
         name: name.trim(),
-        platform,
-        access,
-        pageUrl: pageUrl.trim(),
-        platformRef: platformRef.trim(),
         schedule: schedule.trim(),
         graceMin,
         statusIntervalSec,
@@ -88,7 +220,15 @@ export function LivestreamFormModal({ initial, onClose, onSaved }: { initial: Li
         alertGroupId,
         encoderMonitorId,
         enabled,
-        streamUrl: removeLink || access === "public" ? (initial?.hasStreamUrl ? null : undefined) : streamUrl.trim() ? streamUrl.trim() : initial?.hasStreamUrl ? SAVED_SECRET : null,
+        destinations: dests.map((d) => ({
+          id: d.id,
+          label: d.label.trim(),
+          platform: d.platform,
+          access: d.access,
+          pageUrl: d.pageUrl.trim(),
+          platformRef: d.platformRef.trim(),
+          streamUrl: d.removeLink || d.access === "public" ? (d.hasStreamUrl ? null : undefined) : d.streamUrl.trim() ? d.streamUrl.trim() : d.hasStreamUrl ? SAVED_SECRET : null,
+        })),
       };
       const saved = initial ? await sendJson<Livestream>(`/api/livestreams/${initial.id}`, "PATCH", body) : await sendJson<Livestream>("/api/livestreams", "POST", body);
       onSaved(saved);
@@ -106,99 +246,29 @@ export function LivestreamFormModal({ initial, onClose, onSaved }: { initial: Li
       <form onSubmit={submit} className="max-h-[75vh] space-y-3 overflow-y-auto pr-1 text-sm">
         <label className="block">
           <span className="text-xs text-slate-600 dark:text-slate-300">Name</span>
-          <input required maxLength={120} value={name} onChange={(e) => setName(e.target.value)} placeholder="Sunday 10:30 on YouTube" className={inputCls} />
+          <input required maxLength={120} value={name} onChange={(e) => setName(e.target.value)} placeholder="Sunday service" className={inputCls} />
         </label>
-        <div className="grid gap-3 sm:grid-cols-2">
-          <div>
-            <label htmlFor={ids.platform} className="text-xs text-slate-600 dark:text-slate-300">Platform</label>
-            <select id={ids.platform} value={platform} onChange={(e) => setPlatform(e.target.value as LivestreamPlatform)} className={inputCls}>
-              {LIVESTREAM_PLATFORMS.map((p) => (
-                <option key={p} value={p}>{LIVESTREAM_PLATFORM_INFO[p].label}</option>
-              ))}
-            </select>
-          </div>
-          <fieldset>
-            <legend className="text-xs text-slate-600 dark:text-slate-300">Who can watch it</legend>
-            <div className="mt-2 flex gap-4">
-              {(["public", "private"] as const).map((a) => (
-                <label key={a} className="inline-flex items-center gap-1.5">
-                  <input type="radio" name="access" value={a} checked={access === a} onChange={() => setAccess(a)} />
-                  {a === "public" ? "Anyone (public)" : "Private or unlisted"}
-                </label>
-              ))}
-            </div>
-          </fieldset>
+
+        <div className="space-y-3">
+          <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-600 dark:text-slate-300">Where it goes</h3>
+          <p className="text-xs text-slate-500 dark:text-slate-400">
+            Add every platform this stream is sent to. They share the schedule and settings below, and each is checked and reported on its own.
+          </p>
+          {dests.map((d, i) => (
+            <DestinationFields key={d.key} d={d} n={i + 1} canRemove={dests.length > 1} onChange={(p) => patchDest(d.key, p)} onRemove={() => setDests((all) => all.filter((x) => x.key !== d.key))} />
+          ))}
+          {dests.length < LIVESTREAM_MAX_DESTINATIONS ? (
+            <button type="button" onClick={addDestination} className="inline-flex items-center gap-1.5 rounded-md border border-slate-300 px-3 py-1.5 text-xs hover:bg-slate-100 dark:border-slate-700 dark:hover:bg-slate-800">
+              <Plus className="h-3.5 w-3.5" aria-hidden /> Add a destination
+            </button>
+          ) : null}
         </div>
-
-        <div>
-          <label htmlFor={ids.page} className="text-xs text-slate-600 dark:text-slate-300">
-            {info.pageResolves ? "The stream's page" : "The stream's link"}{access === "private" && platform !== "youtube" ? " (optional, for the link on this page)" : ""}
-          </label>
-          <input id={ids.page} type="url" maxLength={4000} value={pageUrl} onChange={(e) => setPageUrl(e.target.value)} className={`${inputCls} font-mono text-xs`} placeholder="https://" aria-describedby={`${ids.page}-hint`} />
-          <p id={`${ids.page}-hint`} className="mt-1 text-xs text-slate-500 dark:text-slate-400">{info.publicHint}</p>
-        </div>
-
-        {access === "private" ? (
-          <div>
-            <label htmlFor={ids.link} className="text-xs text-slate-600 dark:text-slate-300">Private link (kept encrypted, never shown again)</label>
-            <input
-              id={ids.link}
-              type="password"
-              autoComplete="off"
-              maxLength={4000}
-              value={streamUrl}
-              onChange={(e) => setStreamUrl(e.target.value)}
-              disabled={removeLink}
-              placeholder={initial?.hasStreamUrl ? "A link is saved: paste a new one to replace it" : "https://...m3u8?token=..."}
-              className={`${inputCls} font-mono text-xs`}
-              aria-describedby={`${ids.link}-hint`}
-            />
-            <p id={`${ids.link}-hint`} className="mt-1 text-xs text-slate-500 dark:text-slate-400">{info.privateHint}</p>
-            {initial?.hasStreamUrl ? (
-              <label className="mt-1 inline-flex items-center gap-1.5 text-xs">
-                <input type="checkbox" checked={removeLink} onChange={(e) => setRemoveLink(e.target.checked)} /> Remove the saved link
-              </label>
-            ) : null}
-          </div>
-        ) : null}
-
-        {info.refLabel ? (
-          <div>
-            <label htmlFor={ids.ref} className="text-xs text-slate-600 dark:text-slate-300">{info.refLabel} (optional)</label>
-            <div className="flex gap-2">
-              <input id={ids.ref} maxLength={200} value={platformRef} onChange={(e) => setPlatformRef(e.target.value)} className={`${inputCls} font-mono text-xs`} />
-              {platform === "resi" ? (
-                <button type="button" onClick={() => void loadResi()} className="mt-1 shrink-0 rounded-md border border-slate-300 px-3 text-xs hover:bg-slate-100 dark:border-slate-700 dark:hover:bg-slate-800">
-                  List encoders
-                </button>
-              ) : null}
-            </div>
-            {resi ? (
-              <div className="mt-1 text-xs">
-                <p className={resi.ok ? "text-slate-600 dark:text-slate-300" : "text-rose-700 dark:text-rose-300"}>{resi.message}</p>
-                <ul className="mt-1 space-y-1">
-                  {resi.items.map((it) => (
-                    <li key={it.id}>
-                      <button type="button" onClick={() => setPlatformRef(it.id)} className="text-brand-600 hover:underline dark:text-brand-400">
-                        {it.name}
-                      </button>
-                      {it.detail ? <span className="text-slate-500 dark:text-slate-400"> ({it.detail})</span> : null}
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            ) : null}
-          </div>
-        ) : null}
 
         <fieldset className="space-y-3 rounded-md border border-slate-300 p-3 dark:border-slate-700">
           <legend className="px-1 text-xs font-semibold uppercase tracking-wide text-slate-600 dark:text-slate-300">When it should be live</legend>
-          <div>
-            <label htmlFor={ids.sched} className="text-xs text-slate-600 dark:text-slate-300">Schedule (blank = checked all the time, never "should be live")</label>
-            <input id={ids.sched} maxLength={500} value={schedule} onChange={(e) => setSchedule(e.target.value)} placeholder="Sun 10:15-12:15; Wed 19:00-20:30" className={`${inputCls} font-mono text-xs`} />
-          </div>
+          <SchedulePicker value={schedule} onChange={setSchedule} legend="Days and times" />
           <label className="block max-w-xs">
-            <span className="text-xs text-slate-600 dark:text-slate-300">Minutes into the window before "not live" counts</span>
+            <span className="text-xs text-slate-600 dark:text-slate-300">Minutes into the window before &quot;not live&quot; counts</span>
             <input type="number" min={0} max={120} value={graceMin} onChange={(e) => setGraceMin(parseInt(e.target.value, 10) || 0)} className={inputCls} />
           </label>
         </fieldset>

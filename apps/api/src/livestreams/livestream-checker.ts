@@ -5,6 +5,7 @@ import {
   LIVESTREAM_LIMITS,
   LIVESTREAM_PLATFORM_INFO,
   alertMarker,
+  destinationName,
   confirmedProblems,
   describeProblems,
   livestreamSetupProblem,
@@ -19,7 +20,7 @@ import {
   type ScheduleWindow,
 } from "@lampstand/shared";
 import { DB, type Db } from "../db/db.module";
-import { groupMemberships, livestreamChecks, livestreamSnapshots, livestreams, users } from "../db/schema";
+import { groupMemberships, livestreamChecks, livestreamDestinations, livestreamPictures, livestreams, users } from "../db/schema";
 import { ClusterJobs } from "../cluster/cluster-jobs.service";
 import { NotificationsService } from "../notifications/notifications.service";
 import { NotificationDeliveryService } from "../notifications/notification-delivery.service";
@@ -28,7 +29,7 @@ import { SettingsService } from "../settings/settings.service";
 import { maintenanceActive } from "../monitors/maintenance";
 import { decryptStoredSecret } from "../settings/crypto";
 import { deleteInBatches } from "../retention/batched-delete";
-import { LivestreamsService, type LivestreamRow } from "./livestreams.service";
+import { LivestreamsService, type DestinationRow, type LivestreamRow } from "./livestreams.service";
 import {
   facebookLive,
   looksLikeManifest,
@@ -74,6 +75,7 @@ export class LivestreamChecker implements OnModuleInit {
 
   onModuleInit(): void {
     this.jobs.register({ name: "livestream-checks", everyMs: TICK_MS, initialDelayMs: 20_000, run: () => this.tick() });
+    this.jobs.register({ name: "livestream-adopt", everyMs: 60_000, initialDelayMs: 3_000, run: async () => void (await this.streams.adoptLegacy()) });
     this.jobs.register({ name: "livestream-prune", everyMs: 6 * 3_600_000, initialDelayMs: 15 * 60_000, run: async () => void (await this.prune()) });
   }
 
@@ -83,15 +85,21 @@ export class LivestreamChecker implements OnModuleInit {
 
   /** One tick: start every due stream that is not already being read, and wait for the ones started here. */
   async tick(now: Date = new Date()): Promise<void> {
-    const rows = await this.db.select().from(livestreams).where(eq(livestreams.enabled, true));
-    const due = rows.filter((r) => !this.inFlight.has(r.id) && (!r.statusCheckedAt || r.statusCheckedAt.getTime() + r.statusIntervalSec * 1000 <= now.getTime() || (r.live && r.nextSampleAt && r.nextSampleAt <= now)));
+    const rows = await this.db
+      .select({ d: livestreamDestinations, s: livestreams })
+      .from(livestreamDestinations)
+      .innerJoin(livestreams, eq(livestreams.id, livestreamDestinations.livestreamId))
+      .where(eq(livestreams.enabled, true));
+    const due = rows
+      .filter(({ d, s }) => !this.inFlight.has(d.id) && (!d.statusCheckedAt || d.statusCheckedAt.getTime() + s.statusIntervalSec * 1000 <= now.getTime() || (d.live && d.nextSampleAt && d.nextSampleAt <= now)))
+      .map(({ d }) => d);
     const room = Math.max(0, MAX_STATUS_AT_ONCE - this.inFlight.size);
     const started: Promise<void>[] = [];
     for (const r of due.slice(0, room)) started.push(this.claimAndCheck(r.id, false).then(() => undefined));
     await Promise.all(started);
   }
 
-  /** "Check now", from the stream's page: a status check and a sample straight away. False when it is already being read. */
+  /** "Check now", from the stream's page: a status check and a sample of one destination straight away. False when it is already being read. */
   async checkNow(id: string): Promise<boolean> {
     if (this.inFlight.has(id)) return false;
     return this.claimAndCheck(id, true);
@@ -101,18 +109,19 @@ export class LivestreamChecker implements OnModuleInit {
     this.inFlight.add(id);
     try {
       const claimed = await this.db
-        .update(livestreams)
+        .update(livestreamDestinations)
         .set({ claimedUntil: sql`now() + (${CLAIM_SEC}::int * INTERVAL '1 second')` })
-        .where(and(eq(livestreams.id, id), or(isNull(livestreams.claimedUntil), lt(livestreams.claimedUntil, sql`now()`))))
+        .where(and(eq(livestreamDestinations.id, id), or(isNull(livestreamDestinations.claimedUntil), lt(livestreamDestinations.claimedUntil, sql`now()`))))
         .returning();
       if (claimed.length === 0) return false;
       try {
-        await this.check(claimed[0]!, force);
+        const [stream] = await this.db.select().from(livestreams).where(eq(livestreams.id, claimed[0]!.livestreamId)).limit(1);
+        if (stream) await this.check(claimed[0]!, stream, force);
       } catch (err) {
-        this.logger.warn(`livestream ${id}: ${(err as Error).message}`);
-        await this.db.update(livestreams).set({ lastError: `The check failed: ${(err as Error).message}`.slice(0, 500), statusCheckedAt: new Date() }).where(eq(livestreams.id, id));
+        this.logger.warn(`livestream destination ${id}: ${(err as Error).message}`);
+        await this.db.update(livestreamDestinations).set({ lastError: `The check failed: ${(err as Error).message}`.slice(0, 500), statusCheckedAt: new Date() }).where(eq(livestreamDestinations.id, id));
       } finally {
-        await this.db.update(livestreams).set({ claimedUntil: null }).where(eq(livestreams.id, id));
+        await this.db.update(livestreamDestinations).set({ claimedUntil: null }).where(eq(livestreamDestinations.id, id));
       }
       return true;
     } finally {
@@ -133,13 +142,13 @@ export class LivestreamChecker implements OnModuleInit {
   }
 
   /** Where the stream is read from: the private link when there is one, else the page. */
-  private streamUrl(r: LivestreamRow): string {
+  private streamUrl(r: DestinationRow): string {
     if (r.access === "private" && r.streamUrlEnc) return decryptStoredSecret(r.streamUrlEnc, "private stream link");
     return r.pageUrl;
   }
 
   /** Is it live: the page or link, with the platform's API added where a key is set (and alone for a private Facebook stream). */
-  private async status(r: LivestreamRow): Promise<StatusReading> {
+  private async status(r: DestinationRow): Promise<StatusReading> {
     const keys = await this.streams.platformKeys();
     const platform = r.platform as LivestreamPlatform;
     let url = "";
@@ -182,28 +191,28 @@ export class LivestreamChecker implements OnModuleInit {
     return reading;
   }
 
-  private async resiStatus(r: LivestreamRow): Promise<string | null> {
+  private async resiStatus(r: DestinationRow): Promise<string | null> {
     if (r.platform !== "resi" || !r.platformRef) return null;
     const keys = await this.streams.platformKeys();
     if (!keys.resiId || !keys.resiSecret) return null;
     try {
       const enc = (await resiEncoders(keys.resiId, keys.resiSecret)).find((e) => e.id === r.platformRef);
-      return enc ? `Resi encoder "${enc.name}"${enc.detail ? `: ${enc.detail}` : " is listed"}` : "Resi does not list the encoder chosen for this stream.";
+      return enc ? `Resi encoder "${enc.name}"${enc.detail ? `: ${enc.detail}` : " is listed"}` : "Resi does not list the encoder chosen for this destination.";
     } catch (err) {
       return `Resi could not be asked: ${(err as Error).message}`;
     }
   }
 
-  /** One stream: status, a sample when due, the verdict, the history row and the alert. */
-  async check(r: LivestreamRow, force: boolean, now: Date = new Date()): Promise<void> {
+  /** One destination: status, a sample when due, the verdict, the history row and the alert. `st` holds the settings it shares with the others. */
+  async check(r: DestinationRow, st: LivestreamRow, force: boolean, now: Date = new Date()): Promise<void> {
     const setup = livestreamSetupProblem({ platform: r.platform as LivestreamPlatform, access: r.access as LivestreamAccess, pageUrl: r.pageUrl, hasStreamUrl: !!r.streamUrlEnc, platformRef: r.platformRef });
     if (setup) {
-      await this.db.update(livestreams).set({ state: "setup", statusCheckedAt: now, lastError: null }).where(eq(livestreams.id, r.id));
+      await this.db.update(livestreamDestinations).set({ state: "setup", statusCheckedAt: now, lastError: null }).where(eq(livestreamDestinations.id, r.id));
       return;
     }
     let windows: ScheduleWindow[] = [];
     try {
-      windows = parseMonitorSchedule(r.schedule);
+      windows = parseMonitorSchedule(st.schedule);
     } catch {
       windows = [];
     }
@@ -214,9 +223,9 @@ export class LivestreamChecker implements OnModuleInit {
     // Outside its hours: nothing is read and nothing is wrong; an alert still open is closed without a notice.
     if (hasSchedule && !inWindow && !force) {
       await this.db
-        .update(livestreams)
+        .update(livestreamDestinations)
         .set({ state: "outside_hours", statusCheckedAt: now, nextSampleAt: null, offlineStreak: 0, unreachableStreak: 0, sampleProblems: null, prevSampleProblems: null, problems: [], problemSince: null, alertedProblem: "", lastError: null })
-        .where(eq(livestreams.id, r.id));
+        .where(eq(livestreamDestinations.id, r.id));
       return;
     }
 
@@ -232,23 +241,23 @@ export class LivestreamChecker implements OnModuleInit {
     let sampleError: string | null = null;
 
     if (reading.live && reading.picked && (force || !r.nextSampleAt || r.nextSampleAt <= now)) {
-      const result = await this.sampleSlot(() => sampleStream(reading.picked!, r.sampleSeconds, r.silenceDb));
+      const result = await this.sampleSlot(() => sampleStream(reading.picked!, st.sampleSeconds, st.silenceDb));
       sampled = true;
       if (result.sample) {
-        const found = sampleProblems(result.sample, { silenceDb: r.silenceDb, checkVideo: r.checkVideo });
+        const found = sampleProblems(result.sample, { silenceDb: st.silenceDb, checkVideo: st.checkVideo });
         prevSampleProblems = sampleProblemsNow;
         sampleProblemsNow = found;
         lastSample = result.sample;
         if (result.jpeg) {
           const b64 = result.jpeg.toString("base64");
           await this.db
-            .insert(livestreamSnapshots)
-            .values({ livestreamId: r.id, jpegB64: b64, takenAt: now })
-            .onConflictDoUpdate({ target: livestreamSnapshots.livestreamId, set: { jpegB64: b64, takenAt: now } });
+            .insert(livestreamPictures)
+            .values({ destinationId: r.id, jpegB64: b64, takenAt: now })
+            .onConflictDoUpdate({ target: livestreamPictures.destinationId, set: { jpegB64: b64, takenAt: now } });
         }
         // A new problem is looked at again soon, so a real one is known in half a minute and a blip is forgotten.
         const fresh = found.some((p) => LIVESTREAM_ALERT_PROBLEMS.includes(p) && !(prevSampleProblems ?? []).includes(p));
-        nextSampleAt = new Date(now.getTime() + (fresh ? LIVESTREAM_LIMITS.confirmAfterSec : r.sampleIntervalSec) * 1000);
+        nextSampleAt = new Date(now.getTime() + (fresh ? LIVESTREAM_LIMITS.confirmAfterSec : st.sampleIntervalSec) * 1000);
       } else {
         sampleError = result.error;
         unreachableStreak = r.unreachableStreak + 1;
@@ -266,7 +275,7 @@ export class LivestreamChecker implements OnModuleInit {
     const problems = confirmedProblems({
       minutesIntoWindow: minutesIn,
       hasSchedule,
-      graceMin: r.graceMin,
+      graceMin: st.graceMin,
       live: reading.live,
       offlineStreak,
       lastSampleProblems: sampleProblemsNow,
@@ -279,7 +288,7 @@ export class LivestreamChecker implements OnModuleInit {
     const error = reading.error ?? sampleError;
 
     await this.db
-      .update(livestreams)
+      .update(livestreamDestinations)
       .set({
         statusCheckedAt: now,
         state,
@@ -299,12 +308,13 @@ export class LivestreamChecker implements OnModuleInit {
         problems,
         problemSince,
       })
-      .where(eq(livestreams.id, r.id));
+      .where(eq(livestreamDestinations.id, r.id));
 
     if (sampled || reading.live !== r.live || error !== r.lastError) {
       const s = sampled && lastSample ? (lastSample as { loudnessLufs?: number | null; peakDb?: number | null }) : null;
       await this.db.insert(livestreamChecks).values({
-        livestreamId: r.id,
+        livestreamId: st.id,
+        destinationId: r.id,
         ts: now,
         kind: sampled ? "sample" : "status",
         live: reading.live,
@@ -316,22 +326,23 @@ export class LivestreamChecker implements OnModuleInit {
       });
     }
 
-    await this.alert(r, problems);
+    await this.alert(r, st, problems);
   }
 
   /** Tell the stream's group (else the monitoring recipients) when the confirmed problems change; claimed first. */
-  private async alert(r: LivestreamRow, problems: LivestreamProblem[]): Promise<void> {
+  private async alert(r: DestinationRow, st: LivestreamRow, problems: LivestreamProblem[]): Promise<void> {
     const marker = alertMarker(problems);
     if (marker === r.alertedProblem) return;
     const claimed = await this.db
-      .update(livestreams)
+      .update(livestreamDestinations)
       .set({ alertedProblem: marker })
-      .where(and(eq(livestreams.id, r.id), eq(livestreams.alertedProblem, r.alertedProblem)))
-      .returning({ id: livestreams.id });
+      .where(and(eq(livestreamDestinations.id, r.id), eq(livestreamDestinations.alertedProblem, r.alertedProblem)))
+      .returning({ id: livestreamDestinations.id });
     if (claimed.length === 0 || (await maintenanceActive(this.settings))) return;
+    const where = `${st.name} on ${destinationName({ label: r.label, platform: r.platform as LivestreamPlatform, access: r.access as LivestreamAccess })}`;
     const title = marker
-      ? `${r.name}: ${describeProblems(problems.filter((p) => LIVESTREAM_ALERT_PROBLEMS.includes(p)))}`
-      : `${r.name} is back: live with picture and sound`;
+      ? `${where}: ${describeProblems(problems.filter((p) => LIVESTREAM_ALERT_PROBLEMS.includes(p)))}`
+      : `${where} is back: live with picture and sound`;
     const body = marker
       ? problems.includes("not_live")
         ? "It should be live by now (its schedule and grace minutes have passed), and it is not."
@@ -340,9 +351,9 @@ export class LivestreamChecker implements OnModuleInit {
           : "Two samples in a row showed it. Check the encoder, the mixer's feed to it, and the stream's page."
       : "The last check found nothing wrong.";
     if (!marker && !r.alertedProblem) return;
-    const recipients = await this.recipients(r);
+    const recipients = await this.recipients(st);
     if (recipients.length === 0) return;
-    await this.notifications.createMany(recipients.map((id) => ({ recipientUserId: id, kind: "livestream.problem", title, body, link: `/livestreams/${r.id}` })));
+    await this.notifications.createMany(recipients.map((id) => ({ recipientUserId: id, kind: "livestream.problem", title, body, link: `/livestreams/${st.id}` })));
   }
 
   private async recipients(r: LivestreamRow): Promise<string[]> {

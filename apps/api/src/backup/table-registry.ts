@@ -172,8 +172,9 @@ export const TABLE_REGISTRY: Record<string, TableInfo> = {
   asset_checkouts: { policy: "data", group: ASSETS, title: "Asset check-outs", label: ["holder_name", "out_at"], volatile: ["reminded_for"] },
 
   // ---- livestreams ----
-  livestreams: {
-    policy: "data", group: LIVESTREAMS, title: "Livestreams", label: ["name"], sensitive: ["stream_url_enc"],
+  livestreams: { policy: "data", group: LIVESTREAMS, title: "Livestreams", label: ["name"], sensitive: ["stream_url_enc"] },
+  livestream_destinations: {
+    policy: "data", group: LIVESTREAMS, title: "Livestream destinations", label: ["platform", "label"], sensitive: ["stream_url_enc"],
     // Everything the checker writes: a restored reading would be stale at once, and an alert marker must not be replayed.
     volatile: [
       "status_checked_at", "sampled_at", "next_sample_at", "claimed_until", "state", "live", "viewers", "live_title", "live_started_at", "source",
@@ -181,6 +182,7 @@ export const TABLE_REGISTRY: Record<string, TableInfo> = {
       "problem_since", "alerted_problem",
     ],
   },
+  livestream_pictures: runtime("Livestream pictures", "The latest still of each destination; the next sample makes a new one."),
   livestream_snapshots: runtime("Livestream pictures", "The latest still of each stream; the next sample makes a new one."),
   livestream_checks: runtime("Livestream history", "Readings kept 30 days, written by the checker."),
   // ---- signage (docs/signage.md) ----

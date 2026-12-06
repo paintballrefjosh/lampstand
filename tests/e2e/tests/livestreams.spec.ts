@@ -40,12 +40,21 @@ test("livestreams: the wall, a stream's page and its form, for a switched-off st
   await signInAsTestUser(page);
   const api = page.request;
   const res = await api.post("/api/livestreams", {
-    data: { name: NAME, platform: "resi", access: "private", pageUrl: "", streamUrl: "https://cdn.example.invalid/live/index.m3u8?token=e2e", schedule: "Sun 10:15-12:15", enabled: false },
+    data: {
+      name: NAME,
+      destinations: [
+        { platform: "resi", access: "private", pageUrl: "", streamUrl: "https://cdn.example.invalid/live/index.m3u8?token=e2e" },
+        { platform: "youtube", access: "public", pageUrl: "https://www.youtube.com/@e2e.invalid/live" },
+      ],
+      schedule: "Sun 10:15-12:15",
+      enabled: false,
+    },
   });
   expect(res.status()).toBeLessThan(300);
   const s = await res.json();
   try {
-    expect(s.hasStreamUrl).toBe(true);
+    expect(s.destinations).toHaveLength(2);
+    expect(s.destinations[0].hasStreamUrl).toBe(true);
     expect(JSON.stringify(s)).not.toContain("token=e2e");
 
     await page.goto("/livestreams");
@@ -53,13 +62,15 @@ test("livestreams: the wall, a stream's page and its form, for a switched-off st
     await expect(tile).toBeVisible();
     await expect(tile).toContainText("Switched off");
     await expect(tile).toContainText("Resi (private)");
+    await expect(tile).toContainText("YouTube");
     await axe(page);
 
     await tile.getByRole("link", { name: NAME, exact: true }).click();
     await page.waitForURL(`**/livestreams/${s.id}`);
     await expect(page.getByRole("heading", { level: 1 })).toContainText(NAME);
     await expect(page.getByText("A private link (saved, not shown)")).toBeVisible();
-    await expect(page.getByText("Sun 10:15-12:15 (after 5 minutes)")).toBeVisible();
+    await expect(page.getByText("Sundays 10:15 to 12:15")).toBeVisible();
+    
     await axe(page);
 
     // Check now refuses a switched-off stream and says so.
@@ -70,14 +81,19 @@ test("livestreams: the wall, a stream's page and its form, for a switched-off st
 
     await page.getByRole("button", { name: "Edit" }).click();
     const dialog = page.getByRole("dialog");
-    await expect(dialog.getByLabel("Platform")).toHaveValue("resi");
+    await expect(dialog.getByLabel("Platform").first()).toHaveValue("resi");
     await expect(dialog.getByLabel(/Private link/)).toHaveValue("");
     await expect(dialog.getByLabel(/Private link/)).toHaveAttribute("placeholder", /A link is saved/);
+    // The schedule is picked, not typed: Sunday is on, with its start and end.
+    await expect(dialog.getByRole("button", { name: "Sun", exact: true })).toHaveAttribute("aria-pressed", "true");
+    await expect(dialog.getByLabel("Starts")).toHaveValue("10:15");
+    await expect(dialog.getByLabel("Ends")).toHaveValue("12:15");
     await dialog.getByLabel("Name").fill(`${NAME} edited`);
     await dialog.getByRole("button", { name: "Save" }).click();
     await expect(page.getByRole("heading", { level: 1 })).toContainText("edited");
     const after = await (await api.get(`/api/livestreams/${s.id}`)).json();
-    expect(after.hasStreamUrl).toBe(true);
+    expect(after.destinations[0].hasStreamUrl).toBe(true);
+    expect(after.schedule).toBe("Sun 10:15-12:15");
   } finally {
     await api.delete(`/api/livestreams/${s.id}`);
   }

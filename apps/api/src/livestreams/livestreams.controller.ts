@@ -63,15 +63,15 @@ export class LivestreamsController {
 
   @Get(":id/history")
   @RequirePermissions(PERMISSIONS.LIVESTREAMS_READ_ANY)
-  history(@Param("id", ParseUUIDPipe) id: string, @Query("hours") hours?: string) {
+  history(@Param("id", ParseUUIDPipe) id: string, @Query("hours") hours?: string, @Query("destination") destination?: string) {
     const h = Math.max(1, Math.min(24 * 30, Number(hours) || 24));
-    return this.streams.history(id, h);
+    return this.streams.history(id, h, destination && /^[0-9a-f-]{36}$/i.test(destination) ? destination : undefined);
   }
 
   @Get(":id/snapshot")
   @RequirePermissions(PERMISSIONS.LIVESTREAMS_READ_ANY)
-  async snapshot(@Param("id", ParseUUIDPipe) id: string, @Res() reply: FastifyReply) {
-    const snap = await this.streams.snapshot(id);
+  async snapshot(@Param("id", ParseUUIDPipe) id: string, @Res() reply: FastifyReply, @Query("destination") destination?: string) {
+    const snap = await this.streams.snapshot(id, destination && /^[0-9a-f-]{36}$/i.test(destination) ? destination : undefined);
     if (!snap) throw new NotFoundException("No picture yet");
     void reply
       .header("content-type", "image/jpeg")
@@ -88,14 +88,15 @@ export class LivestreamsController {
     return this.streams.update(id, parse(updateLivestreamSchema, body));
   }
 
-  /** Read the stream now (status and a sample), on this node. Up to a minute; 409 while it is already being read. */
+  /** Read every destination of the stream now (status and a sample), on this node. Up to a minute; 409 while one is already being read. */
   @Post(":id/check")
   @RequirePermissions(PERMISSIONS.LIVESTREAMS_WRITE_ANY)
   @Audited({ action: "livestream.check", resourceType: "livestream", resourceIdFromParams: (p) => p.id ?? null })
   async check(@Param("id", ParseUUIDPipe) id: string) {
     const row = await this.streams.row(id);
     if (!row.enabled) throw new ConflictException("This stream is switched off. Switch it on to check it.");
-    if (!(await this.checker.checkNow(id))) throw new ConflictException("This stream is being checked right now. Try again in a moment.");
+    const results = await Promise.all((await this.streams.destinations(id)).map((d) => this.checker.checkNow(d.id)));
+    if (results.length > 0 && results.every((ok) => !ok)) throw new ConflictException("This stream is being checked right now. Try again in a moment.");
     return this.streams.get(id);
   }
 
