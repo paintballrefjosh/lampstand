@@ -52,7 +52,7 @@ Test: `apps/api/test/infra-update-cleanup.test.ts`.
 
 **The Run updates dialog remembers its checkboxes** (2026-11-28): they start as they were for the most recent run on ANY host by anyone
 (`GET /infra/update-run-defaults`, `InfraUpdaterService.lastRunOptions`, read from `infra_update_runs`, so nothing separate is stored);
-`DEFAULT_INFRA_UPDATE_RUN_OPTIONS` (reboot only) when there is no run. Cancelling the dialog changes nothing. A new checkbox in that
+`DEFAULT_INFRA_UPDATE_RUN_OPTIONS` (reboot only) when there is no run. Canceling the dialog changes nothing. A new checkbox in that
 dialog joins `InfraUpdateRunOptions`, the query and the defaults.
 
 **Switching a Cisco switch off** (`cisco_switches.enabled`, migration 0090; the Monitoring pill in the switch list, the same pill on the switch page, and a
@@ -67,7 +67,7 @@ does not poll it, and `poll-now`, `discover-services` and update runs answer 409
 but are left out of `openAlerts` and the open-incident list (nothing is polling it to resolve them); the summary
 counts it under `targets.disabled`, not in `total`. Switching it back on clears `last_polled_at` and sets the
 status to `unknown`, so it is polled at the next tick and the old reading is not mistaken for a current one. The
-overview greys the card and says "Disabled"; the host page greys its last readings and shows a banner.
+overview grays the card and says "Disabled"; the host page grays its last readings and shows a banner.
 
 **Infra overview host filter** (`/monitoring/infra`, `host-filter-card.tsx`, rules in `apps/web/src/lib/host-filter.ts` with a test): switches for
 down, disabled and up hosts, a tile on the summary row, remembered in this browser. They filter the host cards only, never the summary
@@ -124,7 +124,7 @@ The second group's notice links to `/status` because they may have no Monitoring
 enabled) under `status_name` (and service groups with `show_on_status`, by name only), and carries NAME, STATE, SINCE, ACKNOWLEDGED, the maintenance window and the admin's
 `monitoring.status_notice` only: **never add a target, address, error text or threshold to it**, a unit test asserts none
 leaks. Tests: `alert-rules.test.ts`, `alert-escalation.integration.test.ts` (CockroachDB and YugabyteDB), smoke
-`tests/smoke/alerts.mjs`, e2e `status.spec.ts`; the worker's flap behaviour was checked for real against a stopped and
+`tests/smoke/alerts.mjs`, e2e `status.spec.ts`; the worker's flap behavior was checked for real against a stopped and
 restarted container (no automated test: `applyResult` lives in the worker's `main.ts`).
 
 **AV and livestream probes, monitor schedules, option secrets** (`services/monitor/src/av-probes.ts`, `packages/shared/src/monitor-schedule.ts`;
@@ -221,7 +221,7 @@ Tests: `service-monitoring.test.ts`, `service-monitoring.integration.test.ts` (C
 `service-templates-wave2.test.ts` (opt-in `TEST_SVC_REDIS`, `TEST_SVC_YUGABYTE`), smoke `tests/smoke/service-monitoring.mjs`, e2e `service-monitoring.spec.ts`.
 
 **Renewals** (`apps/api/src/renewals/`, page `/renewals` in the IT menu, migration 0079; rules in `packages/shared/src/schemas/renewal.ts`,
-unit-tested in `apps/api/test/renewals.test.ts`): licences, domains, warranties, subscriptions and certificates that lapse on a date. Monitoring
+unit-tested in `apps/api/test/renewals.test.ts`): licenses, domains, warranties, subscriptions and certificates that lapse on a date. Monitoring
 tiers like cabinets (reads `monitors:read:any`, writes `monitors:write:any`); MCP has list/get/create/update, no delete. `renews_on` is a
 DATE-ONLY string on the site's calendar (never an instant; `siteToday` from `site.timezone`). The hourly `renewal-reminders` job asks
 `renewalReminderDue` for the marker of the nearest reminder that has come due (`<date>:<days>` or `<date>:overdue`, the lapse once, and
@@ -247,16 +247,18 @@ No decision was made between the two; revisit only on an explicit ask.
 ## Host page cards
 
 - **The cards on `/monitoring/infra/[id]` are movable, resizable and hideable, per person** (`host-card-grid.tsx`, react-grid-layout). The
-  catalogue is `HOST_CARDS` in `packages/shared/src/dashboard/host-cards.ts`: **ids are stored, never rename one**; a new card is added to
-  the catalogue (in its default order) and to the `cardNodes` map in `infra-detail-client.tsx`, and a card with no data for the host gives
+  catalog is `HOST_CARDS` in `packages/shared/src/dashboard/host-cards.ts`: **ids are stored, never rename one**; a new card is added to
+  the catalog (in its default order) and to the `cardNodes` map in `infra-detail-client.tsx`, and a card with no data for the host gives
   `null` so the grid holds no place for it.
 - One arrangement per person for every host (table `infra_host_layouts`, routes `/dashboard/host-layout`, personal UI state: not audited,
   no MCP tool). A host that lacks a card leaves it out and the saved place is kept for the hosts that have it. Hiding a card changes
   nothing that is collected or alerted on. A card never resized fits its content and is stretched to the whole rows it takes, so its border lands on the grid (`h` null; rows of 20 px with 12 px between, measured, so cards move in 32 px steps and snap to a drawing-board grid shown while arranging: dotted guides down the middle of the gaps, a point where they cross); a resized one has a fixed
-  height and scrolls inside. Cards with `scroll` in the catalogue (the lists) have a toggle beside Hide: on, the card follows
+  height and scrolls inside. Cards with `scroll` in the catalog (the lists) have a toggle beside Hide: on, the card follows
   its content up to `HOST_SCROLL_ROWS` and then scrolls (the placement's `scroll`; Alert history starts on); toggling also
   gives up a resized height.
 - Keyboard: the handle chip is a button; arrows move a card earlier or later in reading order (the cards are then re-flowed), Shift and the
   arrows change width or height, each announced in a live region. Under 768 px the cards stack in reading order and cannot be arranged.
 - **A save still waiting must not outlive a reset** (it put the old arrangement back), and one waiting when the page is left is sent with
   `keepalive`. Test: `tests/e2e/tests/infra-host-cards.spec.ts`, `host-cards.test.ts`.
+
+**Disk-full forecast (2026-12-07).** `forecastDiskFull` (`packages/shared/src/disk-forecast.ts`) fits a line through 30 days of 1 h rollups of the busiest filesystem; it needs 12 points over 2 days and says nothing for a stable or shrinking disk. `GET /infra/targets/:id/disk-forecast`. The `monitoring-updates` nav-alert source gives one notice per host with updates waiting.

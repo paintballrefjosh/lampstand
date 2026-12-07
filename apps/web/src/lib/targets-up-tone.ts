@@ -4,7 +4,7 @@ import type { InfraSummary } from "@lampstand/shared";
 export const TARGETS_DOWN_WARN_MAX = 3;
 
 /**
- * The colour of the overview's "Targets up" figure: good when every monitored host is up; otherwise a warning while at
+ * The color of the overview's "Targets up" figure: good when every monitored host is up; otherwise a warning while at
  * most three are down (so a degraded or not-yet-read host alone is a warning), and bad beyond that. With no monitored
  * host there is nothing to judge.
  */

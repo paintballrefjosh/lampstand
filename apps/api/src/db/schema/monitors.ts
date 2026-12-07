@@ -19,11 +19,11 @@ import { locations } from "./assets";
  * A user-defined monitor. The probe worker reads the active set on a poll and
  * issues a single check at the configured `intervalSec`. Per-kind options
  * (HTTP method, expected status, timeout, body match, etc.) live in
- * `options` as a JSON blob — keeps the table flat and lets the catalogue
+ * `options` as a JSON blob — keeps the table flat and lets the catalog
  * grow without DDL.
  *
  * The three "current state" columns (status, lastCheckedAt, consecutiveFails)
- * are denormalised onto this row so the list view can render without joining
+ * are denormalized onto this row so the list view can render without joining
  * the high-volume checks table. The probe worker is the only writer.
  */
 export const monitors = pgTable(
@@ -41,7 +41,7 @@ export const monitors = pgTable(
     options: jsonb("options").notNull().default({}),
     enabled: boolean("enabled").notNull().default(true),
 
-    // Denormalised current state. Defaults: status "unknown" (no checks yet).
+    // Denormalized current state. Defaults: status "unknown" (no checks yet).
     status: text("status").notNull().default("unknown"), // "up" | "down" | "unknown"
     lastCheckedAt: timestamp("last_checked_at"),
     // A probe worker takes a monitor by setting this a minute ahead, so with several

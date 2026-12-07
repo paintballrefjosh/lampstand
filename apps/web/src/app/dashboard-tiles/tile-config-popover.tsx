@@ -6,7 +6,7 @@ import type { TileConfigField } from "@lampstand/shared";
 
 /**
  * Cog-icon popover that lets a user tune a tile's runtime config (e.g. how
- * many items to show). Generic over `fields` — the tile catalogue declares
+ * many items to show). Generic over `fields` — the tile catalog declares
  * what's editable, the popover renders a form, and changes propagate up
  * through `onChange` so the dashboard grid can persist them onto the
  * placement.

@@ -30,6 +30,7 @@ import {
   Package,
   DoorOpen,
   Split,
+  Users,
 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { usePoll } from "@/lib/use-poll";
@@ -87,6 +88,7 @@ const CHURCH_APPS_ITEMS: Item[] = [
   },
   { href: "/checklists", label: "Checklists", Icon: ListChecks, module: "checklists" },
   { href: "/livestreams", label: "Livestreams", Icon: MonitorPlay, module: "livestreams" },
+  { href: "/attendance", label: "Attendance", Icon: Users, module: "attendance" },
   // Its settings are on its own pages (/signage/settings), not in the Administration menu (docs/signage.md section 6).
   { href: "/signage", label: "Signage", Icon: Tv, module: "signage" },
 ];

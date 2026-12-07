@@ -28,10 +28,10 @@ export class TicketCategoriesController {
     private readonly tickets: TicketsService,
   ) {}
 
-  // ---- catalogue ----
+  // ---- catalog ----
 
   @Get()
-  // Catalogue is readable by anyone who can read at least their own tickets —
+  // Catalog is readable by anyone who can read at least their own tickets —
   // the picker on the new-ticket / ticket-detail pages needs the full list.
   @RequirePermissions(PERMISSIONS.TICKETS_READ_OWN)
   list() {
@@ -72,8 +72,8 @@ export class TicketCategoriesController {
   }
 
   // ---- per-ticket assignment ----
-  // Authorisation here defers to the underlying ticket: anyone who can edit a
-  // ticket can categorise it. No category-write permission required.
+  // Authorization here defers to the underlying ticket: anyone who can edit a
+  // ticket can categorize it. No category-write permission required.
 
   @Get("for/:ticketId")
   @RequirePermissions(PERMISSIONS.TICKETS_READ_OWN)

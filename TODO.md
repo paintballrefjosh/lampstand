@@ -69,63 +69,15 @@ Other ideas, suggested and not yet chosen:
 - Departure board: split-flap rows for services, tickets and alerts; suits a lobby or office screen
 - Sunday bulletin: a printed order-of-service layout, calm and very readable
 - Blueprint: a floor plan of the building with problems marked in their rooms (needs room positions, so larger)
-- Church year: colours that follow the liturgical season
+- Church year: colors that follow the liturgical season
 
+## Signage: left to try on hardware
 
-## Update notices in the top-bar menus
+Built 2026-12-07 (see `docs/signage.md`, "Screen checks, thumbnails, sound, resolution and the floor plan"), tested only with unit tests and simulated Pis.
 
-Added 2026-12-05. A third "notice" level beside warnings and errors, perhaps a blue circle with a number. Today
-`NavAlert.severity` is only `warning` or `critical` (`apps/api/src/nav-alerts/`; rules under "Menu alerts" in
-`.claude/rules/ui.md`).
+- [ ] Sound out of a real TV over HDMI, and the volume/mute
+- [ ] Per-screen resolution: a TV that does not accept the forced mode
+- [ ] Lifting the read-only root from Apply settings on a real Pi
+- [ ] Screen thumbnails and the red screen check on a real wall
+- [ ] Floor plan in a browser (drag and drop, keyboard, axe sweep at 390 px)
 
-- [ ] Signage: Pis with an agent update. Only Pis that are online and reachable and are actively running an older
-      agent (the device list already works out `agentOutOfDate`)
-- [ ] Signage: Pis with OS updates waiting, under the same rule (the agent reports `osUpdatesPending`)
-- [ ] Monitoring: infra hosts with software updates available, under the same rule (`updates.count`); never a
-      host that is down, disabled or unread
-- [ ] Decided: the number counts hosts or Pis with pending updates, never the total number of updates
-- [ ] Decided: a Pi that will install its updates itself (automatic OS updates on) gets no menu notice. Its device
-      page says so instead, for example "3 updates available, set to be installed automatically at <time>" (the
-      next update window)
-
-## Signage: check that screens are doing what the schedule says
-
-Added 2026-12-05. Check whenever a schedule is running or should be running.
-
-- [ ] For each screen in that time: the TV is on, the Pi is reporting, its content is up to date, and it has no
-      issues
-- [ ] Anything that does not match the expected state is raised as an error
-- [ ] The Screens page highlights screens with issues in red
-- [ ] Decided: a screen has a grace period after a start or a content change before it counts as an error,
-      set by a Signage admin in Signage > Settings, default 5 minutes
-- [ ] Decided: content that is still copying is a warning, not an error, and says that copying is in progress
-- [ ] Decided: shown on the page and in the menu, plus a notification, like other monitoring alerts. Silent in
-      maintenance mode, and not repeating what the offline watch has already sent
-
-## Signage: floor plan tab
-
-Added 2026-12-05. Another tab ("Floor plan" or similar): a 2D overhead view with the screens placed on it.
-
-- [ ] Several buildings, each with several floors
-- [ ] Upload a picture as the background of a floor
-- [ ] Place screens on a floor by drag and drop (with a keyboard way to do the same)
-- [ ] New tables need a backup decision, and the pictures must be included or skipped on purpose
-- [ ] Proposed, not yet confirmed: screens with issues show in red here too
-
-## Signage: smaller enhancements
-
-Added 2026-12-05.
-
-- [ ] Screen thumbnails on the Screens page, refreshed periodically (today a screenshot is taken one Pi at a time,
-      from its device page)
-- [ ] Make "settings applied" honest: the dashboard records settings as applied whatever the Pi managed to keep,
-      and applying again does not lift the read-only overlay first (`docs/signage.md`)
-- [ ] Sound from videos (design in `docs/signage.md`, asked for 2026-11-11)
-- [ ] Per-screen resolution (lower priority, design in `docs/signage.md`)
-
-## Monitoring: disk-full forecast
-
-Added 2026-12-05.
-
-- [ ] From the stored used and total bytes, estimate when a filesystem will be full (for example "`/mnt/md0` full
-      in about 40 days"). Only the busiest filesystem's bytes are kept in the longer history

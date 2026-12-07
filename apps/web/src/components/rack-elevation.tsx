@@ -9,7 +9,7 @@ import { rackItemPicture, type RackPicture, type RackSide } from "@/lib/rack-pic
  * with its picture (front or rear) when its device profile has one and a drawn stand-in when it has not.
  *
  * One component for the working page (`variant="screen"`: items and empty slots are buttons) and the sheet that is
- * printed (`variant="print"`: plain boxes, light colours, no names on the faces because the table beside the cabinet has
+ * printed (`variant="print"`: plain boxes, light colors, no names on the faces because the table beside the cabinet has
  * them). The row height is `--u`, set by the caller, so the printed table can use the same grid lines.
  */
 

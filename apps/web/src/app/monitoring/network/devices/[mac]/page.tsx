@@ -81,15 +81,15 @@ export default function UnifiDevicePage() {
   const hasPorts = (device?.port_table?.length ?? 0) > 0;
   useEffect(() => {
     if (!hasPorts) return;
-    let cancelled = false;
+    let canceled = false;
     fetch(`/api/port-sheets/unifi/${encodeURIComponent(mac)}`, { credentials: "same-origin", cache: "no-store" })
       .then(async (r) => (r.ok ? ((await r.json()) as PortSheet) : null))
       .then((sheet) => {
-        if (!cancelled && sheet) setSheetRows(new Map(sheet.ports.map((p) => [p.port, p])));
+        if (!canceled && sheet) setSheetRows(new Map(sheet.ports.map((p) => [p.port, p])));
       })
       .catch(() => undefined);
     return () => {
-      cancelled = true;
+      canceled = true;
     };
   }, [mac, hasPorts]);
 

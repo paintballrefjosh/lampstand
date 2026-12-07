@@ -57,7 +57,7 @@ const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout
 
 /** One transaction at a time per node within this process (see the class comment). */
 const queues = new Map<string, Promise<void>>();
-function serialise<T>(key: string, task: () => Promise<T>): Promise<T> {
+function serialize<T>(key: string, task: () => Promise<T>): Promise<T> {
   const run = (queues.get(key) ?? Promise.resolve()).then(task);
   const tail = run.then(
     () => undefined,
@@ -305,7 +305,7 @@ export class DataplaneClient {
    * failed reload leaves nothing applied: the transaction is deleted, never committed.
    */
   transaction<T>(fn: (tx: DataplaneTransaction) => Promise<T>): Promise<TransactionResult<T>> {
-    return serialise(this.node.apiUrl, async () => {
+    return serialize(this.node.apiUrl, async () => {
       if ((await this.store.degradedReason()) !== "") await this.resyncRaw();
       const version = await this.configVersion();
       const created = await this.json<{ id?: unknown }>("POST", `${SERVICES}/transactions?version=${version}`);

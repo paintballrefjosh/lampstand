@@ -30,14 +30,14 @@ export function WikiLocationPicker({
   const [tree, setTree] = useState<WikiTreeNode[]>([]);
 
   useEffect(() => {
-    let cancelled = false;
+    let canceled = false;
     void (async () => {
       const r = await fetch("/api/wiki/tree", { credentials: "same-origin", cache: "no-store" });
-      if (!r.ok || cancelled) return;
+      if (!r.ok || canceled) return;
       setTree((await r.json()) as WikiTreeNode[]);
     })();
     return () => {
-      cancelled = true;
+      canceled = true;
     };
   }, []);
 

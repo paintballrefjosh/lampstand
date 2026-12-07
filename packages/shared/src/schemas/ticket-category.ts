@@ -2,8 +2,8 @@ import { z } from "zod";
 import { TAG_COLORS } from "./tag";
 
 /**
- * Categories reuse the tag colour palette so the picker chips render with the
- * same Tailwind utilities — no design coupling beyond the colour names.
+ * Categories reuse the tag color palette so the picker chips render with the
+ * same Tailwind utilities — no design coupling beyond the color names.
  */
 export const TICKET_CATEGORY_COLORS = TAG_COLORS;
 export type TicketCategoryColor = (typeof TICKET_CATEGORY_COLORS)[number];

@@ -10,7 +10,7 @@ import type { AuthenticatedUser } from "../auth/current-user.decorator";
 export const MAX_MENTIONS = 20;
 
 /**
- * @mention parser + notifier. Two recognised syntaxes:
+ * @mention parser + notifier. Two recognized syntaxes:
  *   `@username` — local-part of an "@local" email, e.g. `@josh`
  *   `@"Display Name"` — exact match against users.name
  *
@@ -60,7 +60,7 @@ export class MentionsService {
     if (handles.length === 0) return [];
     const lower = handles.map((h) => h.toLowerCase());
     // Each handle could be an email, a local-part (`josh` → `josh@*`), or a
-    // display name. We materialise both possible email forms.
+    // display name. We materialize both possible email forms.
     const emails = lower.filter((h) => h.includes("@"));
     const localParts = lower.filter((h) => !h.includes("@"));
     const localPartEmails = localParts.map((h) => `${h}@local`);

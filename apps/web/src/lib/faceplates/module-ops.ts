@@ -40,7 +40,7 @@ export function newPlacementId(existing: readonly SwitchModelModule[]): string {
   for (let n = 1; ; n++) if (!used.has(`m${n}`)) return `m${n}`;
 }
 
-/** A first guess for a new placement: about a seventh of the picture's width, at the right-hand end, vertically centred. */
+/** A first guess for a new placement: about a seventh of the picture's width, at the right-hand end, vertically centered. */
 export function defaultPlacement(moduleId: string, existing: readonly SwitchModelModule[], host: Size, mod: Size): SwitchModelModule {
   const w = 0.14;
   const h = heightFor(w, host, mod);

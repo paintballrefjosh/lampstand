@@ -19,7 +19,7 @@ and the assumption was wrong.
 | a | .deb installs with dpkg on 26.04; config, user, systemd unit | PROVEN, with an install-order trap (below) |
 | b | Invalid config or failed reload: what survives | PROVEN, but the API's own state diverges after a failed reload: the most important finding |
 | c | Transactions: create, edit, commit, abort, conflicts | PROVEN, with one hazard (a rejected operation does not stop the commit) |
-| d | Rewriting `haproxy.cfg` | PROVEN: the file is normalised, comments partly lost, warnings added |
+| d | Rewriting `haproxy.cfg` | PROVEN: the file is normalized, comments partly lost, warnings added |
 | e | HTTP-01 answered by the node from a map | PROVEN, with rule order and a 404 rule needed; runtime entries survive a reload only if synced to the file |
 | f | DNS-01 and HTTP-01 with acme-client against Pebble | PROVEN; acme-client usable, maintenance risk noted |
 | g | Certificate storage, replace, delete, SNI per node | PROVEN (replace is live, add and delete need a reload) |
@@ -126,7 +126,7 @@ One change: a backend `trial_test` with one server, added in a transaction. Resu
 - Full-line comments **above** sections are dropped (`# Read by the Data Plane API ...`, `# Stats page ...`, and the file's own
   top comment block). Comments on the **same line** are kept but moved to the end of the line (`log stdout ... # log to stdout`).
   A comment inside a section stays where it was (`# Host-based routing ...`).
-- Directives are normalised: `maxconn    2000` -> `maxconn 2000`, `timeout client  30s` -> `timeout client 30s`, indentation
+- Directives are normalized: `maxconn    2000` -> `maxconn 2000`, `timeout client  30s` -> `timeout client 30s`, indentation
   becomes two spaces, the `global` lines are reordered (`master-worker` first).
 - Anonymous `defaults` becomes a named section `defaults unnamed_defaults_1`, and every proxy gets `from unnamed_defaults_1`.
   `listen stats` becomes `listen stats from unnamed_defaults_1`.
@@ -411,7 +411,7 @@ ip -br addr show dev <iface>     # the VIP appears on the master only
 - **Cloudflare:** the fake API implements only what the trial calls, in memory. Real Cloudflare rate limits, error codes and
   `zone` permissions are not tested. No real Cloudflare account was contacted (rule).
 - **Let's Encrypt:** Pebble only. Staging and production not contacted (rule). Rate limits not tested.
-- **Certificates from a directory bind:** the default-certificate behaviour was observed once, not in the final fixtures.
+- **Certificates from a directory bind:** the default-certificate behavior was observed once, not in the final fixtures.
   crt-list not tested.
 - **Package:** version 3.2.21 is two days old at the time of the trial. Newer 3.2 releases are not covered.
 - **Concurrency:** one client at a time. Two Lampstand instances or a Lampstand plus a human editing the node are not tested.

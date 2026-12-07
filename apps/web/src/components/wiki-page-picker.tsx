@@ -24,24 +24,24 @@ export function WikiPagePicker({ onPick, onClose }: { onPick: (page: PickedWikiP
 
   useEffect(() => {
     inputRef.current?.focus();
-    let cancelled = false;
+    let canceled = false;
     void (async () => {
       try {
         const r = await fetch("/api/v1/wiki/tree", { credentials: "same-origin", cache: "no-store" });
         if (!r.ok) throw new Error(String(r.status));
         const nodes = (await r.json()) as WikiTreeNode[];
-        if (cancelled) return;
+        if (canceled) return;
         setPages(
           nodes
             .filter((n): n is Extract<WikiTreeNode, { kind: "page" }> => n.kind === "page")
             .map((n) => ({ id: n.id, title: n.title })),
         );
       } catch {
-        if (!cancelled) setFailed(true);
+        if (!canceled) setFailed(true);
       }
     })();
     return () => {
-      cancelled = true;
+      canceled = true;
     };
   }, []);
 

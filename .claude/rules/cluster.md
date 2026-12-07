@@ -30,13 +30,13 @@ The app runs as several peer nodes behind an external load balancer
 (`DEPLOY_MODE=cluster`); the plan, status and decisions are in
 [docs/multi-node.md](../../docs/multi-node.md). Shape C (bundled database on every node) and shape D
 (your own database and object store) have both run end to end on one host, D on CockroachDB and on
-YugabyteDB (`tests/cluster/`); real multi-host behaviour (latency, partitions) is untried. New code
+YugabyteDB (`tests/cluster/`); real multi-host behavior (latency, partitions) is untried. New code
 must keep a second node working:
 
 - **Periodic work goes through `ClusterJobs.register(...)`**
   (`apps/api/src/cluster/`), never a bare `setInterval`/`setTimeout` loop. Every
   node runs every timer; only the node holding the job's `job:<name>` database
-  lease does the work. On one node it is always the leader, so behaviour is
+  lease does the work. On one node it is always the leader, so behavior is
   unchanged. `schedule: "fixed-delay"` replaces a self-rescheduling
   `setTimeout`; the default `fixed-rate` replaces `setInterval`. Per-node work
   (rebuilding that node's own search index) is the exception and is not leased.
@@ -52,7 +52,7 @@ must keep a second node working:
 - **Migrations must work with the previous release** (expand/contract): nodes
   upgrade one at a time, so for a while the old code runs against the new
   schema. Add columns and tables first; remove or rename in a later release.
-  `migrate.js` holds the `migrate` lease, so concurrent runs serialise.
+  `migrate.js` holds the `migrate` lease, so concurrent runs serialize.
 - `main.ts` enables shutdown hooks, so `onModuleDestroy` runs on SIGTERM; the DB
   pool closes in `onApplicationShutdown`, after it. Put cleanup that needs the
   database in `onModuleDestroy`. `ClusterJobs` waits (up to 6s) for jobs that

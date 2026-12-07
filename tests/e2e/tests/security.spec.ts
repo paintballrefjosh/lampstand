@@ -46,7 +46,7 @@ test.describe("Security pages", () => {
     await expect(page).toHaveURL(/\/admin\/security$/);
     await expect(page.getByRole("heading", { name: "Security overview", level: 1 })).toBeVisible();
     await expect(page.getByRole("status")).toBeVisible();
-    // Every row carries a words-and-icon status, never a colour alone.
+    // Every row carries a words-and-icon status, never a color alone.
     const rows = page.locator("main ul > li");
     expect(await rows.count()).toBeGreaterThan(3);
     await expect(rows.first().getByText(/Fix now|Needs attention|For your information|In good shape/)).toBeVisible();

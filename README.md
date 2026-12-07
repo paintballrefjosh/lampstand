@@ -4,7 +4,7 @@
 [![CodeQL](https://github.com/paintballrefjosh/lampstand/actions/workflows/codeql.yml/badge.svg?branch=master)](https://github.com/paintballrefjosh/lampstand/actions/workflows/codeql.yml)
 [![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/paintballrefjosh/lampstand/badge)](https://scorecard.dev/viewer/?uri=github.com/paintballrefjosh/lampstand)
 [![codecov](https://codecov.io/gh/paintballrefjosh/lampstand/graph/badge.svg)](https://codecov.io/gh/paintballrefjosh/lampstand)
-[![Version](https://img.shields.io/badge/version-v1.43-blue)](./packages/shared/src/version.ts)
+[![Version](https://img.shields.io/badge/version-v1.44-blue)](./packages/shared/src/version.ts)
 [![License: AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-blue)](./LICENSE)
 
 > "Nor do people light a lamp and put it under a basket, but on a stand, and it gives light to
@@ -59,7 +59,7 @@ Hosts are read over SSH with no agent: CPU, memory, disk, load, network and disk
   <img src="docs/screenshots/monitoring-host-light.png" alt="An infrastructure host page with CPU, memory, disk, load average and network throughput charts.">
 </picture>
 
-Cisco switches are shown as a picture of the real front panel, with each port coloured by state and a details card on hover. The pictures are device profiles an admin can import from a vendor stencil.
+Cisco switches are shown as a picture of the real front panel, with each port colored by state and a details card on hover. The pictures are device profiles an admin can import from a vendor stencil.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/monitoring-switch-dark.png">
@@ -89,7 +89,7 @@ edited by that module's admins. **Admin** is only for site administrators and si
 | Notifications | In-app, email, web push, quiet hours and a daily summary |
 | Search, @mentions, tags, activity, saved views | One full-text search across tickets, notes, wiki and the monitoring data |
 | Monitoring | Uptime probes (including AV devices), infrastructure hosts and service templates, UniFi, Cisco switches (config backups, drift, VLANs), UPS, incidents with acknowledge and escalation, alert channels, a status page |
-| IPAM, DNS, cabinets, device profiles, renewals | Subnet scanner, Technitium DNS with IPAM sync, rack elevations and printable port sheets, switch pictures, licence and domain expiry reminders |
+| IPAM, DNS, cabinets, device profiles, renewals | Subnet scanner, Technitium DNS with IPAM sync, rack elevations and printable port sheets, switch pictures, license and domain expiry reminders |
 | Equipment and rooms | Inventory, check-out, labels, CSV import, shared rooms list |
 | Printers | SNMP status, toner and trays |
 | ProPresenter, Planning Center | Status and control (ProPresenter), read-only plans and people (Planning Center) |

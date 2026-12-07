@@ -44,6 +44,7 @@ import { AlertsModule } from "./alerts/alerts.module";
 import { RenewalsModule } from "./renewals/renewals.module";
 import { AssetsModule } from "./assets/assets.module";
 import { LivestreamsModule } from "./livestreams/livestreams.module";
+import { AttendanceModule } from "./attendance/attendance.module";
 import { SignageModule } from "./signage/signage.module";
 import { ServiceMonitoringModule } from "./service-monitoring/service-monitoring.module";
 import { ReportsModule } from "./reports/reports.module";
@@ -115,6 +116,7 @@ import { AuditInterceptor } from "./audit/audit.interceptor";
     RenewalsModule,
     AssetsModule,
     LivestreamsModule,
+    AttendanceModule,
     SignageModule,
     ServiceMonitoringModule,
     ReportsModule,

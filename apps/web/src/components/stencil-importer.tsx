@@ -16,9 +16,9 @@ const field = "rounded-md border border-slate-300 bg-white px-2 py-1.5 text-sm d
 
 /** Draws pictures one at a time, so a stencil with hundreds of them does not stall the page. */
 let thumbQueue: Promise<unknown> = Promise.resolve();
-function queueThumb(p: StencilPicture, cancelled: () => boolean): Promise<{ url: string } | { error: string }> {
+function queueThumb(p: StencilPicture, canceled: () => boolean): Promise<{ url: string } | { error: string }> {
   const job = thumbQueue.then(async () => {
-    if (cancelled()) return { error: "Not drawn." };
+    if (canceled()) return { error: "Not drawn." };
     try {
       const r = await renderPicture(p, 700);
       return { url: URL.createObjectURL(r.blob) };

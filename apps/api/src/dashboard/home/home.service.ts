@@ -40,7 +40,7 @@ function validZone(zone: unknown): string {
 /** Morning before 12:00, afternoon before 17:00, otherwise evening, by the clock in `timezone`. */
 export function dayPartIn(now: Date, timezone: string): HomeSnapshot["dayPart"] {
   const hour = Number(
-    new Intl.DateTimeFormat("en-GB", { hour: "2-digit", hourCycle: "h23", timeZone: timezone }).format(now),
+    new Intl.DateTimeFormat("en-US", { hour: "2-digit", hourCycle: "h23", timeZone: timezone }).format(now),
   );
   if (hour < 12) return "morning";
   if (hour < 17) return "afternoon";

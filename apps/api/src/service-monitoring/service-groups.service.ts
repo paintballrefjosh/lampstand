@@ -312,7 +312,7 @@ export class ServiceGroupsService implements OnModuleInit {
         }
         await this.db
           .update(serviceGroups)
-          .set({ status: result.status, lastEvaluatedAt: now, lastResult: summarise(result), alertState: step.state })
+          .set({ status: result.status, lastEvaluatedAt: now, lastResult: summarize(result), alertState: step.state })
           .where(eq(serviceGroups.id, g.id));
       } catch (err) {
         this.logger.warn(`service group ${g.id}: ${(err as Error).message}`);
@@ -396,6 +396,6 @@ const RESOLVED_BODY: Record<ServiceGroupCheckId, string> = {
   redundancy: "Every member is working again.",
 };
 
-function summarise(r: ServiceGroupResult) {
+function summarize(r: ServiceGroupResult) {
   return { counted: r.counted, working: r.working, roleCount: r.roleCount, checks: r.checks };
 }

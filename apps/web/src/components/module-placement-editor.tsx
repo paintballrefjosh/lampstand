@@ -20,7 +20,7 @@ export function ModulePlacementEditor({
   hostImageUrl,
   hostSize,
   placements,
-  catalogue,
+  catalog,
   onChange,
   readOnly,
   base: MODELS,
@@ -30,7 +30,7 @@ export function ModulePlacementEditor({
   hostSize: Size;
   placements: SwitchModelModule[];
   /** Every add-on module that exists (a module with no picture is listed but cannot be added yet). */
-  catalogue: SwitchModel[];
+  catalog: SwitchModel[];
   onChange: (next: SwitchModelModule[]) => void;
   readOnly: boolean;
   /** The models page this editor was opened from, so links stay in that section. */
@@ -41,8 +41,8 @@ export function ModulePlacementEditor({
   const [selected, setSelected] = useState<string | null>(null);
   const [pick, setPick] = useState("");
 
-  const byId = new Map(catalogue.map((m) => [m.id, m]));
-  const addable = catalogue.filter((m) => moduleSize(m) !== null);
+  const byId = new Map(catalog.map((m) => [m.id, m]));
+  const addable = catalog.filter((m) => moduleSize(m) !== null);
   const chosen = byId.get(pick) ?? addable[0];
 
   function replace(id: string, next: SwitchModelModule) {

@@ -9,7 +9,7 @@ import { RenewalsBackdrop } from "@/components/renewals-backdrop";
 
 export const dynamic = "force-dynamic";
 
-/** Renewals: licences, domains, warranties and subscriptions, with reminders. Part of the `monitoring` module, like Cabinets. */
+/** Renewals: licenses, domains, warranties and subscriptions, with reminders. Part of the `monitoring` module, like Cabinets. */
 export default async function RenewalsLayout({ children }: { children: ReactNode }) {
   const session = await auth();
   if (!session?.user) redirect("/signin");

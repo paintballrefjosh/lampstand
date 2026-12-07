@@ -19,7 +19,7 @@ import { imageSize } from "./image-size";
 
 type Row = typeof switchModels.$inferSelect;
 
-/** Smaller than the general attachment cap on purpose: these are catalogue pictures that every page load may fetch. */
+/** Smaller than the general attachment cap on purpose: these are catalog pictures that every page load may fetch. */
 export const MAX_SWITCH_IMAGE_BYTES = 8 * 1024 * 1024;
 
 function toModel(r: Row): SwitchModel {

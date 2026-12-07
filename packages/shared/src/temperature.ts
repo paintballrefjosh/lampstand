@@ -1,7 +1,6 @@
 /**
  * The site's temperature unit (Admin > Settings > Site). Readings are stored and sent in Celsius everywhere; this is
- * applied only where a temperature is shown to a person. An unset or unknown value means Celsius, so an upgrade
- * changes nothing.
+ * applied only where a temperature is shown to a person. An unset or unknown value means Fahrenheit.
  */
 
 export const TEMPERATURE_UNIT_KEY = "site.temperature_unit";
@@ -9,7 +8,7 @@ export const TEMPERATURE_UNITS = ["C", "F"] as const;
 export type TemperatureUnit = (typeof TEMPERATURE_UNITS)[number];
 
 export function parseTemperatureUnit(value: unknown): TemperatureUnit {
-  return value === "F" ? "F" : "C";
+  return value === "C" ? "C" : "F";
 }
 
 export function temperatureUnitSymbol(unit: TemperatureUnit): "°C" | "°F" {

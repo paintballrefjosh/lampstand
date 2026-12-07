@@ -26,7 +26,7 @@ saving.
 
 ### Linux host (and Docker host) — SSH
 
-Create a dedicated, least-privilege user and authorise a key:
+Create a dedicated, least-privilege user and authorize a key:
 
 ```bash
 sudo useradd -m -s /bin/bash monitor

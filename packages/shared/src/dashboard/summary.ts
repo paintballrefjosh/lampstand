@@ -3,7 +3,7 @@ import { calendarDaysBetween, formatTimeInZone, formatWeekdayInZone, zonedParts 
 
 export type SummaryTone = "ok" | "warn" | "bad";
 
-/** One piece of the written summary. Links carry a tone so a look can colour them. */
+/** One piece of the written summary. Links carry a tone so a look can color them. */
 export type SummaryToken =
   | { kind: "text"; text: string }
   | { kind: "link"; text: string; href: string; tone: SummaryTone };

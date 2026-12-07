@@ -37,7 +37,7 @@ export interface RetentionResult {
 }
 
 /**
- * Age-based clean-up of the tables that only ever grow: the notification centre, the activity feed, finished monitoring
+ * Age-based clean-up of the tables that only ever grow: the notification center, the activity feed, finished monitoring
  * history (resolved incidents and switch drift, host update runs) and spent sign-in links, backup operations and returned equipment check-outs. (The
  * audit log prunes itself in `AuditService`, the infra metrics in `InfraCollector`, mail and bus tables in their stores.)
  * Each window that people care about is a setting (0 keeps everything); runtime state has a fixed window. Runs as one

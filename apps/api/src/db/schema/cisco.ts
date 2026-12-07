@@ -24,7 +24,7 @@ export const ciscoSwitches = pgTable(
     knownHostKey: text("known_host_key"), // SSH host-key fingerprint, pinned on first connect (TOFU)
     model: text("model"),
     location: text("location"),
-    // Poller-updated denormalised state.
+    // Poller-updated denormalized state.
     reachable: boolean("reachable").notNull().default(true),
     uptime: text("uptime").default("—"),
     lastPolledAt: timestamp("last_polled_at"),
@@ -131,7 +131,7 @@ export const ciscoConfigBackups = pgTable(
       .notNull()
       .references(() => ciscoSwitches.id, { onDelete: "cascade" }),
     configText: text("config_text").notNull(),
-    checksum: text("checksum").notNull(), // sha256 hex of normalised config
+    checksum: text("checksum").notNull(), // sha256 hex of normalized config
     backupType: text("backup_type").notNull().default("incremental"), // full | incremental | manual
     backedUpAt: timestamp("backed_up_at").notNull().defaultNow(),
   },

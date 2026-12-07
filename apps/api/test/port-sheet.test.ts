@@ -51,7 +51,7 @@ describe("Cisco port sheet", () => {
     expect(row?.subnet).toBe("99: 10.0.99.0/24; 10: 10.0.10.0/24; 20: 10.0.20.0/24");
   });
 
-  it("summarises a trunk that carries everything or a long list", () => {
+  it("summarizes a trunk that carries everything or a long list", () => {
     const [all] = ciscoSheetRows([port({ mode: "trunk", trunkNativeVlan: 1, trunkAllowedVlans: "1-4094" })], lookup);
     expect(all?.vlan).toBe("trunk, native 1; all VLANs");
     const [many] = ciscoSheetRows([port({ mode: "trunk", trunkNativeVlan: 10, trunkAllowedVlans: "10,21-30" })], lookup);
@@ -103,7 +103,7 @@ describe("UniFi port sheet", () => {
     expect(rows[0]).toMatchObject({ description: "Front desk", vlan: "10 Staff (profile Staff)", link: "down" });
   });
 
-  it("lists tagged networks for a customised profile", () => {
+  it("lists tagged networks for a customized profile", () => {
     const rows = unifiSheetRows({ port_table: [{ port_idx: 3, up: true, portconf_id: "pf-ap" }] }, profiles, networks);
     expect(rows[0]?.mode).toBe("trunk");
     expect(rows[0]?.vlan).toBe("Default; tagged 10 Staff, 30 Cameras (profile AP)");

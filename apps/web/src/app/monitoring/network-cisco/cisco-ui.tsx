@@ -12,15 +12,15 @@ import { copyText } from "@/lib/clipboard";
 export function useCanWrite(): boolean {
   const [can, setCan] = useState(false);
   useEffect(() => {
-    let cancelled = false;
+    let canceled = false;
     fetch("/api/me", { credentials: "same-origin", cache: "no-store" })
       .then((r) => (r.ok ? r.json() : null))
       .then((me: { permissions?: string[] } | null) => {
-        if (!cancelled) setCan(Boolean(me?.permissions?.includes("monitors:write:any")));
+        if (!canceled) setCan(Boolean(me?.permissions?.includes("monitors:write:any")));
       })
       .catch(() => undefined);
     return () => {
-      cancelled = true;
+      canceled = true;
     };
   }, []);
   return can;
@@ -146,7 +146,7 @@ export interface Toast {
   id: number;
   ok: boolean;
   text: string;
-  /** Grey instead of green/red: something was done on purpose that is not a success to celebrate (monitoring switched off). */
+  /** Gray instead of green/red: something was done on purpose that is not a success to celebrate (monitoring switched off). */
   neutral?: boolean;
   /** Work still under way: a spinner, which stays until the caller dismisses it. */
   pending?: boolean;
@@ -292,7 +292,7 @@ export function Modal({ title, onClose, children }: { title: string; onClose: ()
     <DialogFrame
       onClose={onClose}
       labelledBy={titleId}
-      // Capped at the window and scrolling inside: the overlay centres the panel and does not scroll, so a form taller than
+      // Capped at the window and scrolling inside: the overlay centers the panel and does not scroll, so a form taller than
       // the window (Edit switch, 720 px high) lost its Save button below the bottom edge.
       className="max-h-[calc(100dvh-2rem)] w-full max-w-lg overflow-y-auto rounded-lg border border-slate-300 bg-white p-5 shadow-xl dark:border-slate-700 dark:bg-slate-900"
     >

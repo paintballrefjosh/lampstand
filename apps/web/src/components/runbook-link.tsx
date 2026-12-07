@@ -18,18 +18,18 @@ function usePageTitle(pageId: string | null): Title | null {
       setT(null);
       return;
     }
-    let cancelled = false;
+    let canceled = false;
     setT({ state: "loading" });
     fetch(`/api/v1/wiki/${encodeURIComponent(pageId)}`, { credentials: "same-origin", cache: "no-store" })
       .then(async (r) => {
-        if (cancelled) return;
+        if (canceled) return;
         if (!r.ok) return setT({ state: "hidden" });
         const body = (await r.json()) as { page?: { title?: string } };
         setT(body.page?.title ? { state: "ok", title: body.page.title } : { state: "hidden" });
       })
-      .catch(() => !cancelled && setT({ state: "hidden" }));
+      .catch(() => !canceled && setT({ state: "hidden" }));
     return () => {
-      cancelled = true;
+      canceled = true;
     };
   }, [pageId]);
   return t;

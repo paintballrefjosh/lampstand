@@ -113,7 +113,7 @@ export class IpamService {
   async create(input: CreateIpamSubnetInput): Promise<IpamSubnet> {
     const parsed = parseCidr(input.cidr);
     if (!parsed) throw new BadRequestException("Invalid CIDR");
-    const cidr = parsed.cidr; // normalise to the network address
+    const cidr = parsed.cidr; // normalize to the network address
     const [dup] = await this.db
       .select({ id: ipamSubnets.id })
       .from(ipamSubnets)
@@ -242,7 +242,7 @@ export class IpamService {
       /* UniFi unconfigured/unreachable — non-fatal */
     }
 
-    // Cisco SVI subnets from the latest config backup per switch, labelled with
+    // Cisco SVI subnets from the latest config backup per switch, labeled with
     // the matching VLAN's name from `show vlan brief` (cisco_vlan_db) when known.
     const switches = await this.db.select().from(ciscoSwitches);
     for (const sw of switches) {

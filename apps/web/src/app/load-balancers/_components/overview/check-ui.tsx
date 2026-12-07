@@ -11,7 +11,7 @@ const CHECK_CLS: Record<LbCheckStatus, string> = {
   fail: "border-red-300 bg-red-50 text-red-900 dark:border-red-800 dark:bg-red-950/40 dark:text-red-200",
 };
 
-/** A check's result. The word says the status too, so colour is never the only signal. */
+/** A check's result. The word says the status too, so color is never the only signal. */
 export function CheckChip({ status }: { status: LbCheckStatus }) {
   const Icon = CHECK_ICON[status];
   return (

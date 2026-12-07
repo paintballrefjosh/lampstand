@@ -19,19 +19,19 @@ export function ReportClient({ initialMonth }: { initialMonth: string | null }) 
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    let cancelled = false;
+    let canceled = false;
     setReport(null);
     setError(null);
     fetch(`/api/v1/reports/monthly?month=${month}`, { credentials: "same-origin", cache: "no-store" })
       .then(async (r) => {
-        if (cancelled) return;
+        if (canceled) return;
         if (r.status === 403) return setError("The monthly report is for site admins and the group it is sent to.");
         if (!r.ok) return setError(`The report could not be made (${r.status}).`);
         setReport((await r.json()) as MonthlyReport);
       })
-      .catch(() => !cancelled && setError("The report could not be loaded."));
+      .catch(() => !canceled && setError("The report could not be loaded."));
     return () => {
-      cancelled = true;
+      canceled = true;
     };
   }, [month]);
 

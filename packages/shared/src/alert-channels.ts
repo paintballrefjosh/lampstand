@@ -23,6 +23,8 @@ export const OUTAGE_ALERT_KINDS: ReadonlyArray<string> = [
   "livestream.problem",
   // A signage Pi that stopped answering while its TV should be on; "is back online" comes under the same kind.
   "signage.device_offline",
+  // A screen that is not doing what the schedule says; "is back to normal" comes under the same kind.
+  "signage.screen_check",
 ];
 
 /** Also sent to an "everything" channel: changes that are worth knowing but are not an outage. */

@@ -24,7 +24,7 @@ const HEALTH_ICON = {
   unknown: { Icon: CircleHelp, color: "text-slate-500 dark:text-slate-400" },
 } as const;
 
-/** The mark and, beside it, the same thing in words (the colour is never the only signal). */
+/** The mark and, beside it, the same thing in words (the color is never the only signal). */
 function HealthLine({ health }: { health: BackendHealth }) {
   const { Icon, color } = HEALTH_ICON[health.state];
   return (

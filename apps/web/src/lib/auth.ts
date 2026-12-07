@@ -261,7 +261,7 @@ class UnavailableSignin extends CredentialsSignin {
  * approving here would silently grant access to someone who was never gated.
  * Pending is safe — the user lands on /pending, and the next successful sign-in
  * re-provisions them (workspace users self-heal to approved; external accounts
- * await an admin decision, which is the intended behaviour).
+ * await an admin decision, which is the intended behavior).
  */
 async function provisionOAuthUser(input: {
   userId: string;
@@ -314,7 +314,7 @@ async function buildAuthConfig(): Promise<NextAuthConfig> {
     pages: { signIn: "/signin" },
     providers: buildProviders(cfg),
     // Provisioning runs in TWO phases (see provisionOAuthUser on the API):
-    //   - `signIn` callback (below): authorises the sign-in (allow/deny) and
+    //   - `signIn` callback (below): authorizes the sign-in (allow/deny) and
     //     stamps the JWT. For a brand-new user this runs BEFORE the adapter has
     //     persisted the row, so the API returns the decision only (no writes).
     //   - `events.signIn` (below): fires AFTER persistence, so the API can

@@ -21,7 +21,7 @@ export interface Mutex {
  *
  *  - `job:<name>`   elects which node runs a periodic job. Held for as long as the
  *                   node keeps renewing (see ClusterJobs).
- *  - `mutex:<name>` serialises a unit of work that any node may start, such as a DNS
+ *  - `mutex:<name>` serializes a unit of work that any node may start, such as a DNS
  *                   sync triggered from the UI on whichever node served the request.
  *                   Each acquisition is its own holder, so it also excludes a second
  *                   caller in the same process.

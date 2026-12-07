@@ -53,7 +53,7 @@ function StatusBadge({ status }: { status: ApiTokenSummary["status"] }) {
 type Owned = ApiTokenSummary & { userEmail?: string; userName?: string | null };
 
 /**
- * Token table. Revoked and expired tokens stay listed but greyed out, so the
+ * Token table. Revoked and expired tokens stay listed but grayed out, so the
  * last-used details are still there when someone asks "what was this?".
  */
 export function TokenTable({

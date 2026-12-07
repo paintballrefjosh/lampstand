@@ -3,6 +3,7 @@ import {
   FORGET_FAILED_PREFIX,
   FORGET_WAIT_MS,
   buildApplyConfig,
+  buildScreenCheck,
   canonicalJson,
   deviceProblems,
   expandCidr,
@@ -19,13 +20,15 @@ import {
   parseBulkWindow,
   parseCidrList,
   readSignageSecurity,
+  screenCheckIssues,
   validateSettingValue,
   SIGNAGE_KEYS,
   type DeviceProblemInput,
+  type SignageManifest,
 } from "@lampstand/shared";
 
 describe("signage discovery rules", () => {
-  it("recognises Raspberry Pi MAC prefixes in any spelling", () => {
+  it("recognizes Raspberry Pi MAC prefixes in any spelling", () => {
     expect(isRaspberryPiMac("b8:27:eb:12:34:56")).toBe(true);
     expect(isRaspberryPiMac("D83ADD123456")).toBe(true);
     expect(isRaspberryPiMac("2c-cf-67-00-00-01")).toBe(true);
@@ -167,7 +170,7 @@ describe("signage needs attention", () => {
 
   it("states a hot Pi in the site's temperature unit", () => {
     const hot = { ...base, latest: { ...base.latest, cpuTempC: 85 } };
-    expect(deviceProblems(hot, now).find((p) => p.code === "temperature")!.message).toBe("Running hot (85°C)");
+    expect(deviceProblems(hot, now).find((p) => p.code === "temperature")!.message).toBe("Running hot (185°F)");
     expect(deviceProblems(hot, now, "C").find((p) => p.code === "temperature")!.message).toBe("Running hot (85°C)");
     expect(deviceProblems(hot, now, "F").find((p) => p.code === "temperature")!.message).toBe("Running hot (185°F)");
     expect(deviceProblems({ ...base, latest: { ...base.latest, cpuTempC: 60 } }, now, "F").some((p) => p.code === "temperature")).toBe(false);
@@ -244,5 +247,140 @@ describe("signage forget waits for the reset", () => {
     const d = { status: "failed" as const, enabled: true, lastSeenAt: null, lastError: `${FORGET_FAILED_PREFIX}x`, hostKeyMismatch: false, settingsApplied: true, keyOutOfDate: false, manifestApplied: null, manifestWanted: null, manifestWantedSince: null, shouldBeOn: null, hasScreen: false, latest: null, agentOutOfDate: false, currentAgent: null };
     expect(deviceProblems(d, now)[0]!.message).toBe(`${FORGET_FAILED_PREFIX}x`);
     expect(deviceProblems({ ...d, status: "resetting", lastError: null }, now)[0]!.message).toMatch(/Being reset/);
+  });
+});
+
+describe("signage screen check", () => {
+  const now = new Date("2026-12-06T16:00:00Z");
+  const min = (n: number) => new Date(now.getTime() - n * 60_000);
+  const base: DeviceProblemInput = {
+    status: "active",
+    enabled: true,
+    lastSeenAt: new Date(now.getTime() - 30_000),
+    lastError: null,
+    hostKeyMismatch: false,
+    settingsApplied: true,
+    keyOutOfDate: false,
+    manifestApplied: 4,
+    manifestWanted: 4,
+    manifestWantedSince: null,
+    shouldBeOn: true,
+    hasScreen: true,
+    latest: { clockSynced: true, playerRunning: true, tvPower: "on", nowPlaying: { source: "schedule:abc", playlist: "p~1", media: "m" }, diskFreeMb: 5000, diskTotalMb: 30000 },
+    agentOutOfDate: false,
+    currentAgent: "1.0.0",
+    check: { graceMin: 5, since: min(30), tvShouldBeOn: true, expected: { source: "schedule:abc", name: "Sunday service" } },
+  };
+  const codes = (d: DeviceProblemInput) => deviceProblems(d, now).map((p) => p.code);
+
+  it("raises nothing for a screen doing what the schedule says", () => {
+    expect(codes(base)).toEqual([]);
+  });
+
+  it("raises an error when the TV is off but should be on, only after the grace period", () => {
+    const off = { ...base, latest: { ...base.latest!, tvPower: "standby" as const } };
+    expect(deviceProblems(off, now).find((p) => p.code === "check_tv_off")?.severity).toBe("critical");
+    expect(codes({ ...off, check: { ...base.check!, since: min(3) } })).toEqual([]);
+    expect(codes({ ...off, check: { ...base.check!, tvShouldBeOn: false } })).toEqual([]);
+    expect(codes({ ...off, latest: { ...off.latest, tvPower: "unknown" } })).toEqual([]);
+  });
+
+  it("raises an error when the Pi shows something other than the schedule", () => {
+    const wrong = { ...base, latest: { ...base.latest!, nowPlaying: { source: "fallback", playlist: "p~2", media: "m" } } };
+    const p = deviceProblems(wrong, now).find((x) => x.code === "check_wrong_content");
+    expect(p?.severity).toBe("critical");
+    expect(p?.message).toContain("Sunday service");
+    expect(codes({ ...wrong, check: { ...base.check!, since: min(2) } })).toEqual([]);
+    // Not while the Pi is on an older version of the schedule: the content check says that, once.
+    expect(codes({ ...wrong, manifestApplied: 3, manifestWantedSince: min(40) })).toEqual(["check_content"]);
+  });
+
+  it("calls content still copying a warning that says so, and anything else not up to date an error", () => {
+    const copying = deviceProblems({ ...base, manifestApplied: 3, manifestWantedSince: min(20), latest: { ...base.latest!, missingMedia: 3 } }, now);
+    expect(copying.map((p) => [p.code, p.severity])).toEqual([["check_copying", "warning"]]);
+    expect(copying[0]!.message).toContain("still copying");
+    const stale = deviceProblems({ ...base, manifestApplied: 3, manifestWantedSince: min(20) }, now);
+    expect(stale.map((p) => [p.code, p.severity])).toEqual([["check_content", "critical"]]);
+    // Inside the grace period (the schedule has only just changed): nothing yet.
+    expect(codes({ ...base, manifestApplied: 3, manifestWantedSince: min(2), check: { ...base.check!, since: min(2) } })).toEqual([]);
+  });
+
+  it("keeps the old hour-long rule for a screen that is not being checked", () => {
+    expect(codes({ ...base, check: null, manifestApplied: 3, manifestWantedSince: min(20) })).toEqual([]);
+    expect(codes({ ...base, check: null, manifestApplied: 3, manifestWantedSince: min(90) })).toEqual(["behind"]);
+  });
+
+  it("counts against a screen only while it is checked, and never the information-only problems", () => {
+    const problems = deviceProblems({ ...base, agentOutOfDate: true, keyOutOfDate: true, latest: { ...base.latest!, playerRunning: false } }, now);
+    expect(screenCheckIssues(problems, true).map((p) => p.code)).toEqual(["player"]);
+    expect(screenCheckIssues(problems, false)).toEqual([]);
+  });
+});
+
+describe("buildScreenCheck", () => {
+  const at = (iso: string) => new Date(iso);
+  const manifest = {
+    format: 1,
+    version: 3,
+    screenId: "s",
+    generatedAt: "2026-12-06T03:00:00.000Z",
+    validFrom: "2026-12-06T00:00:00.000Z",
+    validUntil: "2026-12-20T00:00:00.000Z",
+    timezone: "UTC",
+    orientation: "landscape",
+    media: {},
+    playlists: {},
+    timeline: [
+      { start: "2026-12-06T00:00:00.000Z", end: "2026-12-06T15:00:00.000Z", playlist: "f~1", source: "fallback" },
+      { start: "2026-12-06T15:00:00.000Z", end: "2026-12-06T17:00:00.000Z", playlist: "p~1", source: "schedule:abc" },
+      { start: "2026-12-06T17:00:00.000Z", end: "2026-12-20T00:00:00.000Z", playlist: "f~1", source: "fallback" },
+    ],
+    fallbackPlaylist: "f~1",
+    powerInitial: null,
+    power: [],
+    tv: { control: "cec", rokuIp: null, input: null },
+  } as unknown as SignageManifest;
+
+  it("starts the grace period at the start of the running entry", () => {
+    const c = buildScreenCheck(manifest, at("2026-12-06T15:03:00Z"), 5, null)!;
+    expect(c.since?.toISOString()).toBe("2026-12-06T15:00:00.000Z");
+    expect(c.tvShouldBeOn).toBe(true);
+    expect(c.expected?.source).toBe("schedule:abc");
+  });
+  it("does not check a fallback with power unmanaged", () => {
+    expect(buildScreenCheck(manifest, at("2026-12-06T18:00:00Z"), 5, null)).toBeNull();
+  });
+  it("restarts the grace period at a content change, and checks power windows", () => {
+    expect(buildScreenCheck(manifest, at("2026-12-06T16:00:00Z"), 5, at("2026-12-06T15:58:00Z"))!.since?.toISOString()).toBe("2026-12-06T15:58:00.000Z");
+    const powered = { ...manifest, powerInitial: "off", power: [{ at: "2026-12-06T14:30:00.000Z", state: "on" }, { at: "2026-12-06T18:00:00.000Z", state: "off" }] } as unknown as SignageManifest;
+    const c = buildScreenCheck(powered, at("2026-12-06T14:40:00Z"), 5, null)!;
+    expect(c.tvShouldBeOn).toBe(true);
+    expect(c.expected?.source).toBe("fallback");
+    expect(c.since?.toISOString()).toBe("2026-12-06T14:30:00.000Z");
+    expect(buildScreenCheck(powered, at("2026-12-06T19:00:00Z"), 5, null)).toBeNull();
+  });
+});
+
+describe("signage display mode", () => {
+  const ctx = { setupUser: "pi", dashboardSources: [], timezone: "UTC", deviceName: "x", authorizedKeys: ["ssh-ed25519 AAAA"] };
+  const sec = readSignageSecurity(() => undefined);
+
+  it("leaves the default 1080p mode out of the config, so Pis set up before keep their settings hash", () => {
+    expect("displayMode" in buildApplyConfig(sec, { ...ctx, displayMode: "1920x1080@60" })).toBe(false);
+    expect("displayMode" in buildApplyConfig(sec, ctx)).toBe(false);
+    expect(buildApplyConfig(sec, { ...ctx, displayMode: "1280x720@60" }).displayMode).toBe("1280x720@60");
+  });
+
+  it("warns when the TV runs at another size than the screen is set to", () => {
+    const base: DeviceProblemInput = {
+      status: "active", enabled: true, lastSeenAt: new Date("2026-12-06T15:59:30Z"), lastError: null, hostKeyMismatch: false, settingsApplied: true, keyOutOfDate: false,
+      manifestApplied: 1, manifestWanted: 1, manifestWantedSince: null, shouldBeOn: true, hasScreen: true, latest: { playerRunning: true, outputMode: "1920x1080" }, agentOutOfDate: false, currentAgent: "1",
+    };
+    const now = new Date("2026-12-06T16:00:00Z");
+    expect(deviceProblems({ ...base, wantedMode: null }, now)).toEqual([]);
+    const p = deviceProblems({ ...base, wantedMode: "1280x720@60" }, now);
+    expect(p.map((x) => x.code)).toEqual(["display_mode"]);
+    expect(p[0]!.message).toContain("1920x1080");
+    expect(p[0]!.message).toContain("1280x720");
   });
 });

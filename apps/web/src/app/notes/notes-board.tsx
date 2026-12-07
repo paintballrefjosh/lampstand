@@ -450,7 +450,7 @@ export function NotesBoard({ initial, initialArchived, initialQuery }: Props) {
           onLayoutChange={(currentLayout) => onLayoutChange(currentLayout)}
           onBreakpointChange={(bp) => setCurrentBp(bp as keyof typeof COLS_PER_BP)}
           // RGL pushes other cards around when dragging — feels right for a
-          // sticky-note board where the user expects neighbours to make room.
+          // sticky-note board where the user expects neighbors to make room.
           compactType="vertical"
         >
           {sorted.map((n) => (
@@ -491,17 +491,17 @@ function NoteCard({
   // Cheap on the wire — one row per assignment — and lets the picker write
   // back to /api/tags/note/<id> without round-tripping the whole note.
   useEffect(() => {
-    let cancelled = false;
+    let canceled = false;
     void (async () => {
       const r = await fetch(`/api/tags/for/note/${note.id}`, {
         credentials: "same-origin",
         cache: "no-store",
       });
-      if (!r.ok || cancelled) return;
+      if (!r.ok || canceled) return;
       setTags((await r.json()) as TagLike[]);
     })();
     return () => {
-      cancelled = true;
+      canceled = true;
     };
   }, [note.id]);
 
@@ -834,7 +834,7 @@ function NoteCard({
         {blocks.map((block, idx) => {
           const isOnlyText = blocks.length === 1 && block.type === "text";
           // Key: stable per-media URL for media so React doesn't remount on
-          // every keystroke in a neighbour; index for text blocks (their
+          // every keystroke in a neighbor; index for text blocks (their
           // content is what we're editing and the slot identifies it).
           return (
             <Fragment key={block.type === "media" ? `m:${block.ref.match}` : `t:${idx}`}>
@@ -891,7 +891,7 @@ function NoteCard({
             <button
               key={c}
               type="button"
-              aria-label={`Colour: ${c}`}
+              aria-label={`Color: ${c}`}
               aria-pressed={note.color === c}
               onClick={() => onPatch({ color: c })}
               className="inline-flex h-6 w-6 items-center justify-center rounded-full"
@@ -1245,7 +1245,7 @@ function MediaBlock({
       {dropSide === "after" ? (
         <div className="pointer-events-none absolute bottom-0 left-0 right-0 z-20 h-0.5 rounded bg-brand-500" />
       ) : null}
-      {/* Grip handle — top-centre. The only element of the media block that
+      {/* Grip handle — top-center. The only element of the media block that
           is HTML5-draggable, so accidental drags off the image/resize handle
           can't happen. We use a <div> rather than <button> because
           buttons-with-draggable behave inconsistently across browsers (in

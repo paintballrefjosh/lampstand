@@ -8,7 +8,7 @@ import { parseTemperatureUnit, type TemperatureUnit } from "@lampstand/shared";
  * site setting is read; a failed read leaves Celsius.
  */
 export function useTemperatureUnit(): TemperatureUnit {
-  const [unit, setUnit] = useState<TemperatureUnit>("C");
+  const [unit, setUnit] = useState<TemperatureUnit>("F");
   useEffect(() => {
     let live = true;
     fetch("/api/settings/public", { credentials: "same-origin", cache: "no-store" })

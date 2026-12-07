@@ -7,7 +7,7 @@ import { ChecklistsService } from "./checklists.service";
 import { ClusterJobs } from "../cluster/cluster-jobs.service";
 
 /**
- * Materialises recurring checklist services into concrete events ahead of time.
+ * Materializes recurring checklist services into concrete events ahead of time.
  * Runs as a cluster job (one node at a time), shortly after boot and daily
  * thereafter; generation is idempotent (unique
  * serviceId+occurrenceDate), so re-runs only create dates that don't exist yet.

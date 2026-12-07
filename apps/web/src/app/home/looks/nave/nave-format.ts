@@ -13,14 +13,14 @@ type Team = NonNullable<NextService["team"]>;
 const WEEKDAY_SHORT: Record<number, string> = { 1: "Mon", 2: "Tue", 3: "Wed", 4: "Thu", 5: "Fri", 6: "Sat", 7: "Sun" };
 
 function longDay(date: Date, tz: string): string {
-  return new Intl.DateTimeFormat("en-GB", { timeZone: tz, weekday: "long", day: "numeric", month: "long" }).format(
+  return new Intl.DateTimeFormat("en-US", { timeZone: tz, weekday: "long", day: "numeric", month: "long" }).format(
     date,
   );
 }
 
 /** "Saturday, 10 October" in the zone. */
 export function dateLine(date: Date, tz: string): string {
-  const parts = new Intl.DateTimeFormat("en-GB", { timeZone: tz, weekday: "long", day: "numeric", month: "long" })
+  const parts = new Intl.DateTimeFormat("en-US", { timeZone: tz, weekday: "long", day: "numeric", month: "long" })
     .formatToParts(date)
     .reduce<Record<string, string>>((acc, p) => {
       acc[p.type] = p.value;
@@ -132,7 +132,7 @@ export function whenShort(at: string, now: Date, tz: string): string {
   const days = calendarDaysBetween(d, now, tz);
   if (days <= 0) return formatTimeInZone(d, tz);
   if (days < 7) return WEEKDAY_SHORT[zonedParts(d, tz).weekday] ?? "";
-  return new Intl.DateTimeFormat("en-GB", { timeZone: tz, day: "numeric", month: "short" }).format(d);
+  return new Intl.DateTimeFormat("en-US", { timeZone: tz, day: "numeric", month: "short" }).format(d);
 }
 
 export function greeting(snapshot: Pick<HomeSnapshot, "dayPart" | "user">): string {

@@ -114,7 +114,7 @@ export class NotesService {
     return row;
   }
 
-  /** Helper so the controller can authorise note-scoped attachment routes. */
+  /** Helper so the controller can authorize note-scoped attachment routes. */
   async assertOwner(ownerUserId: string, id: string): Promise<void> {
     await this.getById(ownerUserId, id);
   }

@@ -36,7 +36,7 @@ const CONNECT_TIMEOUT_MS = 1_000;
 
 interface Names {
   mac: Map<string, string>;
-  /** Any name the network gives the address (a UniFi alias too): good enough to RECOGNISE a Pi by its name, not to call it by. */
+  /** Any name the network gives the address (a UniFi alias too): good enough to RECOGNIZE a Pi by its name, not to call it by. */
   name: Map<string, string>;
   /** The name the Pi reports itself: the host name it sent when it asked for its address (UniFi's `hostname`, never the alias a person typed), else the reverse DNS name. */
   host: Map<string, string>;
@@ -214,7 +214,7 @@ export class SignageDiscovery implements OnModuleInit {
       }
       const mac = normaliseMac(names.mac.get(ip));
       // What the Pi calls itself is what is shown and offered at Set up. Not the UniFi alias: it belongs to the hardware address
-      // and survives a re-flash (a Pi re-imaged as pi-tv1 was still listed as tv1-pi). The alias still helps RECOGNISE a Pi.
+      // and survives a re-flash (a Pi re-imaged as pi-tv1 was still listed as tv1-pi). The alias still helps RECOGNIZE a Pi.
       const name = names.host.get(ip) ?? null;
       const e = judgeEvidence({ mac, name: name ?? names.name.get(ip) ?? null, banner: p.banner, namePattern: pattern });
       // Only a host that looks like a Pi is New (and announced); the rest sit in "Other SSH hosts" until someone sets one up.

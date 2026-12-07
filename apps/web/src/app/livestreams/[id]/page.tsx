@@ -265,7 +265,7 @@ export default function LivestreamPage({ params }: { params: Promise<{ id: strin
 }
 
 /**
- * The stream's recent past: a band that is red while it was live and grey while it was not, a dot per sample at its loudness
+ * The stream's recent past: a band that is red while it was live and gray while it was not, a dot per sample at its loudness
  * (red when the sample found a problem), and a short list of the problems underneath for anyone who cannot see the chart.
  */
 function HistoryStrip({ rows, hours }: { rows: LivestreamCheck[]; hours: number }) {
@@ -298,7 +298,7 @@ function HistoryStrip({ rows, hours }: { rows: LivestreamCheck[]; hours: number 
         ))}
       </svg>
       <p className="text-xs text-slate-500 dark:text-slate-400">
-        {summary} Bottom band: green = live, grey = not live. Dots: loudness of each sample (dashed lines at -14 and -24 LUFS); red = a problem.
+        {summary} Bottom band: green = live, gray = not live. Dots: loudness of each sample (dashed lines at -14 and -24 LUFS); red = a problem.
       </p>
       {bad.length ? (
         <ul className="space-y-0.5 text-xs text-slate-600 dark:text-slate-300">

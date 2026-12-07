@@ -15,7 +15,7 @@ Captured for wave two (2026-10-26, throwaway containers unless said otherwise):
 - `rabbitmq-overview.json`, `rabbitmq-queues.json`: RabbitMQ 4.0.9 management API (`/api/overview`, `/api/queues?columns=...`) with
   two queues, five messages waiting in one. `rabbitmq-nodes.json` is `/api/nodes` cut down to the fields the template reads (the
   full answer is about 30 KB of Erlang runtime detail).
-- `chronyc-tracking.csv`: chrony 4 `chronyc -c tracking` (Alpine, synchronised to pool.ntp.org).
+- `chronyc-tracking.csv`: chrony 4 `chronyc -c tracking` (Alpine, synchronized to pool.ntp.org).
 - `postfix-postqueue.jsonl`: Postfix 3.9 `postqueue -j` with three messages deferred (relay host unreachable).
 - `systemctl-failed.txt`: `systemctl list-units --failed --plain --no-legend` on the dev host, with a throwaway user unit that failed.
 - `garage-metrics.txt`: Garage v2.1.0 `/metrics` from the dev stack's store, cut down to the families the template keeps.

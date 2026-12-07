@@ -22,7 +22,7 @@ export function intToIp(n: number): string {
 }
 
 export interface ParsedCidr {
-  /** Normalised "network/prefix", e.g. 10.0.10.0/24 (host bits cleared). */
+  /** Normalized "network/prefix", e.g. 10.0.10.0/24 (host bits cleared). */
   cidr: string;
   prefix: number;
   network: number;
@@ -46,7 +46,7 @@ export function parseCidr(input: string): ParsedCidr | null {
 }
 
 /**
- * Normalise a controller-style CIDR that carries host bits (e.g. UniFi's
+ * Normalize a controller-style CIDR that carries host bits (e.g. UniFi's
  * `ip_subnet` = "10.0.10.1/24") into the network CIDR plus the gateway host it
  * named. Returns null when unparseable.
  */

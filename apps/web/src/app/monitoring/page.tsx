@@ -17,7 +17,7 @@ export default async function MonitoringPage() {
   const session = await auth();
   if (!session?.user) redirect("/signin");
 
-  // SSR fetch keeps the first paint identical to the old behaviour. The
+  // SSR fetch keeps the first paint identical to the old behavior. The
   // MonitorsLiveList client then takes over and polls every 5s so subsequent
   // status/latency changes appear without a page refresh.
   const monitors = await apiJson<Monitor[]>("/api/v1/monitors").catch(() => [] as Monitor[]);

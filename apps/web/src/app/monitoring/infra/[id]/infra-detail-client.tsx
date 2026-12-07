@@ -23,7 +23,7 @@ import type {
   InfraDiscoveredService,
   HostLayout,
 } from "@lampstand/shared";
-import { OS_META, StatusPill, Gauge, Stat, formatBytes, formatBps, formatUptime } from "../infra-ui";
+import { OS_META, StatusPill, Gauge, DiskForecastLine, Stat, formatBytes, formatBps, formatUptime } from "../infra-ui";
 import { MetricChart, MultiSeriesChart } from "../charts";
 import { useRealtimeRoom } from "@/lib/use-realtime";
 import { diskBytesFrom, memBytesFrom, type Bytes, type DiskBytes } from "@/lib/infra-bytes";
@@ -141,7 +141,7 @@ export function InfraDetailClient({
   const canWrite = useCanWrite();
   const [togglingEnabled, setTogglingEnabled] = useState(false);
 
-  // Switches monitoring for this host on or off. Off: the host is not polled, raises no alerts and is greyed out.
+  // Switches monitoring for this host on or off. Off: the host is not polled, raises no alerts and is grayed out.
   async function setMonitoringEnabled(next: boolean) {
     if (togglingEnabled) return;
     setTogglingEnabled(true);
@@ -421,6 +421,7 @@ export function InfraDetailClient({
     "gauge.disk": (
       <div className={GAUGE_CARD}>
         <Gauge label="Disk (max)" pct={num(sample, "diskPctMax")} detail={diskText(diskBytesFrom(sampleMetrics), false)} />
+        <DiskForecastLine targetId={target.id} />
       </div>
     ),
     "stat.last_poll": (
@@ -634,7 +635,7 @@ export function InfraDetailClient({
         </div>
       ) : null}
 
-      {/* Everything below is the last reading; greyed out while monitoring is off. */}
+      {/* Everything below is the last reading; grayed out while monitoring is off. */}
       <div className={target.enabled ? "space-y-5" : "space-y-5 grayscale"}>
       {/* The range applies to the history cards below. */}
       <div className="flex items-center gap-1">

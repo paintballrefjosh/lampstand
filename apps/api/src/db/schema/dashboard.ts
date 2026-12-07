@@ -8,9 +8,9 @@ import { users } from "./users";
  *
  *   [{ tileId: "tickets.summary", x: 0, y: 0, w: 4, h: 3 }, ...]
  *
- * tileId values must match an entry in the TILE_CATALOGUE constant in
+ * tileId values must match an entry in the TILE_CATALOG constant in
  * packages/shared. Unknown ids are ignored by the renderer (forward
- * compatible: removing a tile from the catalogue doesn't break old layouts).
+ * compatible: removing a tile from the catalog doesn't break old layouts).
  */
 export const dashboardLayouts = pgTable("dashboard_layouts", {
   userId: uuid("user_id")

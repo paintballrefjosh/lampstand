@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { Save, Bell, Mail, Smartphone } from "lucide-react";
 import type { NotificationKind } from "@lampstand/shared";
 
-// Human-readable labels for the catalogue. Anything not listed here falls
+// Human-readable labels for the catalog. Anything not listed here falls
 // back to the raw kind id so a new kind shows up immediately even before we
 // give it a label.
 const KIND_LABELS: Record<string, { title: string; hint: string }> = {
@@ -112,6 +112,10 @@ const KIND_LABELS: Record<string, { title: string; hint: string }> = {
     title: "Signage Pi offline",
     hint: "A signage Pi has not answered for 5 minutes while its screen should be on (and when it answers again). (Signage admins.)",
   },
+  "signage.screen_check": {
+    title: "Signage screen not matching its schedule",
+    hint: "While a schedule is running (or a TV should be on), a screen's TV is off, its Pi is not showing what is scheduled, or its content is out of date (and when it is back to normal). (Signage admins.)",
+  },
   "signage.live_failed": {
     title: "Signage live feed switch failed",
     hint: "A TV could not be switched to or from the live feed. (People with Signage access.)",
@@ -185,7 +189,7 @@ export function NotificationPrefsForm({ kinds }: Props) {
   // enabled/email model. Done client-side so the parent page doesn't have to
   // thread channel data through.
   useEffect(() => {
-    let cancelled = false;
+    let canceled = false;
     void (async () => {
       let data: PrefsResponse = {};
       try {
@@ -201,7 +205,7 @@ export function NotificationPrefsForm({ kinds }: Props) {
         const r = await fetch("/api/v1/me/push", { credentials: "same-origin", cache: "no-store" });
         if (r.ok) {
           const p = (await r.json()) as { enabled: boolean; devices: unknown[] };
-          if (!cancelled) {
+          if (!canceled) {
             setPushOffered(p.enabled);
             setPushDevices(p.devices.length);
           }
@@ -209,7 +213,7 @@ export function NotificationPrefsForm({ kinds }: Props) {
       } catch {
         /* no push column */
       }
-      if (cancelled) return;
+      if (canceled) return;
       const mutedSet = new Set(data.muted ?? []);
       const next: Record<string, Pref> = {};
       for (const k of kinds) next[k] = toPref(data.channels?.[k], mutedSet.has(k));
@@ -217,7 +221,7 @@ export function NotificationPrefsForm({ kinds }: Props) {
       setLoaded(true);
     })();
     return () => {
-      cancelled = true;
+      canceled = true;
     };
   }, [kinds]);
 

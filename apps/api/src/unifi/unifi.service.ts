@@ -14,7 +14,7 @@ import type { SetSwitchViewInput, CreateUnifiVouchersInput, UnifiCamera, UnifiCa
 import { SettingsService } from "../settings/settings.service";
 import { outboundBlockedMessage, outboundFetch } from "../net/outbound";
 
-/** Normalise a MAC for storage/comparison — controllers report lowercase, but
+/** Normalize a MAC for storage/comparison — controllers report lowercase, but
  * be defensive about whatever the client echoes back into the ack URL. */
 function normMac(mac: string): string {
   return mac.trim().toLowerCase();
@@ -50,7 +50,7 @@ interface UClient {
 /**
  * A network/VLAN definition from the controller's `rest/networkconf` — the
  * authoritative source of LAN CIDRs the IPAM discovery feeds on. Returned close
- * to raw (only the fields IPAM needs); CIDR normalisation/gateway extraction is
+ * to raw (only the fields IPAM needs); CIDR normalization/gateway extraction is
  * done by the IPAM discovery so this stays a thin pass-through.
  */
 export interface UnifiNetwork {
@@ -166,7 +166,7 @@ export class UnifiService {
     });
   }
 
-  /** Every saved picture choice, by normalised MAC. A device with no row is "automatic" (matched on its model text). */
+  /** Every saved picture choice, by normalized MAC. A device with no row is "automatic" (matched on its model text). */
   async deviceViews(): Promise<Map<string, DeviceView>> {
     const rows = await this.db
       .select({ mac: unifiDeviceViews.mac, switchModelId: unifiDeviceViews.switchModelId, switchViewOff: unifiDeviceViews.switchViewOff })
@@ -301,6 +301,36 @@ export class UnifiService {
     } catch (err) {
       const e = (err as Error)?.name === "AbortError" ? new Error(`timed out after ${REQUEST_TIMEOUT_MS}ms`) : describeFetchError(err);
       return { enabled: true, cameras: [], error: e.message };
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  /**
+   * One still picture (JPEG) from a Protect camera, for Attendance's head counts (docs/attendance.md). Uses the Protect
+   * integration API's snapshot route with the same key as the camera list; throws a message a person can act on.
+   */
+  async cameraSnapshot(cameraId: string): Promise<Buffer> {
+    if ((await this.settings.get("unifi.protect_enabled")) !== true) throw new Error("UniFi Protect is switched off in the UniFi settings.");
+    const cfg = await this.config();
+    if (!cfg) throw new Error("The UniFi controller is not configured.");
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 15_000);
+    try {
+      const res = await outboundFetch(`${cfg.baseUrl}/proxy/protect/integration/v1/cameras/${encodeURIComponent(cameraId)}/snapshot?highQuality=true`, {
+        headers: { "X-API-Key": cfg.apiKey, accept: "image/jpeg" },
+        verifyTls: cfg.verifyTls,
+        allowShortNames: true,
+        signal: controller.signal,
+      });
+      if (res.status === 404) throw new Error("Protect has no snapshot for this camera (it may be gone, or this Protect version has no snapshot route: use the camera's RTSP address instead).");
+      if (!res.ok) throw new Error(`Protect answered ${res.status} ${res.statusText}`);
+      const bytes = Buffer.from(await res.arrayBuffer());
+      if (bytes.length < 1000 || bytes.length > 12 * 1024 * 1024) throw new Error("Protect answered with something that is not a picture.");
+      return bytes;
+    } catch (err) {
+      if ((err as Error)?.name === "AbortError") throw new Error("Protect did not answer in time.");
+      throw err instanceof Error ? err : describeFetchError(err);
     } finally {
       clearTimeout(timer);
     }

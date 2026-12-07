@@ -32,6 +32,8 @@ export interface CompileMedia {
   durationS: number | null;
   sizeBytes: number | null;
   status: SignageMediaStatus;
+  /** The stored copy of a video has a soundtrack. */
+  hasAudio?: boolean;
 }
 
 export interface CompilePlaylistItem {
@@ -40,6 +42,8 @@ export interface CompilePlaylistItem {
   enabled: boolean;
   validFrom: string | null;
   validUntil: string | null;
+  /** Play the video's sound. */
+  sound?: boolean;
 }
 
 export interface CompilePlaylist {
@@ -94,6 +98,9 @@ export interface CompileScreen {
   tvControl: SignageTvControl;
   rokuIp: string | null;
   hdmiInput: string | null;
+  /** 0 to 100 (default 100) and muted (default false): carried in the manifest only when they are not the default. */
+  volume?: number;
+  muted?: boolean;
 }
 
 export interface CompileInput {
@@ -111,6 +118,8 @@ export interface ManifestItem {
   /** Seconds on screen. */
   dur: number;
   kind: SignageMediaKind;
+  /** Play the video's sound (only ever true for a video that has one). An agent before 1.3.0 ignores it and stays silent. */
+  snd?: true;
 }
 
 export interface ManifestTimelineEntry {
@@ -142,6 +151,8 @@ export interface SignageManifest {
   /** Only when power is not managed: when to switch the TV off because an `offAtEnd` entry ended (agent 1.2.1). */
   offWindows?: Array<{ from: string; until: string }>;
   tv: { control: SignageTvControl; rokuIp: string | null; input: string | null };
+  /** Only when not the default (full volume, not muted), so an unchanged screen's manifest does not change. */
+  audio?: { volume: number; muted: boolean };
 }
 
 export interface Candidate {
@@ -263,9 +274,10 @@ export function compilePlaylist(pl: CompilePlaylist, media: Record<string, Compi
       continue;
     }
     const dur = it.durationS ?? (m.kind === "video" ? (m.durationS ?? pl.defaultImageDurationS) : pl.defaultImageDurationS);
-    items.push({ m: m.sha256, dur: Math.max(SIGNAGE_LIMITS.minItemSeconds, Math.round(dur * 10) / 10), kind: m.kind });
+    const snd = !!it.sound && m.kind === "video" && !!m.hasAudio;
+    items.push({ m: m.sha256, dur: Math.max(SIGNAGE_LIMITS.minItemSeconds, Math.round(dur * 10) / 10), kind: m.kind, ...(snd ? { snd: true as const } : {}) });
   }
-  const sig = items.map((i) => `${i.m}:${i.dur}`).join("|");
+  const sig = items.map((i) => `${i.m}:${i.dur}${i.snd ? "s" : ""}`).join("|");
   return { key: `${pl.id}~${shortHash(sig)}`, items, skipped };
 }
 
@@ -470,6 +482,7 @@ export function compileManifest(input: CompileInput, opts: { from: Date; version
       power,
       ...(p.offWindows.length ? { offWindows: p.offWindows.map((w) => ({ from: new Date(w.start).toISOString(), until: new Date(w.end).toISOString() })) } : {}),
       tv: { control: screen.tvControl, rokuIp: screen.tvControl === "roku_ecp" ? screen.rokuIp : null, input: screen.hdmiInput },
+      ...((screen.volume ?? 100) !== 100 || screen.muted ? { audio: { volume: screen.volume ?? 100, muted: !!screen.muted } } : {}),
     },
     warnings: [...warnings],
   };

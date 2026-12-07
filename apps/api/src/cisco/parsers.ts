@@ -46,7 +46,7 @@ export function isPhysicalPort(normName: string): boolean {
   return PHYSICAL_RE.test(normName);
 }
 
-/** `aaaa.bbbb.cccc` or `aa:bb:...` → normalised lowercase colon form. */
+/** `aaaa.bbbb.cccc` or `aa:bb:...` → normalized lowercase colon form. */
 export function normaliseMac(raw: string): string {
   const hex = raw.toLowerCase().replace(/[^0-9a-f]/g, "");
   if (hex.length !== 12) return raw.toLowerCase();
@@ -148,7 +148,7 @@ export interface LivePort {
   accessVlan: number | null;
 }
 
-/** The words an older parser knew. Only used for a line that does not sit under a recognisable column header. */
+/** The words an older parser knew. Only used for a line that does not sit under a recognizable column header. */
 const KNOWN_STATUS_LINE =
   /^(\S+)\s+(.*?)\s+(connected|notconnect|notconnec|disabled|err-disabled|errdisabled|monitoring|suspended|inactive)\s+(\S+)\s+/i;
 const STATUS_HEADER = /^\s*Port\s+Name\s+Status\s+Vlan\b/i;

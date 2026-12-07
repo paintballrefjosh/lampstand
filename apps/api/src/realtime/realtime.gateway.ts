@@ -24,7 +24,7 @@ import type { BusRow } from "../cluster/bus.store";
  * Rooms a client may `subscribe` to, and the permission each one requires.
  * Keys ending in `:` are prefixes — the client appends a resource id (e.g.
  * `monitor:abc`). Anything not listed here is refused, so a browser can only
- * join rooms it's authorised to read.
+ * join rooms it's authorized to read.
  */
 const ROOM_PERMISSIONS: ReadonlyArray<{ exact?: string; prefix?: string; permission: string }> = [
   { exact: "monitoring", permission: "monitors:read:any" },
@@ -81,8 +81,8 @@ function wsAllowedOrigin(
   const allowlist = raw
     ? raw.split(",").map((s) => s.trim().replace(/\/$/, "")).filter(Boolean)
     : [];
-  const normalised = origin.replace(/\/$/, "");
-  cb(null, allowlist.includes(normalised));
+  const normalized = origin.replace(/\/$/, "");
+  cb(null, allowlist.includes(normalized));
 }
 
 /**
@@ -258,7 +258,7 @@ export class RealtimeGateway implements OnGatewayInit, OnGatewayConnection, OnGa
   /**
    * A client asks to join one or more resource rooms (e.g. `monitoring`,
    * `monitor:{id}`, `infra`, `network`). Each request is checked against the
-   * permissions resolved at connect time; unauthorised or unknown rooms are
+   * permissions resolved at connect time; unauthorized or unknown rooms are
    * silently skipped. Returns the rooms actually joined so the client can tell
    * whether to fall back to polling.
    */

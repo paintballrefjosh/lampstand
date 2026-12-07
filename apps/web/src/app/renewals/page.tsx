@@ -132,7 +132,7 @@ export default function RenewalsPage() {
     <div className="space-y-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <p className="max-w-2xl text-sm text-slate-600 dark:text-slate-400">
-          Licences, domains, warranties and subscriptions that lapse on a date. The owner (or the admin group) is reminded the chosen
+          Licenses, domains, warranties and subscriptions that lapse on a date. The owner (or the admin group) is reminded the chosen
           number of days before, and once if the date passes.
         </p>
         {canWrite ? (
@@ -237,7 +237,7 @@ export default function RenewalsPage() {
         <Modal title={form.id ? `Edit ${form.name}` : "Add a renewal"} onClose={() => setForm(null)}>
           <div className="space-y-3">
             <Field label="Name">
-              <input className={`${inputCls} w-full`} value={form.name} maxLength={200} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="CCLI Streaming Licence" />
+              <input className={`${inputCls} w-full`} value={form.name} maxLength={200} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="CCLI Streaming License" />
             </Field>
             <div className="grid gap-3 sm:grid-cols-2">
               <Field label="Kind">

@@ -39,7 +39,7 @@ describe("signage run steps", () => {
     expect(stepStates(steps, "running", "os_update").some((x) => x.state === "waiting")).toBe(false);
   });
 
-  it("knows every step a setup goes through, each with its own colour and an explanation", () => {
+  it("knows every step a setup goes through, each with its own color and an explanation", () => {
     const tones = new Set<string>();
     for (const n of SETUP_STEP_ORDER) {
       const info = STEP_INFO[n]!;

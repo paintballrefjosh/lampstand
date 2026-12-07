@@ -30,7 +30,7 @@ export default function CiscoDashboardPage() {
   const [polling, setPolling] = useState<string | null>(null);
   // Outcomes are toasts in the lower right, so the table never moves under the pointer.
   const { toasts, show: showToast, dismiss: dismissToast } = useToasts();
-  // Hovering a row shows the switch's picture with its ports coloured by state, following the mouse.
+  // Hovering a row shows the switch's picture with its ports colored by state, following the mouse.
   const { models } = useSwitchModels();
   const { rowProps, card: hoverCard } = useSwitchHoverPreview(models);
 
@@ -194,7 +194,7 @@ export default function CiscoDashboardPage() {
                   <td className="px-3 py-2 text-xs text-slate-600 dark:text-slate-400">{s.location ?? "—"}</td>
                   <td className="px-3 py-2 text-xs text-slate-500 dark:text-slate-400">{s.uptime ?? "—"}</td>
                   <td className="px-3 py-2 text-right text-xs tabular-nums">
-                    {/* Whole ports cell links to the port page; spans keep their colours. */}
+                    {/* Whole ports cell links to the port page; spans keep their colors. */}
                     <Link
                       href={`/monitoring/network-cisco/switches/${s.id}`}
                       className="hover:underline"

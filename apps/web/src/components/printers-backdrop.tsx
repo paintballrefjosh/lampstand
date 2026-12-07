@@ -7,7 +7,7 @@ import { CanvasBackdrop, type BackdropRenderer } from "./fx-backdrop";
  * down with. Dots sit on a fixed grid, cycling through cyan/magenta/yellow/black
  * in a 2x2 rosette, and a diagonal wave sweeps their size + opacity so the whole
  * screen ripples like a print head passing over the page. K (black) inverts to a
- * light grey in dark mode so it stays visible. Built on the shared
+ * light gray in dark mode so it stays visible. Built on the shared
  * <CanvasBackdrop>.
  */
 
@@ -44,7 +44,7 @@ function createHalftone(): BackdropRenderer {
 
       for (let gy = 0; gy < rows; gy++) {
         for (let gx = 0; gx < cols; gx++) {
-          // Diagonal travelling wave (~10-dot wavelength) drives size + opacity.
+          // Diagonal traveling wave (~10-dot wavelength) drives size + opacity.
           const wave = 0.5 + 0.5 * Math.sin((gx + gy) * 0.6 - secs * 1.8);
           const r = maxR * (0.12 + 0.88 * wave);
           if (r < 0.4) continue;

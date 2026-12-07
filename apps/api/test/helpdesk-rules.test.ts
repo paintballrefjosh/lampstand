@@ -146,7 +146,7 @@ describe("canned replies", () => {
   });
 
   it("leaves unknown and empty placeholders as written", () => {
-    expect(renderCannedReply("Hi {{requester}}, {{colour}}", { requester: "  " })).toBe("Hi {{requester}}, {{colour}}");
+    expect(renderCannedReply("Hi {{requester}}, {{color}}", { requester: "  " })).toBe("Hi {{requester}}, {{color}}");
     expect(renderCannedReply("no placeholders", vars)).toBe("no placeholders");
   });
 

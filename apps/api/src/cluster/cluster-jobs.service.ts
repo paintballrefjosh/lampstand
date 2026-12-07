@@ -47,7 +47,7 @@ interface JobEntry {
  * picks the lease up once it lapses (about {@link JOB_LEASE_TTL_SEC}s, or at once
  * for a clean shutdown, which releases its leases).
  *
- * On a single node it always wins, so behaviour matches the old per-module
+ * On a single node it always wins, so behavior matches the old per-module
  * `setInterval`s.
  *
  * Use this for anything that must not run twice at once. Do not add a bare

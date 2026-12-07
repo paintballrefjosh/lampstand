@@ -34,8 +34,8 @@ fi
 # ---------------------------------------------------------------------------------------------
 # Output
 # ---------------------------------------------------------------------------------------------
-# Colours: questions stand out in cyan, what you type is green, defaults and explanations are dim.
-# INSTALL_COLOR=1 forces colour (for tests), NO_COLOR=1 turns it off.
+# Colors: questions stand out in cyan, what you type is green, defaults and explanations are dim.
+# INSTALL_COLOR=1 forces color (for tests), NO_COLOR=1 turns it off.
 if [[ -z "${NO_COLOR:-}" && ( -t 1 || -n "${INSTALL_COLOR:-}" ) ]]; then
   B=$'\e[1m'; D=$'\e[2m'; R=$'\e[31m'; G=$'\e[32m'; Y=$'\e[33m'; Z=$'\e[0m'
   QC=$'\e[1;36m'   # a question
@@ -112,7 +112,7 @@ ans() { printf '%s' "${ANS[$1]:-}"; }
 
 # The answer prompt. On a terminal the line is read with readline (-e), so Backspace, Delete, the arrow
 # keys and Home/End edit the answer instead of being typed into it (a plain read would store the terminal's
-# erase key as text, a literal ^H); the \001 \002 markers tell readline the colour codes take no width.
+# erase key as text, a literal ^H); the \001 \002 markers tell readline the color codes take no width.
 if [[ -n $IC ]]; then PROMPT_RL=$'\001'"$IC"$'\002'"> "; else PROMPT_RL="> "; fi
 
 read_line() { # [-s]: sets REPLY_LINE; -s does not echo; dies at end of input
@@ -1060,7 +1060,7 @@ summary() {
   local preset=0; have CONFIRM && preset=1
   ask_yn CONFIRM "Write the configuration and install?" yes
   if [[ $(ans CONFIRM) != yes ]]; then
-    (( preset )) && die "Cancelled. Nothing was changed."
+    (( preset )) && die "Canceled. Nothing was changed."
     return 1
   fi
 }
@@ -1390,7 +1390,7 @@ run_first_node() {
   run_stage build "Building" st_build
   if bundled_db || bundled_s3; then run_stage start-data "Starting the data services" st_start_data; fi
   run_stage wait-peers "Waiting for the other nodes" st_wait_peers
-  run_stage init-db "Initialising the database" st_init_db
+  run_stage init-db "Initializing the database" st_init_db
   run_stage db-members "Waiting for every database node to join" st_db_members
   run_stage garage "Forming the object store" st_garage
   run_stage migrate "Migrating the database" st_migrate_cluster

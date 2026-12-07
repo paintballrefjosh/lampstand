@@ -152,7 +152,7 @@ class FakeAuthority implements AcmeProtocol {
     // Ready.
   }
   async finalize(): Promise<void> {
-    // Finalised.
+    // Finalized.
   }
   async certificate(): Promise<string> {
     return FIXTURE_CERT;

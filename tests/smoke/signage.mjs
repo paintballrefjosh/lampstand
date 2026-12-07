@@ -18,7 +18,7 @@ function crc32(buf) {
   return ~c >>> 0;
 }
 
-/** A plain PNG of `w` x `h` in one colour: enough for the converter to make a picture and a thumbnail. */
+/** A plain PNG of `w` x `h` in one color: enough for the converter to make a picture and a thumbnail. */
 function png(w, h, [r, g, b]) {
   const chunk = (type, data) => {
     const len = Buffer.alloc(4);
@@ -32,7 +32,7 @@ function png(w, h, [r, g, b]) {
   ihdr.writeUInt32BE(w, 0);
   ihdr.writeUInt32BE(h, 4);
   ihdr[8] = 8; // bit depth
-  ihdr[9] = 2; // truecolour
+  ihdr[9] = 2; // truecolor
   const row = Buffer.alloc(1 + w * 3);
   for (let x = 0; x < w; x++) row.set([r, g, b], 1 + x * 3);
   const raw = Buffer.concat(Array.from({ length: h }, () => row));

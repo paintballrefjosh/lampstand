@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# Build the api, web and monitor images once, tagged with the build id, so every node of
+# Build the api, web, monitor and vision images once, tagged with the build id, so every node of
 # a cluster can run exactly the same build instead of each building its own.
 #
 #   scripts/release.sh                         build here, tagged lampstand-<service>:<build id>
@@ -60,17 +60,18 @@ PREFIX="${PUSH:-lampstand}"
 API="${PREFIX}-api:${ID}"
 WEB="${PREFIX}-web:${ID}"
 MON="${PREFIX}-monitor:${ID}"
+VIS="${PREFIX}-vision:${ID}"
 # `registry/lampstand` -> registry/lampstand-api:<id>; plain `lampstand` -> lampstand-api:<id>.
 
 echo "building $ID ..."
-API_IMAGE="$API" WEB_IMAGE="$WEB" MONITOR_IMAGE="$MON" BUILD_ID="$ID" \
-  scripts/compose.sh "${PROD[@]}" build api web monitor
+API_IMAGE="$API" WEB_IMAGE="$WEB" MONITOR_IMAGE="$MON" VISION_IMAGE="$VIS" BUILD_ID="$ID" \
+  scripts/compose.sh "${PROD[@]}" build api web monitor vision
 
 if [[ -n "$PUSH" ]]; then
-  for img in "$API" "$WEB" "$MON"; do docker push "$img"; done
+  for img in "$API" "$WEB" "$MON" "$VIS"; do docker push "$img"; done
 fi
 if [[ -n "$SAVE" ]]; then
-  docker save -o "$SAVE" "$API" "$WEB" "$MON"
+  docker save -o "$SAVE" "$API" "$WEB" "$MON" "$VIS"
   echo "saved to $SAVE (on each node: docker load -i $SAVE)"
 fi
 
@@ -85,3 +86,4 @@ echo "BUILD_ID=$ID"
 echo "API_IMAGE=$API"
 echo "WEB_IMAGE=$WEB"
 echo "MONITOR_IMAGE=$MON"
+echo "VISION_IMAGE=$VIS"

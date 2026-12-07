@@ -231,7 +231,7 @@ test.describe("Phase 1.4 — Wiki", () => {
     }
   });
 
-  test("the edit page's Access card summarises who reads and edits, and a dialog changes it", async ({ page }) => {
+  test("the edit page's Access card summarizes who reads and edits, and a dialog changes it", async ({ page }) => {
     const groupName = `${RESTRICTED_GROUP_NAME}-${"long-group-name-".repeat(4)}`;
     await page.goto("/wiki");
     const groupId = (await page.evaluate(async (name) => {

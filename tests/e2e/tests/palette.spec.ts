@@ -103,7 +103,7 @@ test("copying the link and marking notifications read", async () => {
   expect(unread).toBe(0);
 });
 
-test("pausing alerts asks first, can be cancelled, then pauses and resumes", async () => {
+test("pausing alerts asks first, can be canceled, then pauses and resumes", async () => {
   await page.goto("/");
   const state = () => page.evaluate(async () => ((await (await fetch("/api/v1/monitors/maintenance", { credentials: "same-origin" })).json()) as { enabled: boolean }).enabled);
   expect(await state()).toBe(false);

@@ -5,7 +5,7 @@ import GridLayout, { WidthProvider, type Layout } from "react-grid-layout";
 import { LayoutDashboard, Plus, Pencil, Check, RotateCcw } from "lucide-react";
 import {
   DEFAULT_DASHBOARD_LAYOUT,
-  TILE_CATALOGUE,
+  TILE_CATALOG,
   findTile,
   resolveTileConfig,
   type Note,
@@ -109,7 +109,7 @@ function asInt(v: unknown, fallback: number): number {
  */
 interface Item {
   i: string;          // react-grid-layout item id, "tileId#index"
-  tileId: string;     // catalogue id
+  tileId: string;     // catalog id
   x: number;
   y: number;
   w: number;
@@ -347,7 +347,7 @@ export function DashboardGrid({
                 onClick={() => setEditMode(true)}
                 className="inline-flex items-center gap-1.5 rounded-md border border-slate-300 px-3 py-1.5 hover:bg-slate-100 dark:border-slate-700 dark:hover:bg-slate-800"
               >
-                <Pencil className="h-4 w-4" aria-hidden /> Customise
+                <Pencil className="h-4 w-4" aria-hidden /> Customize
               </button>
             </>
           )}
@@ -358,7 +358,7 @@ export function DashboardGrid({
         <div className="mb-4 rounded-lg border border-slate-300 p-3 dark:border-slate-800">
           <p className="mb-2 text-xs uppercase tracking-wide text-slate-500 dark:text-slate-400">Available tiles</p>
           <ul className="grid gap-2 sm:grid-cols-2">
-            {TILE_CATALOGUE
+            {TILE_CATALOG
               // Hide tiles whose underlying module the user can't access at
               // any tier — no point letting them add a Tickets tile if they
               // can't view tickets at all. Tiles without a `module` (e.g.

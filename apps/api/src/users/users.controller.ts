@@ -181,7 +181,7 @@ export class UsersController {
 
   /**
    * Admin removal of someone's two-factor when they have lost the device and the recovery codes. Signs them
-   * out everywhere; they enrol again from their profile.
+   * out everywhere; they enroll again from their profile.
    */
   @Post(":id/totp/reset")
   @RequirePermissions(PERMISSIONS.USER_ADMIN)

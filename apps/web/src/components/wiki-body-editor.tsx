@@ -71,7 +71,7 @@ import {
  * the syntax. Internally we run TipTap (ProseMirror) with the tiptap-markdown
  * extension so:
  *   - props.value is markdown, parsed into the editor's document on mount;
- *   - on every edit we serialise back to markdown and call onChange;
+ *   - on every edit we serialize back to markdown and call onChange;
  *   - images, videos, audio and links round-trip through markdown without
  *     losing their `?t=video|audio` URL markers (we keep the bare URL string
  *     on the image node's src attribute).
@@ -79,7 +79,7 @@ import {
  * Inline media: an `<img>` whose src URL carries `?t=video` is rendered as
  * a <video> in the editor (and the same logic runs at view-time in the
  * shared <Markdown> component). Same trick for audio. The body still
- * serialises as `![alt](url?t=video)` — a standard markdown image.
+ * serializes as `![alt](url?t=video)` — a standard markdown image.
  *
  * Drop-at-cursor: TipTap's handleDrop receives the native drop event and
  * resolves a ProseMirror position from posAtCoords. Combined with the
@@ -561,7 +561,7 @@ export const WikiBodyEditor = forwardRef<
   /**
  * Cell background for the table cell and header extensions: `bg` is
  * "#rrggbb@opacity" (null = none), saved in the page's table marker comment.
- * Shared by both so a header cell can be coloured like any other.
+ * Shared by both so a header cell can be colored like any other.
  */
 function cellBgAttributes(this: { parent?: () => Record<string, unknown> }) {
   return {
@@ -1124,7 +1124,7 @@ interface TableMenuPos {
 
 /**
  * Confluence-style contextual toolbar for the table the caret is currently
- * inside: add/delete rows and columns, cell colour, borders, header row,
+ * inside: add/delete rows and columns, cell color, borders, header row,
  * padding, and remove the whole table, without dropping into markdown source.
  * Sits just above the active table and scrolls with it like a caption, but
  * once the table's top goes under the main toolbar it sticks below that
@@ -1266,10 +1266,10 @@ function TablePadInput({ editor, pad }: { editor: Editor; pad: number | null }) 
 const CELL_SWATCHES = ["#fde047", "#fdba74", "#fca5a5", "#f9a8d4", "#c4b5fd", "#93c5fd", "#86efac", "#cbd5e1"];
 
 /**
- * Background colour and opacity for the selected table cells (click a cell, or
- * drag across several). Every change applies at once; "No colour" clears it.
- * Opens its own panel, which must keep native mouse behaviour (a range slider
- * cannot be dragged if mousedown is cancelled), so it stops the toolbar's
+ * Background color and opacity for the selected table cells (click a cell, or
+ * drag across several). Every change applies at once; "No color" clears it.
+ * Opens its own panel, which must keep native mouse behavior (a range slider
+ * cannot be dragged if mousedown is canceled), so it stops the toolbar's
  * focus-keeping handler; the editor selection survives the blur.
  */
 function CellColorMenu({ editor }: { editor: Editor }) {
@@ -1297,7 +1297,7 @@ function CellColorMenu({ editor }: { editor: Editor }) {
   return (
     <div ref={ref} className="relative">
       <TableBtn
-        title="Cell background colour"
+        title="Cell background color"
         pressed={open}
         onClick={() => {
           if (!open && current) {
@@ -1324,7 +1324,7 @@ function CellColorMenu({ editor }: { editor: Editor }) {
                 key={c}
                 type="button"
                 title={c}
-                aria-label={`Colour ${c}`}
+                aria-label={`Color ${c}`}
                 onClick={() => apply(c, opacity)}
                 className={`h-5 w-5 rounded border ${
                   current?.color === c ? "ring-2 ring-brand-500" : "border-slate-300 dark:border-slate-600"
@@ -1334,7 +1334,7 @@ function CellColorMenu({ editor }: { editor: Editor }) {
             ))}
             <input
               type="color"
-              aria-label="Custom colour"
+              aria-label="Custom color"
               value={color}
               onChange={(e) => apply(e.target.value, opacity)}
               className="h-5 w-7 cursor-pointer rounded border border-slate-300 bg-transparent p-0 dark:border-slate-600"
@@ -1359,7 +1359,7 @@ function CellColorMenu({ editor }: { editor: Editor }) {
             onClick={() => editor.chain().focus().setCellAttribute("bg", null).run()}
             className="mt-2 w-full rounded border border-slate-300 py-0.5 text-slate-600 hover:bg-slate-100 dark:border-slate-600 dark:text-slate-300 dark:hover:bg-slate-800"
           >
-            No colour
+            No color
           </button>
         </div>
       ) : null}

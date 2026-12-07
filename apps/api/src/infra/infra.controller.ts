@@ -65,6 +65,13 @@ export class InfraController {
     return this.infra.entities(id, kind as InfraEntityKind | undefined);
   }
 
+  /** When the host's busiest filesystem will be full (docs: "Infra memory and disk bytes" in .claude/rules/monitoring.md). */
+  @Get("targets/:id/disk-forecast")
+  @RequirePermissions(PERMISSIONS.MONITORS_READ_ANY)
+  diskForecast(@Param("id") id: string) {
+    return this.infra.diskForecast(id);
+  }
+
   @Get("targets/:id/metrics")
   @RequirePermissions(PERMISSIONS.MONITORS_READ_ANY)
   metrics(

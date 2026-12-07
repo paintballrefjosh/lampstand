@@ -149,7 +149,7 @@ export class AuthController {
     if (user.totpEnabled) {
       if (!totp) return { ok: false, requiresTotp: true };
       // Distinguish: 6 pure digits -> TOTP code; anything else -> treat as a
-      // recovery code. Recovery codes are normalised (uppercase, dashes
+      // recovery code. Recovery codes are normalized (uppercase, dashes
       // stripped) before hashing for the comparison.
       let valid: boolean;
       try {
@@ -187,7 +187,7 @@ export class AuthController {
    * @Public because the web service has no session at the moment it bootstraps
    * the auth config — but the caller must present a valid X-Internal-Token
    * (sha256("internal-api:" + AUTH_SECRET)). The Caddyfile also 404s the
-   * path on the public proxy as defence-in-depth.
+   * path on the public proxy as defense-in-depth.
    */
   @Public()
   @Get("providers/internal")
@@ -245,8 +245,8 @@ export class AuthController {
 
   /**
    * Admin "Test connection" button on the Google OAuth settings page. Verifies
-   * the configured client_id/client_secret are recognised by Google by hitting
-   * the token endpoint with a deliberately-bogus authorisation code:
+   * the configured client_id/client_secret are recognized by Google by hitting
+   * the token endpoint with a deliberately-bogus authorization code:
    *   - `invalid_grant` / `invalid_request` → the credentials are valid (Google
    *     accepted the auth and only rejected the grant itself).
    *   - `invalid_client` / `unauthorized_client` → Google rejected the
@@ -290,7 +290,7 @@ export class AuthController {
         /* Google returns JSON on the token endpoint, but be defensive */
       }
       // Anything other than `invalid_client`/`unauthorized_client` means Google
-      // *recognised* the credentials and stopped short on the (deliberately
+      // *recognized* the credentials and stopped short on the (deliberately
       // bogus) grant. That's the success signal we're looking for.
       if (payload.error === "invalid_client" || payload.error === "unauthorized_client") {
         return {

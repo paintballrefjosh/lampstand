@@ -1,15 +1,16 @@
 ---
 paths:
-  - "apps/api/src/{assets,livestreams,signage}/**"
+  - "apps/api/src/{assets,livestreams,signage,attendance}/**"
+  - "services/vision/**"
   - "services/signage-agent/**"
-  - "apps/web/src/app/{assets,rooms,livestreams,signage}/**"
-  - "apps/web/src/app/api/{assets,locations,livestreams,signage}/**"
+  - "apps/web/src/app/{assets,rooms,livestreams,signage,attendance}/**"
+  - "apps/web/src/app/api/{assets,locations,livestreams,signage,attendance}/**"
   - "apps/web/src/components/assets*"
   - "apps/web/src/lib/{qr,signage}*"
   - "packages/shared/src/signage/**"
-  - "packages/shared/src/schemas/{asset,location,livestream}.ts"
-  - "apps/api/src/db/schema/{assets,livestreams,signage}.ts"
-  - "apps/api/test/{assets,livestreams,signage}*"
+  - "packages/shared/src/schemas/{asset,location,livestream,attendance}.ts"
+  - "apps/api/src/db/schema/{assets,livestreams,signage,attendance}.ts"
+  - "apps/api/test/{assets,livestreams,signage,attendance}*"
   - "apps/api/test/fixtures/livestreams/**"
   - "apps/api/livestream-tools.txt"
   - "tests/signage/**"
@@ -43,7 +44,7 @@ before sending (kind `asset.overdue`), 30+ days overdue when first seen = flagge
 browser (`parseAssetCsv`), sent as JSON (2000 rows, under the 1 MiB body limit), applied in one transaction. (6) Labels and room signs
 are print pages whose QR SVG is made on the server from the request's own address (`lib/qr.ts`). (7) Search kind `asset`
 (`ASSET_KINDS`, `canSeeAssets`); writes call `SearchService.assetsChanged()`. (8) Retention: returned check-outs after 3 years. MCP has
-read and create/update tools (`catalogue/assets.tools.ts`); check-out, return, due date, import and deletes are excluded. Tests: smoke
+read and create/update tools (`catalog/assets.tools.ts`); check-out, return, due date, import and deletes are excluded. Tests: smoke
 `tests/smoke/assets.mjs` (a throwaway volunteer account proves the own-only rules), e2e `assets.spec.ts`.
 
 **Livestreams** (`apps/api/src/livestreams/`, page `/livestreams` in the Church Apps menu, migration 0084; design, platforms and what was not
@@ -71,7 +72,7 @@ Tests: `livestreams.integration.test.ts` (CockroachDB and YugabyteDB), smoke `te
 **Signage** (`apps/api/src/signage/`, the Pi agent in `services/signage-agent/`, pages under `/signage` in the Church Apps menu, migrations
 0091 and 0092; design, decisions and the hardware checks still to run in [docs/signage.md](../../docs/signage.md) section 0; rules in
 `packages/shared/src/signage/`, unit-tested in `apps/api/test/signage-*.test.ts`). **Built 2026-11-08 against simulated Pis only: nothing has
-run on a real Pi or TV yet.** The module has an in-app **Guide** tab (`/signage/guide`, built from `components/guide.tsx`; settings tables come from the catalogue; admin-only parts hidden from others): when Signage behaviour changes, update the guide as well as docs/signage.md. Other modules get a Guide tab the same way. Module `signage` (user reads, moderator edits content, admin owns devices, discovery, settings, key and releases);
+run on a real Pi or TV yet.** The module has an in-app **Guide** tab (`/signage/guide`, built from `components/guide.tsx`; settings tables come from the catalog; admin-only parts hidden from others): when Signage behavior changes, update the guide as well as docs/signage.md. Other modules get a Guide tab the same way. Module `signage` (user reads, moderator edits content, admin owns devices, discovery, settings, key and releases);
 a non-system `signage` group holds moderator. Rules: (1) **Pis run stock Raspberry Pi OS Lite (or the full desktop image, which setup switches to console boot) and never contact the dashboard**: it finds them
 (`signage-discover`: private subnets, /22 at most, knocks on port 22, never signs in; **only a host that looks like a Pi** (Pi MAC, a matching name, our setup banner: `isLikelyPi`) is listed, counted, marked New and announced, other SSH hosts wait in a collapsed "Other SSH hosts" section, and known equipment (IPAM gateways, Cisco switches, UniFi devices, monitored hosts) is skipped unless its address was typed in by hand), sets them up ("Adopt" in the UI since 2026-11-11; the code, routes and data still say `setup`) over SSH with the saved setup login once,
 then manages them with its own Ed25519 key, DERIVED from `AUTH_SECRET` per generation (`ssh-key.ts`; the derivation strings never change;
@@ -91,7 +92,7 @@ nor any address); writes call `SignageService.searchChanged()`. The home page's 
 only for a Signage reader on an install with a Pi set up (`readSignageHealth`: "offline" is the `signage-watch` job's `offline_alerted`,
 so a TV off by its power times is not a problem; problems link to the screen's page, never the admin-only device page). (8) Media files go into a backup only when it asks
 (`include_signage_media`; `SIGNAGE_FILE_PREFIXES`), are never removed by a restore, and a restored row whose file is absent becomes `missing`.
-**Media folders** (docs/signage.md "Media folders"): a playlist item names a file OR a folder; anything that reads `signage_playlist_items` must handle a null `media_id` and go through `expandSignagePlaylistItems`, and anything that changes what a folder holds calls `markDirty`. Files played through a folder are not protected from deletion. (9) The agent ships in the api image (`/app/signage-agent`, bundle hash-checked); uploaded releases are checked before they are kept. (10) **Forget resets the Pi** (agent 1.1.0, `release.py`, `SignageSetup.forget`): `DELETE /signage/devices/:id` pushes the agent, runs `signage-ctl release` (unlocks the first user, removes the key, SSH rules, firewall, accounts, agent and media, restores console/desktop boot; Wi-Fi untouched; read-only root lifted first, work resumes after the reboot) and refuses to forget a Pi it cannot reach unless `?reset=0`; **the row is not deleted until the reset is seen to finish** (status `resetting`, a `forget` run that waits for the dashboard's key to be refused, `forgetVerdict`, agent 1.1.2 `release-status`; a stuck reset turns the device `failed` with `FORGET_FAILED_PREFIX`), and notes that must survive a restart under the read-only root are `write_json(..., durable=True)`; see docs/signage.md section 4. A repeat setup, and "Show a code" on a set-up Pi, first try the dashboard's key (`recognise`, `openWithKey`): the dedicated login may only run `signage-ctl`, so the code is the agent's own `identify`. **mpv drops an `osd-overlay` the moment the IPC connection that made it closes**, so the player keeps ONE connection open (`Mpv.raw`; a connection per command drew the identify code and the logo slide for no time at all, found 2026-11-10 by driving a real mpv under Xvfb and capturing the screen); keep `--osd-level=1` too (the effect of 0 on overlays was not isolated). `agent-put` with the read-only root on is persisted to the real root (`persist_agent`), or the old agent returns at the next restart.
+**Media folders** (docs/signage.md "Media folders"): a playlist item names a file OR a folder; anything that reads `signage_playlist_items` must handle a null `media_id` and go through `expandSignagePlaylistItems`, and anything that changes what a folder holds calls `markDirty`. Files played through a folder are not protected from deletion. (9) The agent ships in the api image (`/app/signage-agent`, bundle hash-checked); uploaded releases are checked before they are kept. (10) **Forget resets the Pi** (agent 1.1.0, `release.py`, `SignageSetup.forget`): `DELETE /signage/devices/:id` pushes the agent, runs `signage-ctl release` (unlocks the first user, removes the key, SSH rules, firewall, accounts, agent and media, restores console/desktop boot; Wi-Fi untouched; read-only root lifted first, work resumes after the reboot) and refuses to forget a Pi it cannot reach unless `?reset=0`; **the row is not deleted until the reset is seen to finish** (status `resetting`, a `forget` run that waits for the dashboard's key to be refused, `forgetVerdict`, agent 1.1.2 `release-status`; a stuck reset turns the device `failed` with `FORGET_FAILED_PREFIX`), and notes that must survive a restart under the read-only root are `write_json(..., durable=True)`; see docs/signage.md section 4. A repeat setup, and "Show a code" on a set-up Pi, first try the dashboard's key (`recognize`, `openWithKey`): the dedicated login may only run `signage-ctl`, so the code is the agent's own `identify`. **mpv drops an `osd-overlay` the moment the IPC connection that made it closes**, so the player keeps ONE connection open (`Mpv.raw`; a connection per command drew the identify code and the logo slide for no time at all, found 2026-11-10 by driving a real mpv under Xvfb and capturing the screen); keep `--osd-level=1` too (the effect of 0 on overlays was not isolated). `agent-put` with the read-only root on is persisted to the real root (`persist_agent`), or the old agent returns at the next restart.
 (11) **Live feed** (migration 0097, docs/signage.md "Live feed switching"): a screen's live input, optionally following a ProPresenter
 timer; the rules are the pure `liveStep` (only a CHANGE of the timer switches), the `signage-live` job decides and ONE claimed worker per
 screen carries decisions out (`seq`/`applied_seq`); a TV in standby is never switched. The two switch routes are moderator tier
@@ -119,3 +120,24 @@ smoke `tests/smoke/signage.mjs` (never reaches a Pi), e2e `signage.spec.ts`.
   switch ProPresenter to the library copy (`/v1/playlist/active` turns null, its highlight border goes, the playlist's arrangement is
   lost, so Next skips repeats). The API has no cue trigger inside a playlist item, and the legacy `/remote` socket answers "Remote
   not enabled" even with Remote on. `triggerCue` refuses when a playlist is active or cannot be asked; next and previous keep it.
+
+## Attendance
+
+Design and limits: [docs/attendance.md](../../docs/attendance.md). Rules that are not obvious from the code:
+
+- **Tiers:** user reads finished events and the dashboard; moderator enters numbers (`attendance:write:any`); admin does the rest. A viewer
+  never gets an event that is on now (`phase === "now"`) unless `attendance.live_counts_for_viewers` is on: the controller redacts
+  it (`hideLiveEvent`, `hideLiveDetail`) and the dashboard drops it (`hideLive`). A new route that returns counts must do the same.
+- **The figure** is the manual total (latest number per count box, summed), else the camera peak. `attendance_events.camera_peak` is kept
+  on the event so camera readings can be pruned (400 days) without changing history.
+- **Series** events are made 28 days ahead by `attendance-series-expand`; the unique partial index on (series_id, starts_at) makes it
+  idempotent. Times go through `zonedTimeToUtc` so a change of clocks does not move a service.
+- **Cameras** are read only while an event that counts by camera is on in the camera's room. The address is stored encrypted
+  (`source_url_enc`), answered as `[saved]`, and judged by `assertFetchableHost` when read, not only when typed. Reading is
+  `@OperationalOnly()`. A frame goes to the `vision` service (`VISION_URL`, default `http://vision:8080`; always running, no flag); no feature
+  talks to a detector any other way. Only detections with feet inside the optional zone and score at or above the camera's confidence count.
+- **Plan pictures** are attachments of parent type `attendance_plan`. Deleting a room leaves its picture behind (known gap).
+- **Fisheye cameras** (`attendance_cameras.fisheye`, `services/vision/fisheye.py`, page `/attendance/plans/<room>/background`): flattening and blending run only in the vision service (`POST /compose`); the API sends the stored pictures and the lens numbers typed on the screen. Snapshot (`POST cameras/:id/snapshot`) reaches the camera so is `@OperationalOnly`; the picture upload takes a JPEG only. Checked against simulated pictures only. Tests: `services/vision/tests/test_fisheye.py`, e2e `attendance-fisheye.spec.ts`.
+- Tests: `apps/api/test/attendance.test.ts`, `tests/smoke/attendance.mjs`, `tests/e2e/tests/attendance.spec.ts`, `tests/e2e/tests/attendance-fisheye.spec.ts`, `services/vision/tests`.
+
+**Signage checks, sound, resolution, floor plan (2026-12-07).** Details in `docs/signage.md`. Rules: a screen is judged only while it should be showing something, after the grace period, never while offline or in maintenance mode, and a screen-check alert goes out once per change (`signage_devices.check_alerted`, kind `signage.screen_check`, urgent). The `signage-thumbs` job takes at most 6 screenshots a tick. The apply config carries `displayMode` only when not the default, so existing settings hashes hold. The manifest carries `snd`/`audio` only when used. Floor plan pictures are attachments of parent type `signage_floor`; its three tables are backed up as data. Change any of them: update the in-app Guide as well.

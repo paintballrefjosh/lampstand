@@ -15,7 +15,7 @@ function getPool(): Pool {
 }
 
 /**
- * Lazily-initialised drizzle client. Wrapping in a Proxy means importing this
+ * Lazily-initialized drizzle client. Wrapping in a Proxy means importing this
  * module does not connect to or even read DATABASE_URL at build time — only
  * when a query actually runs.
  */

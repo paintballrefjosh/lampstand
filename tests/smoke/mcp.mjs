@@ -84,7 +84,7 @@ export async function mcpTests({ test, assert, fetchWithCookies, jar }) {
     }
   });
 
-  await test("mcp: a catalogue tool runs through the real route as the token's owner", async () => {
+  await test("mcp: a catalog tool runs through the real route as the token's owner", async () => {
     const ro = await mint({ name: "smoke mcp profile" });
     try {
       const r = await call(auth(ro), "me_get_profile", {});

@@ -35,7 +35,7 @@ async function signInAsTestUser(page: Page) {
 const MODEL_ID = "66666666-6666-4666-8666-666666666666";
 const IMAGE_ID = "77777777-7777-4777-8777-777777777777";
 
-/** A synthetic switch front: grey body with two rows of dark sockets that have lighter contacts inside, drawn in the page. */
+/** A synthetic switch front: gray body with two rows of dark sockets that have lighter contacts inside, drawn in the page. */
 async function makePhoto(page: Page): Promise<Buffer> {
   const b64 = await page.evaluate(() => {
     const c = document.createElement("canvas");

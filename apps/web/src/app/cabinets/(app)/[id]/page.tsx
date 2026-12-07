@@ -331,17 +331,17 @@ function ItemDialog({
 
   useEffect(() => {
     if (editing) return;
-    let cancelled = false;
+    let canceled = false;
     fetch("/api/racks/candidates", { credentials: "same-origin", cache: "no-store" })
       .then((r) => (r.ok ? (r.json() as Promise<RackCandidate[]>) : []))
       .then((list) => {
-        if (!cancelled) setCandidates(list);
+        if (!canceled) setCandidates(list);
       })
       .catch(() => {
-        if (!cancelled) setCandidates([]);
+        if (!canceled) setCandidates([]);
       });
     return () => {
-      cancelled = true;
+      canceled = true;
     };
   }, [editing]);
 

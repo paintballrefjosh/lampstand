@@ -125,7 +125,7 @@ export function resolveLook(input: ResolveLookInput): { look: LookId; source: Lo
     return { look: id, source };
   }
   // The site default is one this person may not use (Glass and Front of House need monitoring access, which a new account
-  // lacks): they get the next look the site offers them, in catalogue order, and only then Start.
+  // lacks): they get the next look the site offers them, in catalog order, and only then Start.
   for (const def of DASHBOARD_LOOKS) {
     if (def.id === "tiles" || def.id === "start") continue;
     if (!input.enabled.includes(def.id)) continue;

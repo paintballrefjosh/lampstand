@@ -19,13 +19,15 @@ export interface NavDropdownItem {
 }
 
 export interface AlertCounts {
+  /** Updates waiting and the like: a blue circle. Absent from an answer of an older API. */
+  notice?: number;
   warning: number;
   critical: number;
 }
 
 export interface AlertItem {
   id: string;
-  severity: "warning" | "critical";
+  severity: "notice" | "warning" | "critical";
   text: string;
   dismissible: boolean;
   dismissed: boolean;
@@ -36,11 +38,11 @@ export interface AlertPage extends AlertCounts {
 }
 
 /**
- * Up to two coloured circles: critical (red) and warning (amber), each holding its count. The counts are spelled out
- * for screen readers, since the colour and the bare number say little alone.
+ * Up to two colored circles: critical (red) and warning (amber), each holding its count. The counts are spelled out
+ * for screen readers, since the color and the bare number say little alone.
  */
 export function AlertDots({ alerts, className = "" }: { alerts?: AlertCounts; className?: string }) {
-  if (!alerts || (alerts.critical <= 0 && alerts.warning <= 0)) return null;
+  if (!alerts || (alerts.critical <= 0 && alerts.warning <= 0 && (alerts.notice ?? 0) <= 0)) return null;
   const dot = "inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-full px-1 text-[11px] font-semibold leading-none";
   return (
     <span className={`inline-flex items-center gap-1 ${className}`}>
@@ -56,15 +58,22 @@ export function AlertDots({ alerts, className = "" }: { alerts?: AlertCounts; cl
           <span className="sr-only">{alerts.warning} warning {alerts.warning === 1 ? "alert" : "alerts"}</span>
         </span>
       ) : null}
+      {(alerts.notice ?? 0) > 0 ? (
+        <span className={`${dot} bg-blue-700 text-white`} data-alert="notice">
+          <span aria-hidden>{alerts.notice! > 99 ? "99+" : alerts.notice}</span>
+          <span className="sr-only">{alerts.notice} {alerts.notice === 1 ? "notice" : "notices"}</span>
+        </span>
+      ) : null}
     </span>
   );
 }
 
 /** The sum over a menu's entries, for the dots on its trigger. */
 export function sumAlerts(items: NavDropdownEntry[]): AlertCounts {
-  const total = { warning: 0, critical: 0 };
+  const total = { notice: 0, warning: 0, critical: 0 };
   for (const i of items) {
     if ("header" in i || !i.alerts) continue;
+    total.notice += i.alerts.notice ?? 0;
     total.warning += i.alerts.warning;
     total.critical += i.alerts.critical;
   }
@@ -114,10 +123,10 @@ function AlertRows({
         <div key={a.id} className={`flex items-start gap-2 text-sm ${a.dismissed ? "text-slate-500 dark:text-slate-400" : "text-slate-800 dark:text-slate-100"}`}>
           <span
             aria-hidden
-            className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${a.dismissed ? "bg-slate-300 dark:bg-slate-600" : a.severity === "critical" ? "bg-rose-700" : "bg-amber-400"}`}
+            className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${a.dismissed ? "bg-slate-300 dark:bg-slate-600" : a.severity === "critical" ? "bg-rose-700" : a.severity === "notice" ? "bg-blue-700" : "bg-amber-400"}`}
           />
           <span className={`min-w-0 flex-1 break-words ${a.dismissed ? "line-through" : ""}`}>
-            <span className="sr-only">{a.severity === "critical" ? "Critical: " : "Warning: "}</span>
+            <span className="sr-only">{a.severity === "critical" ? "Critical: " : a.severity === "notice" ? "Notice: " : "Warning: "}</span>
             {a.text}
           </span>
           {a.dismissible && (a.dismissed ? onRestore : onDismiss) ? (
@@ -177,12 +186,12 @@ function isHeader(e: NavDropdownEntry): e is NavDropdownHeader {
 /**
  * Accessible click-to-open dropdown for the topbar. Closes on Esc, outside
  * click, and any link click. We deliberately don't open on hover — mouse
- * users get less surprise, touch users get parity. Hover only adds a colour
+ * users get less surprise, touch users get parity. Hover only adds a color
  * affordance to the trigger.
  */
 /**
  * Visual tone for the trigger button. "default" matches every other top-nav
- * dropdown; "accent" uses brand colours to flag elevated/admin-only menus
+ * dropdown; "accent" uses brand colors to flag elevated/admin-only menus
  * so they stand out from the regular nav (only admins see them anyway,
  * since the parent gates by permission).
  */
@@ -213,7 +222,8 @@ export function NavDropdown({
   const tipGroups = items
     .filter((i): i is NavDropdownItem => !isHeader(i) && !!i.alerts && i.alerts.items.length > 0)
     .map((i) => ({ label: i.label, items: i.alerts!.items }));
-  const hasLive = sumAlerts(items).critical + sumAlerts(items).warning > 0;
+  const sums = sumAlerts(items);
+  const hasLive = sums.critical + sums.warning + (sums.notice ?? 0) > 0;
 
   useEffect(() => {
     if (!open) return;
@@ -345,7 +355,7 @@ function DropdownLink({
   bind: ReturnType<typeof useAlertTip>["bind"];
   dismissedCount: number;
 }) {
-  const live = !!item.alerts && item.alerts.critical + item.alerts.warning > 0;
+  const live = !!item.alerts && item.alerts.critical + item.alerts.warning + (item.alerts.notice ?? 0) > 0;
   return (
     <Link
       role="menuitem"

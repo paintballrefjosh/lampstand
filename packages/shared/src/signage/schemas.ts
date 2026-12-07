@@ -5,6 +5,15 @@ import { z } from "zod";
  * site's time zone (`site.timezone`), dates are DATE-ONLY "YYYY-MM-DD" on the same calendar, instants are ISO strings.
  */
 
+/** The mode a screen's Pi forces on its HDMI output. Pictures and videos stay one copy of at most 1080p whatever it is: the player scales them. */
+export const SIGNAGE_RESOLUTIONS = ["720p", "1080p", "4k"] as const;
+export type SignageResolution = (typeof SIGNAGE_RESOLUTIONS)[number];
+export const SIGNAGE_RESOLUTION_MODES: Record<SignageResolution, { width: number; height: number; mode: string; label: string }> = {
+  "720p": { width: 1280, height: 720, mode: "1280x720@60", label: "720p (older TVs)" },
+  "1080p": { width: 1920, height: 1080, mode: "1920x1080@60", label: "1080p (the default)" },
+  "4k": { width: 3840, height: 2160, mode: "3840x2160@30", label: "4K at 30 Hz (Raspberry Pi 4 and 5 only)" },
+};
+
 export const SIGNAGE_LIMITS = {
   /** Largest upload accepted for one media file. */
   maxUploadBytes: 500 * 1024 * 1024,
@@ -70,6 +79,8 @@ export interface SignageMedia {
   height: number | null;
   durationS: number | null;
   sizeBytes: number | null;
+  /** A video whose stored copy has a soundtrack (videos stored before sound was kept are silent until uploaded again). */
+  hasAudio: boolean;
   error: string | null;
   hasThumb: boolean;
   /** null = the top level of the library. */
@@ -97,6 +108,8 @@ export const signagePlaylistItemInputSchema = z
     mediaId: uuid.nullable().default(null),
     /** ... a folder: everything in it and its subfolders. Exactly one of the two. */
     folderId: uuid.nullable().default(null),
+    /** Play the video's sound (off by default: a screen stays silent unless asked). A folder item applies it to its videos. */
+    sound: z.boolean().default(false),
     /** null = the video's own length, or the playlist's image time. For a folder it applies to its pictures only. */
     durationS: z.number().min(SIGNAGE_LIMITS.minItemSeconds).max(SIGNAGE_LIMITS.maxItemSeconds).nullable().default(null),
     enabled: z.boolean().default(true),
@@ -151,6 +164,9 @@ export interface SignagePlaylistItem {
   enabled: boolean;
   validFrom: string | null;
   validUntil: string | null;
+  sound: boolean;
+  /** The file has a soundtrack to play (false for a folder, which has several). */
+  mediaHasAudio: boolean;
 }
 
 export interface SignagePlaylist {
@@ -182,6 +198,9 @@ export const createSignageScreenSchema = z
     liveTimerUuid: z.string().max(100).nullable().optional(),
     liveTimerName: z.string().max(200).nullable().optional(),
     fallbackPlaylistId: uuid.nullable().default(null),
+    resolution: z.enum(SIGNAGE_RESOLUTIONS).default("1080p"),
+    volume: z.number().int().min(0).max(100).default(100),
+    muted: z.boolean().default(false),
     groupIds: z.array(uuid).max(50).default([]),
     notes: description.default(""),
     enabled: z.boolean().default(true),
@@ -201,6 +220,9 @@ export const updateSignageScreenSchema = z
     liveTimerUuid: z.string().max(100).nullable().optional(),
     liveTimerName: z.string().max(200).nullable().optional(),
     fallbackPlaylistId: uuid.nullable().optional(),
+    resolution: z.enum(SIGNAGE_RESOLUTIONS).optional(),
+    volume: z.number().int().min(0).max(100).optional(),
+    muted: z.boolean().optional(),
     groupIds: z.array(uuid).max(50).optional(),
     notes: description.optional(),
     enabled: z.boolean().optional(),
@@ -226,6 +248,15 @@ export interface SignageNowPlaying {
   until: string | null;
 }
 
+/** What the screen check says about a screen (docs/signage.md "Screen checks"): shown to every Signage reader, so no addresses or device error text. */
+export interface SignageScreenCheck {
+  /** A schedule entry is running or the TV should be on. */
+  checking: boolean;
+  /** While the screen is still settling after a start or a content change, when its grace period ends. */
+  settlesAt: string | null;
+  issues: SignageDeviceProblem[];
+}
+
 export interface SignageScreen {
   id: string;
   name: string;
@@ -240,6 +271,11 @@ export interface SignageScreen {
   liveTimerUuid: string | null;
   liveTimerName: string | null;
   fallbackPlaylistId: string | null;
+  /** The mode the TV is set to run at (the Pi forces it at boot). */
+  resolution: SignageResolution;
+  /** The level the screen plays video sound at (0 to 100), and whether it is muted. */
+  volume: number;
+  muted: boolean;
   groupIds: string[];
   notes: string;
   enabled: boolean;
@@ -249,6 +285,10 @@ export interface SignageScreen {
   device: SignageDeviceSummary | null;
   now: SignageNowPlaying | null;
   powerNow: "on" | "off" | "unmanaged";
+  /** null for a screen with no Pi. Filled in by the route, not the compiler. */
+  check: SignageScreenCheck | null;
+  /** When the Pi last sent a picture of its TV (see `GET /signage/screens/:id/screenshot`); null = none. Filled in by the route. */
+  shotAt: string | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -498,9 +538,13 @@ export const signagePiStatusSchema = z
     tvError: z.string().max(300).nullable().optional(),
     roku: z.object({ ip: z.string().max(45), serial: z.string().max(40).nullable().optional(), model: z.string().max(80).nullable().optional() }).nullable().optional(),
     displayMode: z.string().max(40).nullable().optional(),
+    /** The size the player is really drawing at ("1920x1080", from mpv), as opposed to the first mode the TV lists. */
+    outputMode: z.string().max(20).nullable().optional(),
     osUpdatesPending: z.number().int().nullable().optional(),
     osUpdateState: z.string().max(200).nullable().optional(),
     settingsHash: z.string().max(80).nullable().optional(),
+    /** What the Pi says differs between the settings it was given and what is live (sshd, the read-only root). */
+    settingsDrift: z.array(z.string().max(200)).max(20).optional(),
     identifyUntil: z.string().max(40).nullable().optional(),
     lastError: z.string().max(500).nullable().optional(),
   })
@@ -562,6 +606,10 @@ export interface SignageDevice {
   /** What the Pi is showing now, named; null while it has reported nothing or its player is not running. */
   playing: SignageDevicePlaying | null;
   problems: SignageDeviceProblem[];
+  /** A schedule entry is running or the TV should be on, so the screen check applies (docs/signage.md "Screen checks"). */
+  checking: boolean;
+  /** While the screen is still settling after a start or a content change, when its grace period ends; else null. */
+  settlesAt: string | null;
   identifyCode: string | null;
   identifyUntil: string | null;
   createdAt: string;

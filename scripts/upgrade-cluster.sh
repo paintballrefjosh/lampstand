@@ -260,10 +260,10 @@ MISSING=()
 if [[ -n "$REG" && $FORCE_BUILD -eq 0 && $ROLLBACK -eq 0 ]]; then
   command -v docker >/dev/null 2>&1 || die "docker is needed to look in the registry ($REG); or use --build."
   IMG_ID="$(git rev-parse --short=12 "$TARGET")"
-  for svc in api web monitor; do
+  for svc in api web monitor vision; do
     docker manifest inspect "$REG-$svc:$IMG_ID" >/dev/null 2>&1 || MISSING+=("$svc")
   done
-  if (( ${#MISSING[@]} == 0 )); then note "  images: $REG-{api,web,monitor}:$IMG_ID are published; each node pulls them"
+  if (( ${#MISSING[@]} == 0 )); then note "  images: $REG-{api,web,monitor,vision}:$IMG_ID are published; each node pulls them"
   elif (( PUBLISH )); then note "  images: not all published yet (missing: ${MISSING[*]}); will be built here and pushed to $REG first"
   elif (( CHECK )); then warn "images not published: ${MISSING[*]} at $REG (id $IMG_ID). A real run stops here; add --publish, or run scripts/release.sh --push on the target commit."
   else

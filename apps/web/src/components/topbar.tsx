@@ -28,7 +28,7 @@ const APPEARANCE_CLASSES: Record<TopBarAppearance, string> = {
   // Transparent with no rule, for a hero image or artwork sitting underneath; solid once the page scrolls under it.
   overlay:
     "border-b border-transparent bg-transparent data-[scrolled]:border-slate-300 data-[scrolled]:bg-white/90 data-[scrolled]:backdrop-blur dark:data-[scrolled]:border-slate-800 dark:data-[scrolled]:bg-slate-950/90",
-  // A neutral grey bar: light grey in light mode, dark grey in dark mode.
+  // A neutral gray bar: light gray in light mode, dark gray in dark mode.
   console: "border-b border-slate-300 bg-slate-200 dark:border-slate-700 dark:bg-slate-800",
 };
 

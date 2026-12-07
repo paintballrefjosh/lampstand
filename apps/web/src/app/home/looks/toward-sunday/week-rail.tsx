@@ -24,14 +24,14 @@ const CELL_CLASS: Record<Day["health"][number], string> = {
   future: styles.cFuture ?? "",
 };
 
-const FULL_DATE = new Intl.DateTimeFormat("en-GB", {
+const FULL_DATE = new Intl.DateTimeFormat("en-US", {
   weekday: "long",
   day: "numeric",
   month: "long",
   timeZone: "UTC",
 });
 
-const WEEKDAY = new Intl.DateTimeFormat("en-GB", { weekday: "long", timeZone: "UTC" });
+const WEEKDAY = new Intl.DateTimeFormat("en-US", { weekday: "long", timeZone: "UTC" });
 
 function weekdayLong(date: string): string {
   return WEEKDAY.format(new Date(`${date}T12:00:00Z`));

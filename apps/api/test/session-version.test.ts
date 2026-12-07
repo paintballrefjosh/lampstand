@@ -54,7 +54,7 @@ describe("WebSocket handshake origin", () => {
     expect(allowed({ origin: "https://blog.church.org", host: "dash.church.org" })).toBe(false);
     expect(allowed({ origin: "not a url", host: "dash.church.org" })).toBe(false);
   });
-  it("honours the APP_URL allowlist", () => {
+  it("honors the APP_URL allowlist", () => {
     const before = process.env.APP_URL;
     process.env.APP_URL = "https://other.church.org/";
     try {

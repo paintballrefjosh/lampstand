@@ -49,7 +49,7 @@ export interface LlmClient {
 /** A provider problem, classified, with a message fit to show a person (docs/assistant.md section 4: errors). */
 export class LlmError extends Error {
   constructor(
-    readonly kind: "unauthorised" | "rate_limited" | "model_not_found" | "context_too_long" | "timeout" | "unreachable" | "bad_response" | "refused",
+    readonly kind: "unauthorized" | "rate_limited" | "model_not_found" | "context_too_long" | "timeout" | "unreachable" | "bad_response" | "refused",
     message: string,
   ) {
     super(message);

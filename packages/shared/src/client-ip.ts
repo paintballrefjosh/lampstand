@@ -7,7 +7,7 @@
  * Authentication), read on every request:
  *
  * - `any` (no trusted proxies, strict off): the leftmost entry. Anyone can choose the address the site records for them
- *   and step around every per-address limit. This was the only behaviour until 2026-11-13 and stays the default so an
+ *   and step around every per-address limit. This was the only behavior until 2026-11-13 and stays the default so an
  *   upgrade changes nothing; the Security overview warns about it.
  * - `strict`: read from the right and take the first address that is NOT a trusted proxy. With an empty list that is the
  *   address that connected to the site, which is right when nothing sits in front of it.

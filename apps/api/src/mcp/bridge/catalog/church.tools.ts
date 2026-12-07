@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { PERMISSIONS } from "@lampstand/shared";
+import { PERMISSIONS, enterCountsSchema } from "@lampstand/shared";
 import { defineTool } from "../bridge.types";
 
 const PC_READ = PERMISSIONS.PLANNING_CENTER_READ_ANY;
@@ -121,5 +121,56 @@ export const CHURCH_TOOLS = [
     path: "/livestreams/:id/history",
     permissions: [PERMISSIONS.LIVESTREAMS_READ_ANY],
     input: z.object({ id: z.string().uuid(), hours: z.number().int().min(1).max(720).optional() }),
+  }),
+  // ---- Attendance (docs/attendance.md): reads, and typing numbers into count boxes; plans, events and cameras are set up in the web app ----
+  defineTool({
+    name: "attendance_dashboard",
+    title: "Attendance over time",
+    description: "Every counted event between `from` and `to` (ISO dates; default the last year) with its figure: the people counted by hand, or the camera's peak when nobody counted. Also the average and the best event.",
+    cls: "read",
+    method: "GET",
+    path: "/attendance/dashboard",
+    permissions: [PERMISSIONS.ATTENDANCE_READ_ANY],
+    input: z.object({ from: z.string().optional(), to: z.string().optional(), location: z.string().uuid().optional(), series: z.string().uuid().optional() }),
+  }),
+  defineTool({
+    name: "attendance_events_list",
+    title: "Attendance events",
+    description: "Events from `from` to `to` (default two weeks back to four weeks ahead): title, room, time, whether it is on now, and its counts so far.",
+    cls: "read",
+    method: "GET",
+    path: "/attendance/events",
+    permissions: [PERMISSIONS.ATTENDANCE_READ_ANY],
+    input: z.object({ from: z.string().optional(), to: z.string().optional(), location: z.string().uuid().optional(), series: z.string().uuid().optional() }),
+  }),
+  defineTool({
+    name: "attendance_events_get",
+    title: "One attendance event",
+    description: "One event with every number entered (box, count, who, when) and the latest number per count box.",
+    cls: "read",
+    method: "GET",
+    path: "/attendance/events/:id",
+    permissions: [PERMISSIONS.ATTENDANCE_READ_ANY],
+    input: z.object({ id: z.string().uuid() }),
+  }),
+  defineTool({
+    name: "attendance_plan_get",
+    title: "A room's floor plan",
+    description: "A room's count boxes (their ids and labels, for attendance_counts_enter) and the objects drawn on its plan. `locationId` is a room id from locations_list.",
+    cls: "read",
+    method: "GET",
+    path: "/attendance/plans/:locationId",
+    permissions: [PERMISSIONS.ATTENDANCE_READ_ANY],
+    input: z.object({ locationId: z.string().uuid() }),
+  }),
+  defineTool({
+    name: "attendance_counts_enter",
+    title: "Enter attendance numbers",
+    description: "Type numbers into an event's count boxes (`boxId` from attendance_plan_get, or null for the whole room). A box entered again replaces its number; every entry stays in the event's history. Refused for a closed event.",
+    cls: "write",
+    method: "POST",
+    path: "/attendance/events/:id/counts",
+    permissions: [PERMISSIONS.ATTENDANCE_WRITE_ANY],
+    input: z.object({ id: z.string().uuid(), ...enterCountsSchema.shape }),
   }),
 ];

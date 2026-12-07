@@ -35,10 +35,10 @@ function dibToBmp(dib: Uint8Array): Uint8Array {
   const dv = new DataView(dib.buffer, dib.byteOffset, dib.byteLength);
   const headerSize = dv.getUint32(0, true);
   const bpp = dv.getUint16(14, true);
-  const colours = dv.getUint32(32, true) || (bpp <= 8 ? 1 << bpp : 0);
+  const colors = dv.getUint32(32, true) || (bpp <= 8 ? 1 << bpp : 0);
   const compression = dv.getUint32(16, true);
   const masks = compression === 3 && headerSize === 40 ? 12 : 0;
-  const bits = 14 + headerSize + masks + colours * 4;
+  const bits = 14 + headerSize + masks + colors * 4;
   const out = new Uint8Array(14 + dib.length);
   out[0] = 0x42;
   out[1] = 0x4d;

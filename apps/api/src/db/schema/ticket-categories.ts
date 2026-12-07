@@ -2,7 +2,7 @@ import { pgTable, text, timestamp, uuid, index, primaryKey } from "drizzle-orm/p
 import { tickets } from "./tickets";
 
 /**
- * Admin-curated category catalogue for tickets. Distinct from tags: categories
+ * Admin-curated category catalog for tickets. Distinct from tags: categories
  * are only meaningful on tickets and only admins/support staff can shape the
  * list. Name is unique so the picker never shows two identical options.
  */

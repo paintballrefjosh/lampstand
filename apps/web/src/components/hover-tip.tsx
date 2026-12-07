@@ -129,7 +129,7 @@ export function HoverTip({ tip, children }: { tip: ReactNode; children: ReactEle
   );
 }
 
-/** A link inside a tip, coloured for the tip's own background (dark in both themes). */
+/** A link inside a tip, colored for the tip's own background (dark in both themes). */
 export function TipLink({ href, children }: { href: string; children: ReactNode }) {
   return (
     <Link href={href} className="font-medium text-brand-300 underline hover:no-underline">

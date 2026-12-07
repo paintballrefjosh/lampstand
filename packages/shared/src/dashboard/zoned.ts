@@ -67,7 +67,7 @@ function offsetAt(ms: number, tz: string): number {
 
 /**
  * The instant at which the wall clock of `tz` reads the given fields. `month` and `day` may
- * overflow (Date.UTC normalises them). A time that does not exist (the hour skipped in spring)
+ * overflow (Date.UTC normalizes them). A time that does not exist (the hour skipped in spring)
  * resolves to the instant just after the gap; an ambiguous one (the repeated hour in autumn)
  * resolves to its first occurrence.
  */
@@ -128,7 +128,7 @@ export function hourStartsInZone(date: Date, tz: string, count: number): Date[] 
 
 /** "9:40 pm" on the clock of `tz`. */
 export function formatTimeInZone(date: Date, tz: string): string {
-  return new Intl.DateTimeFormat("en-GB", { timeZone: tz, hour: "numeric", minute: "2-digit", hour12: true })
+  return new Intl.DateTimeFormat("en-US", { timeZone: tz, hour: "numeric", minute: "2-digit", hour12: true })
     .format(date)
     .replace(/\s/g, " ")
     .toLowerCase();
@@ -136,7 +136,7 @@ export function formatTimeInZone(date: Date, tz: string): string {
 
 /** "Sunday" on the calendar of `tz`. */
 export function formatWeekdayInZone(date: Date, tz: string): string {
-  return new Intl.DateTimeFormat("en-GB", { timeZone: tz, weekday: "long" }).format(date);
+  return new Intl.DateTimeFormat("en-US", { timeZone: tz, weekday: "long" }).format(date);
 }
 
 /** Whole calendar days from the day of `from` to the day of `to` in `tz` (0 = same day). */

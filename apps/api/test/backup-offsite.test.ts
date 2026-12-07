@@ -17,7 +17,7 @@ const ID = "1a2b3c4d-0000-4000-8000-000000000001";
 const at = (iso: string) => new Date(iso);
 
 describe("offsite folder names", () => {
-  it("normalises to no leading slash and one trailing slash", () => {
+  it("normalizes to no leading slash and one trailing slash", () => {
     expect(normaliseOffsitePrefix("lampstand/")).toEqual({ ok: true, prefix: "lampstand/" });
     expect(normaliseOffsitePrefix("/a//b/")).toEqual({ ok: true, prefix: "a/b/" });
     expect(normaliseOffsitePrefix("  nightly ")).toEqual({ ok: true, prefix: "nightly/" });
@@ -43,7 +43,7 @@ describe("offsite object names", () => {
     expect(offsiteKeyTime("lampstand/", key)?.toISOString()).toBe("2026-10-16T03:15:09.000Z");
   });
 
-  it("recognises only its own names, in its own folder", () => {
+  it("recognizes only its own names, in its own folder", () => {
     const ok = "p/lampstand-20261016T031509Z-1a2b3c4d.tar.gz";
     expect(isOffsiteArchiveKey("p/", ok)).toBe(true);
     expect(isOffsiteArchiveKey("q/", ok)).toBe(false);

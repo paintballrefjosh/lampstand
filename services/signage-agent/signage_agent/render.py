@@ -44,6 +44,8 @@ def check_config(c: Dict) -> Dict:
     for k in ("osUpdateWindow", "ntpServer", "timezone"):
         if not isinstance(c.get(k), str) or len(c[k]) > 200 or any(ch in c[k] for ch in "\n\r\0"):
             raise ConfigError(k)
+    if c.get("displayMode") is not None and (not isinstance(c["displayMode"], str) or not re.match(r"^\d{3,4}x\d{3,4}@\d{2,3}$", c["displayMode"])):
+        raise ConfigError("displayMode")
     if c["ntpServer"] and not re.match(r"^[A-Za-z0-9.:-]{1,253}$", c["ntpServer"]):
         raise ConfigError("ntpServer")
     if not re.match(r"^[A-Za-z0-9_+-]+(/[A-Za-z0-9_+-]+){0,2}$", c["timezone"]):
@@ -67,7 +69,7 @@ def locked_down(c: Dict) -> bool:
 def sshd_dropin(c: Dict) -> str:
     """The drop-in. Debian's sshd_config includes sshd_config.d/*.conf FIRST and the first value of a keyword wins, so
     10-lampstand-signage.conf overrides the stock file and cloud-init's 50- one. A login rule is written only when the
-    settings choose one (null = the Pi's own rule stays); the banner is always there, discovery recognises Pis by it."""
+    settings choose one (null = the Pi's own rule stays); the banner is always there, discovery recognizes Pis by it."""
     lines = [
         "# Written by Lampstand (signage). Changed through Signage > Security settings, not by hand.",
         f"VersionAddendum {BANNER}",

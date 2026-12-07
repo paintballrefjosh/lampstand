@@ -559,7 +559,7 @@ the [ports](#requirements) open between them. The examples use three nodes, `10.
    scripts/cluster.sh start-data
    ```
 
-4. **Initialise the database, once, on one node:**
+4. **Initialize the database, once, on one node:**
 
    ```bash
    scripts/cluster.sh init-db
@@ -801,7 +801,7 @@ and `db-s3.sh` only when the old install is the production stack.
   The node that notices a stop notifies the administrators (the `cluster.node_down` notification kind;
   silenced by maintenance mode), and again when the node is back. `scripts/cluster.sh status` shows the
   same from a shell.
-- **Known behaviours**:
+- **Known behaviors**:
   - **Your own writes are visible on every node.** After a change the answering node sends its cache
     invalidations before it replies and sets a ten second cookie (`lampstand_rv`); a request carrying the
     cookie that lands on another node makes that node catch up first, so changing a password, a setting or
@@ -907,7 +907,7 @@ redeploy (changes take effect within ~1 minute). Local accounts work without any
 
 ### Microsoft (Entra ID)
 
-1. Register an app in the Entra admin centre and add a **Web** redirect URI of the value
+1. Register an app in the Entra admin center and add a **Web** redirect URI of the value
    shown on `/admin/settings/microsoft` (ends with `/api/auth/callback/microsoft-entra-id`).
 2. Create a client secret, then paste the Application (client) ID + secret into
    `/admin/settings/microsoft`, set the tenant (`common` / `organizations` / a tenant id),
@@ -968,9 +968,9 @@ How sign-in behaves, for the person running the server:
   once, for 2 hours; asking again within 5 minutes sends nothing new. The reset page and
   the request page share the strict 10-per-minute-per-IP limit.
 - **Two-factor** is opt-in per person (and can be required for admins or everyone in
-  `/admin/settings`). Each person gets one-time recovery codes at enrolment; a code, or a
+  `/admin/settings`). Each person gets one-time recovery codes at enrollment; a code, or a
   recovery code, works once. If someone loses their phone and codes, an admin removes
-  their two-factor under `/admin/users` > Manage > Two-factor, and they enrol again. Secrets
+  their two-factor under `/admin/users` > Manage > Two-factor, and they enroll again. Secrets
   are stored encrypted with a key derived from `AUTH_SECRET`, so **a backup restored on an
   install with a different `AUTH_SECRET` cannot read them**: those people need that admin
   reset. Keep `AUTH_SECRET` with your backups.
@@ -1093,7 +1093,7 @@ IMAGE_REGISTRY=registry.example.org/lampstand      # images are <prefix>-api, -w
 docker login registry.example.org               # on every node and on the publisher, if the registry is private
 
 # per release, from a clean checkout on the commit to ship:
-scripts/release.sh --push                        # builds once, pushes lampstand-{api,web,monitor}:<commit>
+scripts/release.sh --push                        # builds once, pushes lampstand-{api,web,monitor,vision}:<commit>
 scripts/upgrade-cluster.sh                       # each node pulls; or scripts/upgrade.sh on a single node
 # or in one go: scripts/upgrade-cluster.sh --publish   (builds and pushes the target, then upgrades)
 ```
@@ -1112,10 +1112,10 @@ older, manual way of choosing images, and the scripts refuse the combination.
 #### Setting up GitHub Container Registry (ghcr.io)
 
 GHCR needs no extra service. The images are stored as three private packages under your GitHub account (or
-organisation); only the machine that publishes can write, and each node only reads.
+organization); only the machine that publishes can write, and each node only reads.
 
 1. **Pick the prefix.** It is `ghcr.io/<owner>/<name>` with everything lower case (GHCR refuses capitals), where
-   `<owner>` is the GitHub user or organisation that should own the packages and `<name>` is any short word. For this
+   `<owner>` is the GitHub user or organization that should own the packages and `<name>` is any short word. For this
    repository's owner that is, for example, `ghcr.io/paintballrefjosh/lampstand`, which gives the packages
    `lampstand-api`, `lampstand-web` and `lampstand-monitor`. You do not create them: the first push does, **private** by default.
    Keep them private; they hold the application's code.
@@ -1164,7 +1164,7 @@ Things to know:
   keep the version each node ran before the last upgrade, because `--rollback` pulls it (it rebuilds on the node if it
   has been deleted). Check GitHub's current storage and transfer limits for private packages.
 - **"denied" or "unauthorized" on a pull** means the node is not logged in, the token expired, or it lacks `read:packages`
-  (and for an organisation that enforces SSO, the token must be authorised for it: Tokens (classic) > Configure SSO).
+  (and for an organization that enforces SSO, the token must be authorized for it: Tokens (classic) > Configure SSO).
   Without `--pull` the upgrade then builds on the node instead and says so, which works but is the slow path.
 - **"name unknown"/404 on `manifest inspect`** means that tag was never pushed: the commit differs from the one
   published, or the push was from a tree with uncommitted files (refused).
@@ -1377,7 +1377,7 @@ Everyone sets these under **Profile > Notifications**. The first three work out 
 
 ## The home page and its looks
 
-The home page can be shown in six looks: **Tiles** (the original customisable grid), **Start page**, **Nave**,
+The home page can be shown in six looks: **Tiles** (the original customizable grid), **Start page**, **Nave**,
 **Toward Sunday**, **Glass** and **Front of House**. Everyone picks their own with **Change look** on the home page
 (or the user menu > Home page look), and every look works in light and dark mode.
 
@@ -1850,7 +1850,7 @@ cache (`docker builder prune -f`: build cache only, no images, containers or vol
 | Password-reset email arrives but its link does not open | **Site URL** (and `APP_URL`) unset, so the link is relative | Set **Site URL** in `/admin/settings`; the api log shows "has a relative link" |
 | Microsoft sign-in does nothing or returns to the sign-in page | no allowed domains on a `common`/`organizations`/`consumers` tenant, or the account's sign-in name is on another domain | Set **Allowed email domains** (list the sign-in domain) or a specific tenant; the web log names the reason |
 | A switch shows "SSH host key ... is not the one recorded" | the switch was replaced or its keys regenerated (or something is intercepting the connection) | If you expected it, press **Trust new host key** on the switch page; otherwise investigate |
-| Someone lost their phone and recovery codes | two-factor enrolled | `/admin/users` > Manage > Two-factor > Remove, then they enrol again |
+| Someone lost their phone and recovery codes | two-factor enrolled | `/admin/users` > Manage > Two-factor > Remove, then they enroll again |
 | Live updates stop after putting a proxy in front | the handshake's origin differs from the host the proxy passes | Pass the original `Host` (or `X-Forwarded-Host`), or list the public origin in `APP_URL` |
 | Audit log empty after mutations | hitting an unaudited route or interceptor disabled | Check the route exists in `apps/api/src` and the controller is under a module that imports `AuditModule` |
 

@@ -111,7 +111,7 @@ describe.skipIf(!url)("restoring only some sections, against a real database", (
   it("restoring the wiki puts back the wiki and leaves tickets, notes, users and settings exactly as they are", async () => {
     await backup();
     // Wiki: edited, deleted, added since.
-    await db.update(schema.wikiPages).set({ title: "Welcome (vandalised)" }).where(eq(schema.wikiPages.id, P.one));
+    await db.update(schema.wikiPages).set({ title: "Welcome (vandalized)" }).where(eq(schema.wikiPages.id, P.one));
     await db.insert(schema.wikiFolders).values({ id: F.live, name: "Made later" });
     await db.insert(schema.wikiPages).values({ id: P.live, title: "Made later", body: "x", ownerUserId: U.ada, parentFolderId: F.live });
     // Everything else: changed too, and that must stay.
@@ -148,7 +148,7 @@ describe.skipIf(!url)("restoring only some sections, against a real database", (
     await db.delete(schema.wikiPages).where(eq(schema.wikiPages.id, P.twoChild));
     await db.delete(schema.wikiPages).where(eq(schema.wikiPages.id, P.two));
     await db.delete(schema.users).where(eq(schema.users.id, U.mo));
-    await db.update(schema.wikiPages).set({ title: "Welcome (vandalised)" }).where(eq(schema.wikiPages.id, P.one));
+    await db.update(schema.wikiPages).set({ title: "Welcome (vandalized)" }).where(eq(schema.wikiPages.id, P.one));
 
     const out = await plan(["wiki"]);
     expect(out.report.skipped).toEqual([]);

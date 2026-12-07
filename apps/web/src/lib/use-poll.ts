@@ -3,7 +3,7 @@
 import { useEffect, useRef } from "react";
 
 /**
- * Call `fn` every `intervalMs` while this browser tab is visible. A hidden tab (another tab in front, a minimised
+ * Call `fn` every `intervalMs` while this browser tab is visible. A hidden tab (another tab in front, a minimized
  * window, a locked phone) asks the server for nothing; when it becomes visible again it catches up at once if a turn
  * was missed. Booth and kiosk screens are visible, so they keep polling.
  *

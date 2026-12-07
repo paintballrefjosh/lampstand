@@ -41,8 +41,8 @@ When adding a tool: JSON Schema + zod args + permission + `recordAuditEntry`
 for writes.
 
 **The rest of the app is reached through a route bridge, not through services**
-(plan, phases and rules: [docs/mcp.md](../../docs/mcp.md)). A catalogue tool
-(`apps/api/src/mcp/bridge/catalogue/*.tools.ts`, `defineTool`) names one REST route,
+(plan, phases and rules: [docs/mcp.md](../../docs/mcp.md)). A catalog tool
+(`apps/api/src/mcp/bridge/catalog/*.tools.ts`, `defineTool`) names one REST route,
 reuses the route's Zod schema for its input (the JSON Schema is generated, never
 hand-written), and `ApiBridge` calls the route in-process with `inject` carrying the
 caller's own bearer token. That keeps guards, token limits, audit (with the token id),
@@ -55,7 +55,7 @@ admin, no delete tools for tickets/wiki/accounts, and a future "operational" tok
 for equipment-touching tools are decided (2026-10-12). A tool whose route returns a credential
 sets `redact` (values become `[hidden]`) or `transform` (settings, audit: `bridge/scrub.ts`); devices with logins (hosts, printers, UPS, switches)
 are registered in the web app only.
-Files on tickets, notes and wiki pages are tools too (`catalogue/attachments.tools.ts`, `bridge/attachments.ts`): a tool with `binary: "download"` answers with
+Files on tickets, notes and wiki pages are tools too (`catalog/attachments.tools.ts`, `bridge/attachments.ts`): a tool with `binary: "download"` answers with
 content blocks (an image as an image, text as text, other types described only) and `binary: "upload"` sends `text` or `contentBase64` (1 MiB) to the route as
 multipart. No delete tool.
 
@@ -67,11 +67,11 @@ multipart. No delete tool.
 (1) **Off until ready**: `SettingsService` refuses `assistant.enabled = true` unless `assistantReadiness` is all green (provider + model, a
 passing Test connection whose `assistantFingerprint` matches the CURRENT provider/URL/key/model, a group with the `assistant` module, a budget or
 both prices 0, the privacy notice acknowledged for the current destination). Test results and the acknowledgement live in `job_state`
-(`ASSISTANT_STATE`), never in settings. (2) **It acts as the person, read-only**: its lookups are the MCP catalogue's READ tools (`BRIDGE_TOOLS`)
+(`ASSISTANT_STATE`), never in settings. (2) **It acts as the person, read-only**: its lookups are the MCP catalog's READ tools (`BRIDGE_TOOLS`)
 called through `ApiBridge` with the person's own session cookie, filtered by `assistantMayUseRoute` (no admin, audit, settings, backups, accounts,
 tokens, sessions, alert channels, Cisco config backups, Planning Center) and by their permissions, plus `search`. Never give it a write tool or a
 service call that skips the route. (3) Lookup results go to the model wrapped as untrusted data and cut at 12000 characters; the web renders
-answers as Markdown with images dropped and outside links labelled with their host. (4) Limits: per person per minute/day, a monthly budget from the
+answers as Markdown with images dropped and outside links labeled with their host. (4) Limits: per person per minute/day, a monthly budget from the
 admin's prices (`assistant_usage_daily`, one row per day and person), and site-wide slots (`assistant-slot-N` leases, `assistant.max_concurrent`).
 (5) The whole controller is `@SessionOnly` (an API token cannot spend the budget) and MCP-excluded; `POST /assistant/chat` answers with SSE over a
 hijacked reply (Caddy has `flush_interval -1` for it), audited per question through `startDynamicAudit` (`assistant.chat`, counts only, never the

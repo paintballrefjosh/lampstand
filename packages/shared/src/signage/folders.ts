@@ -1,5 +1,5 @@
 /**
- * Media folders (docs/signage.md "Media folders"). A folder only organises the library, except that a playlist item may
+ * Media folders (docs/signage.md "Media folders"). A folder only organizes the library, except that a playlist item may
  * name one: it then plays every file in it and in its subfolders, as the folder is at the time. Pure, used by the API
  * (compiler, playlist answers) and by the pages.
  */
@@ -87,6 +87,7 @@ export interface ExpandablePlaylistItem {
   enabled: boolean;
   validFrom: string | null;
   validUntil: string | null;
+  sound?: boolean;
 }
 
 /**
@@ -97,10 +98,10 @@ export function expandSignagePlaylistItems(
   items: readonly ExpandablePlaylistItem[],
   folders: readonly SignageFolder[],
   media: ReadonlyArray<{ id: string; name: string; folderId: string | null; kind: string | null }>,
-): Array<{ mediaId: string; durationS: number | null; enabled: boolean; validFrom: string | null; validUntil: string | null }> {
-  return items.flatMap(({ mediaId, folderId, durationS, enabled, validFrom, validUntil }) => {
-    if (!folderId) return mediaId ? [{ mediaId, durationS, enabled, validFrom, validUntil }] : [];
-    return signageFolderMedia(folderId, folders, media).map((m) => ({ mediaId: m.id, durationS: m.kind === "video" ? null : durationS, enabled, validFrom, validUntil }));
+): Array<{ mediaId: string; durationS: number | null; enabled: boolean; validFrom: string | null; validUntil: string | null; sound: boolean }> {
+  return items.flatMap(({ mediaId, folderId, durationS, enabled, validFrom, validUntil, sound }) => {
+    if (!folderId) return mediaId ? [{ mediaId, durationS, enabled, validFrom, validUntil, sound: !!sound }] : [];
+    return signageFolderMedia(folderId, folders, media).map((m) => ({ mediaId: m.id, durationS: m.kind === "video" ? null : durationS, enabled, validFrom, validUntil, sound: !!sound }));
   });
 }
 

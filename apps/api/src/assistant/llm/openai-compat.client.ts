@@ -65,7 +65,7 @@ export class OpenAiCompatLlm implements LlmClient {
           if (e.name === "AbortError") throw new LlmError("timeout", "Stopped.");
           throw new LlmError("unreachable", "The model server could not be reached.");
         }
-        if (res.status === 401 || res.status === 403) throw new LlmError("unauthorised", "The model server refused the key.");
+        if (res.status === 401 || res.status === 403) throw new LlmError("unauthorized", "The model server refused the key.");
         if (res.status === 404) throw new LlmError("model_not_found", "The model server does not know that model, or the address is wrong.");
         if (res.status === 429) throw new LlmError("rate_limited", "The model server is limiting requests right now.");
         if (res.status >= 300 && res.status < 400) throw new LlmError("bad_response", "The model server answered with a redirect, which is not followed.");

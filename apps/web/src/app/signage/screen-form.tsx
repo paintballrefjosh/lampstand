@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useId, useState } from "react";
-import type { SignageLiveTimers, SignagePlaylist, SignageScreen, SignageScreenGroup } from "@lampstand/shared";
+import { SIGNAGE_RESOLUTIONS, SIGNAGE_RESOLUTION_MODES, type SignageLiveTimers, type SignagePlaylist, type SignageResolution, type SignageScreen, type SignageScreenGroup } from "@lampstand/shared";
 import { sendJson } from "@/components/assets-ui";
 import { Modal } from "../monitoring/network-cisco/cisco-ui";
 import { ErrorLine, Label, PlaylistSelect, btnCls, inputCls, primaryCls } from "./signage-ui";
@@ -31,6 +31,9 @@ export function ScreenFormModal({
   const [timers, setTimers] = useState<SignageLiveTimers | null>(null);
   const [fallback, setFallback] = useState<string | null>(initial?.fallbackPlaylistId ?? null);
   const [groupIds, setGroupIds] = useState<string[]>(initial?.groupIds ?? []);
+  const [resolution, setResolution] = useState<SignageResolution>(initial?.resolution ?? "1080p");
+  const [volume, setVolume] = useState(initial?.volume ?? 100);
+  const [muted, setMuted] = useState(initial?.muted ?? false);
   const [notes, setNotes] = useState(initial?.notes ?? "");
   const [enabled, setEnabled] = useState(initial?.enabled ?? true);
   const [err, setErr] = useState<string | null>(null);
@@ -40,14 +43,14 @@ export function ScreenFormModal({
   const wantTimers = tvControl !== "none" && !!liveInput;
   useEffect(() => {
     if (!wantTimers) return;
-    let cancelled = false;
+    let canceled = false;
     setTimers(null);
     fetch("/api/signage/live/timers", { credentials: "same-origin", cache: "no-store" })
       .then((r) => (r.ok ? (r.json() as Promise<SignageLiveTimers>) : Promise.reject(new Error(String(r.status)))))
       .catch((): SignageLiveTimers => ({ configured: true, reachable: false, error: "the list could not be read", timers: [] }))
-      .then((t) => !cancelled && setTimers(t));
+      .then((t) => !canceled && setTimers(t));
     return () => {
-      cancelled = true;
+      canceled = true;
     };
   }, [wantTimers, timersAsked]);
 
@@ -65,6 +68,9 @@ export function ScreenFormModal({
       liveTimerUuid: tvControl !== "none" && liveInput && timer.uuid ? timer.uuid : null,
       liveTimerName: tvControl !== "none" && liveInput && timer.uuid ? (timers?.timers.find((t) => t.uuid === timer.uuid)?.name ?? timer.name) : null,
       fallbackPlaylistId: fallback,
+      resolution,
+      volume,
+      muted,
       groupIds,
       notes,
       enabled,
@@ -111,6 +117,29 @@ export function ScreenFormModal({
             <input id={`${id}-roku`} className={inputCls} value={rokuIp} onChange={(e) => setRokuIp(e.target.value)} placeholder="10.20.30.40" inputMode="decimal" />
           </div>
         ) : null}
+        <div className="grid gap-3 sm:grid-cols-2">
+          <div>
+            <Label htmlFor={`${id}-res`} hint="The picture mode the Pi forces on the TV at boot. Changing it needs Apply settings on the device, which restarts the Pi.">
+              Resolution
+            </Label>
+            <select id={`${id}-res`} className={inputCls} value={resolution} onChange={(e) => setResolution(e.target.value as SignageResolution)}>
+              {SIGNAGE_RESOLUTIONS.map((r) => (
+                <option key={r} value={r}>
+                  {SIGNAGE_RESOLUTION_MODES[r].label}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div>
+            <Label htmlFor={`${id}-vol`} hint="For videos set to play their sound. The TV's own volume still applies.">
+              Sound volume ({volume}%)
+            </Label>
+            <input id={`${id}-vol`} type="range" min={0} max={100} step={5} className="w-full" value={volume} onChange={(e) => setVolume(Number(e.target.value))} disabled={muted} />
+            <label className="mt-1 inline-flex items-center gap-1 text-xs text-slate-600 dark:text-slate-300">
+              <input type="checkbox" checked={muted} onChange={(e) => setMuted(e.target.checked)} /> Muted (no sound at all on this screen)
+            </label>
+          </div>
+        </div>
         {tvControl !== "none" ? (
           <div>
             <Label htmlFor={`${id}-in`} hint="Chosen each time the TV is switched on.">

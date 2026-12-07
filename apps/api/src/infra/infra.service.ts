@@ -1,6 +1,7 @@
 import { Injectable, Inject, NotFoundException } from "@nestjs/common";
 import { and, asc, desc, eq, gt, gte, lte, isNull, or, sql } from "drizzle-orm";
 import { DB, type Db } from "../db/db.module";
+import { forecastDiskFull, type DiskForecast, type DiskPoint } from "@lampstand/shared";
 import { checkRunbookPage } from "../wiki/runbook";
 import { checkLocation } from "../assets/locations.service";
 import { checkDeviceProfile } from "../switch-models/check-profile";
@@ -218,6 +219,32 @@ export class InfraService {
     return rows.map(toEntity);
   }
 
+  /**
+   * When the busiest filesystem will be full: a line through its used bytes over the last 30 days of hourly history (rollups carry
+   * `diskUsedBytes`, `diskTotalBytes` and the mount, see ## Infra memory and disk bytes). Only readings of the filesystem that is the
+   * busiest NOW are used, so a different mount taking over does not make a jump.
+   */
+  async diskForecast(id: string, now: Date = new Date()): Promise<DiskForecast> {
+    await this.getById(id);
+    const from = new Date(now.getTime() - 30 * 86_400_000);
+    const rows = await this.db
+      .select({ ts: infraMetricRollups.ts, metrics: infraMetricRollups.metrics })
+      .from(infraMetricRollups)
+      .where(and(eq(infraMetricRollups.targetId, id), eq(infraMetricRollups.entityKind, "target"), eq(infraMetricRollups.entityId, ""), eq(infraMetricRollups.bucket, "1h"), gte(infraMetricRollups.ts, from)))
+      .orderBy(asc(infraMetricRollups.ts))
+      .limit(800);
+    type Bucket = { diskUsedBytes?: { avg?: number | null }; diskTotalBytes?: { avg?: number | null }; diskMount?: string | null };
+    const readings = rows.flatMap((r) => {
+      const m = (r.metrics ?? {}) as Bucket;
+      const used = m.diskUsedBytes?.avg;
+      const total = m.diskTotalBytes?.avg;
+      return typeof used === "number" && typeof total === "number" ? [{ t: r.ts.getTime(), usedBytes: used, totalBytes: total, mount: m.diskMount ?? null }] : [];
+    });
+    const mount = readings[readings.length - 1]?.mount ?? null;
+    const points: DiskPoint[] = readings.filter((r) => r.mount === mount);
+    return forecastDiskFull(points, mount, now);
+  }
+
   async series(
     id: string,
     opts: { from: Date; to: Date; entityKind?: InfraEntityKind; entityId?: string },
@@ -342,7 +369,7 @@ export class InfraService {
       .innerJoin(infraTargets, eq(infraTargets.id, monitorIncidents.targetId))
       .where(and(eq(infraTargets.enabled, true), isNull(monitorIncidents.resolvedAt)));
 
-    // Read straight off each target's last_sample (denormalised, no extra
+    // Read straight off each target's last_sample (denormalized, no extra
     // poll) — safe against nulls throughout: a target without the `updates`
     // capability (or never polled) has no metrics.updates path at all, and
     // `->>` on missing/JSON-null yields SQL NULL, which every comparison

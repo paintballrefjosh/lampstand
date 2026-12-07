@@ -178,6 +178,17 @@ export const MODULES: readonly ModuleDefinition[] = [
     },
   },
   {
+    key: "attendance",
+    label: "Attendance",
+    description: "How many people came to each service or event: counted by hand on a floor plan or by camera, with a timeline of every event.",
+    tiers: ["user", "moderator", "admin"],
+    permissionsByTier: {
+      user: [PERMISSIONS.ATTENDANCE_READ_ANY],
+      moderator: [PERMISSIONS.ATTENDANCE_WRITE_ANY],
+      admin: [PERMISSIONS.ATTENDANCE_ADMIN],
+    },
+  },
+  {
     key: "signage",
     label: "Signage",
     description: "TV screens driven by Raspberry Pis: media, playlists, schedules, events, TV power, and the Pis themselves.",
@@ -278,6 +289,7 @@ export const DEFAULT_GROUP_MODULE_ACCESS: Record<string, Record<string, ModuleTi
     checklists: "admin",
     assets: "admin",
     livestreams: "admin",
+    attendance: "admin",
     signage: "admin",
     loadbalancers: "admin",
     admin: "admin",

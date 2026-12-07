@@ -93,10 +93,10 @@ export function MonitoringTabs() {
   const canAdmin = useCanWrite();
 
   useEffect(() => {
-    let cancelled = false;
+    let canceled = false;
     async function load() {
       const next = await loadHealth();
-      if (!cancelled) setHealth(next);
+      if (!canceled) setHealth(next);
     }
     void load();
     // Not while the tab is hidden: every Monitoring page carries this row.
@@ -108,7 +108,7 @@ export function MonitoringTabs() {
     const onRefresh = () => void load();
     window.addEventListener(MONITORING_HEALTH_REFRESH, onRefresh);
     return () => {
-      cancelled = true;
+      canceled = true;
       clearInterval(t);
       window.removeEventListener(MONITORING_HEALTH_REFRESH, onRefresh);
     };

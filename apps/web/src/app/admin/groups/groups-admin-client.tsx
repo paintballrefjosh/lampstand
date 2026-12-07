@@ -241,7 +241,7 @@ function GroupDrawer({
   const [memberSearch, setMemberSearch] = useState("");
 
   useEffect(() => {
-    let cancelled = false;
+    let canceled = false;
     void (async () => {
       const [aRes, mRes] = await Promise.all([
         fetch(`/api/groups/${group.id}/module-access`, {
@@ -253,7 +253,7 @@ function GroupDrawer({
           cache: "no-store",
         }),
       ]);
-      if (cancelled) return;
+      if (canceled) return;
       if (isAdminGroup) {
         // Show every module pinned at the highest tier — the API short-circuits
         // the admin group server-side too.
@@ -268,7 +268,7 @@ function GroupDrawer({
       if (mRes.ok) setMembers((await mRes.json()) as UserRow[]);
     })();
     return () => {
-      cancelled = true;
+      canceled = true;
     };
   }, [group.id, isAdminGroup, modules]);
 
@@ -524,7 +524,7 @@ function GroupDrawer({
                       <option value="">None</option>
                       {m.tiers.map((t) => (
                         <option key={t} value={t}>
-                          {onlyAdmin ? "Admin" : capitalise(t)}
+                          {onlyAdmin ? "Admin" : capitalize(t)}
                         </option>
                       ))}
                     </select>
@@ -560,6 +560,6 @@ function GroupDrawer({
   );
 }
 
-function capitalise(s: string): string {
+function capitalize(s: string): string {
   return s.length === 0 ? s : s[0]!.toUpperCase() + s.slice(1);
 }

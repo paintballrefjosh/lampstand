@@ -369,18 +369,18 @@ function CreateDrawer({
   const [providers, setProviders] = useState<ExternalProviderFacts | null>(null);
   const [providersFailed, setProvidersFailed] = useState(false);
   useEffect(() => {
-    let cancelled = false;
+    let canceled = false;
     fetch("/api/users/external-providers", { credentials: "same-origin", cache: "no-store" })
       .then(async (r) => {
         if (!r.ok) throw new Error(String(r.status));
         const facts = (await r.json()) as ExternalProviderFacts;
-        if (!cancelled) setProviders(facts);
+        if (!canceled) setProviders(facts);
       })
       .catch(() => {
-        if (!cancelled) setProvidersFailed(true);
+        if (!canceled) setProvidersFailed(true);
       });
     return () => {
-      cancelled = true;
+      canceled = true;
     };
   }, []);
   const options = providers ? externalSignInOptions(providers, email) : [];
@@ -670,17 +670,17 @@ function ManageDrawer({
   const [welcomeMsg, setWelcomeMsg] = useState<{ kind: "ok" | "err"; text: string } | null>(null);
 
   useEffect(() => {
-    let cancelled = false;
+    let canceled = false;
     void (async () => {
       const r = await fetch(`/api/users/${user.id}/assignments`, {
         credentials: "same-origin",
         cache: "no-store",
       });
-      if (!r.ok || cancelled) return;
+      if (!r.ok || canceled) return;
       setAssignments((await r.json()) as Assignments);
     })();
     return () => {
-      cancelled = true;
+      canceled = true;
     };
   }, [user.id]);
 
@@ -790,7 +790,7 @@ function ManageDrawer({
     if (
       !confirm(
         `Remove two-factor for "${user.name ?? user.email}"? Use this when they have lost their ` +
-          `authenticator and recovery codes. They are signed out everywhere and can enrol again from their profile.`,
+          `authenticator and recovery codes. They are signed out everywhere and can enroll again from their profile.`,
       )
     ) {
       return;
@@ -989,7 +989,7 @@ function ManageDrawer({
           </h3>
           <p className="text-xs text-slate-600 dark:text-slate-400">
             Two-factor is on for this account. If they have lost their authenticator and their recovery codes, remove it so
-            they can sign in and enrol again.
+            they can sign in and enroll again.
           </p>
           {totpMsg ? (
             <p className={`mt-2 text-xs ${totpMsg.kind === "ok" ? "text-emerald-700 dark:text-emerald-400" : "text-rose-600"}`}>{totpMsg.text}</p>

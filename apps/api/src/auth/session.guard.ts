@@ -61,7 +61,7 @@ function enforceApproval(user: AuthenticatedUser, req: { method?: string; url?: 
  * Block API access for any user who *must* have TOTP enrolled but doesn't.
  * Both knobs (`auth.require_totp_admin`, `auth.require_totp_all`) default to
  * off, so this only kicks in when an operator has flipped one on. When it
- * does kick in we still allow the TOTP enrolment + confirmation endpoints
+ * does kick in we still allow the TOTP enrollment + confirmation endpoints
  * through so the affected user can finish enrolling without an admin's help.
  */
 function enforceTotpEnrollment(
@@ -74,7 +74,7 @@ function enforceTotpEnrollment(
   const required = flags.requireAll || (flags.requireAdmin && isAdmin);
   if (!required) return;
   const method = (req.method || "GET").toUpperCase();
-  // Reads pass: pages can still render the "enrol TOTP" prompt and the
+  // Reads pass: pages can still render the "enroll TOTP" prompt and the
   // /me endpoint that drives it. Only mutations are blocked.
   if (method === "GET" || method === "HEAD" || method === "OPTIONS") return;
   const path = pathWithoutApiPrefix(req.url || "/");
@@ -157,8 +157,8 @@ export class SessionGuard implements CanActivate {
       if (sessionOnly) throw new ForbiddenException("This endpoint needs a signed-in session, not an API token");
       enforceApproval(user, req);
       enforceMustChangePassword(user, req);
-      // Bearer requests skip the TOTP-enrolment gate on purpose: a script
-      // can't enrol, and minting a token is session-only, so it already
+      // Bearer requests skip the TOTP-enrollment gate on purpose: a script
+      // can't enroll, and minting a token is session-only, so it already
       // passed that gate.
       if (user.apiToken?.readOnly && !isReadMethod(req.method)) {
         // A route that multiplexes reads and writes over POST (the MCP

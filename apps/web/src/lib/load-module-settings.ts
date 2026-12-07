@@ -6,7 +6,7 @@ interface SettingsListResponse {
 }
 
 /**
- * The settings named by `keys`, from the catalogue, with their saved values, for a module's own settings page (see
+ * The settings named by `keys`, from the catalog, with their saved values, for a module's own settings page (see
  * docs/module-settings.md). `null` when the caller may not read them (the API answers 403 unless they administer the
  * category). Secrets are masked here, on the server, so a saved password never reaches the page.
  */
@@ -24,7 +24,7 @@ export async function loadModuleSettings(keys: readonly string[]) {
   return { known, current };
 }
 
-/** Every setting key in a catalogue category, in catalogue order: what a module's settings page passes to `loadModuleSettings`. */
+/** Every setting key in a catalog category, in catalog order: what a module's settings page passes to `loadModuleSettings`. */
 export function settingKeysOf(category: string): string[] {
   return KNOWN_SETTINGS.filter((s) => s.category === category).map((s) => s.key);
 }

@@ -12,7 +12,7 @@ const ORDER: Record<StatusItem["state"], number> = { down: 0, flapping: 1, unkno
  * The read-only status page every signed-in person may open: the monitors an admin chose to list, in plain words. It
  * carries names, state and "since" only; targets, addresses, error text and thresholds stay behind the Monitoring module.
  * Service groups chosen for it are listed too, by name only (never their members or hosts): down while a group incident is
- * open or the last judgement said so, otherwise up (a group that lost a spare still works) or unknown.
+ * open or the last judgment said so, otherwise up (a group that lost a spare still works) or unknown.
  */
 @Injectable()
 export class StatusService {

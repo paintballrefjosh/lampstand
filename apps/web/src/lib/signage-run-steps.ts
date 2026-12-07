@@ -4,7 +4,7 @@
  */
 
 export interface StepTone {
-  /** Whole class names, so Tailwind sees them: a tinted label, and the colour of the card's left edge. */
+  /** Whole class names, so Tailwind sees them: a tinted label, and the color of the card's left edge. */
   pill: string;
   edge: string;
 }

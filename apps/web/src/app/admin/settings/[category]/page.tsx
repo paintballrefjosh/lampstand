@@ -43,7 +43,7 @@ export default async function AdminSettingsCategoryPage({
   const meta = findCategory(slug);
   if (!meta) notFound();
 
-  // Filter the catalogue down to just this category's settings. If there are
+  // Filter the catalog down to just this category's settings. If there are
   // none we render the page with an empty-state message rather than 404 — the
   // category is real, just unused for this deployment.
   const scoped = KNOWN_SETTINGS.filter((s) => s.category === slug);

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  ATTACHMENT_TYPE_CATALOGUE,
+  ATTACHMENT_TYPE_CATALOG,
   DEFAULT_ATTACHMENT_TYPES,
   MAX_CUSTOM_ATTACHMENT_EXTENSIONS,
   normaliseCustomExtension,
@@ -16,30 +16,30 @@ const oleHead = Buffer.from([0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1, 0, 
 const pngHead = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0, 0, 0, 0, 0]);
 const htmlHead = Buffer.from("<html><script>alert(1)</script>");
 
-describe("attachment type catalogue", () => {
+describe("attachment type catalog", () => {
   it("never offers script-capable or catch-all types", () => {
-    const mimes = ATTACHMENT_TYPE_CATALOGUE.map((t) => t.mime);
+    const mimes = ATTACHMENT_TYPE_CATALOG.map((t) => t.mime);
     for (const bad of ["text/html", "image/svg+xml", "application/octet-stream", "application/xhtml+xml", "text/javascript"]) {
       expect(mimes).not.toContain(bad);
     }
     expect(new Set(mimes).size).toBe(mimes.length);
   });
 
-  it("defaults are all catalogue entries and keep the previous behaviour (no Excel yet)", () => {
-    const mimes = ATTACHMENT_TYPE_CATALOGUE.map((t) => t.mime);
+  it("defaults are all catalog entries and keep the previous behavior (no Excel yet)", () => {
+    const mimes = ATTACHMENT_TYPE_CATALOG.map((t) => t.mime);
     expect(DEFAULT_ATTACHMENT_TYPES.every((m) => mimes.includes(m))).toBe(true);
     expect(DEFAULT_ATTACHMENT_TYPES).not.toContain(XLSX);
   });
 });
 
 describe("resolveAllowedAttachmentTypes", () => {
-  it("uses the defaults when nothing valid is stored, and honours an empty list", () => {
+  it("uses the defaults when nothing valid is stored, and honors an empty list", () => {
     expect(resolveAllowedAttachmentTypes(undefined)).toEqual([...DEFAULT_ATTACHMENT_TYPES]);
     expect(resolveAllowedAttachmentTypes("png")).toEqual([...DEFAULT_ATTACHMENT_TYPES]);
     expect(resolveAllowedAttachmentTypes([])).toEqual([]);
   });
 
-  it("drops anything outside the catalogue, even if it was stored", () => {
+  it("drops anything outside the catalog, even if it was stored", () => {
     expect(resolveAllowedAttachmentTypes([XLSX, "text/html", "image/svg+xml", "image/png"]).sort()).toEqual(
       ["image/png", XLSX].sort(),
     );
@@ -47,7 +47,7 @@ describe("resolveAllowedAttachmentTypes", () => {
 });
 
 describe("validateSettingValue attachments.allowed_types", () => {
-  it("accepts catalogue types and rejects the rest", () => {
+  it("accepts catalog types and rejects the rest", () => {
     expect(validateSettingValue("attachments.allowed_types", [XLSX, "image/png"])).toBeNull();
     expect(validateSettingValue("attachments.allowed_types", [])).toBeNull();
     expect(validateSettingValue("attachments.allowed_types", ["text/html"])).not.toBeNull();
@@ -77,14 +77,14 @@ describe("reconcileMime", () => {
     expect(() => reconcileMime("application/zip", oleHead)).toThrow();
   });
 
-  it("refuses a type outside the catalogue", () => {
+  it("refuses a type outside the catalog", () => {
     expect(() => reconcileMime("text/html", htmlHead)).toThrow(/not a supported/);
     expect(() => reconcileMime("application/octet-stream", zipHead)).toThrow(/not a supported/);
   });
 });
 
 describe("custom attachment extensions", () => {
-  it("normalises what an admin types", () => {
+  it("normalizes what an admin types", () => {
     for (const typed of ["dwg", ".DWG", " *.dwg ", "..dwg"]) {
       expect(normaliseCustomExtension(typed)).toEqual({ ok: true, ext: "dwg" });
     }
@@ -112,7 +112,7 @@ describe("custom attachment extensions", () => {
     }
   });
 
-  it("never lets a catalogue extension or a blocked one through, whatever is stored", () => {
+  it("never lets a catalog extension or a blocked one through, whatever is stored", () => {
     expect(resolveCustomAttachmentExtensions(["dwg", ".VSDX", "html", "xlsx", "dwg", 7, null, "x y"])).toEqual([
       "dwg",
       "vsdx",

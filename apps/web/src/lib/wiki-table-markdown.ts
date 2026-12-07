@@ -17,7 +17,7 @@ import type { Node as PMNode } from "@tiptap/pm/model";
  */
 
 /**
- * Per-table settings (column borders, cell background colours) are stored in the
+ * Per-table settings (column borders, cell background colors) are stored in the
  * page body as an HTML comment on the line above the table. Markdown has no
  * table or cell attributes, and a comment is invisible to every other renderer
  * (and to a person reading the raw text). Form:
@@ -31,7 +31,7 @@ import type { Node as PMNode } from "@tiptap/pm/model";
  * as it is at save time, so adding or deleting rows and columns just works.
  * The editor folds the comment into table/cell attributes on load and writes it
  * back on save; the page view (remarkTableMeta) turns it into a class and
- * inline styles. Colours are validated strictly: they end up in a style.
+ * inline styles. Colors are validated strictly: they end up in a style.
  */
 export interface CellBg {
   /** `#rrggbb` */
@@ -67,7 +67,7 @@ export function formatBgAttr(bg: CellBg): string {
   return `${bg.color.toLowerCase()}@${Math.round(Math.min(100, Math.max(0, bg.opacity)))}`;
 }
 
-/** CSS colour for a cell background, e.g. `rgb(255 215 0 / 0.4)`. */
+/** CSS color for a cell background, e.g. `rgb(255 215 0 / 0.4)`. */
 export function cellBackgroundCss(bg: CellBg): string {
   const n = parseInt(bg.color.slice(1), 16);
   const alpha = Math.round(bg.opacity) / 100;
@@ -132,7 +132,7 @@ export function tablePadCss(pad: number): string {
   return `--table-cell-pad: ${pad}px`;
 }
 
-/** remark plugin: drop each marker, and apply it to the table that follows it (classes, padding, cell colours). */
+/** remark plugin: drop each marker, and apply it to the table that follows it (classes, padding, cell colors). */
 export function remarkTableMeta() {
   function walk(parent: MdNode): void {
     const kids = parent.children;

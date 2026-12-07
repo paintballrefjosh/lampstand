@@ -46,7 +46,7 @@ export const PERMISSIONS = {
   SITE_ADMIN: "site:admin",
 
   // Notes — owner-only. ANY-scope grants admins a future moderation surface;
-  // the controller currently only honours OWN.
+  // the controller currently only honors OWN.
   NOTES_READ_OWN: "notes:read:own",
   NOTES_WRITE_OWN: "notes:write:own",
   NOTES_DELETE_OWN: "notes:delete:own",
@@ -54,14 +54,14 @@ export const PERMISSIONS = {
 
   // Helpdesk / tickets. OWN = the tickets a user opened (create, edit, close);
   // ANY-read = view everyone's tickets without acting on them; ADMIN = full
-  // write/delete/assign + internal-comment privilege + category catalogue.
+  // write/delete/assign + internal-comment privilege + category catalog.
   TICKETS_READ_OWN: "tickets:read:own",
   TICKETS_WRITE_OWN: "tickets:write:own",
   TICKETS_READ_ANY: "tickets:read:any",
   TICKETS_ADMIN: "tickets:admin",
   /** Menu-visibility flag for the ticket-categories admin page. */
   TICKETS_CATEGORIES_READ: "tickets:categories:read",
-  /** Manage the ticket-category catalogue (create/edit/delete). */
+  /** Manage the ticket-category catalog (create/edit/delete). */
   TICKETS_CATEGORIES_ADMIN: "tickets:categories:admin",
 
   // Wiki. 'own' here means "the page owner OR a user with edit access via a
@@ -102,7 +102,7 @@ export const PERMISSIONS = {
   PROPRESENTER_READ_ANY: "propresenter:read:any",
   PROPRESENTER_ADMIN: "propresenter:admin",
 
-  // Tags. Read is universal — anyone signed in can see the catalogue and use
+  // Tags. Read is universal — anyone signed in can see the catalog and use
   // tags they can read on resources they already have access to. Write gates
   // creating/editing tag definitions; assigning a tag to a resource is
   // delegated to that resource's edit permission.
@@ -147,6 +147,12 @@ export const PERMISSIONS = {
   LIVESTREAMS_READ_ANY: "livestreams:read:any",
   LIVESTREAMS_WRITE_ANY: "livestreams:write:any",
   LIVESTREAMS_ADMIN: "livestreams:admin",
+
+  // Attendance (docs/attendance.md). READ_ANY = the dashboard, events and their counts, WRITE_ANY = add and edit events and
+  // recurring series and enter counts (the people who count), ADMIN = floor plans, count boxes, cameras and deleting.
+  ATTENDANCE_READ_ANY: "attendance:read:any",
+  ATTENDANCE_WRITE_ANY: "attendance:write:any",
+  ATTENDANCE_ADMIN: "attendance:admin",
 
   // Signage (docs/signage.md). READ_ANY = see screens, what plays, schedules and media; WRITE_ANY = media, playlists,
   // schedules, events and power schedules; ADMIN = discovery and setup of Pis, devices and commands, screens and screen

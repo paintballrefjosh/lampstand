@@ -77,7 +77,7 @@ export function entryMatches(e: SignageSchedule, focus: string, screens: Signage
   return (e.targetType === "screen" && e.targetId === id) || (e.targetType === "group" && !!e.targetId && !!sc?.groupIds.includes(e.targetId));
 }
 
-/** Every time an entry is on between the start of `firstDay` and the end of `lastDay`, on the site's clock. Switched-off entries are INCLUDED (the calendar draws them greyed, `entry.enabled` is false) so they can be found and switched back on. */
+/** Every time an entry is on between the start of `firstDay` and the end of `lastDay`, on the site's clock. Switched-off entries are INCLUDED (the calendar draws them grayed, `entry.enabled` is false) so they can be found and switched back on. */
 export function occurrences(entries: SignageSchedule[], firstDay: string, lastDay: string, tz: string): Occurrence[] {
   const from = new Date(dayStart(firstDay, tz));
   const to = new Date(dayStart(addDays(lastDay, 1), tz));

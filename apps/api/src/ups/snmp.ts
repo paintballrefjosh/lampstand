@@ -63,7 +63,7 @@ type SnmpSession = {
 };
 
 /**
- * Poll a UPS over SNMP (UPS-MIB / RFC 1628) and return a normalised snapshot.
+ * Poll a UPS over SNMP (UPS-MIB / RFC 1628) and return a normalized snapshot.
  * Mirrors the printers SNMP probe: network failures (timeout, unreachable,
  * wrong community) come back as `status: "unknown"` with `error` set, never
  * throw.

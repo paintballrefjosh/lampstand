@@ -53,6 +53,7 @@ COMMANDS = {
     "config": True,
     "agent-put": True,
     "apply": True,
+    "overlay": True,
     "confirm": True,
     "os-update": True,
     "release": True,
@@ -94,7 +95,7 @@ def need(args: List[str], n: int, usage: str) -> None:
 
 
 def c_hello(args: List[str], conn: str) -> Dict:
-    return {"agentVersion": version(), "user": _user(), "sshConnection": conn or None, "macs": status.macs(), "model": ap.model(), "os": ap.os_release().get("PRETTY_NAME", "")}
+    return {"agentVersion": version(), "user": _user(), "sshConnection": conn or None, "macs": status.macs(), "model": ap.model(), "os": ap.os_release().get("PRETTY_NAME", ""), "bootId": release.boot_id()}
 
 
 def c_identify(args: List[str], conn: str) -> Dict:
@@ -246,10 +247,31 @@ def c_apply(args: List[str], conn: str) -> Dict:
     raw = read_stdin("apply")
     try:
         return ap.apply(raw)
+    except ap.NeedsRealRoot as e:
+        return {"ok": False, "error": str(e), "needsRealRoot": e.reasons}
     except ap.ApplyError as e:
         return {"ok": False, "error": str(e)}
     except ap.render.ConfigError as e:
         raise Refused(f"bad settings: {e}") from None
+
+
+def c_overlay(args: List[str], conn: str) -> Dict:
+    """`overlay off`: turn the read-only root off from the next restart (the dashboard restarts the Pi, applies, and turns it on
+    again through `apply`). Only "off" is a command: switching it on is part of apply."""
+    need(args, 1, "overlay off")
+    if args[0] != "off":
+        raise Refused("usage: overlay off")
+    if ap.simulated() or not ap.have("raspi-config"):
+        return {"changed": False, "reboot": False, "note": "not available here"}
+    from .util import overlay_active
+
+    if not overlay_active():
+        return {"changed": False, "reboot": False}
+    persist_agent()  # the work after the restart runs from this very version
+    code, _, err = run(["raspi-config", "nonint", "disable_overlayfs"], timeout=600)
+    if code != 0:
+        return {"changed": False, "reboot": False, "error": f"could not turn the read-only root off: {err.strip()}"}
+    return {"changed": True, "reboot": True}
 
 
 def c_confirm(args: List[str], conn: str) -> Dict:
@@ -456,6 +478,7 @@ HANDLERS = {
     "config": c_config,
     "agent-put": c_agent_put,
     "apply": c_apply,
+    "overlay": c_overlay,
     "confirm": c_confirm,
     "os-update": c_os_update,
     "release": c_release,

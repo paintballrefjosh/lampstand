@@ -34,8 +34,8 @@ function buildCorsOrigin(): (origin: string | undefined, cb: (err: Error | null,
     : [];
   return (origin, cb) => {
     if (!origin) return cb(null, true); // same-origin / curl / server-to-server
-    const normalised = origin.replace(/\/$/, "");
-    if (allowlist.includes(normalised)) return cb(null, true);
+    const normalized = origin.replace(/\/$/, "");
+    if (allowlist.includes(normalized)) return cb(null, true);
     cb(null, false);
   };
 }
@@ -86,7 +86,7 @@ async function bootstrap() {
         max: path.includes("/auth/verify-credentials") ? 60 : 10,
         timeWindow: "1 minute",
         shared: true,
-        // These counters are the brute-force defence: if the database cannot
+        // These counters are the brute-force defense: if the database cannot
         // count a hit, refuse the request rather than let it through uncounted.
         skipOnError: false,
       };
@@ -150,7 +150,7 @@ async function bootstrap() {
 }
 
 bootstrap().catch((err) => {
-  // Fall back to console — Logger may not be initialised on bootstrap failure
+  // Fall back to console — Logger may not be initialized on bootstrap failure
   // eslint-disable-next-line no-console
   console.error("Bootstrap failed:", err);
   process.exit(1);

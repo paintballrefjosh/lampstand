@@ -88,7 +88,7 @@ export const checklistTemplateTasks = pgTable(
 );
 
 /**
- * Recurring "service" definition (e.g. "Sunday Service"). Materialises into
+ * Recurring "service" definition (e.g. "Sunday Service"). Materializes into
  * `checklist_events` ahead of time by the ChecklistScheduler. Task lists come
  * from one or more templates (`checklist_service_templates`, below) — a
  * generated occurrence's tasks are the union of every linked template's

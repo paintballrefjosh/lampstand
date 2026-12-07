@@ -40,7 +40,7 @@ body {
   @apply bg-slate-950 text-slate-100;
 }
 
-/* Native dropdown popups ignore transparent backgrounds; give them explicit colours. */
+/* Native dropdown popups ignore transparent backgrounds; give them explicit colors. */
 .dark select {
   @apply text-slate-100;
 }
@@ -462,7 +462,7 @@ html[data-page-width="custom"] :is(.max-w-sm, .max-w-md, .max-w-lg, .max-w-xl, .
  *   - Clicking an image (or any block node) gives no visual feedback that
  *     it's selected — the user has no idea their next keystroke will
  *     delete/replace it. We highlight `.ProseMirror-selectednode` with a
- *     brand-coloured outline.
+ *     brand-colored outline.
  *   - The text caret is invisible when it lands between two block nodes
  *     (e.g. immediately before / after an image). ProseMirror inserts a
  *     virtual position there and applies `.ProseMirror-gapcursor`, but
@@ -548,7 +548,7 @@ html[data-page-width="custom"] :is(.max-w-sm, .max-w-md, .max-w-lg, .max-w-xl, .
  * Header row: a table that says it has one (`header` in its marker) gets a
  * tinted, bolder first row with a heavier rule under it. The page view tags the
  * table `.table-header`, the editor sets data-header. A cell's own background
- * colour (an inline style) still wins.
+ * color (an inline style) still wins.
  */
 .prose table.table-header thead :is(th, td),
 .ProseMirror table[data-header="true"] tr:first-child > :is(th, td) {
@@ -593,7 +593,7 @@ html[data-page-width="custom"] :is(.max-w-sm, .max-w-md, .max-w-lg, .max-w-xl, .
 /*
  * Cells selected together in the editor (drag across cells): prosemirror-tables
  * hides the text selection and marks the cells `.selectedCell`, which is
- * invisible without a rule. A background-image so it layers over a cell colour.
+ * invisible without a rule. A background-image so it layers over a cell color.
  */
 .ProseMirror td.selectedCell,
 .ProseMirror th.selectedCell {
@@ -607,8 +607,8 @@ html[data-page-width="custom"] :is(.max-w-sm, .max-w-md, .max-w-lg, .max-w-xl, .
 /*
  * Table hover in the rendered wiki page (components/table-hover.tsx): the cell
  * under the pointer, its row and its column. The tint is a background-IMAGE so
- * it sits on top of a cell's own background colour (an inline background-color
- * from the table's colour settings) instead of replacing it. The cell rule comes
+ * it sits on top of a cell's own background color (an inline background-color
+ * from the table's color settings) instead of replacing it. The cell rule comes
  * last and is more specific so the three layers do not stack on the hovered cell.
  */
 [data-table-hover] table tr:hover > :is(td, th),
@@ -663,3 +663,7 @@ main:focus {
     animation: none !important;
   }
 }
+
+/* Attendance floor plans: a count box's name and number get a halo in the page's own color so they stay readable over drawn chairs. */
+.plan-halo { paint-order: stroke; stroke: rgb(255 255 255 / 0.85); stroke-width: 0.14px; stroke-linejoin: round; }
+.dark .plan-halo { stroke: rgb(2 6 23 / 0.85); }

@@ -63,7 +63,7 @@ export const PERSONAL_TOOLS = [
     name: "notes_update",
     title: "Update a note",
     description:
-      "Change a note's title, body, colour, pinned or archived state. Only the fields you give change; the body replaces the whole body. Archive a note instead of deleting it (there is no delete tool).",
+      "Change a note's title, body, color, pinned or archived state. Only the fields you give change; the body replaces the whole body. Archive a note instead of deleting it (there is no delete tool).",
     cls: "write",
     method: "PATCH",
     path: "/notes/:id",
@@ -76,7 +76,7 @@ export const PERSONAL_TOOLS = [
   defineTool({
     name: "tags_list",
     title: "List tags",
-    description: "Every tag (id, name, colour). Tags can be put on tickets, notes and wiki pages.",
+    description: "Every tag (id, name, color). Tags can be put on tickets, notes and wiki pages.",
     cls: "read",
     method: "GET",
     path: "/tags",
@@ -86,7 +86,7 @@ export const PERSONAL_TOOLS = [
   defineTool({
     name: "tags_create",
     title: "Create a tag",
-    description: "Add a tag to the catalogue. Check tags_list first so you do not duplicate one.",
+    description: "Add a tag to the catalog. Check tags_list first so you do not duplicate one.",
     cls: "write",
     method: "POST",
     path: "/tags",
@@ -96,7 +96,7 @@ export const PERSONAL_TOOLS = [
   defineTool({
     name: "tags_update",
     title: "Edit a tag",
-    description: "Rename a tag or change its colour. Only the fields you give change; the tag stays on everything it is on.",
+    description: "Rename a tag or change its color. Only the fields you give change; the tag stays on everything it is on.",
     cls: "write",
     method: "PATCH",
     path: "/tags/:id",

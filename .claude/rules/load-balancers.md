@@ -5,7 +5,7 @@ paths:
   - "apps/web/src/app/api/load-balancers/**"
   - "packages/shared/src/schemas/load-balancer*.ts"
   - "apps/api/src/db/schema/load-balancers.ts"
-  - "apps/api/src/mcp/bridge/catalogue/loadbalancers.tools.ts"
+  - "apps/api/src/mcp/bridge/catalog/loadbalancers.tools.ts"
   - "apps/api/test/load-balancers*"
   - "apps/api/test/fixtures/load-balancers/**"
   - "tests/loadbalancers/**"
@@ -40,7 +40,7 @@ over older text) and [docs/load-balancers-trial.md](../../docs/load-balancers-tr
   says why for the rest. A health check with an expected status is not supported.
 - **The node drops fields it does not accept, without an error** (`httpchk_params` without `adv_check`). The health check is
   HTTP/1.0 because no Host header is sent. A new field needs a check against a real node, and the test's simulated node
-  (`stored` in `load-balancers-routing-planner.test.ts`) taught the same behaviour.
+  (`stored` in `load-balancers-routing-planner.test.ts`) taught the same behavior.
 - Every change to a node happens under the cluster lease (`shared/cluster-lease.ts`).
 - An accepted commit (202) is not a successful reload: wait for the reload. A failed reload leaves the API's view different
   from the running configuration, so the node is marked `degraded` and resynced first. A revert posts the saved raw

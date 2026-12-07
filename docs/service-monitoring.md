@@ -257,7 +257,7 @@ Expand/contract applies (migrations must work with the previous release). All ad
 
 - Polling runs through `ClusterJobs.register(...)` (never a bare timer); counter baselines and alert state live in
   `job_state`, not a `Map`, so a handover keeps rates correct.
-- Honour maintenance mode for notifications (incidents are still recorded) and the restore gate for any background write.
+- Honor maintenance mode for notifications (incidents are still recorded) and the restore gate for any background write.
 - Per-instance timeout and concurrency cap; a slow or hung service costs only its own instance. A failing collector marks
   the instance `down` with `last_error` (credentials saved under another `AUTH_SECRET` fail loudly via
   `decryptStoredSecret`, as elsewhere).
@@ -273,7 +273,7 @@ to. Rules:
   confirmation, shows a diff against the previous version, and writes an audit entry. Commands are fixed text with
   `{{input}}` substitution that is **shell-quoted by the engine**, never string-concatenated, and read-only by
   convention (review aid, not a sandbox).
-- Built-in templates are read-only; customising means forking.
+- Built-in templates are read-only; customizing means forking.
 - Prefer read-only logins and tokens everywhere. A template declares what it needs ("needs `pg_monitor`"), and the GUI
   shows it next to the inputs.
 - Sudo: a command that needs root is declared (`sudo: true`) and goes through the existing sudo probe rules
@@ -287,17 +287,17 @@ to. Rules:
 ## 7. GUI
 
 - **Service tab on the host page**: instances with status, key metrics, charts, member table (backends, replicas,
-  zones), open incidents; "Add service" offers detected templates first, then the full catalogue.
+  zones), open incidents; "Add service" offers detected templates first, then the full catalog.
 - **Template editor** (admin): YAML and a form view side by side, with validation as you type.
 - **Test button** (the most important authoring feature): runs the template against a chosen host with the entered inputs
   and shows, in order, the raw output, the parsed result, the computed metrics, and which checks would fire. No save
   required.
 - Import and export as YAML so templates can be kept in the wiki or git.
-- Built-ins show their YAML read-only with a "Fork to customise" button.
+- Built-ins show their YAML read-only with a "Fork to customize" button.
 - Built-in templates ship with **fixture tests** (captured sample HAProxy CSV, `pg_stat_replication` rows, Kea JSON,
   and so on) run in `apps/api/test/`, the same style as the pure-function tests elsewhere.
 
-## 8. Catalogue
+## 8. Catalog
 
 First wave (the original ask): HAProxy, keepalived, MariaDB/MySQL, PostgreSQL, YugabyteDB, CockroachDB, Apache2, Kea
 DHCP, Technitium DNS (reusing `dns/technitium.ts` ideas).
@@ -318,7 +318,7 @@ Related gap noticed while designing: `tls` is in `MONITOR_KINDS` but the `servic
 |---|---|---|
 | 1 | Agentless only, or an optional host agent later? | **Agentless** (SSH/HTTP/SQL from the dashboard). A host agent is a large extra surface; revisit only on an explicit ask. |
 | 2 | Credentials per instance, or shared sets? | Allow **named credential sets** that instances reference (one `monitor` DB login for all Postgres servers), plus per-instance override. |
-| 3 | Failing checks open a normal `monitor_incident`? | **Yes**, severities mapped onto the existing levels, same fan-out and maintenance-mode behaviour as infra thresholds. |
+| 3 | Failing checks open a normal `monitor_incident`? | **Yes**, severities mapped onto the existing levels, same fan-out and maintenance-mode behavior as infra thresholds. |
 | 4 | One "service group" view across hosts (a Cockroach cluster, a HAProxy + keepalived pair)? | **Defer**, but keep the data model able to add a group id later. Per-host first. |
 | 5 | Expression language | JSONata or CEL: pick in phase 0 after trying both against the HAProxy and Postgres templates. |
 | 6 | Readings storage | Reuse `infra_metric_samples` or a sibling table: decide in phase 0 against the rollup code. |
@@ -339,7 +339,7 @@ scraping with Prometheus would be less work.
    + port + log pattern, SQL number).
 4. **Authoring GUI:** editor, import/export, fork-from-built-in, the `runs_commands` approval flow. Full custom
    authoring comes last, once the format has proven itself on the built-ins.
-5. Later: service groups, MCP read tools, catalogue wave two, home-page snapshot section (`services`) with
+5. Later: service groups, MCP read tools, catalog wave two, home-page snapshot section (`services`) with
    permission-gated builder.
 
 ## 11. Rules for whoever builds it

@@ -13,10 +13,10 @@ import { byDay, dayTitle, entryMatches, hmOf, monthGrid, monthKey, monthTitle, o
  * The month calendar pieces shared by the Schedule page (every screen) and a screen's own page (`ScreenCalendar`, only that
  * screen's entries and the groups' and all-screens entries that reach it).
  */
-/** A switched-off entry: still on the calendar so it can be found and switched back on, but grey and dashed, and always with the word "off" beside it (a colour is never the only sign). */
+/** A switched-off entry: still on the calendar so it can be found and switched back on, but gray and dashed, and always with the word "off" beside it (a color is never the only sign). */
 export const OFF_TONE = "border-l-slate-300 border border-dashed border-slate-300 bg-slate-50 text-slate-500 dark:border-l-slate-600 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-400";
 
-/** Priority colours (always beside the words: a colour is never the only sign). Text on -100 tints is -900, AA in both schemes. */
+/** Priority colors (always beside the words: a color is never the only sign). Text on -100 tints is -900, AA in both schemes. */
 export const PRIORITY_TONE: Record<number, string> = {
   1: "border-l-slate-400 bg-slate-100 text-slate-900 dark:bg-slate-800 dark:text-slate-100",
   2: "border-l-sky-500 bg-sky-100 text-sky-950 dark:bg-sky-950 dark:text-sky-100",

@@ -54,8 +54,8 @@
 }
 
 :global(.dark) .root {
-  /* The greys are tinted toward the app's slate-blue dark theme (tailwind slate-900/800/700), so this look sits
-     in the same family as every other page instead of reading as neutral grey. */
+  /* The grays are tinted toward the app's slate-blue dark theme (tailwind slate-900/800/700), so this look sits
+     in the same family as every other page instead of reading as neutral gray. */
   color-scheme: dark;
   --console: #0a1020;
   --panel: #131c2f;

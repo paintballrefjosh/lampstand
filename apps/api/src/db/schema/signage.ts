@@ -39,6 +39,7 @@ export const signageMedia = pgTable(
     height: integer("height"),
     durationS: real("duration_s"),
     sizeBytes: bigint("size_bytes", { mode: "number" }),
+    hasAudio: boolean("has_audio").notNull().default(false),
     error: text("error"),
     claimedUntil: timestamp("claimed_until"),
     createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
@@ -75,6 +76,7 @@ export const signagePlaylistItems = pgTable(
     enabled: boolean("enabled").notNull().default(true),
     validFrom: text("valid_from"),
     validUntil: text("valid_until"),
+    sound: boolean("sound").notNull().default(false),
   },
   (t) => ({ playlistIdx: index("signage_playlist_items_playlist_idx").on(t.playlistId, t.position), mediaIdx: index("signage_playlist_items_media_idx").on(t.mediaId) }),
 );
@@ -85,9 +87,11 @@ export const signageScreens = pgTable("signage_screens", {
   name: text("name").notNull(),
   locationId: uuid("location_id").references(() => locations.id, { onDelete: "set null" }),
   orientation: text("orientation").notNull().default("landscape"),
-  // Not used yet (v1 is 1080p everywhere); reserved for per-screen resolution (docs/signage.md section 10).
+  // The mode the TV is set to run at (`SIGNAGE_RESOLUTIONS`): the Pi forces it at boot. Pictures and videos stay one copy of at most 1080p.
   width: integer("width").notNull().default(1920),
   height: integer("height").notNull().default(1080),
+  volume: integer("volume").notNull().default(100),
+  muted: boolean("muted").notNull().default(false),
   tvControl: text("tv_control").notNull().default("none"),
   rokuIp: text("roku_ip"),
   rokuSerial: text("roku_serial"),
@@ -244,6 +248,8 @@ export const signageDevices = pgTable(
     identifyCode: text("identify_code"),
     identifyUntil: timestamp("identify_until"),
     offlineAlerted: boolean("offline_alerted").notNull().default(false),
+    /** The screen check problems already announced (sorted codes joined by ","); null = none. Claimed by a conditional UPDATE. */
+    checkAlerted: text("check_alerted"),
     claimedUntil: timestamp("claimed_until"),
     syncClaimedUntil: timestamp("sync_claimed_until"),
     createdAt: timestamp("created_at").notNull().defaultNow(),
@@ -368,3 +374,42 @@ export const signageLiveStates = pgTable("signage_live_states", {
   lastOk: boolean("last_ok"),
   lastMessage: text("last_message"),
 });
+
+/** Floor plan (docs/signage.md "Floor plan"): buildings, floors (the picture is an attachment of parent type `signage_floor`) and where a screen sits (x, y are fractions of the picture). */
+export const signageBuildings = pgTable("signage_buildings", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  name: text("name").notNull(),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+export const signageFloors = pgTable(
+  "signage_floors",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    buildingId: uuid("building_id")
+      .notNull()
+      .references(() => signageBuildings.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    position: integer("position").notNull().default(0),
+    imageAttachmentId: uuid("image_attachment_id"),
+    imageWidth: integer("image_width"),
+    imageHeight: integer("image_height"),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+  },
+  (t) => ({ buildingIdx: index("signage_floors_building_idx").on(t.buildingId) }),
+);
+
+export const signageFloorScreens = pgTable(
+  "signage_floor_screens",
+  {
+    screenId: uuid("screen_id")
+      .primaryKey()
+      .references(() => signageScreens.id, { onDelete: "cascade" }),
+    floorId: uuid("floor_id")
+      .notNull()
+      .references(() => signageFloors.id, { onDelete: "cascade" }),
+    x: real("x").notNull(),
+    y: real("y").notNull(),
+  },
+  (t) => ({ floorIdx: index("signage_floor_screens_floor_idx").on(t.floorId) }),
+);

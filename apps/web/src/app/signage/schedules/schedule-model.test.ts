@@ -59,7 +59,7 @@ describe("schedule month model", () => {
     expect(timeOnDay(conf("2026-11-21"), "2026-11-21")).toBe("all day");
     expect(timeOnDay(conf("2026-11-22"), "2026-11-22")).toBe("until 14:00");
     expect(timeOnDay(days.get("2026-11-08")![0]!, "2026-11-08")).toBe("08:00-12:00");
-    // A switched-off entry stays on the calendar (drawn greyed by the page), flagged by its own `enabled`.
+    // A switched-off entry stays on the calendar (drawn grayed by the page), flagged by its own `enabled`.
     const offDays = [...days.values()].flat().filter((o) => o.entry.id === "off");
     expect(offDays.length).toBeGreaterThan(0);
     expect(offDays.every((o) => o.entry.enabled === false)).toBe(true);

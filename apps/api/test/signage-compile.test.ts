@@ -289,3 +289,28 @@ describe("signage manifest", () => {
     expect(compileManifest(cec, { from, version: 1, days: 1 }).manifest.tv.rokuIp).toBeNull();
   });
 });
+
+describe("signage sound", () => {
+  const withSound = { ...media, vid: { ...media.vid!, hasAudio: true }, silent: { id: "silent", sha256: "d".repeat(64), kind: "video" as const, durationS: 10, sizeBytes: 1, status: "ready" as const, hasAudio: false } };
+  const item = (mediaId: string, sound: boolean) => ({ mediaId, durationS: null, enabled: true, validFrom: null, validUntil: null, sound });
+  const list = (items: ReturnType<typeof item>[]) => ({ id: "s", name: "s", defaultImageDurationS: 8, items });
+
+  it("marks only a video that has sound and was asked to play it", () => {
+    const c = compilePlaylist(list([item("vid", true), item("vid", false), item("silent", true), item("img1", true)]), withSound, "2026-11-08");
+    expect(c.items.map((i) => i.snd === true)).toEqual([true, false, false, false]);
+  });
+
+  it("changes the playlist's key when sound is switched on, so a Pi takes the new version", () => {
+    const off = compilePlaylist(list([item("vid", false)]), withSound, "2026-11-08").key;
+    const on = compilePlaylist(list([item("vid", true)]), withSound, "2026-11-08").key;
+    expect(on).not.toBe(off);
+  });
+
+  it("writes the screen's volume into the manifest only when it is not the default", () => {
+    const base = input();
+    const plain = compileManifest(base, { from: SUN_10, version: 1 }).manifest;
+    expect(plain.audio).toBeUndefined();
+    expect(compileManifest({ ...base, screen: { ...base.screen, volume: 40 } }, { from: SUN_10, version: 1 }).manifest.audio).toEqual({ volume: 40, muted: false });
+    expect(compileManifest({ ...base, screen: { ...base.screen, muted: true } }, { from: SUN_10, version: 1 }).manifest.audio).toEqual({ volume: 100, muted: true });
+  });
+});

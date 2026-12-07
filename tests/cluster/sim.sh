@@ -68,6 +68,7 @@ write_node() {
       echo "API_IMAGE=lampstand-sim-api"
       echo "WEB_IMAGE=lampstand-sim-web"
       echo "MONITOR_IMAGE=lampstand-sim-monitor"
+      echo "VISION_IMAGE=lampstand-sim-vision"
     else
     echo "NODE_ADDR=$SIM_HOST"
     echo "CLUSTER_PEERS=$peers"
@@ -81,6 +82,7 @@ write_node() {
     echo "API_IMAGE=lampstand-sim-api"
     echo "WEB_IMAGE=lampstand-sim-web"
     echo "MONITOR_IMAGE=lampstand-sim-monitor"
+      echo "VISION_IMAGE=lampstand-sim-vision"
     fi
   } >"$d/.env"
   (cd "$d" && make -s init-data && mkdir -p garage-meta)
@@ -88,7 +90,7 @@ write_node() {
 }
 
 # Docker's default address pool can be exhausted on a busy host: give the node's network an
-# explicit subnet, labelled so that Compose adopts it as its own. (`compose down` removes it.)
+# explicit subnet, labeled so that Compose adopts it as its own. (`compose down` removes it.)
 ensure_net() {
   local n="$1"
   docker network inspect "sim${n}_internal" >/dev/null 2>&1 || docker network create \

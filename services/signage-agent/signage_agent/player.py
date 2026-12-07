@@ -5,12 +5,14 @@ its slot loops, a longer one is cut."""
 
 import json
 import os
+import re
 import socket
 import subprocess
 import time
 from typing import Dict, List, Optional
 
 from . import paths
+from .util import have, run
 
 SOCK = os.path.join(paths.RUN, "mpv", "mpv.sock")
 
@@ -30,7 +32,26 @@ def default_hwdec(model: str) -> str:
 VIDEO_SWAPCHAIN = 3
 
 
-def mpv_args(orientation: str, hwdec: str = "auto-safe") -> List[str]:
+def hdmi_audio_device(aplay_l: str) -> Optional[str]:
+    """The ALSA device for the TV's own speakers, from `aplay -l`: the Pi's HDMI sound cards are called vc4hdmi, vc4hdmi0, vc4hdmi1
+    (`card 1: vc4hdmi0 [vc4-hdmi-0], device 0: ...`). The first one is used (HDMI 0, the port next to the power input on a Pi 4/5).
+    None when the Pi lists none: mpv then uses ALSA's default (or, with no sound card at all, plays silently)."""
+    for line in aplay_l.splitlines():
+        m = re.match(r"^card\s+\d+:\s+(vc4hdmi\d?)\s+\[", line)
+        if m:
+            return f"alsa/plughw:CARD={m.group(1)},DEV=0"
+    return None
+
+
+def audio_args(device: Optional[str]) -> List[str]:
+    """Sound is off until an item asks for it (`Mpv.show`): it starts muted, and a missing sound card never stops the picture."""
+    args = ["--ao=alsa", "--mute=yes", "--volume=100", "--audio-channels=stereo", "--audio-fallback-to-null=yes", "--audio-display=no"]
+    if device:
+        args.append(f"--audio-device={device}")
+    return args
+
+
+def mpv_args(orientation: str, hwdec: str = "auto-safe", audio_device: Optional[str] = None) -> List[str]:
     args = [
         "mpv",
         "--idle=yes",
@@ -50,7 +71,7 @@ def mpv_args(orientation: str, hwdec: str = "auto-safe") -> List[str]:
         # Level 1, not 0: level 0 switches the OSD off entirely and with it the identify code and the logo slide (osd-overlay).
         # Nothing can trigger the on-screen controller or messages here (no input, no OSC), so level 1 shows only our own text.
         "--osd-level=1",
-        "--no-audio",
+        *audio_args(audio_device),
         "--keep-open=yes",
         "--image-display-duration=inf",
         "--background=color",
@@ -68,6 +89,8 @@ class Mpv:
     def __init__(self, orientation: str = "landscape", hwdec: str = "auto-safe") -> None:
         self.orientation = orientation
         self.hwdec = hwdec
+        self.audio_device: Optional[str] = None
+        self.sound: Optional[tuple] = None
         self.proc: Optional[subprocess.Popen] = None
         self.current: Optional[str] = None
         self.overlay_text: Optional[str] = None
@@ -81,6 +104,9 @@ class Mpv:
     def start(self) -> None:
         if self.running():
             return
+        if self.audio_device is None:
+            code, out, _ = run(["aplay", "-l"], timeout=5) if have("aplay") else (1, "", "")
+            self.audio_device = (hdmi_audio_device(out) if code == 0 else None) or ""
         os.makedirs(os.path.dirname(SOCK), exist_ok=True)
         try:
             import pwd
@@ -95,7 +121,7 @@ class Mpv:
         except OSError:
             pass
         self.proc = subprocess.Popen(
-            mpv_args(self.orientation, self.hwdec),
+            mpv_args(self.orientation, self.hwdec, self.audio_device or None),
             stdin=subprocess.DEVNULL,
             stdout=subprocess.DEVNULL,
             stderr=subprocess.DEVNULL,
@@ -103,6 +129,7 @@ class Mpv:
             **kw,
         )
         self.current = None
+        self.sound = None
         self.overlay_text = None
         for _ in range(50):
             if os.path.exists(SOCK):
@@ -161,7 +188,25 @@ class Mpv:
             self._close()
             return None
 
-    def show(self, path: str, loop: bool) -> None:
+    def set_sound(self, on: bool, volume: int) -> None:
+        """Sound for what is on screen now: muted unless `on` (the item asked for it and the screen is not muted)."""
+        want = (bool(on), max(0, min(100, int(volume))))
+        if self.sound == want:
+            return
+        self.command("set_property", "volume", want[1])
+        self.command("set_property", "mute", "no" if want[0] else "yes")
+        self.sound = want
+
+    def output_size(self) -> Optional[str]:
+        """The size mpv is drawing at ("1920x1080"): what the TV was really given, whatever modes it lists."""
+        w = self.command("get_property", "display-width")
+        h = self.command("get_property", "display-height")
+        if w and h and w.get("error") == "success" and h.get("error") == "success" and isinstance(w.get("data"), int) and isinstance(h.get("data"), int):
+            return f"{w['data']}x{h['data']}"
+        return None
+
+    def show(self, path: str, loop: bool, sound: bool = False, volume: int = 100) -> None:
+        self.set_sound(sound and loop, volume)
         if self.current == path:
             return
         self.command("set_property", "swapchain-depth", VIDEO_SWAPCHAIN if loop else 1)

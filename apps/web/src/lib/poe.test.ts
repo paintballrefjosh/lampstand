@@ -82,7 +82,7 @@ describe("poe readings", () => {
     expect(poeRows(undefined)).toEqual([]);
   });
 
-  it("summarises for a screen reader, preferring the measured power", () => {
+  it("summarizes for a screen reader, preferring the measured power", () => {
     expect(poeSummary(poe())).toBe("PoE+, 8.1 W");
     expect(poeSummary(poe({ measuredMw: null }))).toBe("PoE+, 25.5 W");
     expect(poeSummary(poe({ measuredMw: null, allocatedMw: null, ieeeClass: 0 }))).toBe("PoE");

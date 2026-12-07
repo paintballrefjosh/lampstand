@@ -15,7 +15,7 @@ export interface FaceItem {
   /** "Gi1/0/7" */
   label: string;
   state: FaceState;
-  /** In words, for people who cannot tell the colours apart: "up", "shut down", "error-disabled". */
+  /** In words, for people who cannot tell the colors apart: "up", "shut down", "error-disabled". */
   stateText: string;
   /** Set while the port is powering a device over Ethernet: a lightning bolt is drawn on it, and this says what in words ("PoE+, 8.1 W"). */
   poe?: string;
@@ -26,7 +26,7 @@ const FACE_TARGET_PX = 24;
 const MIN_PANEL_PX = 760;
 const MAX_PHONE_PANEL_PX = 3200;
 
-const STATE_COLOUR: Record<FaceState, { ring: string; fill: string }> = {
+const STATE_COLOR: Record<FaceState, { ring: string; fill: string }> = {
   up: { ring: "#34d399", fill: "rgba(52, 211, 153, 0.45)" },
   down: { ring: "#fbbf24", fill: "rgba(251, 191, 36, 0.30)" },
   shut: { ring: "#94a3b8", fill: "rgba(15, 23, 42, 0.55)" },
@@ -43,7 +43,7 @@ export const FACE_LEGEND: Array<{ state: FaceState; label: string }> = [
 ];
 
 function ringStyle(state: FaceState): CSSProperties {
-  const c = STATE_COLOUR[state];
+  const c = STATE_COLOR[state];
   return { borderColor: c.ring, backgroundColor: c.fill, borderStyle: state === "unknown" ? "dashed" : "solid" };
 }
 
@@ -54,7 +54,7 @@ function PoeBolt({ className = "" }: { className?: string }) {
 
 export function FaceLegend({ showPoe = false }: { showPoe?: boolean }) {
   return (
-    <ul className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-600 dark:text-slate-400" aria-label="Port colours">
+    <ul className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-600 dark:text-slate-400" aria-label="Port colors">
       {FACE_LEGEND.map((l) => (
         <li key={l.state} className="inline-flex items-center gap-1.5">
           <span className="h-3 w-3 rounded-sm border-2" style={ringStyle(l.state)} aria-hidden />
@@ -74,7 +74,7 @@ export function FaceLegend({ showPoe = false }: { showPoe?: boolean }) {
 }
 
 const CLOSE_DELAY_MS = 220;
-/** Moving from a port to its popover crosses neighbouring ports; one only takes over the popover if the pointer rests. */
+/** Moving from a port to its popover crosses neighboring ports; one only takes over the popover if the pointer rests. */
 const SWITCH_DELAY_MS = 140;
 const POPOVER_GAP = 8;
 
@@ -244,7 +244,7 @@ export function SwitchFaceplate({
           style={{ aspectRatio: `${layout.width} / ${layout.height}`, maxWidth: 1400, ["--phone-min-width" as string]: `${phoneMinWidth}px` }}
         >
           {photo ? (
-            // eslint-disable-next-line @next/next/no-img-element -- a fixed catalogue photo, sized by the layout
+            // eslint-disable-next-line @next/next/no-img-element -- a fixed catalog photo, sized by the layout
             <img src={photo} alt={layout.title} onError={() => setImageFailed(true)} className="absolute inset-0 h-full w-full select-none" draggable={false} />
           ) : (
             <DrawnChassis layout={layout} ports={shownPorts} />
@@ -411,7 +411,7 @@ function Popover({
 }
 
 /**
- * The picture with each port coloured by its state, and nothing to press: for a glance (the hover card on the switch list).
+ * The picture with each port colored by its state, and nothing to press: for a glance (the hover card on the switch list).
  * Decorative (aria-hidden): what it shows is in words on the row and on the switch's own page. Ports with no slot are left
  * out; add-on modules show while the device reports one of their ports, as on the full view.
  */
@@ -457,7 +457,7 @@ export function FacePreview({ layout, items }: { layout: FaceplateLayout; items:
   );
 }
 
-/** "40 up, 6 no link, 2 shut down": the colours of a preview, in words and in legend order. */
+/** "40 up, 6 no link, 2 shut down": the colors of a preview, in words and in legend order. */
 export function faceSummary(items: FaceItem[]): string {
   const placed = items.filter((i) => i.slot !== null);
   const parts: string[] = [];

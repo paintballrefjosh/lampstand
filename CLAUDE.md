@@ -19,7 +19,7 @@ A "## Name" reference to a section that has no heading in this file is in one of
 | Cisco switches, switch view and device profiles, UniFi, IPAM, DNS, UPS, cabinets and port sheets | [.claude/rules/network.md](.claude/rules/network.md) |
 | Infra hosts and update runs, maintenance mode, alerting, escalation, status pages, AV probes, service monitoring, renewals | [.claude/rules/monitoring.md](.claude/rules/monitoring.md) |
 | HAProxy load balancers: nodes, routing, certificates, adoption | [.claude/rules/load-balancers.md](.claude/rules/load-balancers.md) |
-| Rooms and equipment, livestreams, signage | [.claude/rules/church-apps.md](.claude/rules/church-apps.md) |
+| Rooms and equipment, livestreams, signage, attendance (counts, floor plans, camera counting, `services/vision`) | [.claude/rules/church-apps.md](.claude/rules/church-apps.md) |
 | Tickets and email-in, wiki (upkeep, access, archive, file import) | [.claude/rules/helpdesk-wiki.md](.claude/rules/helpdesk-wiki.md) |
 | Notification delivery and push, command palette, home page looks | [.claude/rules/ui.md](.claude/rules/ui.md) |
 | Accessibility (any screen) | [.claude/rules/accessibility.md](.claude/rules/accessibility.md) |
@@ -36,14 +36,14 @@ A "## Name" reference to a section that has no heading in this file is in one of
 **Lampstand** (the name's meaning is the first thing in the README). A web-based dashboard for a single church. Modular tile dashboard, helpdesk
 (tickets + SLAs), wiki, notes, monitoring + incidents, printer (SNMP) status,
 UniFi network views, ProPresenter control, Planning Center, volunteer checklists,
-tags, @mentions, activity feed, full-text search, a notification centre, and
+tags, @mentions, activity feed, full-text search, a notification center, and
 admin. Self-hosted via Docker Compose behind an upstream HTTPS load balancer.
 
 **Naming.** Everything is called `lampstand`: the repo, the `@lampstand/*` workspace scope, the compose projects (`lampstand`, `lampstand-prod`) and
 images (`lampstand-<service>`), the database and its user, the default bucket (`lampstand-files`), the cookies and headers (`lampstand_rv`,
 `lampstand_home_look`, `X-Lampstand-Node`, `X-Lampstand-Signature`), and the key-derivation strings. **There is no compatibility with any earlier
 product name** (decided 2026-11-27: assume no installation predates the name), so do not add legacy fallbacks for one. Sample text and prose that
-say "church" (example domains, "Church Apps", "a church") are about the organisation, not the product. The GitHub repo is `paintballrefjosh/lampstand`.
+say "church" (example domains, "Church Apps", "a church") are about the organization, not the product. The GitHub repo is `paintballrefjosh/lampstand`.
 
 **Tenancy:** single church only. Do **not** add `tenant_id` columns or multi-tenant
 abstractions. If multi-tenancy is ever needed it will be a separate, explicit phase.
@@ -115,7 +115,7 @@ services/
   monitor/    ICMP/TCP/HTTP and AV probe worker (its own compose service)
   signage-agent/  the Python agent that runs on each signage Raspberry Pi (outside the Node workspace)
 packages/
-  shared/     Zod schemas, modules/permissions/settings catalogues, audit types
+  shared/     Zod schemas, modules/permissions/settings catalogs, audit types
 scripts/                     compose.sh, rebuild.sh, upgrade*.sh, cluster.sh, release.sh, assistant-eval.mjs ...
 patches/                     pnpm patchedDependencies (see ## Dependencies)
 docs/                        design notes and decisions per feature (module-settings, multi-node, assistant, mcp, signage ...)
@@ -180,7 +180,7 @@ reads them — use `group_module_access`.
 Short forms of rules whose detail is in the area files.
 
 **Routes and permissions**
-- Every REST route is an MCP catalogue tool or is named in `route-rules.ts` with a reason (`mcp-coverage.test.ts`).
+- Every REST route is an MCP catalog tool or is named in `route-rules.ts` with a reason (`mcp-coverage.test.ts`).
 - A route that reaches live equipment gets `@OperationalOnly()`; one that would let a leaked API token outlive revocation or
   take over an account gets `@SessionOnly()`.
 - A new module section's `layout.tsx` wraps its pages in `<RequireModule module="...">`.
@@ -198,7 +198,7 @@ Short forms of rules whose detail is in the area files.
 
 **Background work, realtime, search** (several nodes must work)
 - Periodic work goes through `ClusterJobs.register`; "only one at a time" is a lease; state kept across runs goes in `job_state`.
-  Writers outside those honour the restore gate.
+  Writers outside those honor the restore gate.
 - Claim work with a conditional UPDATE before sending or doing it, so two nodes never do it twice.
 - Database pools come only from `createPool` (`@lampstand/shared/db`).
 - A per-process cache that a write invalidates also drops other nodes' copies (`CACHE_ROOM`).
@@ -214,7 +214,7 @@ Short forms of rules whose detail is in the area files.
 - A new inline `<script>` takes the CSP nonce.
 - New screens pass the axe sweep (light and dark, 390 px); icon-only buttons have names; overlays use `DialogFrame`/`useModal`
   or a portal.
-- When Signage behaviour changes, update its in-app Guide as well as `docs/signage.md`.
+- When Signage behavior changes, update its in-app Guide as well as `docs/signage.md`.
 
 **Outbound and untrusted input**
 - A connection to an address an admin typed goes through `apps/api/src/net/outbound.ts` and gets a case in
@@ -286,7 +286,7 @@ deployments, chosen by `DB_MODE` in `.env` and applied by `scripts/compose.sh`
 Deployments never name the engine: `apps/api/src/db/connection.ts` reads
 `DATABASE_URL` (falling back to the old `COCKROACH_URL`) and `detectEngine()`
 classifies `SELECT version()` (`CockroachDB …` / `…-YB-…` / plain PostgreSQL).
-Engine-specific behaviour is confined to `scripts/migrate.ts`:
+Engine-specific behavior is confined to `scripts/migrate.ts`:
 
 - **YugabyteDB doesn't support DDL inside a transaction block** (each DDL bumps
   the catalog version and a long transaction gets aborted), but drizzle's
@@ -393,6 +393,7 @@ change to `APP_VERSION` changes the pill in the same commit.
 - **Outbound connections to an admin-typed address use the one guard** (see "Rules every change must follow").
 
 - **No emoji in code.** Per repo conventions.
+- **American English and imperial units** (decided 2026-12-06): write and spell everything American (color, canceled, center, catalog, normalize, license), show lengths in feet and inches and temperatures in Fahrenheit (the site setting defaults to it), and display dates month-first (`en-US`). Stored keys that are already in use keep their spelling (a renewal category `licence`, the raspi-config `do_boot_behaviour` command); applied migrations are not edited. The Cisco faceplate layouts keep millimeter drawing units that are never shown.
 
 ## Common commands
 
@@ -442,14 +443,15 @@ change. `make rebuild` does the right thing in all cases.
 ## Roadmap / status
 
 - **Phase 0 — done** — auth, access control, audit log, theme shell, compose stack, regression suite
-- **Phase 1 — done** — helpdesk/tickets (+SLAs), notes, wiki (+attachments/ACLs), modular dashboard tiles, notification centre + SMTP (per-category in-app/email)
+- **Phase 1 — done** — helpdesk/tickets (+SLAs), notes, wiki (+attachments/ACLs), modular dashboard tiles, notification center + SMTP (per-category in-app/email)
 - **Phase 2 — done** — monitoring (ICMP/TCP/HTTP) + incidents, UniFi views, printer (SNMP) status, ProPresenter adapter, Planning Center
 - **Phase 3 — done** — Meilisearch across wiki/notes/tickets **and all monitoring data points** (monitors, infra, UniFi devices/clients, Cisco switches/ports/MAC/ARP/VLAN — see ## Search), @mentions, tags, activity feed, saved views, checklists, backups and restore.
 - **MCP server — complete (2026-10-15)** — the route bridge covers the whole app (reads, writes, an "operational" token level for equipment, read-only admin); see ## MCP server and [docs/mcp.md](docs/mcp.md).
 - **Module settings inside the module — complete (2026-11-09)** — every module's settings and admin pages live in the module; Admin is for site admins and site-wide settings; see [docs/module-settings.md](docs/module-settings.md).
 - **Assistant (chatbot) — phases 1-3 built (2026-10-25/26)** — see ## Assistant and section 0 of [docs/assistant.md](docs/assistant.md); embeddings, replayed evaluation, API-token access and other channels are not built; do not start them without an explicit ask.
-- **Service monitoring templates — built (2026-10-26)** — see "Service monitoring" under ## Access control; service groups across hosts, the home-page Services area and catalogue wave two also built (2026-10-26); group roles per template, the redundancy warning, groups on the status page, in search and in the availability history (2026-10-27).
+- **Service monitoring templates — built (2026-10-26)** — see "Service monitoring" under ## Access control; service groups across hosts, the home-page Services area and catalog wave two also built (2026-10-26); group roles per template, the redundancy warning, groups on the status page, in search and in the availability history (2026-10-27).
 - **Signage — built against simulated Pis (2026-11-08)** — see **Signage** under ## Access control and section 0 of [docs/signage.md](docs/signage.md); untested on real Pis and TVs until hardware arrives.
+- **Attendance — built (2026-12-06), branch `attendance`, not yet merged** — manual and camera counting, floor plans, count boxes, dashboard; see [docs/attendance.md](docs/attendance.md). Raises the app to v2.0 at commit.
 - **Phase 4 — deferred** — bespoke church-specific modules. Do not start without an explicit ask.
 
 Infra threshold *actions* (running something when a rule breaches) are deferred: see
@@ -505,7 +507,7 @@ compose — that would defeat the single-ingress design.
   edited at `/admin/settings`; a module's own values are edited on that module's Settings page (see Conventions, "A module's own
   settings live in the module"). Only true bootstrap values (DB URL, `AUTH_SECRET`, `APP_URL`)
   stay in `.env`. `KNOWN_SETTINGS` in `packages/shared/src/settings.ts`
-  is the catalogue.
+  is the catalog.
 - **Volumes:** all stateful services bind-mount into `./data/<service>/` at the repo
   root. Backup = `tar -czf data/`. `make init-data` creates the dirs with the right
   perms (Meilisearch needs a world-writable dir).

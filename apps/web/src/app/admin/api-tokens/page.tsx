@@ -49,7 +49,7 @@ export default async function AdminApiTokensPage({
         <PageTitle icon={KeySquare}>API tokens</PageTitle>
         <p className="mt-1 max-w-3xl text-sm text-slate-600 dark:text-slate-400">
           Every user&apos;s API tokens. A token acts as its owner, so revoke any you don&apos;t
-          recognise. To give a script or an agent its own identity, create a user for it and
+          recognize. To give a script or an agent its own identity, create a user for it and
           issue the token from that user&apos;s page in{" "}
           <Link href="/admin/users" className="text-brand-600 underline hover:no-underline dark:text-brand-400">
             Users

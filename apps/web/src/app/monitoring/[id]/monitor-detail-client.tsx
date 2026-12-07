@@ -230,7 +230,7 @@ function StatusBadge({ status, enabled }: { status: string; enabled: boolean }) 
 // Anything slower than this (and still ok=true) renders amber, so a slow
 // monitor visually distinguishes from a healthy one even before it crosses
 // into a hard failure. Latency-encoded heights are too easy to overlook for
-// brief spikes — colour is the load-bearing signal here.
+// brief spikes — color is the load-bearing signal here.
 const DEGRADED_LATENCY_MS = 1500;
 
 function severity(c: MonitorCheck): "down" | "degraded" | "up" {
@@ -257,7 +257,7 @@ function Sparkline({ history }: { history: MonitorCheck[] }) {
       <div className="flex h-16 items-end gap-px">
         {history.map((c) => {
           const sev = severity(c);
-          const colour =
+          const color =
             sev === "down"
               ? "bg-rose-500"
               : sev === "degraded"
@@ -275,25 +275,25 @@ function Sparkline({ history }: { history: MonitorCheck[] }) {
             <div
               key={c.id}
               title={`${new Date(c.ts).toLocaleString()} · ${label} · ${c.latencyMs ?? "?"}ms · ${c.info ?? ""}${c.nodeId ? ` · via ${c.nodeId}` : ""}`}
-              className={`min-w-[2px] flex-1 rounded-sm ${colour}`}
+              className={`min-w-[2px] flex-1 rounded-sm ${color}`}
               style={{ height: `${Math.max(8, pct)}%` }}
             />
           );
         })}
       </div>
       <div className="mt-2 flex flex-wrap items-center gap-3 text-[10px] text-slate-500 dark:text-slate-400">
-        <SparklineKey colour="bg-emerald-500" label="OK" />
-        <SparklineKey colour="bg-amber-500" label={`Slow (> ${DEGRADED_LATENCY_MS}ms)`} />
-        <SparklineKey colour="bg-rose-500" label="Failure" />
+        <SparklineKey color="bg-emerald-500" label="OK" />
+        <SparklineKey color="bg-amber-500" label={`Slow (> ${DEGRADED_LATENCY_MS}ms)`} />
+        <SparklineKey color="bg-rose-500" label="Failure" />
       </div>
     </>
   );
 }
 
-function SparklineKey({ colour, label }: { colour: string; label: string }) {
+function SparklineKey({ color, label }: { color: string; label: string }) {
   return (
     <span className="inline-flex items-center gap-1">
-      <span className={`inline-block h-2 w-2 rounded-sm ${colour}`} aria-hidden />
+      <span className={`inline-block h-2 w-2 rounded-sm ${color}`} aria-hidden />
       {label}
     </span>
   );

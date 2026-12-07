@@ -79,7 +79,7 @@ export function TicketDetail({
     void refreshComments();
   }
 
-  // Categories are a separate, admin-curated catalogue — saved against its own
+  // Categories are a separate, admin-curated catalog — saved against its own
   // endpoint. We don't roll them into the tag payload so the picker can offer
   // creation only for tags.
   async function saveCategories(next: TagLike[]) {

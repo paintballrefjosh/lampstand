@@ -269,10 +269,10 @@ fresh alpha beta; nodes_file local u@alpha u@beta
 up_ --yes
 check "no IMAGE_REGISTRY: nothing changes (no lookup, no --build)" bash -c "[[ \$(rc) == 0 ]] && [[ ! -e '$W/run/dockercalls' ]] && ! grep -q -- '--build' <<<\"$(calls)\""
 
-echo "== colour"
+echo "== color"
 fresh alpha; nodes_file local u@alpha
 ( cd "$W/local" && PATH="$W/bin:$PATH" FAKE_HOMES="$W/homes" FAKE_RUN="$W/run" UC_POLL_SEC=0.2 UPGRADE_COLOR=always bash scripts/upgrade-cluster.sh --check >"$W/out" 2>&1 )
-check "UPGRADE_COLOR=always colours the output" grep -q $'\033\\[' "$W/out"
+check "UPGRADE_COLOR=always colors the output" grep -q $'\033\\[' "$W/out"
 fresh alpha; nodes_file local u@alpha
 up_ --check
 check "no escape codes when not on a terminal" bash -c "! grep -q \$'\\033' '$W/out'"

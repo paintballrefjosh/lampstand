@@ -1,7 +1,7 @@
 from signage_agent import apply
 
 
-def test_a_pi_that_boots_to_the_desktop_is_recognised(monkeypatch):
+def test_a_pi_that_boots_to_the_desktop_is_recognized(monkeypatch):
     monkeypatch.setattr(apply, "run", lambda *_a, **_k: (0, "graphical.target\n", ""))
     assert apply.desktop_image() is True
 

@@ -19,7 +19,7 @@ import { ApiBridge, type BridgeCaller } from "./bridge/api-bridge.service";
 import { strictInput, toInputSchema } from "./bridge/bridge-schema";
 import type { BridgeTool } from "./bridge/bridge.types";
 import { ContentResult } from "./bridge/attachments";
-import { BRIDGE_TOOLS } from "./bridge/catalogue";
+import { BRIDGE_TOOLS } from "./bridge/catalog";
 
 const SERVER_INFO = { name: "lampstand", version: "1.0.0" };
 

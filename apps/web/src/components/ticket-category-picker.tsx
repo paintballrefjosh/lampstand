@@ -9,7 +9,7 @@ interface CategoryRecord extends TagLike {
 }
 
 /**
- * Picker for the admin-curated ticket-category catalogue. Same chip shape as
+ * Picker for the admin-curated ticket-category catalog. Same chip shape as
  * the tag picker but does NOT allow inline creation — only existing entries
  * can be assigned. If `canEdit` is false the picker renders read-only chips.
  */

@@ -27,7 +27,7 @@ export class NavAlertsService {
     const out: Record<string, NavAlertPage> = {};
     const seen = new Set<string>();
     for (const { source, alerts } of answers) {
-      const page = (out[source.href] ??= { warning: 0, critical: 0, items: [] });
+      const page = (out[source.href] ??= { notice: 0, warning: 0, critical: 0, items: [] });
       for (const a of alerts ?? []) {
         seen.add(a.id);
         const isDismissed = a.dismissible && dismissed.has(a.id);

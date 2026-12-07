@@ -177,7 +177,9 @@ class Agent:
             self.mpv.blank()
         else:
             it = cur["item"]
-            self.mpv.show(media.path_of(it["m"]), loop=it.get("kind") == "video")
+            audio = (self.manifest or {}).get("audio") or {}
+            vol = audio.get("volume", 100) if isinstance(audio.get("volume", 100), int) else 100
+            self.mpv.show(media.path_of(it["m"]), loop=it.get("kind") == "video", sound=bool(it.get("snd")) and not audio.get("muted"), volume=vol)
         return cur
 
     def tv_loop(self) -> None:
@@ -346,6 +348,7 @@ class Agent:
                 "running": self.mpv.running(),
                 "nowPlaying": {"playlist": (entry or {}).get("playlist") or (self.manifest or {}).get("fallbackPlaylist"), "media": item["m"][:12] if item else None, "source": (entry or {}).get("source") or ("fallback" if item else "logo")},
                 "displayMode": player.display_mode(),
+                "outputSize": self.mpv.output_size(),
                 # Which decoder mpv uses for the video on screen ("v4l2m2m-copy" = the Pi's hardware; "no" = the CPU).
                 "decoder": self.mpv.decoder() if item and item.get("kind") == "video" else None,
                 "playback": self.mpv.playback() if item and item.get("kind") == "video" else None,

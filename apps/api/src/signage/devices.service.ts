@@ -4,11 +4,19 @@ import { and, desc, eq, gte, inArray, isNotNull, sql } from "drizzle-orm";
 import {
   SIGNAGE_KEYS,
   buildApplyConfig,
+  SIGNAGE_RESOLUTION_MODES,
+  buildScreenCheck,
+  readCheckGraceMinutes,
   canonicalJson,
+  screenCheckIssues,
+  type SignageScreenCheck,
   deviceProblems,
   identifyCodes,
   isPrivateUnicast,
+  nextScheduleStart,
+  parseMonitorSchedule,
   TEMPERATURE_UNIT_KEY,
+  manifestEntryAt,
   manifestPowerAt,
   parseTemperatureUnit,
   readSignageSecurity,
@@ -27,7 +35,7 @@ import {
 import { DB, type Db } from "../db/db.module";
 import { signageDevices, signageMedia, signagePlaylists, signageSchedules, signageScreens, signageScreenshots, signageStatusSamples, signageSetupRuns } from "../db/schema";
 import { SettingsService } from "../settings/settings.service";
-import { SignageService } from "./signage.service";
+import { SignageService, resolutionOf } from "./signage.service";
 import { SignageCompiler } from "./compiler.service";
 import { SIGNAGE_ONLINE_MS } from "./constants";
 import { signageKey, type SignageKeyPair } from "./ssh-key";
@@ -35,6 +43,13 @@ import { PiSession, PiSshError, withPi, type PiLogin } from "./pi-ssh";
 import { bundledAgent, compareVersions } from "./agent-bundle";
 
 export type DeviceRow = typeof signageDevices.$inferSelect;
+
+/** A problem's words for a reader who may not see the device page: what, never which address or which error text. */
+function readerMessage(code: string, message: string): string {
+  if (code === "offline") return "Its Pi is not answering";
+  if (code === "tv") return "The TV is not responding";
+  return message;
+}
 
 /** Arguments to signage-ctl: only these characters, so a command line never needs quoting (the agent refuses others too). */
 const ARG = /^[A-Za-z0-9._:=/+-]{1,500}$/;
@@ -89,14 +104,16 @@ export class SignageDevices {
   }
 
   /** The settings this device should have now. `extraKeys` carries an older key during a rotation. */
-  async applyConfig(d: Pick<DeviceRow, "name" | "setupUser" | "dashboardSources">, extraKeys: string[] = []): Promise<SignageApplyConfig> {
+  async applyConfig(d: Pick<DeviceRow, "name" | "setupUser" | "dashboardSources"> & { screenId?: string | null }, extraKeys: string[] = []): Promise<SignageApplyConfig> {
     const [sec, tz, key] = await Promise.all([this.security(), this.content.zone(), this.currentKey()]);
+    const [screen] = d.screenId ? await this.db.select({ width: signageScreens.width, height: signageScreens.height }).from(signageScreens).where(eq(signageScreens.id, d.screenId)) : [];
     return buildApplyConfig(sec, {
       setupUser: d.setupUser ?? "pi",
       dashboardSources: d.dashboardSources ?? [],
       timezone: tz,
       deviceName: d.name,
       authorizedKeys: [key.publicKey, ...extraKeys.filter((k) => k !== key.publicKey)],
+      displayMode: screen ? SIGNAGE_RESOLUTION_MODES[resolutionOf(screen.width, screen.height)].mode : null,
     });
   }
 
@@ -171,7 +188,7 @@ export class SignageDevices {
     if (!rows.length) return [];
     const screenIds = rows.map((r) => r.screenId).filter((x): x is string => !!x);
     const [screens, manifests, gen, sec] = await Promise.all([
-      screenIds.length ? this.db.select({ id: signageScreens.id, name: signageScreens.name, version: signageScreens.manifestVersion }).from(signageScreens).where(inArray(signageScreens.id, screenIds)) : Promise.resolve([]),
+      screenIds.length ? this.db.select({ id: signageScreens.id, name: signageScreens.name, version: signageScreens.manifestVersion, width: signageScreens.width, height: signageScreens.height }).from(signageScreens).where(inArray(signageScreens.id, screenIds)) : Promise.resolve([]),
       this.compiler.latestManifests(screenIds),
       this.keyGeneration(),
       this.security(),
@@ -181,6 +198,10 @@ export class SignageDevices {
     const current = bundledAgent()?.version ?? null;
     const now = new Date();
     const temperatureUnit = parseTemperatureUnit(await this.settings.get(TEMPERATURE_UNIT_KEY));
+    const graceRaw = new Map<string, unknown>([[SIGNAGE_KEYS.checkGraceMinutes, await this.settings.get(SIGNAGE_KEYS.checkGraceMinutes)]]);
+    const osUpdateNext = await this.nextOsUpdateWindow(sec.osUpdateWindow, now);
+    const graceMin = readCheckGraceMinutes((k) => graceRaw.get(k));
+    const entryNames = await this.entryNames([...manifests.values()], now);
     const out: SignageDevice[] = [];
     for (const d of rows) {
       const s = d.screenId ? byScreen.get(d.screenId) : undefined;
@@ -190,6 +211,7 @@ export class SignageDevices {
       const reported = d.latest?.settingsHash ?? null;
       const settingsApplied = d.status !== "active" || (expected === d.appliedSettingsHash && (reported === null ? !d.latest : reported === expected));
       const agentOutOfDate = !!current && !!d.agentVersion && compareVersions(d.agentVersion, current) < 0;
+      const check = d.status === "active" ? buildScreenCheck(m ?? null, now, graceMin, d.manifestWantedSince, entryNames) : null;
       const problems = deviceProblems(
         {
           status: d.status as SignageDeviceStatus,
@@ -208,6 +230,9 @@ export class SignageDevices {
           agentOutOfDate,
           currentAgent: current,
           osUpdatesOff: !sec.osUpdates,
+          osUpdateNext,
+          wantedMode: s ? SIGNAGE_RESOLUTION_MODES[resolutionOf(s.width, s.height)].mode : null,
+          check,
         },
         now,
         temperatureUnit,
@@ -239,12 +264,67 @@ export class SignageDevices {
         latest: d.latest,
         playing: playing.get(d.id) ?? null,
         problems,
+        checking: !!check,
+        settlesAt: check?.since && now.getTime() - check.since.getTime() < check.graceMin * 60_000 ? new Date(check.since.getTime() + check.graceMin * 60_000).toISOString() : null,
         identifyCode: d.identifyUntil && d.identifyUntil > now ? d.identifyCode : null,
         identifyUntil: d.identifyUntil && d.identifyUntil > now ? d.identifyUntil.toISOString() : null,
         createdAt: d.createdAt.toISOString(),
       });
     }
     return out;
+  }
+
+  /** The screen check of each screen that has a Pi, for the Screens page: what is wrong, worded for any reader. */
+  async checksByScreen(): Promise<Map<string, SignageScreenCheck>> {
+    const rows = await this.db.select().from(signageDevices).where(and(isNotNull(signageDevices.screenId), eq(signageDevices.status, "active"), eq(signageDevices.enabled, true)));
+    const out = new Map<string, SignageScreenCheck>();
+    for (const d of await this.dtos(rows)) {
+      if (!d.screenId) continue;
+      const issues = screenCheckIssues(d.problems, d.checking).map((p) => ({ ...p, message: readerMessage(p.code, p.message) }));
+      out.set(d.screenId, { checking: d.checking, settlesAt: d.settlesAt, issues });
+    }
+    return out;
+  }
+
+  /** When each screen's Pi last sent a picture of its TV. */
+  async shotTimesByScreen(): Promise<Map<string, Date>> {
+    const rows = await this.db
+      .select({ screenId: signageDevices.screenId, takenAt: signageScreenshots.takenAt })
+      .from(signageScreenshots)
+      .innerJoin(signageDevices, eq(signageDevices.id, signageScreenshots.deviceId))
+      .where(isNotNull(signageDevices.screenId));
+    return new Map(rows.flatMap((r) => (r.screenId ? [[r.screenId, r.takenAt] as const] : [])));
+  }
+
+  /** The latest picture of a screen's TV, if its Pi has sent one. */
+  async screenshotOfScreen(screenId: string): Promise<{ jpeg: Buffer; takenAt: Date } | null> {
+    const [r] = await this.db
+      .select({ jpegB64: signageScreenshots.jpegB64, takenAt: signageScreenshots.takenAt })
+      .from(signageScreenshots)
+      .innerJoin(signageDevices, eq(signageDevices.id, signageScreenshots.deviceId))
+      .where(eq(signageDevices.screenId, screenId));
+    return r ? { jpeg: Buffer.from(r.jpegB64, "base64"), takenAt: r.takenAt } : null;
+  }
+
+  /** `schedule:<id>` -> the entry's name, for the manifests' current entries (so a check can say which entry should be on). */
+  async entryNames(manifests: Array<Parameters<typeof manifestEntryAt>[0]>, at: Date): Promise<Map<string, string>> {
+    const ids = [...new Set(manifests.flatMap((m) => { const e = manifestEntryAt(m, at); return e?.source.startsWith("schedule:") ? [e.source.slice("schedule:".length)] : []; }))];
+    const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+    const real = ids.filter((i) => UUID.test(i));
+    if (!real.length) return new Map();
+    const rows = await this.db.select({ id: signageSchedules.id, name: signageSchedules.name }).from(signageSchedules).where(inArray(signageSchedules.id, real));
+    return new Map(rows.map((r) => [`schedule:${r.id}`, r.name]));
+  }
+
+  /** When the next OS update window opens, on the site's clock ("Tue 02:00", or "now" while one is open); null if it cannot be read. */
+  async nextOsUpdateWindow(windowText: string, now: Date): Promise<string | null> {
+    try {
+      const next = nextScheduleStart(parseMonitorSchedule(windowText), now, await this.content.zone());
+      if (!next) return null;
+      return next.now ? "the next check (the update window is open now)" : `${next.day} ${next.time}`;
+    } catch {
+      return null;
+    }
   }
 
   /**

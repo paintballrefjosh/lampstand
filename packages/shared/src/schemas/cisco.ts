@@ -269,7 +269,7 @@ export interface CiscoVlanSetResult {
 /**
  * Speed as the switch writes it in `speed <n>`: Mbps as a bare number, or "auto". Old rows and typed input may say
  * "1G" / "100M" / "1000 Mbps"; every comparison, save and push goes through this so those all mean the same thing.
- * Anything it does not recognise is kept (lower-cased) so a typo shows up as drift instead of vanishing.
+ * Anything it does not recognize is kept (lower-cased) so a typo shows up as drift instead of vanishing.
  */
 export function normaliseSpeed(raw: string | null | undefined): string {
   const s = String(raw ?? "").trim().toLowerCase().replace(/\s+/g, "");

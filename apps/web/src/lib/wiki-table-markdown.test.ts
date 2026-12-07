@@ -176,7 +176,7 @@ describe("remarkTableMeta", () => {
 });
 
 describe("table meta marker", () => {
-  it("round-trips borders and cell colours, ordered, and ignores bad entries", () => {
+  it("round-trips borders and cell colors, ordered, and ignores bad entries", () => {
     const text = formatTableMeta({
       borders: true,
       header: false,
@@ -190,7 +190,7 @@ describe("table meta marker", () => {
     const meta = parseTableMeta(text!)!;
     expect(meta.borders).toBe(true);
     expect([...meta.bg.keys()]).toEqual(["0.1", "2.0"]);
-    // the colour ends up in a style attribute, so anything but #rrggbb is dropped
+    // the color ends up in a style attribute, so anything but #rrggbb is dropped
     const evil = parseTableMeta("<!-- table: bg=0.0:red;x:y@40,1.1:#12345g@5,2.2:#abcdef@500 -->")!;
     expect([...evil.bg.entries()]).toEqual([["2.2", { color: "#abcdef", opacity: 100 }]]);
     expect(formatTableMeta({ borders: false, header: false, pad: null, bg: new Map() })).toBeNull();
@@ -230,7 +230,7 @@ describe("table meta marker", () => {
     });
   });
 
-  it("serializes cell colours by position and the plugin styles those cells", () => {
+  it("serializes cell colors by position and the plugin styles those cells", () => {
     const t = schema.nodes.table!.create(null, [
       row(cell("tableHeader", "A"), cell("tableHeader", "B")),
       schema.nodes.tableRow!.create(null, [

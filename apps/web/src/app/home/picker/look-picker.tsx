@@ -8,7 +8,7 @@ import { DASHBOARD_LOOKS, type LookId } from "@lampstand/shared";
 import { useHomeLook } from "../home-look-context";
 
 /**
- * A thumbnail of a look in the current colour scheme. Some images are added later than the look
+ * A thumbnail of a look in the current color scheme. Some images are added later than the look
  * itself, so a missing file shows a neutral card (icon and name) instead of a broken image.
  */
 function Thumbnail({ id, name, scheme }: { id: LookId; name: string; scheme: "light" | "dark" }) {

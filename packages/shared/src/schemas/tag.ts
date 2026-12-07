@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 /**
- * Tag colour palette. Names map to Tailwind classes in the UI; keep this list
+ * Tag color palette. Names map to Tailwind classes in the UI; keep this list
  * small so the tag picker doesn't become its own design problem.
  */
 export const TAG_COLORS = [

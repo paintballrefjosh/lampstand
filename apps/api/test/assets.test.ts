@@ -33,7 +33,7 @@ describe("parseCsv", () => {
 
 describe("matchImportHeadings", () => {
   it("matches headings in any case and punctuation, ignores unknown ones, and gives a field to the first column only", () => {
-    expect(matchImportHeadings(["Asset Tag", "Item", "Serial No.", "Colour", "Location", "Description"])).toEqual([
+    expect(matchImportHeadings(["Asset Tag", "Item", "Serial No.", "Color", "Location", "Description"])).toEqual([
       "tag",
       "name",
       "serial",

@@ -27,7 +27,7 @@ export class LoadBalancerAdoption {
 
   /** What the cluster's nodes run that could be adopted. */
   async adoptable(clusterId: string): Promise<LbAdoptable> {
-    return (await this.analyse(clusterId)).adoptable;
+    return (await this.analyze(clusterId)).adoptable;
   }
 
   /**
@@ -37,7 +37,7 @@ export class LoadBalancerAdoption {
   async adopt(clusterId: string, input: LbAdoptInput): Promise<LbAdoptResult> {
     await this.nodes.clusterRow(clusterId);
     return withClusterLease(this.db, clusterId, async () => {
-      const analysis = await this.analyse(clusterId);
+      const analysis = await this.analyze(clusterId);
       const skipped: LbAdoptResult["skipped"] = [];
       const backendIds = new Map<string, string>();
       for (const row of await this.db.select({ id: lbBackends.id, name: lbBackends.name }).from(lbBackends).where(eq(lbBackends.clusterId, clusterId))) {
@@ -113,8 +113,8 @@ export class LoadBalancerAdoption {
     });
   }
 
-  /** Reads every node (apply order) and analyses what they run against what Lampstand already manages. */
-  private async analyse(clusterId: string): Promise<AdoptAnalysis> {
+  /** Reads every node (apply order) and analyzes what they run against what Lampstand already manages. */
+  private async analyze(clusterId: string): Promise<AdoptAnalysis> {
     const cluster = await this.nodes.getCluster(clusterId);
     const readable: AdoptNodeText[] = [];
     const unreadable: AdoptUnreadable[] = [];

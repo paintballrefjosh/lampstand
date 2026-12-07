@@ -95,7 +95,7 @@ export default async function SecurityPage() {
             Where you are signed in
           </h2>
           <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
-            Every browser that is signed in to your account. If you do not recognise one, or you left a computer signed
+            Every browser that is signed in to your account. If you do not recognize one, or you left a computer signed
             in somewhere, end that session here. Changing your password also signs you out everywhere.
           </p>
           <div className="mt-4">

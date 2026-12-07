@@ -1,6 +1,7 @@
-import { BadRequestException, Body, Controller, Delete, Get, Headers, HttpCode, Param, ParseUUIDPipe, Patch, Post, Query, Req, Res } from "@nestjs/common";
+import { BadRequestException, Body, Controller, Delete, Get, Headers, HttpCode, NotFoundException, Param, ParseUUIDPipe, Patch, Post, Query, Req, Res } from "@nestjs/common";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import {
+  type SignageScreen,
   PERMISSIONS,
   SIGNAGE_LIMITS,
   createSignageFolderSchema,
@@ -26,6 +27,7 @@ import { SignageService } from "./signage.service";
 import { SignageCompiler } from "./compiler.service";
 import { SignageMediaService } from "./media.service";
 import { SignageFolderService } from "./folders.service";
+import { SignageDevices } from "./devices.service";
 
 export function parse<T>(schema: { safeParse: (v: unknown) => { success: true; data: T } | { success: false; error: { flatten: () => unknown } } }, body: unknown): T {
   const parsed = schema.safeParse(body ?? {});
@@ -60,7 +62,14 @@ export class SignageController {
     private readonly compiler: SignageCompiler,
     private readonly media: SignageMediaService,
     private readonly folders: SignageFolderService,
+    private readonly devices: SignageDevices,
   ) {}
+
+  /** The screens with their screen check (a screen with no Pi has none). */
+  private async withChecks(screens: SignageScreen[]): Promise<SignageScreen[]> {
+    const [checks, shots] = await Promise.all([this.devices.checksByScreen(), this.devices.shotTimesByScreen()]);
+    return screens.map((s) => ({ ...s, check: checks.get(s.id) ?? null, shotAt: shots.get(s.id)?.toISOString() ?? null }));
+  }
 
   // ------------------------------------------------------------ media
 
@@ -213,7 +222,16 @@ export class SignageController {
   @Get("screens")
   @RequirePermissions(PERMISSIONS.SIGNAGE_READ_ANY)
   async listScreens() {
-    return this.compiler.screenDtos(await this.content.screenRows());
+    return this.withChecks(await this.compiler.screenDtos(await this.content.screenRows()));
+  }
+
+  /** The latest picture the screen's Pi sent of its TV (what is on the wall), for the Screens page. */
+  @Get("screens/:id/screenshot")
+  @RequirePermissions(PERMISSIONS.SIGNAGE_READ_ANY)
+  async screenPicture(@Param("id", ParseUUIDPipe) id: string, @Res() reply: FastifyReply) {
+    const shot = await this.devices.screenshotOfScreen(id);
+    if (!shot) throw new NotFoundException("No picture yet");
+    return reply.header("content-type", "image/jpeg").header("cache-control", "private, no-cache").header("x-content-type-options", "nosniff").header("last-modified", shot.takenAt.toUTCString()).send(shot.jpeg);
   }
 
   @Post("screens")
@@ -227,7 +245,7 @@ export class SignageController {
   @Get("screens/:id")
   @RequirePermissions(PERMISSIONS.SIGNAGE_READ_ANY)
   async getScreen(@Param("id", ParseUUIDPipe) id: string) {
-    return (await this.compiler.screenDtos([await this.content.screenRow(id)]))[0];
+    return (await this.withChecks(await this.compiler.screenDtos([await this.content.screenRow(id)])))[0];
   }
 
   @Patch("screens/:id")

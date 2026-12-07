@@ -113,7 +113,7 @@ describe("wave two templates", () => {
     expect(breaching(alarmed)).toEqual(["alarm"]);
   });
 
-  it("chrony: synchronised, with its offset in milliseconds", () => {
+  it("chrony: synchronized, with its offset in milliseconds", () => {
     const t = BUILTIN_TEMPLATES.chrony!;
     const rows = rowsFor(t, "tracking", fixture("chronyc-tracking.csv"));
     const r = evaluateService(t, { tracking: ok(rows) }, inputs(t), {}, 0);
@@ -121,8 +121,8 @@ describe("wave two templates", () => {
     expect(r.values.stratum).toBe(2);
     expect(r.values.offset_ms).toBeCloseTo(0.677, 2);
     expect(breaching(r)).toEqual([]);
-    const lost = evaluateService(t, { tracking: ok([{ ...rows[0], c14: "Not synchronised", c3: "0" }]) }, inputs(t), {}, 0);
-    expect(breaching(lost)).toEqual(["unsynchronised"]);
+    const lost = evaluateService(t, { tracking: ok([{ ...rows[0], c14: "Not synchronized", c3: "0" }]) }, inputs(t), {}, 0);
+    expect(breaching(lost)).toEqual(["unsynchronized"]);
   });
 
   it("Postfix: deferred messages from postqueue -j", () => {

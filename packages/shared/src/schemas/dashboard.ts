@@ -17,7 +17,7 @@ export interface TileConfigField {
 }
 
 /**
- * Catalogue of tiles the dashboard can render. Adding one here makes it
+ * Catalog of tiles the dashboard can render. Adding one here makes it
  * available in the tile picker; removing one is forward-compatible — old
  * layout rows referring to a missing tileId are dropped by the renderer.
  *
@@ -44,7 +44,7 @@ export interface TileDefinition {
   configFields?: TileConfigField[];
 }
 
-export const TILE_CATALOGUE: readonly TileDefinition[] = [
+export const TILE_CATALOG: readonly TileDefinition[] = [
   // The tickets / notes / wiki tiles are single-count "cards" — a big number
   // that links to the section (see tiles.tsx CountCard) — so they carry no
   // per-item limit config and sit shorter than the list tiles they replaced.
@@ -135,7 +135,7 @@ export const TILE_CATALOGUE: readonly TileDefinition[] = [
 ] as const;
 
 export function findTile(id: string): TileDefinition | undefined {
-  return TILE_CATALOGUE.find((t) => t.id === id);
+  return TILE_CATALOG.find((t) => t.id === id);
 }
 
 /**
@@ -169,7 +169,7 @@ export const tilePlacementSchema = z.object({
   h: z.number().int().min(1).max(20),
   /**
    * Per-user, per-tile-instance configuration. Free-form key/value bag —
-   * the catalogue's configFields describes what's valid; the API stores
+   * the catalog's configFields describes what's valid; the API stores
    * whatever the client sends (within size limits) so a new tile config
    * doesn't need a migration.
    */
@@ -182,7 +182,7 @@ export const dashboardLayoutSchema = z.object({
 });
 export type DashboardLayout = z.infer<typeof dashboardLayoutSchema>;
 
-/** Default layout shown to users who've never customised theirs. */
+/** Default layout shown to users who've never customized theirs. */
 // Two full-width rows so a fresh dashboard fills the grid instead of leaving a
 // dead right-hand column. Module-gated tiles (checklists) are dropped for users
 // without that module and the grid compacts, so this degrades cleanly.

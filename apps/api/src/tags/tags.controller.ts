@@ -68,7 +68,7 @@ export class TagsController {
     return this.tags.delete(id);
   }
 
-  // The two below operate on a *resource*'s tag set, not the tag catalogue.
+  // The two below operate on a *resource*'s tag set, not the tag catalog.
   // Auth is shared with the underlying resource: anyone who can edit the
   // ticket/note/wiki page can tag it. We're permissive here because each
   // resource's own controller has already gated the parent action.

@@ -39,7 +39,7 @@ A client file cannot export plain values to a server page (it gets a reference, 
 | # | Change | Why |
 |---|---|---|
 | G1 (done) | Move `SettingsForm` (and its `save/[key]` route) from `app/admin/settings/` to `components/settings-form.tsx` + `app/api/settings/save/[key]` | Signage imports it from the admin folder today; the admin folder must be deletable per category |
-| G2 (done) | Generalise `loadSignageSettings` into `lib/load-module-settings.ts` (`loadModuleSettings(keys)`) | Every module needs the same masked load |
+| G2 (done) | Generalize `loadSignageSettings` into `lib/load-module-settings.ts` (`loadModuleSettings(keys)`) | Every module needs the same masked load |
 | G3 (done, built as `ModuleSettingsPage`) | A `ModuleSettingsShell` (title, optional sub-nav like `SettingsSubnav`, section boxes) | One look for every module's settings page |
 | G4 (done) | Move the Test-connection proxy to a module-neutral route (`/api/settings/test/[kind]`) with the same `ROUTES` map | Today the URL says `admin` |
 | G5 (done) | `Settings` entry in each module's tab row / header, shown when the viewer has the module admin permission | Discoverability (Signage's tab row is the model) |
@@ -56,7 +56,7 @@ redirects from the old address in `next.config.mjs`, the module's entries remove
 Admin menu (`MODULE_ADMIN_ITEMS`), and `zz-accessibility.spec.ts` pointed at the new pages. Pages that sit in a layout with no top bar
 use `<ModuleSettingsPage chrome>`; `back` adds the link to the module.
 
-"Gate" is the permission that should authorise the category after the move (see decisions D1).
+"Gate" is the permission that should authorize the category after the move (see decisions D1).
 
 ### 3.1 Helpdesk (tickets) -> `/tickets/settings` (DONE 2026-11-08)
 
@@ -91,7 +91,7 @@ The `monitoring` category (39 keys) is the biggest. Split by where the setting a
 | IPAM scan (enable, interval, concurrency, timeouts, lookups, TCP ports) | `monitoring.ipam_*` | `/ipam/settings`; the "IPAM admin" button in `ipam/layout.tsx` points here |
 | UPS defaults (SNMP version, community, timeout, interval) | `monitoring.ups_*` | `/monitoring/ups/settings` or a section of the UPS tab |
 | Cisco | none in settings today | Nothing to move |
-Each group needs its own category (`unifi`, `dns`, `ipam`, `ups`, `monitoring`) in the catalogue so the form lists only its keys; all keep `monitors:write:any`.
+Each group needs its own category (`unifi`, `dns`, `ipam`, `ups`, `monitoring`) in the catalog so the form lists only its keys; all keep `monitors:write:any`.
 
 ### 3.4 Printers -> `/printers/settings` (DONE 2026-11-08)
 `printers.*` (default SNMP version and community, timeout, poll interval, Fiery timeout), plus its Test connection. Gate `printers:admin`.

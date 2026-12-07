@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import type { SearchDoc } from "./search-types";
 
-/** JSON with object keys sorted, so equal documents always serialise the same. */
+/** JSON with object keys sorted, so equal documents always serialize the same. */
 function canonical(value: unknown): string {
   if (value === null || typeof value !== "object") return JSON.stringify(value) ?? "null";
   if (Array.isArray(value)) return `[${value.map(canonical).join(",")}]`;

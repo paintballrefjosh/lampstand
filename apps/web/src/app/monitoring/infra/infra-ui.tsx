@@ -1,7 +1,9 @@
 "use client";
 
 import { Server, Apple, MonitorSmartphone, CircleCheck, AlertTriangle, CircleHelp, Power } from "lucide-react";
-import { type InfraOs, type InfraStatus, findInfraCapability } from "@lampstand/shared";
+import { useState } from "react";
+import { type DiskForecast, type InfraOs, type InfraStatus, describeDiskForecast, findInfraCapability } from "@lampstand/shared";
+import { usePoll } from "@/lib/use-poll";
 
 export const OS_META: Record<InfraOs, { label: string; Icon: typeof Server }> = {
   linux: { label: "Linux", Icon: Server },
@@ -48,12 +50,12 @@ export function StatusPill({ status, enabled }: { status: InfraStatus; enabled?:
 }
 
 /**
- * Horizontal utilization bar with a value label; colour ramps green→amber→rose.
+ * Horizontal utilization bar with a value label; color ramps green→amber→rose.
  * `detail` is an optional line of text under the label (e.g. "3.1 GB of 8.0 GB").
  */
 export function Gauge({ label, pct, detail }: { label: string; pct: number | null | undefined; detail?: string | null }) {
   const v = pct === null || pct === undefined ? null : Math.max(0, Math.min(100, pct));
-  const colour =
+  const color =
     v === null ? "bg-slate-300 dark:bg-slate-700" : v >= 90 ? "bg-rose-500" : v >= 75 ? "bg-amber-500" : "bg-emerald-500";
   return (
     <div>
@@ -63,8 +65,29 @@ export function Gauge({ label, pct, detail }: { label: string; pct: number | nul
       </div>
       {detail ? <div className="mt-0.5 text-xs tabular-nums text-slate-500 dark:text-slate-400">{detail}</div> : null}
       <div className="mt-1 h-1.5 w-full overflow-hidden rounded-full bg-slate-200 dark:bg-slate-800">
-        <div className={`h-full rounded-full ${colour}`} style={{ width: `${v ?? 0}%` }} />
+        <div className={`h-full rounded-full ${color}`} style={{ width: `${v ?? 0}%` }} />
       </div>
+    </div>
+  );
+}
+
+/** One line under a host's disk gauge: when its busiest filesystem will be full, from the stored history (refreshed every 10 minutes). */
+export function DiskForecastLine({ targetId }: { targetId: string }) {
+  const [forecast, setForecast] = useState<DiskForecast | null>(null);
+  usePoll(async () => {
+    try {
+      const res = await fetch(`/api/infra/targets/${encodeURIComponent(targetId)}/disk-forecast`, { credentials: "same-origin", cache: "no-store" });
+      if (res.ok) setForecast((await res.json()) as DiskForecast);
+    } catch {
+      /* the line is optional */
+    }
+  }, 600_000);
+  if (!forecast || forecast.status === "stable" || forecast.status === "not_enough_data") return null;
+  const hot = forecast.status === "full" || (forecast.status === "filling" && (forecast.days ?? 999) < 30);
+  return (
+    <div data-testid="disk-forecast" className={`mt-2 text-xs ${hot ? "font-medium text-rose-700 dark:text-rose-400" : "text-slate-500 dark:text-slate-400"}`}>
+      {describeDiskForecast(forecast)}
+      {forecast.status === "filling" && forecast.fullOn ? ` (around ${new Date(`${forecast.fullOn}T12:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" })})` : ""}
     </div>
   );
 }

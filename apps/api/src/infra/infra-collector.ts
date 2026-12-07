@@ -269,7 +269,7 @@ export class InfraCollector implements OnModuleInit {
         );
     }
 
-    // Denormalised current state on the target row.
+    // Denormalized current state on the target row.
     await this.db
       .update(infraTargets)
       .set({

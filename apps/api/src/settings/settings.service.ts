@@ -57,7 +57,7 @@ export class SettingsService implements OnModuleInit {
   async list(): Promise<Array<{ key: string; value: unknown; updatedAt: Date; updatedBy: string | null }>> {
     const rows = await this.db.select().from(settings).orderBy(asc(settings.key));
     // Decrypt secrets in place so the caller never has to know about the
-    // wire format. Authorisation/redaction is the controller's job.
+    // wire format. Authorization/redaction is the controller's job.
     return rows.map((r) => ({ ...r, value: this.decryptIfNeeded(r.key, r.value) }));
   }
 

@@ -52,8 +52,8 @@ test.describe("Phase 1.6 — Dashboard tiles", () => {
     }
   });
 
-  test("customise mode reveals add/remove controls; removing a tile persists", async ({ page }) => {
-    await page.getByRole("button", { name: "Customise" }).click();
+  test("customize mode reveals add/remove controls; removing a tile persists", async ({ page }) => {
+    await page.getByRole("button", { name: "Customize" }).click();
     // 'Add tile' button now visible
     await expect(page.getByRole("button", { name: /add tile/i })).toBeVisible();
 
@@ -83,8 +83,8 @@ test.describe("Phase 1.6 — Dashboard tiles", () => {
     await page.reload();
     await expect(page.locator('[data-tile-id="quick.links"]')).toBeHidden();
 
-    // Customise → Reset
-    await page.getByRole("button", { name: "Customise" }).click();
+    // Customize → Reset
+    await page.getByRole("button", { name: "Customize" }).click();
     page.once("dialog", (d) => d.accept());
     await page.getByRole("button", { name: "Reset" }).click();
 

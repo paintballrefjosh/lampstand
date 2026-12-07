@@ -8,7 +8,7 @@ import { users } from "./users";
  * hammering PC every render.
  *
  * Both columns are unique: a local user has at most one PC person, and a PC
- * person maps to at most one local user. The denormalised name/email lets us
+ * person maps to at most one local user. The denormalized name/email lets us
  * keep the UI useful even if PC is temporarily unreachable.
  */
 export const planningCenterLinks = pgTable(

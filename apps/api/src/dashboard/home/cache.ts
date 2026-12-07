@@ -129,7 +129,7 @@ export class TtlCache {
   }
 }
 
-/** Rejects with `Error(label)` if `work` takes longer than `ms`. The work itself is not cancelled. */
+/** Rejects with `Error(label)` if `work` takes longer than `ms`. The work itself is not canceled. */
 export function withDeadline<T>(work: Promise<T>, ms: number, label = "timed out"): Promise<T> {
   let timer: NodeJS.Timeout | undefined;
   const limit = new Promise<never>((_, reject) => {

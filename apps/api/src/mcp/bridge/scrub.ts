@@ -3,7 +3,7 @@ import { HIDDEN, scrubSnapshot } from "../../audit/audit-scrub";
 
 const present = (v: unknown) => v !== null && v !== undefined && v !== "";
 
-/** True when a setting's value may be shown: it is in the catalogue and is not a secret. */
+/** True when a setting's value may be shown: it is in the catalog and is not a secret. */
 function showable(key: string): boolean {
   const known = findKnownSetting(key);
   return !!known && known.type !== "secret";
@@ -12,7 +12,7 @@ function showable(key: string): boolean {
 /**
  * Settings as an agent may see them. The route shows a secret in the clear to anyone who may manage the
  * category (a site admin), which is right for a person at a settings form and wrong for a model's context. A
- * secret, and any key the catalogue does not know (it may be one), has its value replaced by `[hidden]` when it
+ * secret, and any key the catalog does not know (it may be one), has its value replaced by `[hidden]` when it
  * is set; unset stays empty so "not configured" still reads.
  */
 export function hideSecretSettings(result: unknown): unknown {

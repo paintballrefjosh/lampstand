@@ -51,7 +51,7 @@ export function posKey(positionName: string | null | undefined): string {
   return positionName && positionName.trim() ? positionName : "General";
 }
 
-/** How far ahead the scheduler materialises recurring occurrences (8 weeks). */
+/** How far ahead the scheduler materializes recurring occurrences (8 weeks). */
 const RECURRENCE_HORIZON_DAYS = 56;
 
 @Injectable()
@@ -100,7 +100,7 @@ export class ChecklistsService {
     return !!row;
   }
 
-  // ---- Stations (first-class catalogue) ----
+  // ---- Stations (first-class catalog) ----
 
   listStations() {
     return this.db
@@ -1040,7 +1040,7 @@ export class ChecklistsService {
   }
 
   /**
-   * Materialise a service's upcoming occurrences within the horizon. Idempotent
+   * Materialize a service's upcoming occurrences within the horizon. Idempotent
    * via the unique (serviceId, occurrenceDate) index — re-running only creates
    * dates that don't exist yet. Each new occurrence snapshots the tasks from
    * every linked template — concatenated in link order, with sortOrder

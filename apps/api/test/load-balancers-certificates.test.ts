@@ -38,7 +38,7 @@ function dpError(status: number): DataplaneError {
   return new DataplaneError(status, null, `HTTP ${status}`);
 }
 
-/** A fake node client: every method is a spy with the behaviour a test gives it. */
+/** A fake node client: every method is a spy with the behavior a test gives it. */
 function fakeClient(overrides: Partial<Record<keyof CertNodeClient, unknown>> = {}) {
   const base = {
     nodeId: NODE_A.id,

@@ -46,6 +46,7 @@ import {
   Images,
   Package,
   DoorOpen,
+  Users,
 } from "lucide-react";
 
 /**
@@ -151,7 +152,7 @@ const DESTINATIONS: Array<{ module?: string; admin?: boolean; cmd: GoCommand }> 
   { module: "monitoring", cmd: go("go:dns", "Go to", "DNS", "/dns", Globe, "records zones") },
   { module: "monitoring", cmd: go("go:cabinets", "Go to", "Cabinets", "/cabinets", Server, "racks elevation rack u server room") },
   { module: "monitoring", cmd: go("go:device-profiles", "Go to", "Device profiles", "/device-profiles", Images, "switch models pictures faceplate stencil port layout") },
-  { module: "monitoring", cmd: go("go:renewals", "Go to", "Renewals", "/renewals", CalendarClock, "licence license domain warranty subscription ccli expiry") },
+  { module: "monitoring", cmd: go("go:renewals", "Go to", "Renewals", "/renewals", CalendarClock, "license license domain warranty subscription ccli expiry") },
   { module: "monitoring", cmd: go("go:alert-channels", "Go to", "Alert channels", "/monitoring/alert-channels", Activity, "slack teams discord ntfy pushover sms webhook") },
   { module: "assets", cmd: go("go:assets", "Go to", "Equipment", "/assets", Package, "assets inventory kit check out borrow lend mic cable laptop") },
   { module: "assets", cmd: go("go:rooms", "Go to", "Rooms", "/rooms", DoorOpen, "locations places room sign qr") },
@@ -162,6 +163,10 @@ const DESTINATIONS: Array<{ module?: string; admin?: boolean; cmd: GoCommand }> 
   { module: "loadbalancers", cmd: go("go:load-balancers", "Go to", "Load balancers", "/load-balancers", Split, "haproxy cluster node failover virtual ip vip endpoint backend tls certificate") },
   { module: "loadbalancers", cmd: go("go:load-balancers-guide", "Go to", "Load balancer guide", "/load-balancers/guide", Split, "haproxy setup install keepalived data plane api how to") },
   { module: "livestreams", cmd: go("go:livestreams", "Go to", "Livestreams", "/livestreams", MonitorPlay, "stream youtube facebook resi live video sound broadcast") },
+  { module: "attendance", cmd: go("go:attendance", "Go to", "Attendance", "/attendance", Users, "attendance count head people service turnout dashboard timeline") },
+  { module: "attendance", cmd: go("go:attendance-events", "Go to", "Attendance events", "/attendance/events", Users, "attendance count enter numbers service event recurring") },
+  { module: "attendance", cmd: go("go:attendance-plans", "Go to", "Attendance floor plans", "/attendance/plans", Users, "attendance floor plan room count boxes sections draw") },
+  { module: "attendance", cmd: go("go:attendance-cameras", "Go to", "Attendance cameras", "/attendance/cameras", Users, "attendance camera rtsp unifi protect people count video") },
   { module: "signage", cmd: go("go:signage", "Go to", "Signage screens", "/signage", Tv, "signage tv screens display lobby pi") },
   { module: "signage", cmd: go("go:signage-media", "Go to", "Signage media", "/signage/media", Tv, "signage pictures videos upload slides") },
   { module: "signage", cmd: go("go:signage-schedules", "Go to", "Signage schedule", "/signage/schedules", Tv, "signage schedule calendar month week events notice playlist times") },

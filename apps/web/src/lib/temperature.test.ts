@@ -11,10 +11,10 @@ describe("parseTemperatureUnit", () => {
   it("reads F and falls back to Celsius for anything else", () => {
     expect(parseTemperatureUnit("F")).toBe("F");
     expect(parseTemperatureUnit("C")).toBe("C");
-    expect(parseTemperatureUnit(undefined)).toBe("C");
-    expect(parseTemperatureUnit(null)).toBe("C");
-    expect(parseTemperatureUnit("f")).toBe("C");
-    expect(parseTemperatureUnit("K")).toBe("C");
+    expect(parseTemperatureUnit(undefined)).toBe("F");
+    expect(parseTemperatureUnit(null)).toBe("F");
+    expect(parseTemperatureUnit("f")).toBe("F");
+    expect(parseTemperatureUnit("K")).toBe("F");
   });
 });
 
@@ -40,7 +40,7 @@ describe("toDisplayDelta", () => {
 
   it("is not the same as converting the two readings", () => {
     // 20 C and 30 C are 10 C apart, which is 18 F apart: the difference of the two converted readings, with the
-    // offsets cancelling out.
+    // offsets canceling out.
     expect(toDisplayDelta(10, "F")).toBeCloseTo(toDisplayTemperature(30, "F") - toDisplayTemperature(20, "F"), 10);
     expect(toDisplayDelta(0, "F")).toBe(0);
   });

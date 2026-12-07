@@ -64,13 +64,13 @@ export function ServiceEditor({
       setPositions([]);
       return;
     }
-    let cancelled = false;
+    let canceled = false;
     void fetch(`/api/checklists/template-positions?ids=${templateIds.map(encodeURIComponent).join(",")}`, {
       credentials: "same-origin",
     })
       .then((r) => (r.ok ? (r.json() as Promise<string[]>) : []))
       .then((names) => {
-        if (cancelled) return;
+        if (canceled) return;
         setPositions((cur) => {
           const byName = new Map(cur.map((p) => [p.positionName, p]));
           return names.map(
@@ -80,7 +80,7 @@ export function ServiceEditor({
         });
       });
     return () => {
-      cancelled = true;
+      canceled = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [templateIdsKey]);

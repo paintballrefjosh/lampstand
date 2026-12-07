@@ -388,7 +388,7 @@ export function SwitchModelEditor({ base: BASE }: { base: string }) {
               hostImageUrl={switchModelImageUrl(model.id, portSide, portImageId)}
               hostSize={{ w: portW, h: portH }}
               placements={mods}
-              catalogue={modules}
+              catalog={modules}
               onChange={setMods}
               readOnly={!canWrite}
               base={BASE}
@@ -416,7 +416,7 @@ export function SwitchModelEditor({ base: BASE }: { base: string }) {
 
       <section aria-label="Preview" className="space-y-2">
         <h3 className="text-sm font-semibold">Preview</h3>
-        <p className="text-xs text-slate-500 dark:text-slate-400">How a switch of this model looks on its page, from the saved layout (the colours here are only an example).</p>
+        <p className="text-xs text-slate-500 dark:text-slate-400">How a switch of this model looks on its page, from the saved layout (the colors here are only an example).</p>
         {previewLayout ? (
           <SwitchFaceplate layout={previewLayout} items={previewItems} renderDetails={(portId) => <p className="font-mono text-sm font-semibold">{portId}</p>} />
         ) : (

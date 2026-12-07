@@ -10,7 +10,7 @@ import {
   uploadBytes,
 } from "../src/mcp/bridge/attachments";
 import { ApiBridge, BridgeError } from "../src/mcp/bridge/api-bridge.service";
-import { ATTACHMENT_TOOLS } from "../src/mcp/bridge/catalogue/attachments.tools";
+import { ATTACHMENT_TOOLS } from "../src/mcp/bridge/catalog/attachments.tools";
 
 const png = Buffer.from("89504e470d0a1a0a0000000d49484452", "hex");
 

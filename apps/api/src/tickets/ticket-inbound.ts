@@ -116,7 +116,7 @@ const asString = (v: unknown, fallback = ""): string => (typeof v === "string" ?
  * Only accounts on this site are served, and only when the mail server confirmed the sender (INBOUND_KEYS.auth): a From line
  * proves nothing, and a message that could open tickets or comment as anyone would be an impersonation tool. Anything else is
  * logged as skipped with the reason, and nothing is ever sent back (no bounces, no auto-replies: no mail loops, no backscatter
- * to forged senders). The run is serialised across nodes by the `mutex:ticket-inbound` lease.
+ * to forged senders). The run is serialized across nodes by the `mutex:ticket-inbound` lease.
  */
 @Injectable()
 export class TicketInbound implements OnModuleInit {

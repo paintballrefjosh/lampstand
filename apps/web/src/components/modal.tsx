@@ -77,7 +77,7 @@ export function useModal<T extends HTMLElement>(onClose: () => void, options: { 
 }
 
 /**
- * A dialog frame (`DialogFrame`) for the hand-built dialogs: the dimmed overlay and the panel, with the behaviour of `useModal` and the
+ * A dialog frame (`DialogFrame`) for the hand-built dialogs: the dimmed overlay and the panel, with the behavior of `useModal` and the
  * markup a screen reader needs. Clicking the dimmed area closes it (unless `closeOnBackdrop` is false). Mount it only while it
  * is open. `label` names the dialog; use `labelledBy` instead when the panel has a visible title with an id.
  *

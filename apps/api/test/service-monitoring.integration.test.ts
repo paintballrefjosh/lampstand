@@ -13,7 +13,7 @@ import { ServicePoller } from "../src/service-monitoring/service-poller";
 /**
  * Service monitoring against a real database (docs/service-monitoring.md): an instance is polled by one node at a time, a
  * check that holds for its time opens one incident on the host and its end resolves it, counters become rates, readings
- * are summarised and pruned, secrets are stored encrypted and never returned, a template that runs commands needs them
+ * are summarized and pruned, secrets are stored encrypted and never returned, a template that runs commands needs them
  * confirmed. The `sql` transport is run for real against the test database itself (CockroachDB and YugabyteDB speak the
  * PostgreSQL protocol), read-only. HAProxy is a local HTTP server answering with captured CSV.
  * Run on CockroachDB and YugabyteDB; it empties the service tables.
@@ -176,7 +176,7 @@ describe.skipIf(!url)("service monitoring against a real database", () => {
     await expect(services.get(inst.id)).rejects.toThrow(/No such service/);
   });
 
-  it("summarises readings per metric, and prunes old ones", async () => {
+  it("summarizes readings per metric, and prunes old ones", async () => {
     const inst = await haproxy();
     const t0 = new Date(Math.floor(Date.now() / 300_000) * 300_000 + 1000);
     await q(`INSERT INTO service_metric_samples (instance_id, ts, "values") VALUES ($1, $2, '{"sessions": 10, "servers_down": 2}'), ($1, $3, '{"sessions": 20}')`, [

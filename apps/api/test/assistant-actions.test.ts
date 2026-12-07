@@ -76,7 +76,7 @@ describe("assistant proposals", () => {
 });
 
 describe("assistant figures", () => {
-  it("recognises an answer that could not find something", () => {
+  it("recognizes an answer that could not find something", () => {
     expect(answerSaysNotFound("I couldn't find a VLAN called guests.")).toBe(true);
     expect(answerSaysNotFound("I could not locate that printer.")).toBe(true);
     expect(answerSaysNotFound("No matching records found.")).toBe(true);
@@ -95,13 +95,13 @@ describe("assistant figures", () => {
     const err = (errorKind: string | null) => ({ outcome: "error", errorKind });
     expect(assistantProviderDown([])).toBeNull();
     expect(assistantProviderDown([{ outcome: "ok", errorKind: null }, err("timeout"), err("timeout")])).toBe(false);
-    expect(assistantProviderDown([err("timeout"), err("unreachable"), err("unauthorised")])).toBe(true);
+    expect(assistantProviderDown([err("timeout"), err("unreachable"), err("unauthorized")])).toBe(true);
     expect(assistantProviderDown([err("timeout"), err("timeout")])).toBeNull();
     // A person's limit or a refused question says nothing about the provider.
     expect(assistantProviderDown([err("limited"), err("timeout"), err("timeout")])).toBeNull();
   });
 
-  it("summarises a month of answers", () => {
+  it("summarizes a month of answers", () => {
     const row = (o: Partial<Parameters<typeof summariseAnswers>[0][number]>) => ({ outcome: "ok", errorKind: null, latencyMs: 1000, firstTokenMs: 200, lookups: [], proposals: [], notFound: false, rating: null, ...o });
     const s = summariseAnswers([
       row({ latencyMs: 1000, lookups: ["search", "tickets_list"], rating: 1 }),

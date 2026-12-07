@@ -5,7 +5,7 @@ import { CanvasBackdrop, type BackdropRenderer } from "./fx-backdrop";
 /**
  * Notifications backdrop: notification bells drifting upward and gently ringing
  * (rocking side to side), a few wearing a little unread-count dot — the
- * notification-centre motif. Rose/amber, brighter in dark mode. Each rides a
+ * notification-center motif. Rose/amber, brighter in dark mode. Each rides a
  * deterministic time-based track so it survives resize + the reduced-motion
  * static frame. Built on the shared <CanvasBackdrop>.
  */

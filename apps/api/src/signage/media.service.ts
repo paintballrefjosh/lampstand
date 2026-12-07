@@ -82,6 +82,7 @@ export class SignageMediaService implements OnModuleInit {
       height: r.height,
       durationS: r.durationS,
       sizeBytes: r.sizeBytes,
+      hasAudio: r.hasAudio,
       error: r.error,
       hasThumb: !!r.thumbKey,
       folderId: r.folderId,
@@ -235,7 +236,7 @@ export class SignageMediaService implements OnModuleInit {
       }
       await this.db
         .update(signageMedia)
-        .set({ status: "ready", kind: p.kind, sha256: sha, storageKey: key, thumbKey, width: made.width, height: made.height, durationS: made.durationS, sizeBytes: size, error: null, uploadKey: null, claimedUntil: null, updatedAt: new Date() })
+        .set({ status: "ready", kind: p.kind, sha256: sha, storageKey: key, thumbKey, width: made.width, height: made.height, durationS: made.durationS, sizeBytes: size, hasAudio: made.hasAudio, error: null, uploadKey: null, claimedUntil: null, updatedAt: new Date() })
         .where(eq(signageMedia.id, r.id));
       await client.removeObject(bucket, r.uploadKey).catch(() => undefined);
       await this.content.markDirty();
@@ -296,7 +297,7 @@ export class SignageMediaService implements OnModuleInit {
       }
       const updated = await this.db
         .update(signageMedia)
-        .set({ sha256: sha, storageKey: key, thumbKey, width: made.width, height: made.height, durationS: made.durationS, sizeBytes: size, error: null, claimedUntil: null, updatedAt: new Date() })
+        .set({ sha256: sha, storageKey: key, thumbKey, width: made.width, height: made.height, durationS: made.durationS, sizeBytes: size, hasAudio: made.hasAudio, error: null, claimedUntil: null, updatedAt: new Date() })
         .where(and(eq(signageMedia.id, r.id), eq(signageMedia.sha256, r.sha256 ?? "")))
         .returning({ id: signageMedia.id });
       if (!updated.length) return; // deleted or replaced meanwhile: leave the new file for the orphan sweep

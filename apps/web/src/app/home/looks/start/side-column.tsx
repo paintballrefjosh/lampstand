@@ -8,7 +8,7 @@ import { RelativeTime } from "../../parts/relative-time";
 import s from "./styles.module.css";
 
 function weekdayShort(d: Date, tz: string): string {
-  return new Intl.DateTimeFormat("en-GB", { timeZone: tz, weekday: "short" }).format(d);
+  return new Intl.DateTimeFormat("en-US", { timeZone: tz, weekday: "short" }).format(d);
 }
 
 function ServiceCard({ snapshot }: { snapshot: HomeSnapshot }) {

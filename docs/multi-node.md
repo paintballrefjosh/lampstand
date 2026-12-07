@@ -131,8 +131,8 @@ change lands today.
 |---|---|---|
 | 1.1 **(done)** | Migration `0050`: `cluster_nodes` (id, addr, role, version, last_seen), `cluster_leases` (name, holder, epoch, expires_at), `job_state` (job, key, value jsonb). Plain portable SQL, `IF NOT EXISTS`, tested fresh on Cockroach and Yugabyte. | S |
 | 1.2 **(done)** | `apps/api/src/cluster/`: `NodeService` (identity from `NODE_ID`, heartbeat every 10s), `LeaseService` (acquire/renew with `INSERT ... ON CONFLICT DO UPDATE ... WHERE expires_at < now()`, **database clock** not node clock, 30s TTL renewed every 10s, epoch for fencing). Verified on Cockroach 24.2 and YugabyteDB 2024.2 (YB 2026.1 not yet). | M |
-| 1.3 **(done)** | `ClusterJobs` runner: `register({ name, everyMs, run, ... })`; runs `run` only while this node holds the `job:<name>` lease. One lease per job, so a failed node's jobs move individually. No load balancing: whichever node claims first keeps a job, which is fine at this scale. Honours `BACKGROUND_JOBS=off`. | M |
-| 1.4 **(done)** | Convert every singleton job to the runner (table below). On a single node the node always wins, so behaviour is unchanged. | M |
+| 1.3 **(done)** | `ClusterJobs` runner: `register({ name, everyMs, run, ... })`; runs `run` only while this node holds the `job:<name>` lease. One lease per job, so a failed node's jobs move individually. No load balancing: whichever node claims first keeps a job, which is fine at this scale. Honors `BACKGROUND_JOBS=off`. | M |
+| 1.4 **(done)** | Convert every singleton job to the runner (table below). On a single node the node always wins, so behavior is unchanged. | M |
 | 1.5 **(done)** | Move in-memory alert baselines into `job_state` so a new leader does not re-alert or miss a transition: UniFi `deviceStates`, DNS health `failures`/`alerted`. Infra threshold state is already in the DB. | S |
 
 #### Singleton jobs
@@ -240,7 +240,7 @@ A ticket created on node A can be missing from a search served by node B for a m
 
 Order matters. Each phase leaves shape A working and shippable.
 
-- [x] **0. Foundation** (1.1-1.5, 1.7): lease service, job runner, convert all jobs. No behaviour change on a single node. Done 2026-10-04, see [Phase 0 notes](#phase-0-notes).
+- [x] **0. Foundation** (1.1-1.5, 1.7): lease service, job runner, convert all jobs. No behavior change on a single node. Done 2026-10-04, see [Phase 0 notes](#phase-0-notes).
 - [x] **1. Redis out** (2.1-2.7): realtime events, presence, cache invalidation, mail outbox, rate-limit store. Affects every shape. Done 2026-10-04, see [Phase 1 notes](#phase-1-notes).
 - [x] **2. Search per node** (3.1-3.5). Done 2026-10-04, see [Phase 2 notes](#phase-2-notes).
 - [x] **3. Monitor worker and DB hardening** (1.6, 4.1-4.4). Done 2026-10-04, see [Phase 3 notes](#phase-3-notes).
@@ -273,8 +273,8 @@ What was built and how it behaves. Code is in `apps/api/src/cluster/`.
 - **Jobs** (`ClusterJobs`): every node runs every timer; a firing only does work while this
   node leads that job. Leadership is judged against a local monotonic clock, ending 2s before
   the lease could lapse, so a stalled node stops before another starts. `fixed-rate` (the
-  `setInterval` behaviour, runs may overlap) and `fixed-delay` (the self-rescheduling
-  `setTimeout` behaviour) are both supported. 15 jobs: `audit-prune`,
+  `setInterval` behavior, runs may overlap) and `fixed-delay` (the self-rescheduling
+  `setTimeout` behavior) are both supported. 15 jobs: `audit-prune`,
   `checklist-generate`, `cisco-poll`, `dns-health`, `dns-search-index`, `dns-sync`,
   `infra-orphan-purge`, `infra-prune`, `infra-rollup`, `infra-tick`, `infra-update-reconcile`, `ipam-scan`,
   `printers-poll`, `ups-poll`, `unifi-poll`. A fresh install logs one warning per job until
@@ -404,7 +404,7 @@ on the other in 0.2-1.1s; edits and deletes crossed the same way; and an admin R
 on node 1 removed a ghost document and restored a missing one on node 2 in about a second,
 without losing the UniFi or DNS entries.
 
-Behaviour to know:
+Behavior to know:
 
 - Monitoring kinds are still each node's own 2-minute rebuild, not event-driven, so two nodes
   can differ by a poller's latest changes for up to two minutes. (Seen once: an index with 79
@@ -595,7 +595,7 @@ same in every build).
 - **`S3_MODE=bundled|external`**, chosen like `DB_MODE`: `scripts/compose.sh` validates it (bundled with an endpoint
   elsewhere, external with the bundled one, or external without keys all stop with a message), puts the bundled
   `minio` and `minio-init` behind a `bundled-s3` profile, and the api's `depends_on` for them is now optional.
-  External mode starts no MinIO. `minio-init` honours `S3_BUCKET` as well as `MINIO_BUCKET`.
+  External mode starts no MinIO. `minio-init` honors `S3_BUCKET` as well as `MINIO_BUCKET`.
 - **Health**: the storage probe reports **degraded** (with what to do) when the bucket does not exist, shows the
   endpoint, bucket, region and addressing but never the keys, and reports kind `s3` for anything that is not the
   bundled store.
@@ -730,7 +730,7 @@ untouched, until you are sure.
   `--cluster-env` / `--deploy-mode`. `check-ports.sh` checks the cluster ports in cluster mode.
 - `infra/docker-compose.cluster-db.yml`: one **secure** `cockroach` per node (own profile
   `cluster-db`; certificates mounted read-only; port published on `CLUSTER_BIND_ADDR`; admin UI on
-  the container's loopback only; healthcheck unhealthy until the cluster is initialised). The app
+  the container's loopback only; healthcheck unhealthy until the cluster is initialized). The app
   signs in as user `lampstand` over `sslmode=verify-full` and each node's app uses its own node's
   database. `cluster.yml` publishes Garage's RPC port; `cluster-s3-api.yml` is the opt-in S3 port.
 - Garage's config became a template (`garage.toml.tpl`, rendered by `garage-render.sh`) so the
@@ -809,7 +809,7 @@ procedure in INSTALL.md followed from empty):
 - The conversion of a real single node install (INSTALL.md) was not run end to end; its pieces were
   (backup, the copy between stores read through the published S3 port in a dry run, restore with
   hand-over). Rotation of the CA itself is described, not tested. Shape D (remote database) is still
-  unproven (the two-stack harness is phase 8), and the database pool's failure behaviour was chaos-tested
+  unproven (the two-stack harness is phase 8), and the database pool's failure behavior was chaos-tested
   on Cockroach only.
 - Decommissioning a dead database member waits for the cluster to declare it dead (5 minutes by
   default). Garage's healthcheck (`nc` against its ports) makes its log print a handshake error every
@@ -855,7 +855,7 @@ procedure in INSTALL.md followed from empty):
 
 - **A change was not visible on the other node.** The first run through the balancer failed 11 of 186 smoke tests:
   after a password change on one node the next write, served by the other, was refused with 403 (its cached user still
-  had `mustChangePassword`), and the same stale window showed in TOTP enrolment, settings and a notes update. The
+  had `mustChangePassword`), and the same stale window showed in TOTP enrollment, settings and a notes update. The
   bus invalidates other nodes' caches, but only on their next poll (up to a second), and a balancer without stickiness
   sends the very next request anywhere. Fixed with a consistency token: a mutating response first flushes its
   invalidation events and sets a 10 s cookie holding the time; a request with that cookie makes its node poll once if
@@ -950,7 +950,7 @@ faults in front of the nodes instead.
   Draining a node before upgrading it (`scripts/cluster.sh drain`) shortens the window; routing
   on `dpl` at the load balancer would close it. Neither makes it zero: see the Phase 4 notes.
 - **Cockroach licensing.** The pinned v24.2 is what we run today. Later Cockroach releases
-  changed their licence terms; check them before bumping the pin for a cluster.
+  changed their license terms; check them before bumping the pin for a cluster.
 - **Garage differences.** Garage covers the five S3 calls the app uses, but not every S3
   feature (no versioning, ACLs or server-side encryption). Nothing in the app needs them
   today; keep it that way or re-check before adding any.

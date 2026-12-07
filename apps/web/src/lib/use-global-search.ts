@@ -28,7 +28,7 @@ export function useGlobalSearch({ limit = 10, debounceMs = 150 }: UseGlobalSearc
       setBusy(false);
       return;
     }
-    // An older request still in flight is cancelled when the text changes again, not just ignored.
+    // An older request still in flight is canceled when the text changes again, not just ignored.
     const controller = new AbortController();
     const timer = setTimeout(async () => {
       setBusy(true);

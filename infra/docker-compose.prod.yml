@@ -144,6 +144,19 @@ services:
     restart: always
     networks: [internal]
 
+  vision:
+    # Person detector for Attendance's camera counts (docs/attendance.md). Always on: it sits idle until an event counts by
+    # camera. Nothing here reaches the internet and no picture is kept.
+    image: ${VISION_IMAGE:-lampstand-prod-vision}
+    build:
+      context: ../services/vision
+      args:
+        BUILD_ID: ${BUILD_ID:-dev}
+    environment:
+      VISION_THREADS: ${VISION_THREADS:-2}
+    restart: always
+    networks: [internal]
+
   api:
     # The image name can be set (`API_IMAGE`) to run an image built once elsewhere instead
     # of building on this node: every node must run the same build (docs/multi-node.md).
@@ -171,6 +184,8 @@ services:
       # see docs/multi-node.md.
       NODE_ID: ${NODE_ID:-main}
       MEILI_URL: http://meilisearch:7700
+      # Camera head counts (Attendance): the bundled detector; set VISION_URL only to point at a different one.
+      VISION_URL: ${VISION_URL:-http://vision:8080}
       # Set by scripts/compose.sh: the bundled Garage (keys derived from AUTH_SECRET), or
       # your S3-compatible store from .env.
       S3_ENDPOINT: ${S3_ENDPOINT:-garage:3900}

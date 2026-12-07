@@ -64,7 +64,7 @@ audit snapshot.
 - **Bearer is judged alone:** a request with `Authorization: Bearer` never falls
   through to the cookie. Unknown, revoked, expired, and "feature off"
   (`auth.api_tokens_enabled`) all give the same 401. Bearer requests skip the
-  TOTP-enrolment gate (creating a token is session-only, so it already passed).
+  TOTP-enrollment gate (creating a token is session-only, so it already passed).
 - **Three levels:** read-only, read and write, and `allow_operational` (migration 0058, off for every older token; needs a
   non-read-only token). `@OperationalOnly()` (`auth/operational-only.decorator.ts`) marks a route that acts on live
   equipment (switch ports and pushes, DNS record writes and sync, scans, polls, host OS updates, ProPresenter slides);
@@ -171,11 +171,11 @@ setting or policy gets a check there** (a fact in `PostureFacts`, a rule, a test
 
 ### TOTP / 2FA is optional, off by default
 
-TOTP enrolment is **per-user** and **opt-in**. Two policy knobs in the settings
+TOTP enrollment is **per-user** and **opt-in**. Two policy knobs in the settings
 table can require it:
 
-- `auth.require_totp_admin` — every member of the `admin` group must enrol.
-- `auth.require_totp_all` — every signed-in user must enrol.
+- `auth.require_totp_admin` — every member of the `admin` group must enroll.
+- `auth.require_totp_all` — every signed-in user must enroll.
 
 Both default to **off**. When on, the `SessionGuard` lets affected users
 authenticate and read (GETs pass) but refuses all mutating requests until

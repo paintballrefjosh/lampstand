@@ -28,7 +28,7 @@ import {
 import { DB, type Db } from "../db/db.module";
 import { signageManifests, signageMedia, signagePlaylistItems, signagePlaylists, signagePowerSchedules, signageSchedules, signageScreens } from "../db/schema";
 import { ClusterJobs } from "../cluster/cluster-jobs.service";
-import { SignageService, scheduleRowToCompile, type ScreenRow } from "./signage.service";
+import { SignageService, resolutionOf, scheduleRowToCompile, type ScreenRow } from "./signage.service";
 import { SIGNAGE_ONLINE_MS } from "./constants";
 
 /** The hour (site time) after which a manifest compiled before today is compiled again, extending its 14 days. */
@@ -81,7 +81,7 @@ export class SignageCompiler implements OnModuleInit {
     for (const it of items) playlists[it.playlistId]?.items.push(...expandSignagePlaylistItems([it], folders, media));
     return {
       playlists,
-      media: Object.fromEntries(media.map((m) => [m.id, { id: m.id, sha256: m.sha256, kind: m.kind as SignageMediaKind | null, durationS: m.durationS, sizeBytes: m.sizeBytes, status: m.status as SignageMediaStatus }])),
+      media: Object.fromEntries(media.map((m) => [m.id, { id: m.id, sha256: m.sha256, kind: m.kind as SignageMediaKind | null, durationS: m.durationS, sizeBytes: m.sizeBytes, status: m.status as SignageMediaStatus, hasAudio: m.hasAudio }])),
       schedules: schedules.map(scheduleRowToCompile),
       power: power.map((p) => ({ ...p, targetType: p.targetType as SignageTargetType })),
       playlistNames: new Map(pls.map((p) => [p.id, p.name])),
@@ -101,6 +101,8 @@ export class SignageCompiler implements OnModuleInit {
         tvControl: screen.tvControl as SignageTvControl,
         rokuIp: screen.rokuIp,
         hdmiInput: screen.hdmiInput,
+        volume: screen.volume,
+        muted: screen.muted,
       },
       playlists: c.playlists,
       media: c.media,
@@ -266,6 +268,9 @@ export class SignageCompiler implements OnModuleInit {
         liveTimerUuid: s.liveTimerUuid,
         liveTimerName: s.liveTimerName,
         fallbackPlaylistId: s.fallbackPlaylistId,
+        resolution: resolutionOf(s.width, s.height),
+        volume: s.volume,
+        muted: s.muted,
         groupIds: groupsBy.get(s.id) ?? [],
         notes: s.notes,
         enabled: s.enabled,
@@ -274,6 +279,8 @@ export class SignageCompiler implements OnModuleInit {
         device: d ? { id: d.id, name: d.name, ip: d.ip, status: d.status as SignageDeviceStatus, online: !!d.lastSeenAt && now.getTime() - d.lastSeenAt.getTime() < SIGNAGE_ONLINE_MS, lastSeenAt: d.lastSeenAt?.toISOString() ?? null } : null,
         now: m ? { playlistId: plId, playlistName: plId ? (content.playlistNames.get(plId) ?? null) : null, source: entry ? (names.get(entry.source) ?? sourceLabel(entry.source)) : "Logo slide", until: entry?.end ?? null } : null,
         powerNow: power ?? "unmanaged",
+        check: null,
+        shotAt: null,
         createdAt: s.createdAt.toISOString(),
         updatedAt: s.updatedAt.toISOString(),
       };

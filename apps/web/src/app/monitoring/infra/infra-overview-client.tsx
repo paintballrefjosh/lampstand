@@ -147,7 +147,7 @@ function TargetCard({ target, hoverProps }: { target: InfraTarget; hoverProps: H
       }
     | null;
   const updates = sample?.metrics?.updates ?? null;
-  // Switched off: greyed out, and the last readings are not shown as if they were current.
+  // Switched off: grayed out, and the last readings are not shown as if they were current.
   const off = !target.enabled;
   return (
     <li {...hoverProps}>
@@ -254,7 +254,7 @@ function SummaryTile({
 }: {
   label: string;
   value: string;
-  /** "ok" is the plain text colour; "good" is green. */
+  /** "ok" is the plain text color; "good" is green. */
   tone: "ok" | "good" | "warn" | "bad";
   sub?: string;
 }) {

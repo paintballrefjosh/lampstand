@@ -559,7 +559,7 @@ export class DnsService {
 
   /**
    * Query stats for the Overview. Cluster-wide (`node=cluster`) when the
-   * cluster is initialised, else the single node's.
+   * cluster is initialized, else the single node's.
    */
   async stats(range: DnsStatsRange): Promise<DnsStats> {
     const cfg = await this.requireConfig();
@@ -628,7 +628,7 @@ export class DnsService {
       const missing = ["Dashboard", "Zones", "Administration"].filter((s) => !perms[s]?.canView);
       const where = info.dnsServerDomain ?? baseUrl;
       const cluster = info.clusterInitialized
-        ? `, cluster ${info.clusterDomain ?? "initialised"}`
+        ? `, cluster ${info.clusterDomain ?? "initialized"}`
         : ", not clustered";
       const base = `Connected to ${where} as ${session.username ?? "?"} (Technitium ${info.version ?? "?"}${cluster})`;
       if (missing.length > 0) {

@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 /**
- * Catalogue of in-app notification kinds. The string is also what we filter
+ * Catalog of in-app notification kinds. The string is also what we filter
  * on for per-kind preferences (Phase 1.7.1). Adding a new kind here is the
  * contract for backend code that emits one + frontend that wants to render
  * it specially.
@@ -33,6 +33,7 @@ export const NOTIFICATION_KINDS = [
   "asset.overdue",
   "livestream.problem",
   "signage.device_offline",
+  "signage.screen_check",
   "signage.pi_found",
   "signage.live_failed",
   "assistant.budget",

@@ -1,5 +1,5 @@
 import { Body, Controller, Delete, Get, Put, BadRequestException } from "@nestjs/common";
-import { dashboardLayoutSchema, hostLayoutSchema, TILE_CATALOGUE, updateDashboardPrefsSchema } from "@lampstand/shared";
+import { dashboardLayoutSchema, hostLayoutSchema, TILE_CATALOG, updateDashboardPrefsSchema } from "@lampstand/shared";
 import { CurrentUser, type AuthenticatedUser } from "../auth/current-user.decorator";
 import { DashboardService } from "./dashboard.service";
 import { Audited, SkipAudit } from "../audit/audit.decorator";
@@ -10,8 +10,8 @@ export class DashboardController {
 
   /** Static — anyone signed in can list tiles available to add. */
   @Get("tiles")
-  catalogue() {
-    return TILE_CATALOGUE;
+  catalog() {
+    return TILE_CATALOG;
   }
 
   @Get("layout")

@@ -270,22 +270,22 @@ export function orderBoxes(boxes: Box[], scheme: NumberingScheme): Box[] {
   if (boxes.length === 0) return [];
   const medW = median(boxes.map((b) => b.w));
   const medH = median(boxes.map((b) => b.h));
-  // "Lines" are columns for the column scheme (boxes sharing a centre x) and rows for the row scheme.
-  const centre = (b: Box) => (scheme === "columns" ? b.x + b.w / 2 : b.y + b.h / 2);
+  // "Lines" are columns for the column scheme (boxes sharing a center x) and rows for the row scheme.
+  const center = (b: Box) => (scheme === "columns" ? b.x + b.w / 2 : b.y + b.h / 2);
   const along = (b: Box) => (scheme === "columns" ? b.y + b.h / 2 : b.x + b.w / 2);
   const tolerance = 0.5 * (scheme === "columns" ? medW : medH);
 
-  const sorted = [...boxes].sort((a, b) => centre(a) - centre(b));
+  const sorted = [...boxes].sort((a, b) => center(a) - center(b));
   const lines: Box[][] = [];
   let lineMean = 0;
   for (const b of sorted) {
     const last = lines[lines.length - 1];
-    if (last && Math.abs(centre(b) - lineMean) <= tolerance) {
+    if (last && Math.abs(center(b) - lineMean) <= tolerance) {
       last.push(b);
-      lineMean = last.reduce((s, q) => s + centre(q), 0) / last.length;
+      lineMean = last.reduce((s, q) => s + center(q), 0) / last.length;
     } else {
       lines.push([b]);
-      lineMean = centre(b);
+      lineMean = center(b);
     }
   }
   return lines.flatMap((line) => line.sort((a, b) => along(a) - along(b)));

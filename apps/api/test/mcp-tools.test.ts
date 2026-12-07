@@ -97,7 +97,7 @@ const READ_WRITE = [PERMISSIONS.WIKI_READ_OWN, PERMISSIONS.WIKI_CREATE];
 const text = (r: { content: Array<{ type: string; text?: string }> }) => r.content[0]?.text ?? "";
 
 describe("McpToolsService.call", () => {
-  it("exposes the ten wiki tools first, then the catalogue", () => {
+  it("exposes the ten wiki tools first, then the catalog", () => {
     const names = build().svc.toolNames();
     expect(names.slice(0, 10)).toEqual([
       "wiki_search",
@@ -132,7 +132,7 @@ describe("McpToolsService.call", () => {
     expect(names).not.toContain("wiki_update_page");
   });
 
-  it("runs a catalogue tool through the bridge with validated arguments", async () => {
+  it("runs a catalog tool through the bridge with validated arguments", async () => {
     const { svc, calls } = build();
     const r = await svc.call({ user: user([]), req: {} }, "search_everything", { q: "vlan", kind: ["cisco_vlan"] });
     expect(r.isError).toBeFalsy();
@@ -247,7 +247,7 @@ describe("McpToolsService.call", () => {
 });
 
 describe("helpers", () => {
-  it("snippet centres on the match", () => {
+  it("snippet centers on the match", () => {
     const body = `${"x ".repeat(200)}needle ${"y ".repeat(200)}`;
     const s = snippet(body, "NEEDLE");
     expect(s.startsWith("…")).toBe(true);

@@ -30,7 +30,7 @@ interface ServiceReport {
 }
 
 const PROBE_TIMEOUT_MS = 2000;
-/** Outer bound for the readiness read; the query itself is cancelled by the server at 2 s. */
+/** Outer bound for the readiness read; the query itself is canceled by the server at 2 s. */
 const READY_TIMEOUT_MS = 3000;
 
 @Controller()
@@ -124,7 +124,7 @@ export class HealthController {
       details: {
         provider: c.provider === "anthropic" ? "Claude API" : "OpenAI-compatible server",
         model: c.model,
-        "last test": test ? `${test.value.ok ? "passed" : "failed"} ${new Date(test.value.at).toLocaleString("en-GB", { timeZone: tz })}` : "never",
+        "last test": test ? `${test.value.ok ? "passed" : "failed"} ${new Date(test.value.at).toLocaleString("en-US", { timeZone: tz })}` : "never",
         "answers in the last hour": `${Number(recent?.n ?? 0)} (${Number(recent?.failed ?? 0)} failed)`,
       },
     };

@@ -3,7 +3,7 @@ import type { CSSProperties, ReactNode } from "react";
 /**
  * A receding nave archway, drawn as pure SVG: a row of pointed arches recede toward a warm light
  * at the vanishing point. Shared by the sign-in page (`signin/chapel-window.tsx`) and the Nave
- * look of the home page, which differ only in the props below (colours, opacity ramp, stroke
+ * look of the home page, which differ only in the props below (colors, opacity ramp, stroke
  * widths, glow). Geometry comes from one perspective model (vanishing point + per-arch
  * interpolation), so spacing compresses correctly toward the light.
  *
@@ -49,7 +49,7 @@ export interface NaveShaft {
 export interface NaveArchesProps {
   className?: string;
   viewBox?: { width: number; height: number };
-  /** Horizontal centre and vanishing point (viewBox units). */
+  /** Horizontal center and vanishing point (viewBox units). */
   cx?: number;
   vpY?: number;
   count?: number;
@@ -131,9 +131,9 @@ export function NaveArches({
     const te = Math.pow(t, perspective);
     const w = lerp(halfWidth[0], halfWidth[1], te);
     const apexAt = lerp(apex[0], apex[1], te);
-    const springY = apexAt + w * 1.5; // jambs meet the two-centred head here
+    const springY = apexAt + w * 1.5; // jambs meet the two-centered head here
     const sillAt = lerp(sill[0], sill[1], te);
-    // Pointed (two-centred) head: each side is a wide-radius arc rising from a jamb to the peak.
+    // Pointed (two-centered) head: each side is a wide-radius arc rising from a jamb to the peak.
     const r = w * 1.5;
     const d =
       `M ${cx - w} ${sillAt} L ${cx - w} ${springY} ` +

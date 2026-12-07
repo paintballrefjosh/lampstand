@@ -6,7 +6,7 @@ export interface ProPresenterCue {
   /** The number of its picture, which can differ from `index`; null = no picture. */
   thumbnail: number | null;
   group: string;
-  /** "#rrggbb", or null when the group has no colour. */
+  /** "#rrggbb", or null when the group has no color. */
   color: string | null;
   /** True for the first slide of each run of a group. */
   groupStart: boolean;

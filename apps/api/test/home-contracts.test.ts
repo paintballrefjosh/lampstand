@@ -73,7 +73,7 @@ describe("resolveLook", () => {
   });
 });
 
-describe("look catalogue and settings", () => {
+describe("look catalog and settings", () => {
   it("lists every look id once, with thumbnails and includes", () => {
     expect(DASHBOARD_LOOKS.map((l) => l.id)).toEqual(ALL);
     expect(DASHBOARD_LOOKS.find((l) => l.id === "glass")?.includes).toEqual(["availability"]);

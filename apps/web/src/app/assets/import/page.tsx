@@ -79,7 +79,7 @@ export default function AssetImportPage() {
       </Link>
       <PageTitle icon={FileUp}>Import equipment</PageTitle>
       <p className="max-w-3xl text-sm text-slate-600 dark:text-slate-400">
-        Save the spreadsheet as CSV. The first row must be the headings; columns are recognised by name in any order (Name or Item is
+        Save the spreadsheet as CSV. The first row must be the headings; columns are recognized by name in any order (Name or Item is
         required; Tag, Category, Make, Model, Serial, Room, Status, Lendable, Purchased, Cost, Warranty and Notes are read when present,
         anything else is ignored). Items without a tag get the next number. At most {ASSET_IMPORT_MAX_ROWS} items at once, and nothing is
         saved unless every item can be.

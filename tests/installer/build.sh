@@ -53,7 +53,7 @@ out=$(run ok); check "one build, nothing else" bash -c "[ \"\$(cat '$W/calls' | 
 
 echo "== a damaged image store, fixed by building one image at a time"
 out=$(run store)
-check "it recognised the image store error and said so" grep -q 'image store reports a missing layer' <<<"$out"
+check "it recognized the image store error and said so" grep -q 'image store reports a missing layer' <<<"$out"
 check "it built each service on its own" bash -c "grep -qx 'build api' '$W/calls' && grep -qx 'build web' '$W/calls'"
 check "and succeeded without clearing anything" bash -c "grep -q 'rc=0' <<<\"\$1\" && ! grep -q 'builder prune' '$W/calls'" _ "$out"
 

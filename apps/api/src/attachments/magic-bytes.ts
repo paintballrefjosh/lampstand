@@ -2,10 +2,10 @@ import { findAttachmentType } from "@lampstand/shared";
 
 /**
  * Tiny MIME sniffer for the file formats we accept as attachments (the
- * ATTACHMENT_TYPE_CATALOGUE in @lampstand/shared). Covers image/*, video/*,
+ * ATTACHMENT_TYPE_CATALOG in @lampstand/shared). Covers image/*, video/*,
  * audio/*, application/{pdf,zip}, and the Office/OpenDocument formats, which
  * are zip containers (docx, xlsx, pptx, odt/ods/odp) or OLE2 compound files
- * (doc, xls, ppt) with no signature of their own: the catalogue's `check` for a
+ * (doc, xls, ppt) with no signature of their own: the catalog's `check` for a
  * type says which container it must be (see reconcileMime). Text formats
  * (plain/markdown/csv/json) have no reliable magic and are validated only by
  * the declared content-type.
@@ -90,7 +90,7 @@ function sniffMime(head: Buffer): string | null {
 /**
  * Validate `declared` against the magic-byte sniff of `head`. Returns the
  * effective content-type to store, or throws an Error describing the mismatch.
- * How strictly a type is checked comes from its catalogue entry (`check`):
+ * How strictly a type is checked comes from its catalog entry (`check`):
  *
  *  - `none`: trust the declared type (plain text formats have no signature).
  *  - `magic`: the sniffed type must be exactly the declared one (this covers
@@ -99,7 +99,7 @@ function sniffMime(head: Buffer): string | null {
  *  - `zip` / `ole`: the bytes must be a zip / OLE2 container. That cannot tell
  *    a workbook from a document, but it does stop anything else being stored
  *    under an Office type.
- *  - not in the catalogue: refused, we cannot verify it.
+ *  - not in the catalog: refused, we cannot verify it.
  */
 export function reconcileMime(declared: string, head: Buffer): string {
   const lower = declared.toLowerCase();

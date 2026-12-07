@@ -25,8 +25,8 @@ import { locations } from "./assets";
  * (containers, VMs/CTs, cluster nodes).
  *
  * Per-kind connection options + threshold rules live in freeform JSONB blobs so
- * the catalogue grows without DDL. The worker is the only writer of the
- * denormalised "current state" columns (status/lastPolledAt/lastSample), which
+ * the catalog grows without DDL. The worker is the only writer of the
+ * denormalized "current state" columns (status/lastPolledAt/lastSample), which
  * let the list + overview render without touching the high-volume samples table.
  */
 export const infraTargets = pgTable(
@@ -46,7 +46,7 @@ export const infraTargets = pgTable(
     thresholds: jsonb("thresholds").notNull().default([]), // InfraThresholdRule[]
     knownHostKey: text("known_host_key"), // SSH TOFU fingerprint, pinned on first connect
 
-    // Denormalised current state (worker is the only writer).
+    // Denormalized current state (worker is the only writer).
     status: text("status").notNull().default("unknown"), // "up" | "down" | "degraded" | "unknown"
     lastPolledAt: timestamp("last_polled_at"),
     lastError: text("last_error"),

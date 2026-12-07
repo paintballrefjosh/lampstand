@@ -20,6 +20,8 @@ export interface Probe {
   width: number;
   height: number;
   durationS: number | null;
+  /** A video with at least one sound track (false for a picture). */
+  hasAudio: boolean;
   /** What the file is, said plainly (for errors). */
   describe: string;
 }
@@ -44,12 +46,12 @@ export async function probe(path: string): Promise<Probe | { error: string }> {
   const video = (j.streams ?? []).find((s) => s.codec_type === "video");
   if (!video || !video.width || !video.height) return { error: "The file has no picture in it (sound-only files cannot be shown)." };
   const isImage = (IMAGE_FORMATS.has(fmt) || IMAGE_CODECS.has(video.codec_name ?? "")) && !VIDEO_FORMATS.test(fmt) && (video.codec_name !== "gif" || Number(video.nb_frames ?? 1) <= 1);
-  if (isImage && IMAGE_CODECS.has(video.codec_name ?? "")) return { kind: "image", width: video.width, height: video.height, durationS: null, describe: `${video.codec_name} picture` };
+  if (isImage && IMAGE_CODECS.has(video.codec_name ?? "")) return { kind: "image", width: video.width, height: video.height, durationS: null, hasAudio: false, describe: `${video.codec_name} picture` };
   if (VIDEO_FORMATS.test(fmt) || video.codec_name === "gif") {
     const dur = Number(j.format?.duration ?? video.duration ?? NaN);
     if (!Number.isFinite(dur) || dur <= 0) return { error: "The video's length could not be read." };
     if (dur > 4 * 3600) return { error: "Videos can be at most 4 hours long." };
-    return { kind: "video", width: video.width, height: video.height, durationS: Math.round(dur * 100) / 100, describe: `${video.codec_name} video` };
+    return { kind: "video", width: video.width, height: video.height, durationS: Math.round(dur * 100) / 100, hasAudio: (j.streams ?? []).some((s) => s.codec_type === "audio"), describe: `${video.codec_name} video` };
   }
   return { error: `This kind of file (${fmt || "unknown"}) cannot be shown.` };
 }
@@ -72,7 +74,7 @@ export function videoTooLarge(width: number | null, height: number | null): bool
   return (width ?? 0) > VIDEO_BOX.w || (height ?? 0) > VIDEO_BOX.h;
 }
 
-/** ffmpeg arguments for the rendition a Pi plays (H.264 High at most 1080p30 and 8 Mbps, no sound, metadata stripped). */
+/** ffmpeg arguments for the rendition a Pi plays (H.264 High at most 1080p30 and 8 Mbps, the first sound track as stereo AAC if there is one, metadata stripped). */
 export function renditionArgs(kind: "image" | "video", input: string, output: string, width: number, height: number, png: boolean): string[] {
   const box = renditionBox(width, height, kind);
   const scale = `scale=w='min(${box.w},iw)':h='min(${box.h},ih)':force_original_aspect_ratio=decrease`;
@@ -81,10 +83,13 @@ export function renditionArgs(kind: "image" | "video", input: string, output: st
   }
   return [
     "-hide_banner", "-loglevel", "error", "-y", "-i", input,
-    "-map", "0:v:0", "-map_metadata", "-1", "-an", "-sn", "-dn",
+    // `0:a:0?`: the first sound track when there is one, and no error when there is none.
+    "-map", "0:v:0", "-map", "0:a:0?", "-map_metadata", "-1", "-sn", "-dn",
     "-vf", `${scale}:force_divisible_by=2,fps=fps='min(30,source_fps)'`,
     "-c:v", "libx264", "-profile:v", "high", "-level", "4.1", "-preset", "medium", "-crf", "21",
-    "-maxrate", "8M", "-bufsize", "16M", "-pix_fmt", "yuv420p", "-movflags", "+faststart",
+    "-maxrate", "8M", "-bufsize", "16M", "-pix_fmt", "yuv420p",
+    "-c:a", "aac", "-b:a", "128k", "-ac", "2", "-ar", "48000",
+    "-movflags", "+faststart",
     output,
   ];
 }

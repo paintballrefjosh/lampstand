@@ -21,7 +21,7 @@
 #   --yes                do not ask for confirmation
 #
 # Images: with IMAGE_REGISTRY set (.env or the environment, the same prefix scripts/release.sh --push uses) the node
-# PULLS the three images for the target's build id instead of building them, so only the layers it does not have
+# PULLS the four images for the target's build id instead of building them, so only the layers it does not have
 # are transferred and no node needs build tooling or time; an image that is not there (not published yet, no
 # access) falls back to building here, with a warning. Without IMAGE_REGISTRY it always builds, as before.
 #
@@ -33,7 +33,7 @@
 #   3. Migrates with the new image before anything is swapped. Migrations must work with the previous release
 #      (expand/contract, see CLAUDE.md), so the old containers keep working while it runs, and the new ones find
 #      the schema they need the moment they start.
-#   4. Swaps only the api, web and monitor containers (and the proxy or other services only if their
+#   4. Swaps only the api, web, monitor and vision containers (and the proxy or other services only if their
 #      configuration changed): the databases and the object store are not restarted. In a cluster the node is
 #      drained first and put back only once it is healthy and running the new build.
 #   5. Checks that the new containers are healthy and run the new build id. If not, it goes back to the previous
@@ -70,7 +70,7 @@ done
 [[ -z "$TO" || $ROLLBACK -eq 0 ]] || { echo "upgrade.sh: use either --to or --rollback" >&2; exit 2; }
 (( FORCE_BUILD + PULL_ONLY < 2 )) || { echo "upgrade.sh: use either --build or --pull" >&2; exit 2; }
 
-# Colour only on a terminal (the log file never gets escape codes: see the tee below). NO_COLOR turns it off,
+# Color only on a terminal (the log file never gets escape codes: see the tee below). NO_COLOR turns it off,
 # UPGRADE_COLOR=always forces it (the tests use that).
 if [[ ( -t 1 && -z "${NO_COLOR:-}" ) || "${UPGRADE_COLOR:-}" == always ]]; then
   B=$'\033[1m'; D=$'\033[2m'; G=$'\033[32m'; Y=$'\033[33m'; R=$'\033[31m'; C=$'\033[36m'; Z=$'\033[0m'
@@ -126,7 +126,7 @@ REGISTRY="${IMAGE_REGISTRY:-$(conf_env IMAGE_REGISTRY)}"
 REGISTRY="${REGISTRY%/}"
 if [[ -n "$REGISTRY" ]]; then
   [[ "$REGISTRY" =~ ^[A-Za-z0-9._:/-]+$ ]] || die "IMAGE_REGISTRY='$REGISTRY' is not a registry prefix (for example ghcr.io/owner/lampstand)."
-  for v in API_IMAGE WEB_IMAGE MONITOR_IMAGE; do
+  for v in API_IMAGE WEB_IMAGE MONITOR_IMAGE VISION_IMAGE; do
     [[ -z "${!v:-$(conf_env "$v")}" ]] || die "$v is set, and so is IMAGE_REGISTRY: they are two ways of choosing the images. Remove $v (IMAGE_REGISTRY follows the build id by itself)."
   done
 fi
@@ -269,10 +269,10 @@ wait_healthy() { # build id, seconds
 STORE_ERR='failed to prepare extraction snapshot|parent snapshot .*does not exist|snapshot [^ ]+ does not exist|content digest .*not found|failed to get digest .*not found'
 build_images() {
   local out; out="$(mktemp)"
-  if dc build api web monitor 2>&1 | tee "$out"; then rm -f "$out"; return 0; fi
+  if dc build api web monitor vision 2>&1 | tee "$out"; then rm -f "$out"; return 0; fi
   if grep -qE "$STORE_ERR" "$out"; then
     warn "Docker's image store reports a missing layer; building one image at a time."
-    local s; for s in api web monitor; do dc build "$s" || { rm -f "$out"; return 1; }; done
+    local s; for s in api web monitor vision; do dc build "$s" || { rm -f "$out"; return 1; }; done
     rm -f "$out"; return 0
   fi
   rm -f "$out"; return 1
@@ -283,14 +283,14 @@ COMPOSE_CONFIG=""
 image_of() { # service (reads COMPOSE_CONFIG, filled by pull_images)
   awk -v s="$1" '/^[^ ]/ {top=$1} top=="services:" && /^  [A-Za-z0-9_-]+:[ ]*$/ {cur=$1; sub(/:$/,"",cur)} top=="services:" && cur==s && /^    image:/ {print $2; exit}' <<<"$COMPOSE_CONFIG"
 }
-# Pull the three images for a build id and make them the ones compose runs. All or nothing: nothing is tagged until
+# Pull the four images for a build id and make them the ones compose runs. All or nothing: nothing is tagged until
 # every image is here AND says it is that build (a tag is only a name; BUILD_ID is baked into the image).
 pull_images() { # build id
   local id=$1 s ref got name
   if [[ "$id" == dev || "$id" == *-* ]]; then
     warn "build id '$id' is not a committed version (uncommitted or untracked files), so no registry has it."; return 1
   fi
-  for s in api web monitor; do
+  for s in api web monitor vision; do
     ref="$REGISTRY-$s:$id"
     if docker image inspect "$ref" >/dev/null 2>&1; then note "  $ref is already here"
     else
@@ -301,7 +301,7 @@ pull_images() { # build id
     [[ "$got" == "$id" ]] || { warn "$ref says it is build '${got:-unknown}', not '$id'; not using it."; return 1; }
   done
   COMPOSE_CONFIG="$(dc config 2>/dev/null || true)"   # once, here: image_of runs in a subshell and could not keep it
-  for s in api web monitor; do
+  for s in api web monitor vision; do
     name="$(image_of "$s")"
     [[ -n "$name" ]] || { warn "cannot tell which image name compose uses for $s."; return 1; }
     docker tag "$REGISTRY-$s:$id" "$name" || return 1
@@ -333,7 +333,7 @@ swap() { # recreate what changed; the databases and the object store are left al
     dc up -d --no-build
     dc restart proxy >/dev/null 2>&1 || true
   else
-    dc up -d --no-build --no-deps api web monitor
+    dc up -d --no-build --no-deps api web monitor vision
   fi
 }
 drained=0
@@ -406,7 +406,7 @@ if [[ "$DEPLOY_MODE" == cluster ]]; then
 fi
 
 # ---- 5. tidy up ----------------------------------------------------------------------------------------------------
-# Every upgrade builds three images from source and leaves the previous ones dangling plus BuildKit layers nothing
+# Every upgrade builds four images from source and leaves the previous ones dangling plus BuildKit layers nothing
 # reuses (25-32 GB per node within weeks). Only after the new version is verified, so a failed upgrade keeps what it
 # could need to go back; volumes, running images and tagged images are never touched, and a failure here is not one
 # of the upgrade.

@@ -166,7 +166,7 @@ export class SearchService implements OnModuleInit, OnModuleDestroy {
   }
 
   private async bootstrap(): Promise<Index> {
-    if (!this.client) throw new Error("Meilisearch client not initialised");
+    if (!this.client) throw new Error("Meilisearch client not initialized");
     // createIndex returns immediately even if the index already exists; we
     // wrap it in a try/catch so the "already exists" task error doesn't fail
     // bootstrap.

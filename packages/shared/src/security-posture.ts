@@ -154,11 +154,11 @@ export function evaluatePosture(f: PostureFacts): PostureReport {
       id: "microsoft-sign-in",
       title: "Microsoft sign-in is refusing everyone",
       severity: "warn",
-      detail: "It is on, but the tenant is a shared endpoint and no allowed domains are set, so it would be open to any organisation and is turned away. Set the allowed domains, or a specific tenant id.",
+      detail: "It is on, but the tenant is a shared endpoint and no allowed domains are set, so it would be open to any organization and is turned away. Set the allowed domains, or a specific tenant id.",
       fix: { label: "Microsoft settings", href: "/admin/settings/microsoft" },
     });
   } else if (f.signIn.microsoft.enabled) {
-    add({ id: "microsoft-sign-in", title: "Microsoft sign-in is limited to your organisation", severity: "ok", detail: "A specific tenant or a list of allowed domains is set." });
+    add({ id: "microsoft-sign-in", title: "Microsoft sign-in is limited to your organization", severity: "ok", detail: "A specific tenant or a list of allowed domains is set." });
   }
   if (f.signIn.google.enabled) {
     const g = f.signIn.google;

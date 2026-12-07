@@ -129,7 +129,7 @@ describe("summarize: team clause", () => {
     expect(at("2026-10-11T09:00:00Z", NOW)).toMatch(/^Sunday's team/);
     expect(at("2026-10-25T09:00:00Z", NOW)).toMatch(/^Next service's team/);
   });
-  it("colours the count by how complete the team is", () => {
+  it("colors the count by how complete the team is", () => {
     const tone = (c: number, w: number, d: number) => {
       const svc = serviceOk();
       svc.team = { confirmed: c, waiting: w, declined: d, positions: [] };

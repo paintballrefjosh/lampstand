@@ -114,7 +114,7 @@ export function FollowCardNote({ children }: { children: ReactNode }) {
   return <p className="mt-1.5 px-0.5 text-xs text-slate-600 dark:text-slate-400">{children}</p>;
 }
 
-/** A profile's plain picture (no ports to colour), at its own proportions. */
+/** A profile's plain picture (no ports to color), at its own proportions. */
 export function FollowCardPicture({ url, width, height }: { url: string; width: number; height: number }) {
   return (
     // eslint-disable-next-line @next/next/no-img-element -- the admin's own picture, served by the API

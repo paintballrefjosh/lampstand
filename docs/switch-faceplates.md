@@ -5,14 +5,14 @@ with a button over every port. Hovering a port (or focusing it, or tapping it) s
 Shut down / Enable. A "Switch view | List view" toggle at the top right, beside the Rows selector, goes back to the
 table; the choice is remembered per browser (`lampstand.portView` in localStorage, `usePortView`). A model with no
 faceplate gets the table and no toggle. On the switch list, hovering a row with the mouse shows a card beside the
-pointer with that switch's picture and its ports coloured by state, plus the colours in words ("12 up, 35 enabled, no link, 5 shut
+pointer with that switch's picture and its ports colored by state, plus the colors in words ("12 up, 35 enabled, no link, 5 shut
 down"); it follows the pointer and flips to stay in the window (`network-cisco/switch-hover-preview.tsx`, `FacePreview` and
 `faceSummary` in `switch-faceplate.tsx`). Nothing on it can be pressed and it is hidden from screen readers: the row already says the
 port counts in words, and the switch's page has the full, keyboard-usable view. Ports are read on the first hover of a switch and reused
 for 30 s; a switch with no picture gets no card. The UniFi devices list (`network/device-hover-preview.tsx`) and the infrastructure
 overview (`infra/host-hover-preview.tsx`) have the same card through the shared `useFollowCard` (`components/follow-card.tsx`), but only
 when a device profile applies: the built-in drawings are Cisco layouts. A UniFi device's profile is its own choice or the one its model
-text matches; with port boxes its ports are coloured from the port table the list already has (nothing is read), without them the card
+text matches; with port boxes its ports are colored from the port table the list already has (nothing is read), without them the card
 is the plain front picture. An infra host has no model text, so only its chosen profile counts, and the card is its picture. The UniFi
 device page uses the same pieces (see the end).
 
@@ -163,7 +163,7 @@ nothing is saved until "Save layout". What it does to boxes is pure and tested: 
    come out as separate groups, the group covering the most area first; a group much smaller than the main one is offered
    but off, it is probably LEDs or vents). "Select area" restricts it to a box drawn round the ports, which helps on busy photos.
    Checked on Cisco's drawn Nexus 3000 front (N3K-C3064PQ): all 48 SFP+ cages found and numbered 1 above 2; the four
-   mid-grey QSFP cages at the right were not (draw them, or use an even grid of 2 x 2 over them).
+   mid-gray QSFP cages at the right were not (draw them, or use an even grid of 2 x 2 over them).
 2. *Even grid*: rows x columns across the area, with an optional wider gap after every N columns, for a picture the detector
    cannot read.
 3. *Rename selected*: numbers boxes that are already placed, in order.
@@ -174,14 +174,14 @@ sockets works well, a black faceplate or a glare does not, and that is what the 
 
 ## Built-in layouts (fallback)
 
-Three Cisco models have a rough drawn layout in code (`apps/web/src/lib/faceplates/layouts.ts`, millimetres on a 1U panel,
+Three Cisco models have a rough drawn layout in code (`apps/web/src/lib/faceplates/layouts.ts`, millimeters on a 1U panel,
 `calibrated: false`, no photo). They exist so a model looks like something before an admin sets it up; they are approximate.
 
 To add one in code instead (rarely needed now):
 
 1. Put the photo in `apps/web/public/switch-images/<id>.webp` (front/port side, square on, cropped to the chassis edge to
    edge so its width and height match the panel). Keep it under about 300 KB.
-2. Add a `FaceplateLayout` to `FACEPLATE_LAYOUTS` and a match in `faceplateForModel`. Positions are millimetres on the
+2. Add a `FaceplateLayout` to `FACEPLATE_LAYOUTS` and a match in `faceplateForModel`. Positions are millimeters on the
    panel from the top left (a 1U 19" switch is 482.6 x 44.45); the photo is scaled to the same width and height, so
    calibrating is only changing numbers. Set `image` and, once the boxes sit on the real ports, `calibrated: true`
    (until then the page says "Port positions on this model are approximate").
@@ -196,11 +196,11 @@ A model with a layout but no photo is drawn as a plain chassis, so layouts can b
 
 - One uplink cage can be in the desired config under two names (`Gi1/1/1` and `Te1/1/1`, from whichever module was
   fitted before). `ciscoFaceItems` draws the one the switch has reported on (`operStatus` not null); the other is listed.
-- A port's colour is never the only signal: the button's accessible name carries the state in words, the popover says it,
+- A port's color is never the only signal: the button's accessible name carries the state in words, the popover says it,
   and there is a legend. The panel scrolls sideways below 760 px (it is a 10:1 picture), and on a phone it is made wide enough that the smallest port button is 24 px square (WCAG 2.2 target size); the list view is the
   accessible alternative on a phone.
 - A popover opened by hover closes after a short delay and is kept open while the pointer is on it; a different port only
-  takes it over if the pointer rests there (the pointer crosses neighbours on its way to the popover). Enter or a click pins it,
+  takes it over if the pointer rests there (the pointer crosses neighbors on its way to the popover). Enter or a click pins it,
   focus moves into it, Escape closes it and returns focus to the port.
 
 ## UniFi device page

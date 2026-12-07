@@ -9,7 +9,7 @@ import { SearchResultList } from "@/components/search-results";
 
 /**
  * The global search as a field a page can embed (the Start page puts a large one in its hero).
- * Behaviour only: Enter opens the top result, Escape closes the list, clicking away closes it.
+ * Behavior only: Enter opens the top result, Escape closes the list, clicking away closes it.
  * Every part takes a `className` so a look can style it; the defaults are plain.
  */
 export function SearchField({

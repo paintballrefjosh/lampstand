@@ -10,7 +10,7 @@
  *   large           >= 3:1    (>= 24 px, or >= 19 px bold)
  *   ui              >= 3:1    (non-text indicators: focus rings, status dots, control edges)
  *
- * A token may be a hex colour, rgba(), or a gradient (every colour stop is tried and the worst ratio counts).
+ * A token may be a hex color, rgba(), or a gradient (every color stop is tried and the worst ratio counts).
  * A translucent background is laid over the pair's `over` token (default: the look's page background).
  * `screen: true` applies the look's `.screen` overrides (Front of House keeps dark screens in both schemes).
  *
@@ -22,7 +22,7 @@ import { fileURLToPath } from "node:url";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "apps/web/src/app/home/looks");
 
-// ---------------------------------------------------------------- colour maths
+// ---------------------------------------------------------------- color maths
 function parseColors(value) {
   const out = [];
   const re = /#([0-9a-f]{8}|[0-9a-f]{6}|[0-9a-f]{3})\b|rgba?\(\s*([\d.]+)\s*,\s*([\d.]+)\s*,\s*([\d.]+)\s*(?:,\s*([\d.]+)\s*)?\)/gi;
@@ -86,12 +86,12 @@ function resolve(tokens, name, seen = new Set()) {
   return v;
 }
 
-/** A spec is "--token" or a literal colour; returns every colour it can paint. */
+/** A spec is "--token" or a literal color; returns every color it can paint. */
 function colorsOf(tokens, spec) {
   const text = spec.startsWith("--") ? resolve(tokens, spec) : spec;
   if (text === undefined) throw new Error(`unknown token ${spec}`);
   const list = parseColors(text);
-  if (list.length === 0) throw new Error(`no colour in ${spec}: ${text}`);
+  if (list.length === 0) throw new Error(`no color in ${spec}: ${text}`);
   return list;
 }
 

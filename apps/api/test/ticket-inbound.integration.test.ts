@@ -192,7 +192,7 @@ describe.skipIf(!url)("tickets from email against a real database", () => {
       expect(await count("tickets")).toBe(1);
     });
 
-    it("recognises the same message with no Message-ID by its content", async () => {
+    it("recognizes the same message with no Message-ID by its content", async () => {
       const raw = eml({ from: A(), messageId: null });
       expect((await go(raw)).outcome).toBe("ticket");
       expect((await go(raw)).outcome).toBe("duplicate");
@@ -509,7 +509,7 @@ describe.skipIf(!url || !imap)("tickets from email through a real IMAP server", 
     expect(r.error).toMatch(/refused|answer/);
   });
 
-  it("summarises the week for the settings page", async () => {
+  it("summarizes the week for the settings page", async () => {
     await deliver("Projector is dark", "Hall B.");
     await deliver("Spam", "buy", "stranger@elsewhere.example");
     await inbound.run();

@@ -3,7 +3,7 @@
 import { CanvasBackdrop, type BackdropRenderer } from "./fx-backdrop";
 
 /**
- * Renewals backdrop: tear-off calendar pages drifting upward, each with a coloured header strip, two binder rings and a grid
+ * Renewals backdrop: tear-off calendar pages drifting upward, each with a colored header strip, two binder rings and a grid
  * of days, one of them circled and gently pulsing: the date something lapses. Amber / rose / indigo hues. Deterministic
  * time-based tracks, so it survives resize and the reduced-motion static frame. Built on the shared <CanvasBackdrop>.
  */

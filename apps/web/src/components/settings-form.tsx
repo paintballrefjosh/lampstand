@@ -94,7 +94,7 @@ const TEST_HANDLERS: Record<string, TestHandler[]> = {
  * Renders a flat list of setting fields. Callers pre-filter `known` to the
  * keys they want (the Admin category page, or a module's own settings page
  * through `loadModuleSettings`); the form itself doesn't know or care about
- * groupings. Saves go to /api/settings/save/<key>, which the API authorises
+ * groupings. Saves go to /api/settings/save/<key>, which the API authorizes
  * per category (a module admin may save their module's keys).
  */
 export function SettingsForm({

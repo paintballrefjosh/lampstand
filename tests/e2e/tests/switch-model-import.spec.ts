@@ -33,7 +33,7 @@ async function signInAsTestUser(page: Page) {
 const MODEL_ID = "88888888-8888-4888-8888-888888888888";
 const IMAGE_ID = "99999999-9999-4999-8999-999999999999";
 
-/** A grey switch front with a transparent margin round it, drawn in the page: the importer should cut the margin off. */
+/** A gray switch front with a transparent margin round it, drawn in the page: the importer should cut the margin off. */
 async function makePng(page: Page): Promise<Buffer> {
   const b64 = await page.evaluate(() => {
     const c = document.createElement("canvas");

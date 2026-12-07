@@ -55,6 +55,7 @@ ENV_COMPOSE_PROJECT_NAME=wiz$n
 ENV_API_IMAGE=lampstand-wiz-api
 ENV_WEB_IMAGE=lampstand-wiz-web
 ENV_MONITOR_IMAGE=lampstand-wiz-monitor
+ENV_VISION_IMAGE=lampstand-wiz-vision
 ENV_GARAGE_IMAGE=lampstand-wiz-garage
 GARAGE_META_DIR=$WIZ_DIR/meta-node$n
 EXTERNAL_PORT=$(ext_port "$n")
@@ -170,7 +171,7 @@ CFG
         echo "NODE_${i}_SSH_HOST=127.0.0.1"; echo "NODE_${i}_SSH_DIR=lampstand-wiz/node$i"
         echo "NODE_${i}_ANS_ENV_COMPOSE_PROJECT_NAME=wiz$i"
         echo "NODE_${i}_ANS_ENV_API_IMAGE=lampstand-wiz-api"; echo "NODE_${i}_ANS_ENV_WEB_IMAGE=lampstand-wiz-web"
-        echo "NODE_${i}_ANS_ENV_MONITOR_IMAGE=lampstand-wiz-monitor"; echo "NODE_${i}_ANS_ENV_GARAGE_IMAGE=lampstand-wiz-garage"
+        echo "NODE_${i}_ANS_ENV_MONITOR_IMAGE=lampstand-wiz-monitor"; echo "NODE_${i}_ANS_ENV_VISION_IMAGE=lampstand-wiz-vision"; echo "NODE_${i}_ANS_ENV_GARAGE_IMAGE=lampstand-wiz-garage"
         echo "NODE_${i}_ANS_EXTERNAL_PORT=$(ext_port "$i")"; echo "NODE_${i}_ANS_GARAGE_META_DIR=$WIZ_DIR/meta-node$i"
       done
     } >"$d/answers"

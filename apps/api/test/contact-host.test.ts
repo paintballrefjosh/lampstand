@@ -90,7 +90,7 @@ describe("connector settings are refused when saved", () => {
     expect(validateSettingValue("propresenter.host", "10.0.0.8")).toBeNull();
     expect(validateSettingValue("propresenter.host", "pp7-mac")).toBeNull();
     expect(validateSettingValue("propresenter.host", "")).toBeNull();
-    // These would have let the host field choose the path of the request (analysed from the code, 2026-11-15).
+    // These would have let the host field choose the path of the request (analyzed from the code, 2026-11-15).
     for (const h of ["api:3001/api/v1/readyz#", "api:3001", "10.0.0.8/x", "10.0.0.8?x", "u@10.0.0.8", "127.0.0.1", "api", "localhost", "http://10.0.0.8"]) {
       expect(validateSettingValue("propresenter.host", h), h).not.toBeNull();
     }

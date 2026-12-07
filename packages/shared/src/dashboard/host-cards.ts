@@ -87,7 +87,7 @@ export const EMPTY_HOST_LAYOUT: HostLayout = { cards: [], hidden: [] };
 
 /**
  * Keeps only known cards, once each, widths inside the card's limits and inside the grid; a card both placed and hidden
- * is hidden. Unknown ids are dropped (a card removed from the catalogue must not break a saved layout).
+ * is hidden. Unknown ids are dropped (a card removed from the catalog must not break a saved layout).
  */
 export function cleanHostLayout(input: HostLayout): HostLayout {
   const seen = new Set<string>();

@@ -209,7 +209,7 @@ describe("ApiBridge.call", () => {
 });
 
 describe("hideSecretSettings", () => {
-  it("hides a set secret, and a key the catalogue does not know, and leaves the rest", () => {
+  it("hides a set secret, and a key the catalog does not know, and leaves the rest", () => {
     const out = hideSecretSettings({
       items: [
         { key: "site.name", value: "Grace Church" },

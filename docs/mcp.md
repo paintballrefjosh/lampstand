@@ -7,7 +7,7 @@ through the MCP server at `/api/v1/mcp`. Decided 2026-10-12. Operator docs: INST
 
 | Phase | Scope | State |
 |---|---|---|
-| **0. Bridge** | In-process route bridge, tool catalogue, route-coverage test, per-caller tool listing, smoke tests | **done** |
+| **0. Bridge** | In-process route bridge, tool catalog, route-coverage test, per-caller tool listing, smoke tests | **done** |
 | **1. Work content** | Tickets and categories, notes, tags, saved views, activity, notifications, own notification settings, the home snapshot, checklists; wiki gaps (old revisions, revert, page access, folder rename/move) | **done** |
 | **2. Monitoring and IT** | Monitors (create, update, maintenance mode), service health, hosts (infra), UniFi (read, acknowledge a device), printers, UPS, IPAM, DNS, Cisco (read), Planning Center, ProPresenter status | **done** |
 | **3. Operational** | Anything that acts on live equipment or feeds it: ProPresenter slides, switch ports and pushes, DNS records and sync, polls, scans, and IPAM edits (they start scans and publish names to DNS). Needs the new "operational" token level | **done** |
@@ -30,7 +30,7 @@ arguments and calls Fastify `inject`. Because the request really goes through th
   `startDynamicAudit`, so a read-only MCP call writes nothing);
 - the restore gate, rate limit and read-your-writes cookie apply.
 
-Rules for adding a tool (`apps/api/src/mcp/bridge/catalogue/<area>.tools.ts`, registered in `catalogue/index.ts`):
+Rules for adding a tool (`apps/api/src/mcp/bridge/catalog/<area>.tools.ts`, registered in `catalog/index.ts`):
 
 1. `defineTool({ name, title, description, cls, method, path, permissions, input })`. `path` is the route exactly as
    the controller declares it; `permissions` equals the route's `@RequirePermissions` (a test compares them);
@@ -99,7 +99,7 @@ The ten wiki tools (the original seven plus `wiki_backlinks`, `wiki_needs_review
 
 - **Settings secrets are hidden for agents even from a site admin.** The route shows a secret in the clear to anyone who can
   manage the category (right for a person at a form). The two settings tools run `hideSecretSettings` (`bridge/scrub.ts`):
-  a secret that is set reads `[hidden]`, and so does any key the catalogue does not know (it may be one). This is the
+  a secret that is set reads `[hidden]`, and so does any key the catalog does not know (it may be one). This is the
   `BridgeTool.transform` hook, for what a key list (`redact`) cannot say.
 - **The audit log is scrubbed twice.** A row's snapshot is the route's answer, and not every route strips its secrets from it (a
   monitor create stored its `Authorization` header). `AuditService.write` now runs `scrubSnapshot` (`audit/audit-scrub.ts`) on
@@ -112,7 +112,7 @@ The ten wiki tools (the original seven plus `wiki_backlinks`, `wiki_needs_review
 
 ## Attachments
 
-Built after phase 4: `tickets_`, `notes_` and `wiki_` each get `list_attachments`, `get_attachment` and `add_attachment` (9 tools, `catalogue/attachments.tools.ts`,
+Built after phase 4: `tickets_`, `notes_` and `wiki_` each get `list_attachments`, `get_attachment` and `add_attachment` (9 tools, `catalog/attachments.tools.ts`,
 `bridge/attachments.ts`). They are still doors onto the existing routes, so the allowed-types setting, the magic-byte check, the 10 MiB cap, page and ticket access
 and the audit row (with the token id) all apply unchanged. A tool opts into bytes with `binary: "download" | "upload"`; the coverage test treats it like any other tool.
 
@@ -154,7 +154,7 @@ already are, not just in MCP, otherwise a write token could call the same route 
 
 - In a cluster, a client without the read-your-writes cookie can see its own write about a second late if the
   load balancer sends the next call to another node (documented for all token clients in CLAUDE.md).
-- Tool count: the full catalogue will be a lot of tools. `tools/list` already shows each token only what it may use,
+- Tool count: the full catalog will be a lot of tools. `tools/list` already shows each token only what it may use,
   so a token limited to a few modules sees a small set. If the full list proves too much for clients, add a
   `toolset` filter to the token (modules already do most of this).
 

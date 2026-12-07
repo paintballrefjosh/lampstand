@@ -35,6 +35,8 @@ export const URGENT_NOTIFICATION_KINDS: ReadonlyArray<string> = [
   "livestream.problem",
   // A TV screen whose Pi stopped answering while it should be showing something (its recovery uses the same kind).
   "signage.device_offline",
+  // A screen that does not match its schedule while something should be showing (its recovery uses the same kind).
+  "signage.screen_check",
   // A TV that did not switch to or from the live feed: someone has to use the remote during the service.
   "signage.live_failed",
 ];

@@ -10,7 +10,7 @@ const keyOf = (t: InfraTarget) => t.id;
 /**
  * The infrastructure overview's hover card: the picture of the device profile chosen for the host (a host reports no model
  * text, so nothing is matched), front first. A host with no profile, or a profile with no picture, gets no card. A host
- * has no port states to colour.
+ * has no port states to color.
  */
 export function useHostHoverPreview(models: SwitchModel[] | null) {
   const render = (t: InfraTarget) => {

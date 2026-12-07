@@ -45,18 +45,18 @@ export function UserTokensSection({
   const [msg, setMsg] = useState<{ kind: "ok" | "err"; text: string } | null>(null);
 
   useEffect(() => {
-    let cancelled = false;
+    let canceled = false;
     void (async () => {
       const [list, pol] = await Promise.all([
         fetch(`/api/admin/api-tokens?userId=${userId}`, { credentials: "same-origin", cache: "no-store" }),
         fetch("/api/me/api-tokens/policy", { credentials: "same-origin", cache: "no-store" }),
       ]);
-      if (cancelled) return;
+      if (canceled) return;
       if (list.ok) setTokens((await list.json()) as ApiTokenAdminSummary[]);
       if (pol.ok) setPolicy((await pol.json()) as ApiTokenPolicy);
     })();
     return () => {
-      cancelled = true;
+      canceled = true;
     };
   }, [userId]);
 

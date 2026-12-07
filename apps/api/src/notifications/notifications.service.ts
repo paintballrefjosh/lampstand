@@ -22,7 +22,7 @@ import { PushService } from "./push.service";
 
 /**
  * Default channels when a user has no `notification_prefs` row for this kind.
- * Matches the legacy behaviour (in-app + email) so existing users feel no
+ * Matches the legacy behavior (in-app + email) so existing users feel no
  * change after the per-kind matrix rolls out.
  */
 const DEFAULT_CHANNELS: ReadonlyArray<string> = ["in_app", "email"];
@@ -161,7 +161,7 @@ export class NotificationsService {
       if (recipient.muted?.includes(String(input.kind))) return;
 
       // Per-kind channel matrix. A missing row means "use defaults"
-      // (in-app + email) — same as the pre-matrix behaviour.
+      // (in-app + email) — same as the pre-matrix behavior.
       const [pref] = await this.db
         .select({ channels: notificationPrefs.channels })
         .from(notificationPrefs)
@@ -218,7 +218,7 @@ export class NotificationsService {
    * one mailer call per recipient. Replaces a loop of N×3 sequential queries
    * with 2 queries flat — meaningful for ACLs in the dozens.
    *
-   * Behaviour matches `create`: per-user mute respected, self-notify skipped,
+   * Behavior matches `create`: per-user mute respected, self-notify skipped,
    * realtime + mailer fired per recipient.
    */
   async createMany(inputs: CreateNotificationInput[]): Promise<void> {

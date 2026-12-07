@@ -48,7 +48,7 @@ const standardLb: ClientIpPolicy = { mode: "standard", cidrs: ["10.0.0.0/24"], f
 afterEach(() => setClientIpPolicy(any));
 
 describe("the address the API records", () => {
-  it("'any' believes the leftmost entry, so a sender picks it (the old behaviour, kept as the default)", async () => {
+  it("'any' believes the leftmost entry, so a sender picks it (the old behavior, kept as the default)", async () => {
     expect(await ipFor(any, `${FORGED}, ${CLIENT}`)).toBe(FORGED);
     expect(await ipFor(any, CLIENT)).toBe(CLIENT);
   });

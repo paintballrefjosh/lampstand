@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { targetsUpTone } from "./targets-up-tone";
 
-describe("targets up colour", () => {
+describe("targets up color", () => {
   const t = (up: number, down: number, total = 10) => ({ up, down, total });
 
   it("is good only when every monitored host is up", () => {

@@ -74,7 +74,7 @@ function createSparks(): BackdropRenderer {
           ctx.fill();
           continue;
         }
-        // Four-point star: concave sides drawn with curves through the centre.
+        // Four-point star: concave sides drawn with curves through the center.
         const k = s * (0.8 + 0.2 * breathe);
         ctx.beginPath();
         ctx.moveTo(cx, cy - k);

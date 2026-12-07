@@ -145,7 +145,7 @@ describe("OpenAI-compatible client", () => {
   it("a 401 is classified, not passed through", async () => {
     const base = await serve((_r, _b, res) => res.writeHead(401).end("no"));
     const s = new OpenAiCompatLlm({ apiKey: "k", model: "m", baseUrl: base, verifyTls: true, timeoutMs: 5000 }).start({ system: "", history: [], question: "q", tools: [], maxTokens: 10 });
-    await expect(s.turn(() => undefined, new AbortController().signal)).rejects.toMatchObject({ kind: "unauthorised" });
+    await expect(s.turn(() => undefined, new AbortController().signal)).rejects.toMatchObject({ kind: "unauthorized" });
   });
 });
 
@@ -204,7 +204,7 @@ describe("Anthropic client (the official SDK against a local Messages API stand-
     const s = new AnthropicLlm({ apiKey: "bad", model: "claude-opus-5-5", baseUrl: base, verifyTls: true, timeoutMs: 5000 }).start({ system: "", history: [], question: "q", tools: [], maxTokens: 10 });
     const err = await s.turn(() => undefined, new AbortController().signal).catch((e: unknown) => e);
     expect(err).toBeInstanceOf(LlmError);
-    expect(err).toMatchObject({ kind: "unauthorised" });
+    expect(err).toMatchObject({ kind: "unauthorized" });
   });
 });
 

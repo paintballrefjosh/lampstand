@@ -6,7 +6,7 @@ import type { ChecklistEventTask } from "@lampstand/shared";
 
 /**
  * Touch-friendly single-station checklist for the tablet at that station. Large
- * tap targets; whoever is authorised for the station (rostered, or a kiosk/admin
+ * tap targets; whoever is authorized for the station (rostered, or a kiosk/admin
  * account) works straight down the list. Completion is gated server-side.
  */
 export function StationClient({

@@ -234,7 +234,7 @@ export function SwitchFormModal({
           <div className="grid gap-1.5 sm:grid-cols-2">
             {CISCO_ALERT_CATEGORIES.map((c) => {
               // Port-state-change alerts only fire when port-state monitoring
-              // is on (see cisco.poller evaluateAlerts), so grey the toggle out
+              // is on (see cisco.poller evaluateAlerts), so gray the toggle out
               // when the master switch is off to reflect that it has no effect.
               const disabled = c.key === "portStateChange" && !form.checkPortState;
               return (

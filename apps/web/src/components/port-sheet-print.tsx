@@ -17,7 +17,7 @@ function today(): string {
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
 }
 
-/** "Gi1/0/12" is labelled "12" on the picture: the trailing number is what is stamped beside a real socket. */
+/** "Gi1/0/12" is labeled "12" on the picture: the trailing number is what is stamped beside a real socket. */
 function shortPortLabel(name: string): string {
   const m = /(\d+)$/.exec(name);
   return m ? m[1]! : name;

@@ -2,7 +2,7 @@ import { z } from "zod";
 import { zonedParts } from "../dashboard/zoned";
 
 /**
- * Renewals: things that lapse on a date unless someone acts (licences such as CCLI streaming or ProPresenter seats,
+ * Renewals: things that lapse on a date unless someone acts (licenses such as CCLI streaming or ProPresenter seats,
  * domains, warranties, subscriptions, a nonprofit grant). A date-only `renewsOn` on the site's calendar, reminders a
  * number of days before, and once when it has passed. Rules below are pure, unit-tested in apps/api/test/renewals.test.ts.
  */
@@ -11,7 +11,7 @@ export const RENEWAL_CATEGORIES = ["licence", "domain", "warranty", "subscriptio
 export type RenewalCategory = (typeof RENEWAL_CATEGORIES)[number];
 
 export const RENEWAL_CATEGORY_LABELS: Record<RenewalCategory, string> = {
-  licence: "Licence",
+  licence: "License",
   domain: "Domain name",
   warranty: "Warranty or support contract",
   subscription: "Subscription",

@@ -59,7 +59,7 @@ comparison report. Operator docs: INSTALL.md "Backups and restores in the app". 
   `UnreadableSecretError`, whose message says to enter it again), never bare `decryptSecret`, and show the error on the device
   (`infra_targets.last_error`, `cisco_switches.last_error` via `markUnreachable`). Rows are still restored; the report says how many
   hosts/switches need their password again.
-- **Anything that writes in the background must honour the restore gate**: a restore holds the
+- **Anything that writes in the background must honor the restore gate**: a restore holds the
   `mutex:restore` lease (`RestoreGate`, `restoreInProgress` in `@lampstand/shared/db`). The API refuses
   non-GET requests (`RestoreWriteGuard`), `ClusterJobs` skips runs and the monitor worker pauses. A new
   poller or worker outside those must check it too. The gate opens, and its one-second cache is waited

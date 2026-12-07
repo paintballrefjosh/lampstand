@@ -5,7 +5,7 @@ import { LIVESTREAM_PROBLEM_LABELS, destinationName, type Livestream, type Lives
 
 /**
  * Pieces shared by the livestream wall and a stream's page (docs/livestreams.md). The picture area is black in both
- * themes, like a multiviewer: it is video. Every state is said in words as well as by colour.
+ * themes, like a multiviewer: it is video. Every state is said in words as well as by color.
  */
 
 export const STATE_LABEL: Record<LivestreamState, string> = {

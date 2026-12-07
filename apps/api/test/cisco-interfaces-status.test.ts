@@ -104,6 +104,6 @@ describe("isPortChannel", () => {
     expect(isPortChannel("Po127")).toBe(true);
     expect(isPortChannel("Eth1/1")).toBe(false);
     expect(isPortChannel("Gi1/0/1")).toBe(false);
-    expect(isPortChannel("Port-channel1")).toBe(false); // names are normalised to Po<n> first
+    expect(isPortChannel("Port-channel1")).toBe(false); // names are normalized to Po<n> first
   });
 });

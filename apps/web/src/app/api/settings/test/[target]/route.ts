@@ -4,7 +4,7 @@ import { apiFetch } from "@/lib/api";
 /**
  * "Test connection" proxy, shared by Admin settings and every module's own settings page. The settings UI POSTs the relevant subset of
  * its form values to /api/settings/test/<target>; this maps the target to the
- * concrete API endpoint that runs the probe (the API authorises each one). Keeping the mapping here means
+ * concrete API endpoint that runs the probe (the API authorizes each one). Keeping the mapping here means
  * the front-end never needs to know the internal route shape.
  */
 const ROUTES: Record<string, string> = {

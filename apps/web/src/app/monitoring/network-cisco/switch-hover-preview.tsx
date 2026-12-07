@@ -15,7 +15,7 @@ type Ports = { at: number; ports: CiscoPortRow[] | null };
 const keyOf = (sw: CiscoSwitch) => sw.id;
 
 /**
- * A card with the switch's picture, its ports coloured by state, that follows the mouse while it is over the switch's row in
+ * A card with the switch's picture, its ports colored by state, that follows the mouse while it is over the switch's row in
  * the list. A switch with no picture (no matching profile and no built-in drawing, or the picture turned off) gets no card.
  * Ports are read on the first hover and reused for `PORTS_FRESH_MS`.
  */

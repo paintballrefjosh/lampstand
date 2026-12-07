@@ -13,7 +13,7 @@ import type { ClusterBus } from "./cluster-bus.service";
  * that cookie makes its node run one poll of the event channel first if its last poll began before that
  * time. So a reader sees what its writer did, on any node, at the price of one extra query for
  * the requests in the few seconds after a change. A browser that never sends the cookie (an API client
- * that drops cookies) gets the old behaviour: consistent within about a second.
+ * that drops cookies) gets the old behavior: consistent within about a second.
  */
 export const CONSISTENCY_COOKIE = "lampstand_rv";
 /** How long after a change the cookie asks other nodes to catch up. */

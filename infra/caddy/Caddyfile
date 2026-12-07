@@ -32,7 +32,7 @@
 	# Baseline security headers, applied to every response. Each:
 	#   X-Content-Type-Options nosniff — keeps browsers from MIME-sniffing
 	#     past the declared content-type (already set per-route on attachment
-	#     downloads, but defence-in-depth for everything else).
+	#     downloads, but defense-in-depth for everything else).
 	#   X-Frame-Options DENY — kills clickjacking. We never embed this site
 	#     in an iframe, including from itself.
 	#   Referrer-Policy strict-origin-when-cross-origin — leaks only the
@@ -93,7 +93,7 @@
 	# Internal-only endpoints that hand out secrets (OAuth client_id/secret) or
 	# accept un-authenticated state mutations. The web container reaches these
 	# directly via api:3001 on the docker bridge — they have no business being
-	# reachable from the public proxy. Defence-in-depth alongside the
+	# reachable from the public proxy. Defense-in-depth alongside the
 	# X-Internal-Token check on the controller side.
 	@internal_only path /api/v1/auth/providers/internal* /api/v1/auth/verify-credentials* /api/v1/users/ensure-default-group* /api/v1/users/oauth-provision*
 	handle @internal_only {

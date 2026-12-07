@@ -276,7 +276,7 @@ export function RevisionsView({
   );
 }
 
-/** One line of the comparison. The sign and a hidden word say added or removed, so colour is not the only cue. */
+/** One line of the comparison. The sign and a hidden word say added or removed, so color is not the only cue. */
 function Row({ row }: { row: DiffRow }) {
   const tone =
     row.kind === "add"

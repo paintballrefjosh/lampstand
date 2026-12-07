@@ -48,7 +48,7 @@ export function assistantBudgetLevel(spent: number, budget: number): number {
 }
 
 /** Errors that mean the provider, not the question, is the problem. */
-const PROVIDER_ERROR_KINDS = new Set(["unauthorised", "model_not_found", "timeout", "unreachable", "bad_response", "rate_limited"]);
+const PROVIDER_ERROR_KINDS = new Set(["unauthorized", "model_not_found", "timeout", "unreachable", "bad_response", "rate_limited"]);
 
 /**
  * From the newest answers first (the last half hour): true when the newest three all failed on the provider, false when
@@ -192,7 +192,7 @@ export function assistantLimitProblem(f: {
 /** Tool paths the assistant is never given, whatever the person may do (docs/assistant.md section 7.3). */
 const DENIED_PATH = /^\/(admin|audit|settings|backups|users|groups|me\/api-tokens|me\/sessions|me\/push|auth|alert-channels|cisco\/switches\/:id\/backups|planning-center)(\/|$)/;
 
-/** Whether a read tool of the MCP catalogue may be offered to the assistant (by its route path). */
+/** Whether a read tool of the MCP catalog may be offered to the assistant (by its route path). */
 export function assistantMayUseRoute(path: string): boolean {
   return !DENIED_PATH.test(path);
 }

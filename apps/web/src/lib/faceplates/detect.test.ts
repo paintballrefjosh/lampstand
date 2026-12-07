@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { detectPorts, gridBoxes, labelBoxes, orderBoxes, portName, type Box, type PixelImage } from "./detect";
 
-/** A light grey panel with rectangles of another grey on it, plus a little deterministic noise. */
+/** A light gray panel with rectangles of another gray on it, plus a little deterministic noise. */
 function panel(width: number, height: number, rects: Array<Box & { value?: number }>, noise = 6): PixelImage {
   const data = new Uint8ClampedArray(width * height * 4);
   let seed = 12345;
@@ -59,7 +59,7 @@ describe("detectPorts", () => {
   });
 
   it("finds big dark cages side by side with thin gaps, and ranks them above many small vent holes and marks", () => {
-    // Modelled on a drawn Nexus 3000 front (3200 px wide): 24 columns of two cages, 91 x 57 with a 3 px gap, a row of
+    // Modeled on a drawn Nexus 3000 front (3200 px wide): 24 columns of two cages, 91 x 57 with a 3 px gap, a row of
     // small round vents under them (more of them than there are cages) and tiny arrow marks over the cages.
     const cages = sockets(295, 82, 24, 91, 57, 94, 37);
     const vents: Box[] = [];

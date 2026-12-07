@@ -23,7 +23,7 @@ import {
 
 /**
  * Every result kind the global search can return. Kept in one place so the
- * search bar and the command palette render identical labels / icons / colours
+ * search bar and the command palette render identical labels / icons / colors
  * and route the same way. Mirrors `SearchKind` in the API's search.service.ts.
  */
 export type SearchKind =
@@ -77,12 +77,12 @@ interface KindMeta {
   bar: string;
 }
 
-// Colour families: content kinds keep their existing hues; infra = indigo,
+// Color families: content kinds keep their existing hues; infra = indigo,
 // UniFi = cyan, Cisco = teal, so a glance tells you which subsystem a hit is in.
 // Class strings must be written out in full — Tailwind's JIT can't see values
 // assembled by interpolation, so a `bg-${c}-100` template would never generate.
-type Colour = "sky" | "amber" | "emerald" | "rose" | "indigo" | "cyan" | "teal" | "violet" | "orange";
-const PILL: Record<Colour, string> = {
+type Color = "sky" | "amber" | "emerald" | "rose" | "indigo" | "cyan" | "teal" | "violet" | "orange";
+const PILL: Record<Color, string> = {
   sky: "bg-sky-100 text-sky-800 dark:bg-sky-900/40 dark:text-sky-200",
   amber: "bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-200",
   emerald: "bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-200",
@@ -93,7 +93,7 @@ const PILL: Record<Colour, string> = {
   violet: "bg-violet-100 text-violet-800 dark:bg-violet-900/40 dark:text-violet-200",
   orange: "bg-orange-100 text-orange-800 dark:bg-orange-900/40 dark:text-orange-200",
 };
-const BAR: Record<Colour, string> = {
+const BAR: Record<Color, string> = {
   sky: "border-sky-500",
   amber: "border-amber-500",
   emerald: "border-emerald-500",
@@ -104,8 +104,8 @@ const BAR: Record<Colour, string> = {
   violet: "border-violet-500",
   orange: "border-orange-500",
 };
-function meta(label: string, Icon: LucideIcon, colour: Colour): KindMeta {
-  return { label, Icon, pill: PILL[colour], bar: BAR[colour] };
+function meta(label: string, Icon: LucideIcon, color: Color): KindMeta {
+  return { label, Icon, pill: PILL[color], bar: BAR[color] };
 }
 
 export const KIND_META: Record<SearchKind, KindMeta> = {

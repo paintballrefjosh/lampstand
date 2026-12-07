@@ -96,7 +96,7 @@ async function siteZone(): Promise<string> {
   try {
     const [row] = await db.select().from(settings).where(eq(settings.key, "site.timezone")).limit(1);
     if (typeof row?.value === "string" && row.value) tz = row.value;
-    new Intl.DateTimeFormat("en-GB", { timeZone: tz });
+    new Intl.DateTimeFormat("en-US", { timeZone: tz });
   } catch {
     tz = "UTC";
   }
@@ -149,7 +149,7 @@ async function notifyAll(kind: string, title: string, body: string, link: string
 }
 
 /**
- * Apply one probe result. Updates denormalised state on the monitor row,
+ * Apply one probe result. Updates denormalized state on the monitor row,
  * appends a check, and opens/closes an incident when thresholds cross.
  */
 async function applyResult(

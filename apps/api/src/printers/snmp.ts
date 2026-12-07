@@ -61,7 +61,7 @@ type SnmpSession = {
 };
 
 /**
- * Poll a printer over SNMP and return a normalised snapshot. Network failures
+ * Poll a printer over SNMP and return a normalized snapshot. Network failures
  * (timeout, unreachable, wrong community) come back as `status: "red"` with
  * `error` set, never throw.
  */

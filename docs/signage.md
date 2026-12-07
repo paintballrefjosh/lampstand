@@ -5,7 +5,7 @@ simulated Pis (section 0) and the whole module is to be tested top to bottom on 
 that called home. Decided with Josh on 2026-11-08:
 
 - **Pis run stock Raspberry Pi OS Lite**, flashed with Raspberry Pi Imager (user, password, SSH and Wi-Fi set in Imager's
-  OS customisation). There is no custom image and no file to copy onto the card. Lite is under **Raspberry Pi OS (other)** in
+  OS customization). There is no custom image and no file to copy onto the card. Lite is under **Raspberry Pi OS (other)** in
   Imager. The full desktop image also works: the player is mpv on DRM/KMS and needs the screen to itself, so setup switches a
   desktop Pi to boot to the console (`systemctl set-default multi-user.target`, then the reboot). Not yet tried on hardware.
 - **The dashboard finds them** (subnet scan, IP list, or continuous discovery) **and does all the setup over SSH**: packages,
@@ -17,7 +17,7 @@ that called home. Decided with Josh on 2026-11-08:
 Kept from the first draft: mpv players, a 14-day manifest compiled on the server and run on the Pi, Roku ECP / HDMI-CEC, and
 playback (including power times) that carries on while Wi-Fi or the dashboard is down.
 
-Out of scope for v1: IR control, web-page/live-data content, audio (planned: section 10, "sound from videos"), synchronised playback across screens, transitions other
+Out of scope for v1: IR control, web-page/live-data content, audio (planned: section 10, "sound from videos"), synchronized playback across screens, transitions other
 than hard cuts, an approval workflow, Google Drive sync.
 
 
@@ -91,7 +91,7 @@ showing. It opens by itself while there are no devices yet and on the Found tab.
   admin sets it up or dismisses it (a dismissed Pi stays hidden unless its host key changes). Optionally a notice
   (`signage.pi_found`, not urgent) to the Signage admins.
 
-**Recognising a Pi from another VLAN.** The dashboard cannot see MAC addresses across a router, and a stock Pi's SSH banner is
+**Recognizing a Pi from another VLAN.** The dashboard cannot see MAC addresses across a router, and a stock Pi's SSH banner is
 plain Debian. A candidate is any address with TCP 22 open, ranked by evidence shown beside it:
 
 1. its MAC (from the UniFi client list, the Cisco ARP cache or IPAM) has a Raspberry Pi OUI (`B8:27:EB`, `DC:A6:32`, `E4:5F:01`,
@@ -101,7 +101,7 @@ plain Debian. A candidate is any address with TCP 22 open, ranked by evidence sh
    **The name shown for a found Pi (and offered at Set up) is the name the Pi reports itself** (2026-11-11): the host name it sent when it
    asked for its address (UniFi's `hostname`), else reverse DNS; never the UniFi alias, which belongs to the hardware address and
    survives a re-flash (a Pi re-imaged as `pi-tv1` was still listed as `tv1-pi`). The alias and NetBIOS name still count when
-   RECOGNISING a Pi. Discovery never logs in, so a Pi that sent no host name has none shown; type one at Set up (which then writes it to the
+   RECOGNIZING a Pi. Discovery never logs in, so a Pi that sent no host name has none shown; type one at Set up (which then writes it to the
    Pi). When the UniFi client list was read and a Pi reports no name, or its host key changed, the old name is dropped, not kept.
 3. its SSH banner is this dashboard's own setup banner: "Set up by this dashboard before";
 4. otherwise it is not listed as a Pi: a known MAC that is not a Pi's ("Not a Raspberry Pi network card": a VM, a NAS) or a plain
@@ -174,7 +174,7 @@ The tooltip is wired with `aria-describedby`, is dismissed with Escape, and hang
 
 The module has a **Guide** tab (`/signage/guide`, `apps/web/src/app/signage/guide/page.tsx`), inside the module like everything else: what Signage
 does, quick start, setting up a Pi, day to day, the device page buttons, troubleshooting by badge, and a settings reference. It is written for the
-people who run the module; **this file stays the design record**, so when behaviour changes, change both. Rules: (1) the guide is JSX, built from
+people who run the module; **this file stays the design record**, so when behavior changes, change both. Rules: (1) the guide is JSX, built from
 `components/guide.tsx` (`GuidePage`, `GuideSection`, `Steps`, `Troubleshooting`, `SettingsReference`), so it ships in the web image and every node
 shows the same text; (2) **the settings tables are rendered from `KNOWN_SETTINGS`** (`SIGNAGE_SECURITY_KEYS`, `SIGNAGE_GENERAL_KEYS`), never
 retyped; (3) the parts only a Signage admin can use (quick start, provisioning, device buttons, settings) are left out for everyone else, judged from
@@ -321,11 +321,22 @@ The playlist's name is a highlighted link to its page (`playing.playlistId`; non
 polled every 15 s): why that rule wins, the playlist (linked), its items and the other candidates. It is worked out by the dashboard
 from the schedule, so it can differ from "Playing" while the Pi is behind or offline.
 
-### A switched-off schedule entry stays on the calendar, greyed (2026-11-11)
+### A switched-off schedule entry stays on the calendar, grayed (2026-11-11)
 
-`occurrences` (`schedules/schedule-model.ts`) no longer drops an entry whose `enabled` is false: the calendar draws it grey with a dashed edge,
+`occurrences` (`schedules/schedule-model.ts`) no longer drops an entry whose `enabled` is false: the calendar draws it gray with a dashed edge,
 its name struck through and the word "off" beside it (the day panel says "Switched off"), so it can be found and switched back on instead of
 vanishing. Only the display changed: `compileManifest` and the Pis still ignore a disabled entry, as before. Test: `schedule-model.test.ts`.
+
+## Screen checks, thumbnails, sound, resolution and the floor plan (2026-12-07)
+
+- **Screen check.** `buildScreenCheck` (`packages/shared/src/signage/devices.ts`) judges a screen only while a schedule entry runs or its power window says the TV should be on. Problems: `check_tv_off`, `check_wrong_content`, `check_content` (critical), `check_copying` (warning). A grace period (`signage.check_grace_minutes`, default 5, 0 to 120) counts from the latest of the entry start, power-on, the manifest being generated and the Pi being told to take it. Wrong content is not judged while the Pi is behind. Offline Pis are not judged (the offline watch owns them). `SignagePoller.watchChecks` sends one `signage.screen_check` notification per change (claimed through `signage_devices.check_alerted`), silent in maintenance mode; the Signage menu counts them (`signage.nav-alerts.ts`).
+- **Update notices.** One blue "notice" per Pi that has an agent update, or OS updates it will not install itself; a Pi that installs updates itself gets none and its device page says when ("set to be installed automatically at ...").
+- **Thumbnails.** Job `signage-thumbs` (60 s tick, at most 6 Pis, 3 at once, every `signage.thumbnail_minutes`, default 10, 0 = off) takes a screenshot of a Pi whose TV is on; `GET /signage/screens/:id/screenshot` serves it.
+- **Honest apply.** The agent refuses (`needsRealRoot`) a change the read-only root would lose (login account, setup user, locked setup password, firewall on). The dashboard then runs `overlay off` and reboots the Pi (waiting for a new `bootId`), and applies again. A Pi that reports `settingsDrift` after applying is recorded as not applied.
+- **Sound** (migration 0109). `signage_media.has_audio` (set when converted: first track as stereo AAC), `signage_playlist_items.sound`, `signage_screens.volume/muted`. The manifest item carries `snd` only for a video with audio asked to play it; `audio {volume, muted}` only when not the default. mpv starts muted, picks the HDMI card from `aplay -l` (`vc4hdmi*`) and falls back to a null device, so no sound card never stops the picture. Videos stored before need uploading again.
+- **Resolution** (`signage_screens.width/height`, migration 0109 adds no column for it). The apply config carries `displayMode` only when not 1920x1080@60 (so settings hashes of existing Pis do not change) and the agent rewrites the `video=HDMI-A-1:` option in `cmdline.txt`; a restart makes it take effect. The device page warns (`display_mode`) when mpv reports another size. No 4K renditions: originals are not kept, so 4K is signal size only. Not tried on a real TV.
+- **Floor plan** (migration 0110, `signage_buildings`, `signage_floors`, `signage_floor_screens`; routes under `/signage/floorplan`). The picture of a floor is an attachment of parent type `signage_floor` (8 MiB; PNG, JPEG, WebP). Backup: the three tables are `data` and the attachments travel with the attachment files, so pictures are included. A placement is `x`, `y` as fractions of the picture, one per screen (placing it elsewhere moves it). Reading is the user tier, laying out the moderator tier. Screens with a critical check issue draw red.
+- Verified by unit tests only (shared rules, agent pytest with a fake mpv); nothing ran on a real Pi, TV or browser, and the migrations were not applied to a live database.
 
 ## Media folders (2026-12-02)
 
@@ -588,7 +599,7 @@ frames push it out, and a picture is drawn once, so with the default of 3 two pi
 the TV for both slots while mpv (and its screenshot) had the second. Found when a portrait picture between two 1920x1080 photos was
 removed (a size change makes mpv redraw several times, which hid it). Clearing the screen first (1.1.9) did not help.
 (4) *The console under the player says what is happening* (`console.py`, agent 1.1.11): mpv draws over tty1, and when it exits the
-TV falls back to that console, which held old boot or shutdown lines. The agent clears it and writes one centred message (in a
+TV falls back to that console, which held old boot or shutdown lines. The agent clears it and writes one centered message (in a
 larger Terminus font when the Pi has one) when it starts ("Starting up"), before an agent update restarts it ("Updating the screen
 software"), before a player restart or reboot, and before an OS update reboots. Best effort: a failure never stops the work.
 (5) *Queue depth per item* (agent 1.1.12): the one-frame queue of (3) is set only while a picture is up; a video gets mpv's default
@@ -625,7 +636,7 @@ whether its sound plays; an older agent ignores the field and stays silent.
 
 The dashboard and the Pis/TVs are on different VLANs, with these allowed (or the path fully open): API nodes -> Pis TCP 22;
 API nodes -> Rokus TCP 8060 (fallback); Pis -> NTP. **The Pis have full internet access** (confirmed 2026-11-08), which setup
-and OS updates need for the package mirrors; Rokus need it for their own updates. MAC addresses for recognising Pis come from
+and OS updates need for the package mirrors; Rokus need it for their own updates. MAC addresses for recognizing Pis come from
 UniFi (where the TV/Pi VLAN is expected to live) or the Cisco ARP cache, whichever sees them. DHCP reservations for every Pi and TV. The device page separates "Pi unreachable" from "Roku
 unreachable".
 

@@ -119,14 +119,14 @@ function NowAndWhy({ screen }: { screen: SignageScreen }) {
   const [at, setAt] = useState<string>("");
   const [p, setP] = useState<SignagePreview | null>(null);
   useEffect(() => {
-    let cancelled = false;
+    let canceled = false;
     const q = at ? `?at=${encodeURIComponent(new Date(at).toISOString())}` : "";
     fetch(`/api/signage/screens/${screen.id}/preview${q}`, { credentials: "same-origin", cache: "no-store" })
       .then((r) => (r.ok ? (r.json() as Promise<SignagePreview>) : null))
-      .then((x) => !cancelled && setP(x))
+      .then((x) => !canceled && setP(x))
       .catch(() => undefined);
     return () => {
-      cancelled = true;
+      canceled = true;
     };
   }, [screen.id, at, screen.updatedAt]);
   const first = p?.items[0];

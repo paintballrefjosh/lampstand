@@ -71,17 +71,17 @@ export function EditWikiForm({
   // (separate from the form's "Save changes") because tag assignments are
   // their own semantic operation.
   useEffect(() => {
-    let cancelled = false;
+    let canceled = false;
     void (async () => {
       const r = await fetch(`/api/tags/for/wiki_page/${page.id}`, {
         credentials: "same-origin",
         cache: "no-store",
       });
-      if (!r.ok || cancelled) return;
+      if (!r.ok || canceled) return;
       setTags((await r.json()) as TagLike[]);
     })();
     return () => {
-      cancelled = true;
+      canceled = true;
     };
   }, [page.id]);
 

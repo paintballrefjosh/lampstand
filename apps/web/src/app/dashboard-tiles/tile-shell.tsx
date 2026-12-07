@@ -41,7 +41,7 @@ export function TileShell({
 }) {
   const hasConfig = Boolean(configFields && configFields.length > 0 && onConfigChange);
 
-  // Button tiles have no header: the whole tile is the child (a coloured
+  // Button tiles have no header: the whole tile is the child (a colored
   // count-card link). In edit mode the whole tile becomes the drag handle and
   // the child is made click-through so a grab doesn't navigate; a small remove
   // control is overlaid.

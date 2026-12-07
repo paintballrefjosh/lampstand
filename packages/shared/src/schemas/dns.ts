@@ -34,7 +34,7 @@ export const dnsSummarySchema = z.object({
   server: z.string().nullable(),
   clustered: z.boolean(),
   /**
-   * Cluster members, or null when the cluster isn't initialised or the API
+   * Cluster members, or null when the cluster isn't initialized or the API
    * token lacks Administration: View (the node list needs it).
    */
   nodes: z.array(dnsNodeSchema).nullable(),

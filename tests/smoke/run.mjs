@@ -75,7 +75,7 @@ async function fetchWithCookies(path, init = {}, jar = new Map()) {
     ...(cookieHeader ? { cookie: cookieHeader } : {}),
   };
   // The API rate-limits each IP (300 req/min globally). A full run makes
-  // close to that many requests, so back-to-back runs can trip it: honour
+  // close to that many requests, so back-to-back runs can trip it: honor
   // the server's retry-after instead of failing the test on a 429.
   let res = await fetch(url, { ...init, headers, redirect: "manual" });
   for (let attempt = 0; res.status === 429 && attempt < 3; attempt++) {
@@ -1350,7 +1350,7 @@ async function main() {
   });
 
   // ---- dashboard tiles (Phase 1.6) ----
-  await test("GET /api/v1/dashboard/tiles returns the catalogue", async () => {
+  await test("GET /api/v1/dashboard/tiles returns the catalog", async () => {
     const { res } = await fetchWithCookies("/api/v1/dashboard/tiles", {}, jar);
     assert(res.status === 200, `status ${res.status}`);
     const body = await res.json();
@@ -1358,7 +1358,7 @@ async function main() {
     assert(
       ids.includes("tickets.summary") && ids.includes("notes.recent") &&
         ids.includes("wiki.recent") && ids.includes("quick.links"),
-      `missing tile in catalogue: ${ids.join(",")}`,
+      `missing tile in catalog: ${ids.join(",")}`,
     );
   });
 
@@ -1800,7 +1800,7 @@ async function main() {
 
   // ---- UniFi (Phase 2.2) ----
   // Works whether or not a controller is configured on this stack: the
-  // "unconfigured" behaviour is only asserted when health says so.
+  // "unconfigured" behavior is only asserted when health says so.
   await test("GET /api/v1/unifi/health returns 401 without session", async () => {
     const { res } = await fetchWithCookies("/api/v1/unifi/health");
     assert(res.status === 401, `status ${res.status}`);
@@ -1824,7 +1824,7 @@ async function main() {
   // ---- DNS (Technitium) ----
   // Works whether or not a Technitium primary is configured on this stack:
   // validation paths are checked unconditionally, the "not configured"
-  // behaviour only when summary says so.
+  // behavior only when summary says so.
   await test("GET /api/v1/dns/summary returns 401 without session", async () => {
     const { res } = await fetchWithCookies("/api/v1/dns/summary");
     assert(res.status === 401, `status ${res.status}`);
@@ -2034,7 +2034,7 @@ async function main() {
     assert(res.status === 409, `expected 409, got ${res.status}`);
   });
 
-  await test("POST /api/v1/tags rejects invalid colour (zod)", async () => {
+  await test("POST /api/v1/tags rejects invalid color (zod)", async () => {
     const { res } = await fetchWithCookies(
       "/api/v1/tags",
       {
@@ -2292,6 +2292,10 @@ async function main() {
   // ---- livestreams: doors, private links, refused addresses (tests/smoke/livestreams.mjs; never reads a real stream) ----
   const { livestreamTests } = await import("./livestreams.mjs");
   await livestreamTests({ test, assert, fetchWithCookies, jar });
+
+  // ---- attendance: tiers, live counts, series, camera addresses (tests/smoke/attendance.mjs; never reads a camera) ----
+  const { attendanceTests } = await import("./attendance.mjs");
+  await attendanceTests({ test, assert, fetchWithCookies, jar });
 
   // ---- signage: screens, playlists, schedules, events, doors (tests/smoke/signage.mjs; never reaches a Pi or a TV) ----
   const { signageTests } = await import("./signage.mjs");

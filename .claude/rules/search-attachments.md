@@ -25,7 +25,7 @@ carries an explicit `url` for deep-linking (set at index time), so kinds whose
 link target differs from their `resourceId` (an infra entity → its parent host,
 a Cisco MAC → the lookup page) route correctly without the frontend hard-coding
 cases. The web side shares one `apps/web/src/lib/search-kinds.ts` for
-labels/icons/colours/routing across both search surfaces.
+labels/icons/colors/routing across both search surfaces.
 
 **One Meilisearch per node, derived from the database.** Meilisearch cannot be
 clustered, so each node runs its own and keeps it in step; nothing in the index
@@ -93,12 +93,12 @@ entry in `search-kinds.ts`.
 ## Attachments (allowed types)
 
 Which file types may be uploaded (wiki, notes, tickets share `AttachmentsService`) is the admin-editable setting
-`attachments.allowed_types` (Site settings > Attachments, `attachment-settings.tsx`). **The choices are a closed catalogue,
-`ATTACHMENT_TYPE_CATALOGUE` in `packages/shared/src/schemas/attachment.ts`, never free text**: the stored list is cut down to the
-catalogue on read (`resolveAllowedAttachmentTypes`) and on save (`validateSettingValue`), so HTML, SVG and
+`attachments.allowed_types` (Site settings > Attachments, `attachment-settings.tsx`). **The choices are a closed catalog,
+`ATTACHMENT_TYPE_CATALOG` in `packages/shared/src/schemas/attachment.ts`, never free text**: the stored list is cut down to the
+catalog on read (`resolveAllowedAttachmentTypes`) and on save (`validateSettingValue`), so HTML, SVG and
 `application/octet-stream` can never be switched on. Each entry has a `check` that `reconcileMime`
 (`attachments/magic-bytes.ts`) applies to the file's own bytes: `magic` (sniffed type must equal the declared one), `zip`
-(docx/xlsx/pptx/OpenDocument), `ole` (legacy doc/xls/ppt), `none` (plain text formats). To add a type, add a catalogue
+(docx/xlsx/pptx/OpenDocument), `ole` (legacy doc/xls/ppt), `none` (plain text formats). To add a type, add a catalog
 entry with a check that can verify it (a new signature goes in `sniffMime`); defaults are `DEFAULT_ATTACHMENT_TYPES`
 (unchanged from before the setting existed). Only images are served inline; everything else is `attachment` + nosniff.
 **Custom extensions** (`attachments.custom_extensions`, "Other file extensions" in the same section) are the deliberate

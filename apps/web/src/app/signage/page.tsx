@@ -32,6 +32,7 @@ export default function SignageScreensPage() {
   if (forbidden) return <Forbidden />;
   const offline = screens?.filter((s) => s.device && !s.device.online).length ?? 0;
   const noPi = screens?.filter((s) => !s.device).length ?? 0;
+  const failing = screens?.filter((s) => s.check?.issues.some((i) => i.severity === "critical")).length ?? 0;
 
   return (
     <div className="space-y-6">
@@ -41,6 +42,7 @@ export default function SignageScreensPage() {
           {screens && screens.length ? (
             <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">
               {screens.length} screen{screens.length === 1 ? "" : "s"}
+              {failing ? `, ${failing} not doing what is scheduled` : ""}
               {offline ? `, ${offline} with its Pi not answering` : ""}
               {noPi ? `, ${noPi} with no Pi yet` : ""}.
             </p>
@@ -105,24 +107,33 @@ export default function SignageScreensPage() {
 function ScreenTile({ s }: { s: SignageScreen }) {
   const [preview, setPreview] = useState<SignagePreview | null>(null);
   useEffect(() => {
-    let cancelled = false;
+    let canceled = false;
     fetch(`/api/signage/screens/${s.id}/preview`, { credentials: "same-origin", cache: "no-store" })
       .then((r) => (r.ok ? (r.json() as Promise<SignagePreview>) : null))
-      .then((p) => !cancelled && setPreview(p))
+      .then((p) => !canceled && setPreview(p))
       .catch(() => undefined);
     return () => {
-      cancelled = true;
+      canceled = true;
     };
   }, [s.id, s.manifestVersion, s.now?.playlistId]);
   const first = preview?.items[0] ?? null;
-  const thumb = first ? `/api/signage/media/${first.mediaId}/thumb` : null;
+  // A picture the Pi took of its own TV in the last hour beats the first picture of what is scheduled.
+  const shotAt = s.shotAt ? Date.parse(s.shotAt) : null;
+  const shotFresh = shotAt !== null && Date.now() - shotAt < 3_600_000;
+  const thumb = shotFresh ? `/api/signage/screens/${s.id}/screenshot?t=${shotAt}` : first ? `/api/signage/media/${first.mediaId}/thumb` : null;
   const device = s.device;
+  const issues = s.check?.issues ?? [];
+  const failing = issues.some((i) => i.severity === "critical");
+  const settling = !!s.check?.settlesAt && new Date(s.check.settlesAt).getTime() > Date.now();
   // The picture link's name starts with the words drawn in the frame ("Off", "No picture"), so voice control finds it by them.
   const frame = s.powerNow === "off" || !s.enabled ? "Off" : first ? `Now showing ${first.name}` : "No picture";
   return (
-    <li className="flex flex-col gap-3 rounded-lg border border-slate-300 p-4 dark:border-slate-800">
+    <li
+      data-check={failing ? "failing" : issues.length ? "warning" : "ok"}
+      className={`flex flex-col gap-3 rounded-lg border p-4 ${failing ? "border-rose-600 bg-rose-50 dark:border-rose-500 dark:bg-rose-950/40" : issues.length ? "border-amber-500 dark:border-amber-500" : "border-slate-300 dark:border-slate-800"}`}
+    >
       <Link href={`/signage/screens/${s.id}`} aria-label={`${frame}: open ${s.name}`} className="block focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-500">
-        <TvFrame screen={s} thumb={thumb} label={first ? `Now showing ${first.name}` : "Nothing showing"} />
+        <TvFrame screen={s} thumb={thumb} label={shotFresh ? `The TV as the Pi last saw it` : first ? `Now showing ${first.name}` : "Nothing showing"} />
       </Link>
       <div>
         <Link href={`/signage/screens/${s.id}`} className="font-medium text-slate-900 hover:underline dark:text-slate-100">
@@ -142,7 +153,20 @@ function ScreenTile({ s }: { s: SignageScreen }) {
             "No Pi yet"
           )}
           {s.manifestDirty ? " · changes being prepared" : ""}
+          {shotFresh ? ` · picture from ${Math.max(1, Math.round((Date.now() - shotAt!) / 60_000))} min ago` : ""}
         </p>
+        {issues.length ? (
+          <ul className="mt-1 space-y-0.5 text-sm" aria-label={`Problems with ${s.name}`}>
+            {issues.map((i) => (
+              <li key={i.code} className={i.severity === "critical" ? "font-medium text-rose-700 dark:text-rose-300" : "text-amber-800 dark:text-amber-300"}>
+                <span className="sr-only">{i.severity === "critical" ? "Error: " : "Warning: "}</span>
+                {i.message}
+              </li>
+            ))}
+          </ul>
+        ) : settling ? (
+          <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">Settling after a start or a change; checked again at {when(s.check!.settlesAt!)}</p>
+        ) : null}
       </div>
     </li>
   );

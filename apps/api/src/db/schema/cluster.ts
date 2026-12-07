@@ -31,7 +31,7 @@ export const clusterNodes = pgTable("cluster_nodes", {
 
 /**
  * Named leases. `job:<name>` leases elect which node runs a periodic job;
- * `mutex:<name>` leases serialise a piece of work that any node may start.
+ * `mutex:<name>` leases serialize a piece of work that any node may start.
  * `epoch` increases every time the holder changes (fencing token).
  */
 export const clusterLeases = pgTable("cluster_leases", {

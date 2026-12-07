@@ -183,7 +183,7 @@ export class MailerService {
     const password = ((await this.settings.get("smtp.password")) as string | undefined) ?? "";
     const fromName = ((await this.settings.get("smtp.from_name")) as string | undefined) ?? "";
     const secure = Boolean((await this.settings.get("smtp.secure")) ?? false);
-    // Default true — strict verification matches the existing behaviour before
+    // Default true — strict verification matches the existing behavior before
     // this setting was introduced, so untouched installs keep their guarantees.
     const rawReject = await this.settings.get("smtp.reject_unauthorized");
     const rejectUnauthorized = typeof rawReject === "boolean" ? rawReject : true;

@@ -27,7 +27,7 @@ decision 4).
 These shape everything below. Each one can be changed, but the plan assumes them.
 
 1. **The current grid stays, as the `tiles` look.** Saved layouts (`dashboard_layouts`) keep working,
-   `tests/e2e/tests/dashboard.spec.ts` keeps passing, and anyone who customised their grid loses nothing.
+   `tests/e2e/tests/dashboard.spec.ts` keeps passing, and anyone who customized their grid loses nothing.
    The new looks are composed pages, not drag-and-drop grids. They can hide optional sections (phase 7)
    but cannot be rearranged.
 2. **One data layer, six renderers.** A single endpoint, `GET /api/v1/dashboard/home`, returns everything
@@ -44,15 +44,15 @@ These shape everything below. Each one can be changed, but the plan assumes them
      and the `.dark` class), the same as every other page. A look never forces its own scheme, and
      switching the theme toggle on the home page restyles it at once, without a reload.
    - Each look defines two complete token sets, under `[data-look="<id>"]` and `.dark [data-look="<id>"]`:
-     background, surfaces, text, lines, accents and status colours, plus its signature (arch strokes and
-     glow, glass shades, LED and screen colours, rail tints). Contrast meets WCAG AA in both.
+     background, surfaces, text, lines, accents and status colors, plus its signature (arch strokes and
+     glow, glass shades, LED and screen colors, rail tints). Contrast meets WCAG AA in both.
    - The scheme that is not mocked up yet is designed, not inverted: a mockup goes into
      `docs/dashboard-concepts/` (for example `2-nave-light.html`) and is reviewed before it is built.
      Starting points: Start page dark is slate night with the brand periwinkle; Nave light is "daylight
      nave" (pale stone, indigo arches, the same warm light); Toward Sunday dark is navy night with the
      marigold "now"; Glass dark sets the window on a dark page and lets the panes glow brighter, with
-     the leaded panes going deep slate; Front of House light is a "daylight console" (light grey
-     hardware, same LED colours, a dark scene screen kept as a screen).
+     the leaded panes going deep slate; Front of House light is a "daylight console" (light gray
+     hardware, same LED colors, a dark scene screen kept as a screen).
    - The top bar on `/` follows the look in both schemes (its `appearance` has a light and a dark style).
    - **A phase is not done until its look is built, screenshotted and covered by e2e in both schemes**,
      on desktop and at 390 px.
@@ -67,7 +67,7 @@ These shape everything below. Each one can be changed, but the plan assumes them
    own zone, and checklist services use the container's clock (`checklists.service.ts` `setHours`).
    Moving checklists onto the new setting is a separate, later change.
 8. **Themes only change the home page.** Every other page keeps the app's own style. On `/` the top bar
-   takes an `appearance` from the look (transparent over Nave's hero, console-grey for Front of House).
+   takes an `appearance` from the look (transparent over Nave's hero, console-gray for Front of House).
 
 ## Architecture
 
@@ -181,7 +181,7 @@ apps/web/src/app/home/
   resolve-look.ts                          server side; calls shared resolveLook
   home-root.tsx                            next/dynamic switch over the six looks
   use-home-snapshot.ts                     client refresh logic (above)
-  parts/                                   behaviour without styling: Countdown, NeedActions (calls
+  parts/                                   behavior without styling: Countdown, NeedActions (calls
                                            the existing endpoints, optimistic, with undo), TeamCounts,
                                            SearchField (extracted from command-palette.tsx), QuickCreate
   picker/look-picker.tsx                   drawer: thumbnails, live preview, "this device only"
@@ -207,11 +207,11 @@ created up front in that section's contracts step; each phase then fills in its 
 
 ### Phase 0: groundwork (S)
 
-- `packages/shared/src/dashboard/themes.ts`: `DASHBOARD_LOOKS` catalogue (id, name, description,
+- `packages/shared/src/dashboard/themes.ts`: `DASHBOARD_LOOKS` catalog (id, name, description,
   required permissions, snapshot `include`s, a light and a dark thumbnail) and `resolveLook()`.
 - Settings above; migration 0056; registry entry; prefs endpoints and web routes.
 - `page.tsx` resolves the look and renders `HomeRoot`; only `tiles` exists, so nothing changes visibly.
-- Look picker: a "Change look" item next to "Customise" opens a drawer with a thumbnail per available
+- Look picker: a "Change look" item next to "Customize" opens a drawer with a thumbnail per available
   look (for now the concept screenshots, copied to `apps/web/public/home-looks/`), switches immediately,
   and offers "Use on this device only". The same choice appears on `/me` (display section) and the
   admin settings page (default, enabled looks, time zone).
@@ -267,8 +267,8 @@ created up front in that section's contracts step; each phase then fills in its 
   create). The site tagline closes the page.
 - Without a next service, the hero says good evening and shows the summary sentence instead.
 - Both schemes: mockup the light one first ("daylight nave": pale stone, indigo arches, the same warm
-  light), then build light and dark together. The arch colours come from the look's tokens, so the shared
-  `nave-arches.tsx` must take them as props rather than hard-code the sign-in page's colours.
+  light), then build light and dark together. The arch colors come from the look's tokens, so the shared
+  `nave-arches.tsx` must take them as props rather than hard-code the sign-in page's colors.
 - Tests: e2e renders in both schemes; reduced motion shows the arches at rest with no animation.
 
 ### Phase 4: Toward Sunday (M to L)
@@ -389,7 +389,7 @@ only add their own files and never edit the same lines:
 
 - The complete snapshot schema in `packages/shared/src/dashboard/home.ts`, including the `week`,
   `availability` and `meters` shapes. Their builders come later, but their types are fixed here.
-- The `DASHBOARD_LOOKS` catalogue with all six entries, the `LookProps` type, and `resolveLook`.
+- The `DASHBOARD_LOOKS` catalog with all six entries, the `LookProps` type, and `resolveLook`.
 - Every new `KNOWN_SETTINGS` key (`site.timezone`, `dashboard.default_theme`, `dashboard.enabled_themes`,
   `dashboard.stream_monitor_ids`).
 - Both migrations (0056 `dashboard_prefs`, 0057 `availability_hourly`), their Drizzle schema files and
@@ -414,7 +414,7 @@ only add their own files and never edit the same lines:
 | Phase 7 | Everything | Section hiding, the accessibility pass and the real thumbnails cover all six looks |
 
 **The real bottleneck is verification, not coding.** Type checks and unit tests run in a container per
-branch, so they parallelise freely. But the dev host has one live stack on :8100, and the e2e suite and
+branch, so they parallelize freely. But the dev host has one live stack on :8100, and the e2e suite and
 the screenshot harness both run against it. So branches **merge one at a time**: rebuild, run the
 regression suite, screenshot both schemes, then the next. A throwaway stack per branch (as
 `tests/cluster/sim.sh` does, on its own ports and data) removes that queue, at the cost of a full stack
@@ -425,7 +425,7 @@ look can go next.
 
 - Parallel branches mean git branches or worktrees and commits. Worktrees start from the last commit, so
   uncommitted changes in the main checkout are not in them. Commit or stash those first.
-- Shared parts belong to Phase 1. A look that needs a new shared behaviour adds it in its own folder
+- Shared parts belong to Phase 1. A look that needs a new shared behavior adds it in its own folder
   first and promotes it later, rather than editing `parts/` in parallel.
 - Wave sizes: Wave A is four streams, Wave B five. Each Wave B stream is a look plus, for three of them,
   its own API section.

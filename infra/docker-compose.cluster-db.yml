@@ -30,7 +30,7 @@ services:
       - ../data/cockroach:/cockroach/cockroach-data
       - ../data/certs:/certs:ro
     healthcheck:
-      # Unhealthy until the cluster has been initialised (scripts/cluster.sh init-db), on purpose.
+      # Unhealthy until the cluster has been initialized (scripts/cluster.sh init-db), on purpose.
       test: ["CMD", "cockroach", "sql", "--certs-dir=/certs", "--host=127.0.0.1:26257", "-e", "SELECT 1"]
       interval: 10s
       timeout: 5s

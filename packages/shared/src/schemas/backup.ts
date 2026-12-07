@@ -43,7 +43,7 @@ const timeOfDay = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Use 24-hour HH:
 export const timezoneSchema = z.string().min(1).max(64).refine(
   (tz) => {
     try {
-      new Intl.DateTimeFormat("en-GB", { timeZone: tz });
+      new Intl.DateTimeFormat("en-US", { timeZone: tz });
       return true;
     } catch {
       return false;

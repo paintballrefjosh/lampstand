@@ -214,7 +214,7 @@ describe("computeSyncPlan", () => {
 });
 
 describe("DNS managed marker", () => {
-  it("is recognised in a comment, and refused in a hand-made record's comment", () => {
+  it("is recognized in a comment, and refused in a hand-made record's comment", () => {
     expect(hasManagedMarker(`note (${DNS_MANAGED_MARKER})`)).toBe(true);
     expect(hasManagedMarker("hand-made")).toBe(false);
     expect(hasManagedMarker(null)).toBe(false);

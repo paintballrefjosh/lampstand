@@ -1,7 +1,7 @@
 import type { ServiceTemplateBody } from "./template";
 
 /**
- * The templates that ship with the app (docs/service-monitoring.md section 8). Read-only: customising one means forking it
+ * The templates that ship with the app (docs/service-monitoring.md section 8). Read-only: customizing one means forking it
  * into a custom template. Each is tested against output captured from the real software where that was possible (see
  * apps/api/test/fixtures/service-monitoring/ and which file says it was captured and which was written from the vendor's
  * documentation).
@@ -761,20 +761,20 @@ const rabbitmq: ServiceTemplateBody = {
 
 const chrony: ServiceTemplateBody = {
   name: "chrony (time sync)",
-  description: "Whether the clock is synchronised, how far off it is, and its stratum, from chronyc tracking.",
+  description: "Whether the clock is synchronized, how far off it is, and its stratum, from chronyc tracking.",
   needs: "The host's SSH login; chronyc tracking needs no root.",
   detect: { units: ["chrony", "chronyd"] },
   inputs: [{ key: "max_offset_ms", label: "Alert when the clock is off by more than (ms)", type: "number", default: 100 }],
   collect: { tracking: { transport: "ssh", command: "chronyc -c tracking", parse: { type: "csv", header: false } } },
   metrics: {
-    source: { label: "Synchronised to", from: "tracking", field: "c2", kind: "state" },
+    source: { label: "Synchronized to", from: "tracking", field: "c2", kind: "state" },
     stratum: { label: "Stratum", from: "tracking", field: "c3", agg: "first" },
     offset_ms: { label: "Clock offset", from: "tracking", value: "abs(num(c5)) * 1000", agg: "first", unit: "ms" },
     skew_ppm: { label: "Skew", from: "tracking", field: "c10", agg: "first", unit: "ppm" },
     leap: { label: "Leap status", from: "tracking", field: "c14", kind: "state" },
   },
   checks: [
-    { id: "unsynchronised", expr: "leap == 'Not synchronised' || stratum >= 16", severity: "critical", for: 300, text: "The clock is not synchronised" },
+    { id: "unsynchronized", expr: "leap == 'Not synchronized' || stratum >= 16", severity: "critical", for: 300, text: "The clock is not synchronized" },
     { id: "offset", expr: "offset_ms > inputs.max_offset_ms", severity: "warning", for: 300, text: "The clock is {{offset_ms}} ms off" },
   ],
   display: { cards: ["leap", "offset_ms", "stratum", "source"], charts: [{ title: "Clock offset", metrics: ["offset_ms"] }] },

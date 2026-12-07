@@ -36,7 +36,7 @@ const MODEL_ID = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaab";
 const IMG_ID = "cccccccc-cccc-4ccc-8ccc-cccccccccccd";
 const NOW = new Date().toISOString();
 
-/** A flat grey picture drawn in the page, so the test needs no image files. */
+/** A flat gray picture drawn in the page, so the test needs no image files. */
 async function makePng(page: Page, w: number, h: number): Promise<Buffer> {
   const b64 = await page.evaluate(
     ([width, height]) => {
@@ -147,7 +147,7 @@ test.describe("Cisco switch page: Power over Ethernet", () => {
     await expect(plate.locator('[data-port="Gi1/0/3"] svg')).toHaveCount(0);
     await expect(plate.locator('[data-port="Gi1/0/4"] svg')).toHaveCount(0);
     await expect(plate.locator('[data-port="Gi1/0/1"]')).toHaveAttribute("aria-label", /PoE\+, 8\.1 W/);
-    await expect(page.getByRole("list", { name: "Port colours" })).toContainText("Powering a device (PoE)");
+    await expect(page.getByRole("list", { name: "Port colors" })).toContainText("Powering a device (PoE)");
     await expect(page.getByText("10.5 W of PoE in use.")).toBeVisible();
   });
 
@@ -181,7 +181,7 @@ test.describe("Cisco switch page: Power over Ethernet", () => {
     const plate = page.getByRole("region", { name: /, ports$/ });
     await expect(plate).toBeVisible();
     await expect(plate.locator("[data-port] svg")).toHaveCount(0);
-    await expect(page.getByRole("list", { name: "Port colours" })).not.toContainText("PoE");
+    await expect(page.getByRole("list", { name: "Port colors" })).not.toContainText("PoE");
     await expect(page.getByText(/of PoE in use/)).toHaveCount(0);
   });
 

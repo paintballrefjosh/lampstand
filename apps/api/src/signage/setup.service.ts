@@ -447,7 +447,7 @@ export class SignageSetup implements OnModuleInit {
   }
 
   /** Does the dashboard's own key already open this Pi (set up earlier)? Then record the login so setup repeats through it. */
-  private async recognise(d: DeviceRow, log: RunLog): Promise<DeviceRow> {
+  private async recognize(d: DeviceRow, log: RunLog): Promise<DeviceRow> {
     const current = await this.devices.keyGeneration();
     const user = loginUserFor(await this.devices.applyConfig(d, []));
     for (let gen = current; gen >= 1; gen--) {
@@ -473,7 +473,7 @@ export class SignageSetup implements OnModuleInit {
   private async runSetup(d: DeviceRow, secrets: RunSecrets, savedPassword: string, log: RunLog): Promise<void> {
     // A Pi that was set up before and then forgotten here (or whose record was lost) no longer accepts its setup
     // password, but the dashboard's key still opens it: find out before asking for a password that cannot work.
-    if (!d.loginUser || !d.keyGeneration) d = await this.recognise(d, log);
+    if (!d.loginUser || !d.keyGeneration) d = await this.recognize(d, log);
     if (d.loginUser && d.keyGeneration) {
       try {
         await this.runApply(d, log, { rotate: false });
@@ -547,7 +547,7 @@ export class SignageSetup implements OnModuleInit {
   }
 
   /** Apply again (and agent update when behind) with the dashboard's key; `rotate` moves the Pi to the current key. */
-  async runApply(d: DeviceRow, log: RunLog, opts: { rotate: boolean }): Promise<void> {
+  async runApply(d: DeviceRow, log: RunLog, opts: { rotate: boolean; lifted?: boolean }): Promise<void> {
     const gen = await this.devices.keyGeneration();
     const fromGen = d.keyGeneration ?? gen;
     const rotating = fromGen !== gen;
@@ -556,7 +556,7 @@ export class SignageSetup implements OnModuleInit {
     let config: SignageApplyConfig = await this.devices.applyConfig(d, extra);
     let token: string | null = null;
     let reboot = false;
-    await this.withKey(
+    const lifted = await this.withKey(
       d,
       log,
       async (s) => {
@@ -571,17 +571,72 @@ export class SignageSetup implements OnModuleInit {
         await this.pushAgent(s, d, log, false);
         log.line("applying the Signage settings");
         const out = await SignageDevices.ctlOn(s, "apply", [], { stdin: canonicalJson(config), timeoutMs: 45 * 60_000, onStderr: log.stderr });
-        if (out.ok !== true) throw new CtlError(String(out.error ?? "apply failed"));
+        if (out.ok !== true) {
+          // The agent checks before it changes anything: with the read-only root on, an account, a locked password or an enabled
+          // service would be made in memory only. Lift the root first (below), once.
+          if (Array.isArray(out.needsRealRoot) && !opts.lifted) throw new NeedsRealRoot((out.needsRealRoot as unknown[]).map(String));
+          throw new CtlError(String(out.error ?? "apply failed"));
+        }
         token = typeof out.token === "string" ? out.token : null;
         reboot = out.reboot === true;
       },
       fromGen,
-    );
+    ).catch(async (err: unknown) => {
+      if (!(err instanceof NeedsRealRoot)) throw err;
+      log.line(`this change needs the read-only root lifted first: ${err.reasons.join("; ")}`);
+      await this.liftReadOnlyRoot(d, log, fromGen);
+      await this.runApply(await this.devices.row(d.id), log, { ...opts, lifted: true });
+      return "lifted" as const;
+    });
+    if (lifted) return;
     await this.confirmAndRecord(d, config, gen, token, reboot, log);
     if (rotating || opts.rotate) {
       // The old key is still listed: take it out now that the new one is proven.
       const fresh = await this.devices.row(d.id);
       if (rotating) await this.runApply(fresh, log, { rotate: false });
+    }
+  }
+
+  /**
+   * Turn the read-only root off, restart the Pi and wait for it to come back (a new boot id), so a change made with commands
+   * lasts. Nothing else is changed meanwhile; the apply that follows turns the read-only root on again (and restarts once more).
+   */
+  private async liftReadOnlyRoot(d: DeviceRow, log: RunLog, generation: number): Promise<void> {
+    let oldBoot: string | null = null;
+    await this.withKey(
+      d,
+      log,
+      async (s) => {
+        const hello = await SignageDevices.ctlOn(s, "hello", [], { timeoutMs: 15_000 });
+        oldBoot = typeof hello.bootId === "string" ? hello.bootId : null;
+        const out = await SignageDevices.ctlOn(s, "overlay", ["off"], { timeoutMs: 15 * 60_000 });
+        if (typeof out.error === "string") throw new CtlError(out.error);
+        if (out.reboot !== true) return;
+        log.line("read-only root turned off from the next restart; restarting the Pi");
+        await SignageDevices.ctlOn(s, "reboot", [], { timeoutMs: 15_000 }).catch(() => undefined);
+      },
+      generation,
+    );
+    if (!oldBoot) return;
+    const deadline = Date.now() + 10 * 60_000;
+    await sleep(20_000);
+    for (;;) {
+      try {
+        const s = await PiSession.open(await this.devices.login(await this.devices.row(d.id), generation));
+        try {
+          const hello = await SignageDevices.ctlOn(s, "hello", [], { timeoutMs: 15_000 });
+          if (typeof hello.bootId === "string" && hello.bootId !== oldBoot) {
+            log.line("the Pi is back with the read-only root off");
+            return;
+          }
+        } finally {
+          s.close();
+        }
+      } catch {
+        /* still restarting */
+      }
+      if (Date.now() > deadline) throw new CtlError("The Pi did not come back within 10 minutes of lifting the read-only root. Nothing else was changed; check it and apply again.");
+      await sleep(10_000);
     }
   }
 
@@ -591,6 +646,7 @@ export class SignageSetup implements OnModuleInit {
     const loginUser = loginUserFor(config);
     const key = signageKey(gen);
     log.line(`logging in again as ${loginUser} with the dashboard's key`);
+    let keptDrift: string[] = [];
     let s: PiSession;
     try {
       s = await PiSession.open({ host: d.ip, port: d.sshPort, username: loginUser, privateKey: key.privateKey, knownHostKey: (await this.devices.row(d.id)).knownHostKey, timeoutMs: 15_000 });
@@ -607,12 +663,17 @@ export class SignageSetup implements OnModuleInit {
       const hello = await SignageDevices.ctlOn(s, "hello", [], { timeoutMs: 15_000 });
       const st = await SignageDevices.ctlOn(s, "status", [], { timeoutMs: 60_000 });
       const macs = (hello.macs ?? {}) as { eth?: string | null; wlan?: string | null };
+      // "Applied" means the Pi keeps it: the Pi's own reading of its settings (sshd, the read-only root) must agree. Right after a
+      // restart for the boot settings it cannot yet, so that case is left to the next poll, which judges the same way.
+      const drift = !reboot && Array.isArray(st.settingsDrift) ? (st.settingsDrift as unknown[]).map(String) : [];
+      keptDrift = drift;
+      if (drift.length) log.line(`the Pi does not keep all of it: ${drift.join("; ")}`);
       await this.db
         .update(signageDevices)
         .set({
           loginUser,
           keyGeneration: gen,
-          appliedSettingsHash: createHash("sha256").update(canonicalJson(config)).digest("hex"),
+          appliedSettingsHash: drift.length ? null : createHash("sha256").update(canonicalJson(config)).digest("hex"),
           status: "active",
           hostKeyMismatch: false,
           macEth: macs.eth ?? null,
@@ -630,8 +691,19 @@ export class SignageSetup implements OnModuleInit {
       s.close();
     }
     if (d.screenId) await this.content.markDirty([d.screenId]);
+    // The run ends in error (and the device keeps showing "settings differ") rather than claiming success.
+    if (keptDrift.length) throw new CtlError(`Applied, but the Pi does not keep all of it: ${keptDrift.join("; ")}`.slice(0, 500));
   }
 }
+
+/** Thrown inside an apply when the Pi says the change needs the read-only root lifted first. */
+class NeedsRealRoot extends Error {
+  constructor(readonly reasons: string[]) {
+    super("needs the read-only root lifted");
+  }
+}
+
+const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 
 function parseLast(text: string): Record<string, unknown> {
   const line = text.trim().split("\n").pop() ?? "";

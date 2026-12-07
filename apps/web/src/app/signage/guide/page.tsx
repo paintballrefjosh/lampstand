@@ -13,7 +13,7 @@ const lk = "text-brand-600 underline dark:text-brand-400";
 /**
  * The Signage guide: what the module is, how to bring a Pi into it, how to use it day to day, what to do when something is
  * wrong, and what each setting means. Lives inside the module (a tab of its own) so everything stays in one place; the design
- * record is docs/signage.md and this page must stay true to it. The settings tables are read from the catalogue.
+ * record is docs/signage.md and this page must stay true to it. The settings tables are read from the catalog.
  * Parts only a Signage administrator can use are left out for everyone else.
  */
 export default async function SignageGuidePage() {
@@ -106,7 +106,7 @@ export default async function SignageGuidePage() {
           </GuideSub>
           <GuideSub title="How the dashboard finds and manages Pis">
             <p>
-              Finding a Pi never signs in: the dashboard only looks for SSH on the networks it is told about and recognises a Pi by its address and name. Passwords are used only when you press <em>Adopt</em>. After setup, the dashboard manages the Pi with its own key, not a password, and the Pi never calls the dashboard.
+              Finding a Pi never signs in: the dashboard only looks for SSH on the networks it is told about and recognizes a Pi by its address and name. Passwords are used only when you press <em>Adopt</em>. After setup, the dashboard manages the Pi with its own key, not a password, and the Pi never calls the dashboard.
             </p>
           </GuideSub>
           <GuideSub title="What setup does">
@@ -167,6 +167,35 @@ export default async function SignageGuidePage() {
           </li>
         </Bullets>
         {!write ? <p>You can look at all of this; changing it needs the moderator level on Signage.</p> : null}
+      </GuideSection>
+
+      <GuideSection id="checks" title="Screens that are not doing what is scheduled">
+        <p>
+          While a screen should be showing something, the dashboard checks that the TV is on, that the Pi reports in, that it plays what the schedule says and that its content is up to date. A screen that is not gets a red border on the Screens page and the Floor plan,
+          a red number on the Signage menu and a notification. A screen gets a grace period after a start or a change (5 minutes unless a Signage admin changes it in Settings) before it counts. Content that is still copying to the Pi is only a warning. Nothing is raised during maintenance mode, and a Pi that is offline is the offline alert&apos;s business.
+        </p>
+        <Bullets>
+          <li>
+            <strong>Pictures on the Screens page</strong> are a screenshot from the Pi, refreshed every few minutes (Settings sets how often, or off). A Pi whose TV is off is not asked.
+          </li>
+          <li>
+            <strong>Sound</strong>: a video that has sound can be set to &quot;Play sound&quot; in the playlist; a screen has its own volume and a mute. Videos uploaded before sound was kept have none until they are uploaded again.
+          </li>
+          <li>
+            <strong>Resolution</strong> is set per screen (720p, 1080p, 4K at 30 frames) and takes effect after <em>Apply settings</em> on the device, which restarts the Pi. Pictures and videos stay at most 1080p, so 4K only gives the TV a bigger signal, not a sharper picture.
+          </li>
+          <li>
+            <strong>Apply settings</strong> on a Pi with the read-only root on now lifts it by itself (one restart) when a change needs it, and says so when the Pi did not keep something.
+          </li>
+          <li>
+            <strong>
+              <Link href="/signage/floorplan" className={lk}>
+                Floor plan
+              </Link>
+            </strong>
+            : buildings and floors with a picture each. A moderator drags screens onto the picture, or focuses one and uses the arrow keys (Shift for bigger steps, Delete takes it off).
+          </li>
+        </Bullets>
       </GuideSection>
 
       <GuideSection id="live-feed" title="Switching to the live feed">

@@ -24,7 +24,7 @@ export interface SiteSection {
 export const GENERAL_SECTION: SiteSection = {
   slug: "",
   label: "General",
-  description: "Site name, address, sign-in page text, colour theme, footer, fixed header and footer, time zone and units.",
+  description: "Site name, address, sign-in page text, color theme, footer, fixed header and footer, time zone and units.",
   keys: [],
 };
 
@@ -68,7 +68,7 @@ export function siteSectionHref(section: SiteSection): string {
   return section.slug ? `/admin/settings/site/${section.slug}` : "/admin/settings/site";
 }
 
-/** The "site" settings shown on a section, in catalogue order. */
+/** The "site" settings shown on a section, in catalog order. */
 export function siteSectionSettings(section: SiteSection) {
   const claimed = new Set(SITE_SECTIONS.flatMap((s) => s.keys));
   return KNOWN_SETTINGS.filter(

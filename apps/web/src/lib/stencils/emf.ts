@@ -781,7 +781,7 @@ export function drawEmf(buf: Uint8Array, ctx: Ctx, opts: EmfDrawOptions): EmfDra
       }
       case EMR.CREATEBRUSHINDIRECT: {
         const style = u32(s + 12);
-        // 0 solid, 1 null, 2 hatch (drawn solid), anything else a pattern: a mid grey stands in
+        // 0 solid, 1 null, 2 hatch (drawn solid), anything else a pattern: a mid gray stands in
         objects.set(u32(s + 8), style === 1 ? NULL_BRUSH : { kind: "brush", none: false, color: style === 0 || style === 2 ? colorOf(u32(s + 16)) : "rgb(128,128,128)" });
         break;
       }

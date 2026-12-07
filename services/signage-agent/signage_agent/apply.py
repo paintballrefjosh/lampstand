@@ -16,12 +16,12 @@ import shutil
 import subprocess
 import sys
 import time
-from typing import Callable, Dict, List
+from typing import Callable, Dict, List, Optional
 
 from . import adoption, paths, render
 from .util import have, overlay_active, read_json, remove_file, run, write_file, write_json
 
-PACKAGES = ["mpv", "v4l-utils", "iw", "nftables", "python3"]
+PACKAGES = ["mpv", "v4l-utils", "iw", "nftables", "python3", "alsa-utils"]
 SUPPORTED_CODENAMES = ["trixie"]
 REVERT_AFTER_S = 120
 UNITS = ["signage-agent.service", "signage-data.service"]
@@ -253,13 +253,18 @@ def system(c: Dict, log: Log) -> bool:
             if token in args:
                 continue  # already there: leave it where it is (moving it made every apply rewrite the file and restart the Pi)
             args = [a for a in args if not (a == k or a.startswith(k + "="))] + [token]
-        if not any(a.startswith("video=HDMI-A-1:") for a in args):
-            # Drive HDMI even when the TV was off at boot (no hot-plug), at the v1 resolution.
+        wanted_mode = c.get("displayMode")
+        have_video = [a for a in args if a.startswith("video=HDMI-A-1:")]
+        if wanted_mode and have_video != [f"video=HDMI-A-1:{wanted_mode}D"]:
+            # The screen is set to a mode other than the default: force it (a restart makes it take effect).
+            args = [a for a in args if not a.startswith("video=HDMI-A-1:")] + [f"video=HDMI-A-1:{wanted_mode}D"]
+        elif not have_video:
+            # Drive HDMI even when the TV was off at boot (no hot-plug), at the default resolution.
             args.append("video=HDMI-A-1:1920x1080@60D")
         new = " ".join(args) + "\n"
         if write_file(cmdline, new):
             reboot = True
-            log("boot options: no console blanking, HDMI forced on at 1920x1080")
+            log(f"boot options: no console blanking, HDMI forced on at {(wanted_mode or '1920x1080@60')}")
     elif not simulated():
         log("warning: /boot/firmware/cmdline.txt not found; boot options not changed")
     if have("systemctl") and not simulated():
@@ -445,6 +450,35 @@ def overlay(c: Dict, log: Log) -> bool:
     return True
 
 
+class NeedsRealRoot(ApplyError):
+    """The change would be made in memory only (the read-only root is on) and be gone at the next restart."""
+
+    def __init__(self, reasons: List[str]):
+        super().__init__(
+            "This change needs the read-only root lifted first, or it would be undone at the next restart: " + "; ".join(reasons) + ". "
+            "The dashboard turns the read-only root off, restarts the Pi, applies, and turns it on again."
+        )
+        self.reasons = reasons
+
+
+def needs_real_root(prev: Optional[Dict], new: Dict) -> List[str]:
+    """What this apply would do with commands (an account, a locked password, an enabled unit) that, with the read-only root
+    on, only change the RAM overlay. Files `write_file` writes are carried through to the real root, so they are not listed.
+    `prev` is the last applied config (None: first apply, which `check` already refuses with the overlay on)."""
+    if not prev:
+        return []
+    why: List[str] = []
+    if prev.get("loginAccount") != new.get("loginAccount"):
+        why.append("the login account changes (an account is created)")
+    if prev.get("setupUser") != new.get("setupUser"):
+        why.append("the setup account changes")
+    if new.get("lockSetupPassword") and not prev.get("lockSetupPassword"):
+        why.append("the setup account's password is to be locked")
+    if new.get("firewall") and not prev.get("firewall"):
+        why.append("the firewall is to be turned on (a service is enabled)")
+    return why
+
+
 def apply(raw: bytes) -> Dict[str, object]:
     log = Log()
     try:
@@ -452,6 +486,11 @@ def apply(raw: bytes) -> Dict[str, object]:
     except (ValueError, UnicodeDecodeError) as e:
         raise ApplyError(f"bad settings: {e}") from None
     facts = check(log)
+    if overlay_active() and not simulated() and c.get("readOnlyRoot"):
+        prev = read_json(paths.APPLIED)
+        reasons = needs_real_root((prev or {}).get("config"), c)
+        if reasons:
+            raise NeedsRealRoot(reasons)
     packages(log)
     accounts(c, log)
     agent_units(log)

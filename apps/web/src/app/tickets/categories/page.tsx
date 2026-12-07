@@ -27,7 +27,7 @@ export default async function TicketCategoriesPage() {
   return (
     <ModuleSettingsPage chrome back={{ href: "/tickets", label: "tickets" }} title="Ticket categories" icon={Tags} nav={TICKETS_SETTINGS_NAV}>
       <p className="text-sm text-slate-600 dark:text-slate-400">
-        The list staff pick from when they sort a ticket. Anyone with ticket access can pick from it; only a Tickets admin can add, rename, recolour or delete entries.
+        The list staff pick from when they sort a ticket. Anyone with ticket access can pick from it; only a Tickets admin can add, rename, recolor or delete entries.
       </p>
       <CategoriesAdminClient initial={categories} canWrite={canWrite} />
     </ModuleSettingsPage>

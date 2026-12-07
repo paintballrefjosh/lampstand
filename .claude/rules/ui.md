@@ -88,10 +88,10 @@ the original concepts: `docs/dashboard-concepts/`): `tiles` (the original dragga
 - **Choosing a look:** `?theme=` (preview, not saved) > the device cookie `lampstand_home_look` ("use on this device only",
   `/api/dashboard/device-look`) > `dashboard_prefs.theme` > setting `dashboard.default_theme`. A look missing from
   `dashboard.enabled_themes`, or whose `requires` the person lacks (Glass and Front of House need `monitors:read:any`), falls
-  through to the first other look (not `tiles` or `start`) the person may use, in catalogue order, so a new account without monitoring access gets Nave
+  through to the first other look (not `tiles` or `start`) the person may use, in catalog order, so a new account without monitoring access gets Nave
   when the site default is Front of House; `start` is the last resort (`resolveLook` in `packages/shared/src/dashboard/themes.ts`). `?kiosk=1` hides the nav for a
   booth screen. `dashboard_prefs.sections` holds each person's hidden optional sections per look (`optionalSections` in the
-  catalogue; unknown ids are dropped).
+  catalog; unknown ids are dropped).
 - **A look follows the person's page width** (Profile > Display; `html[data-page-width]`): the outer wrapper of each look takes
   `max-width: var(--page-max-width, <the look's own width>)`, so "standard" keeps the designed width and narrow, wide, fluid and
   custom apply as on every other page. New accounts default to **wide** (migration 0099, `users.page_width`; existing accounts
@@ -136,3 +136,5 @@ shows the sum. `GET /nav-alerts` answers each person only for the sources whose 
   Dismiss is reachable. Keep it wide: a narrow box wraps one alert into several lines.
 - An id includes what the problem is about (a subnet's id), not a counter, or a dismissal would hide the next one.
 - Test: `apps/api/test/nav-alert-registry.test.ts`.
+
+**Menu alert severities (2026-12-07).** A source's alerts are `notice` (blue circle, informational such as updates waiting), `warning` or `critical`; counts are per page. Update notices count hosts or Pis once each.

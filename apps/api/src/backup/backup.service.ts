@@ -981,7 +981,7 @@ export class BackupService implements OnModuleInit {
 
   /** One run of a schedule: make the backup, record the outcome, move the next run on, delete the oldest. */
   private async runScheduled(s: ScheduleRow, tracker: Tracker, userId: string | null): Promise<void> {
-    const stamp = new Intl.DateTimeFormat("en-GB", { timeZone: s.timezone, dateStyle: "medium", timeStyle: "short" }).format(new Date());
+    const stamp = new Intl.DateTimeFormat("en-US", { timeZone: s.timezone, dateStyle: "medium", timeStyle: "short" }).format(new Date());
     try {
       const { backupId, row } = await this.makeBackup({ name: `${s.name} - ${stamp}`, kind: "scheduled", includeFiles: s.includeFiles, includeSignageMedia: s.includeSignageMedia, userId, scheduleId: s.id, tracker });
       await this.db

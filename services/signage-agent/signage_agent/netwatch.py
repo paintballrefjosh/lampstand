@@ -1,6 +1,6 @@
 """When the Pi drops off the network: reconnect, and as a last resort restart.
 
-"Reachable" = the dashboard ran a command lately, or the default gateway answers a ping (or is in the neighbour table as
+"Reachable" = the dashboard ran a command lately, or the default gateway answers a ping (or is in the neighbor table as
 reachable, for a router that drops pings). It only acts on a Pi whose network has been seen working this way, so a network
 that never answers the check cannot cause restarts. Reconnect after 5 minutes (and every 5 after); restart after 30, once per
 outage and at most once in 6 hours. A restart interrupts the screen, and a Pi that comes back without the network has no

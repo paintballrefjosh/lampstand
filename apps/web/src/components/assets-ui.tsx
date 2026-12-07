@@ -15,15 +15,15 @@ export interface Viewer {
 export function useViewer(): Viewer | null {
   const [me, setMe] = useState<Viewer | null>(null);
   useEffect(() => {
-    let cancelled = false;
+    let canceled = false;
     fetch("/api/me", { credentials: "same-origin", cache: "no-store" })
       .then((r) => (r.ok ? r.json() : null))
       .then((u: { id: string; name: string | null; email: string; permissions?: string[] } | null) => {
-        if (!cancelled && u) setMe({ id: u.id, name: u.name ?? u.email, permissions: u.permissions ?? [] });
+        if (!canceled && u) setMe({ id: u.id, name: u.name ?? u.email, permissions: u.permissions ?? [] });
       })
       .catch(() => undefined);
     return () => {
-      cancelled = true;
+      canceled = true;
     };
   }, []);
   return me;

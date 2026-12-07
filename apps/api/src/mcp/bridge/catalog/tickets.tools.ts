@@ -21,7 +21,7 @@ const ticketLink = (r: unknown) => {
   return ticket?.id ? `/tickets/${ticket.id}` : null;
 };
 
-/** Helpdesk: tickets, their comments, and the category catalogue. */
+/** Helpdesk: tickets, their comments, and the category catalog. */
 export const TICKET_TOOLS = [
   defineTool({
     name: "tickets_list",
@@ -112,7 +112,7 @@ export const TICKET_TOOLS = [
   defineTool({
     name: "ticket_categories_list",
     title: "List ticket categories",
-    description: "The ticket category catalogue (id, name, colour).",
+    description: "The ticket category catalog (id, name, color).",
     cls: "read",
     method: "GET",
     path: "/ticket-categories",
@@ -122,7 +122,7 @@ export const TICKET_TOOLS = [
   defineTool({
     name: "ticket_categories_get_for_ticket",
     title: "Categories of a ticket",
-    description: "The categories currently set on one ticket (id, name, colour).",
+    description: "The categories currently set on one ticket (id, name, color).",
     cls: "read",
     method: "GET",
     path: "/ticket-categories/for/:ticketId",
@@ -144,7 +144,7 @@ export const TICKET_TOOLS = [
   defineTool({
     name: "ticket_categories_create",
     title: "Create a ticket category",
-    description: "Add a category to the catalogue. Needs the ticket category admin permission.",
+    description: "Add a category to the catalog. Needs the ticket category admin permission.",
     cls: "write",
     method: "POST",
     path: "/ticket-categories",
@@ -154,7 +154,7 @@ export const TICKET_TOOLS = [
   defineTool({
     name: "ticket_categories_update",
     title: "Edit a ticket category",
-    description: "Rename a category or change its colour. Needs the ticket category admin permission.",
+    description: "Rename a category or change its color. Needs the ticket category admin permission.",
     cls: "write",
     method: "PATCH",
     path: "/ticket-categories/:id",

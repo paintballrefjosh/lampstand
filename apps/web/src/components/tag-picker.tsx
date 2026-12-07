@@ -14,7 +14,7 @@ interface AllTag extends TagLike {
  * (filtered by typed prefix). Optionally lets the user create a brand-new
  * tag inline when `canCreate` is true.
  *
- * The component is uncontrolled w.r.t. the all-tags catalogue (fetched on
+ * The component is uncontrolled w.r.t. the all-tags catalog (fetched on
  * mount + on dropdown open). Selected tags come from / go to the parent via
  * `value` + `onChange`.
  */

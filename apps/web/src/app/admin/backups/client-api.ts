@@ -53,7 +53,7 @@ export function formatBytes(n: number | null | undefined): string {
 }
 
 export function formatCount(n: number): string {
-  return n.toLocaleString("en-GB");
+  return n.toLocaleString("en-US");
 }
 
 export const KIND_LABEL: Record<string, string> = {

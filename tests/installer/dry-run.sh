@@ -267,7 +267,7 @@ else
   echo "  (skipped: not a git checkout)"
 fi
 
-echo "== colours"
+echo "== colors"
 d=$(fresh col)
 (cd "$d" && printf '1\n1\n1\n\n\n2\n\n\n' | INSTALL_COLOR=1 ./install.sh --dry-run >"$WORK/col.out" 2>&1)
 check "questions are cyan, typed answers green" bash -c "grep -q \$'\\e\\[1;36m? How do you want' '$WORK/col.out' && grep -q \$'\\e\\[1;32m>' '$WORK/col.out'"

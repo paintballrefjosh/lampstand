@@ -168,3 +168,25 @@ export function describeMonitorSchedule(text: string): string {
     })
     .join("; ");
 }
+
+/**
+ * When the next window of a schedule starts, on the clock of `tz`, for a person: `{ now: true }` while one is on, else the day and
+ * time ("Tue 02:00", with "today" or "tomorrow" folded in by the caller if wanted). Null when the schedule has no window.
+ */
+export function nextScheduleStart(windows: ScheduleWindow[], now: Date, tz: string): { now: true } | { now: false; weekday: number; day: string; time: string; minutesAway: number } | null {
+  if (windows.length === 0) return null;
+  if (monitorScheduleActive(windows, now, tz)) return { now: true };
+  const p = zonedParts(now, tz);
+  const minute = p.hour * 60 + p.minute;
+  let best: { away: number; weekday: number; start: number } | null = null;
+  for (let ahead = 0; ahead <= 7; ahead++) {
+    const weekday = ((p.weekday - 1 + ahead) % 7) + 1;
+    for (const w of windows) {
+      if (!w.days.includes(weekday)) continue;
+      const away = ahead * 1440 + w.start - minute;
+      if (away > 0 && (!best || away < best.away)) best = { away, weekday, start: w.start };
+    }
+  }
+  if (!best) return null;
+  return { now: false, weekday: best.weekday, day: DAYS[best.weekday - 1]!, time: scheduleClock(best.start), minutesAway: best.away };
+}

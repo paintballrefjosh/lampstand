@@ -1,6 +1,6 @@
 /**
  * A short, human description of a browser's User-Agent header for the "your sessions" list ("Firefox on Windows").
- * Deliberately small: it recognises the browsers and systems a church is likely to have and says "Unknown browser" for
+ * Deliberately small: it recognizes the browsers and systems a church is likely to have and says "Unknown browser" for
  * the rest, instead of pulling in a parsing library. Order matters: Edge, Opera and Chrome on iOS all carry "Chrome"
  * or "Safari" in their string too.
  */

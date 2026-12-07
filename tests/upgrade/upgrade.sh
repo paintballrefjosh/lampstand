@@ -310,11 +310,11 @@ fresh none; publish "$(newid)"; publish "$(oldid)"
 IMAGE_REGISTRY=$REG FAKE_BAD_ID="$(newid)" up_ --prod --yes
 check "an unhealthy new version goes back to the old images (pulled)" bash -c "[[ \$(cat '$W/rc') != 0 ]] && [[ \$(git -C '$W/work' rev-parse HEAD) == $OLD ]] && grep -q '^docker pull $REG-api:$(oldid)\$' '$W/run/dockercalls' && grep -q 'previous version' '$W/out'"
 
-echo "== colour"
+echo "== color"
 fresh none
 ( cd "$W/work" && PATH="$W/bin:$PATH" FAKE_RUN="$W/run" UPGRADE_HEALTH_WAIT=3 UPGRADE_COLOR=always bash scripts/upgrade.sh --prod --yes >"$W/out" 2>&1 )
 ESC=$'\033'
-check "UPGRADE_COLOR=always colours the screen output" grep -q "$ESC\\[" "$W/out"
+check "UPGRADE_COLOR=always colors the screen output" grep -q "$ESC\\[" "$W/out"
 check "the log file has no escape codes" bash -c "! grep -q \$'\\033' \"$W\"/work/data/upgrade/upgrade-*.log && grep -q 'Done in' \"$W\"/work/data/upgrade/upgrade-*.log"
 fresh none
 ( cd "$W/work" && PATH="$W/bin:$PATH" FAKE_RUN="$W/run" UPGRADE_HEALTH_WAIT=3 bash scripts/upgrade.sh --prod --check >"$W/out" 2>&1 )

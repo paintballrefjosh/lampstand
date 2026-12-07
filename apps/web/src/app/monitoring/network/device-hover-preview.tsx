@@ -21,7 +21,7 @@ const keyOf = (d: HoverDevice) => d.mac ?? d.name ?? "";
 /**
  * The UniFi devices list's hover card. Only a device with a device profile (chosen for it, or matched on its model text)
  * gets one: the built-in drawings are Cisco layouts and never hold a UniFi port. A profile with port boxes shows the ports
- * coloured by state (the list already carries each device's port table, so nothing is read); one without shows its picture.
+ * colored by state (the list already carries each device's port table, so nothing is read); one without shows its picture.
  */
 export function useDeviceHoverPreview(models: SwitchModel[] | null) {
   const render = (d: HoverDevice) => {

@@ -61,7 +61,7 @@ needs_rebuild infra && proxy_changed=1
 
 services=()
 if [ "$FORCE_ALL" = 1 ]; then
-  services=(api web monitor)
+  services=(api web monitor vision)
 else
   # apps/api OR packages/shared change → rebuild api.
   # apps/web OR packages/shared change → rebuild web.
@@ -91,6 +91,7 @@ else
   [ "$api_changed" = 1 ] && services+=(api)
   [ "$web_changed" = 1 ] && services+=(web)
   [ "$monitor_changed" = 1 ] && services+=(monitor)
+  needs_rebuild services/vision && services+=(vision)
 fi
 
 migrations_pending() {
@@ -123,7 +124,7 @@ fi
 if [ ${#services[@]} -eq 0 ]; then
   echo "==> No source changes detected since $(stat -c %y "$REBUILD_MARKER" 2>/dev/null || echo never)."
   echo "    Ensuring containers are running (no rebuild)."
-  "${COMPOSE[@]}" up -d api web monitor
+  "${COMPOSE[@]}" up -d api web monitor vision
 else
   "${COMPOSE[@]}" up -d "${services[@]}"
 fi

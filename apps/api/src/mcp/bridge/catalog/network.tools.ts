@@ -286,7 +286,7 @@ export const NETWORK_TOOLS = [
   defineTool({
     name: "cisco_get_topology",
     title: "Network topology from the switches",
-    description: "The switches and the neighbour links between them.",
+    description: "The switches and the neighbor links between them.",
     cls: "read",
     method: "GET",
     path: "/cisco/topology",
@@ -348,7 +348,7 @@ export const NETWORK_TOOLS = [
     name: "renewals_list",
     title: "Renewals",
     description:
-      "Things that lapse on a date unless someone acts: licences (CCLI, ProPresenter seats), domains, warranties, subscriptions, certificates. Each has renewsOn (YYYY-MM-DD on the site's calendar), cost, whether it renews automatically, its owner and how many days before it reminders are sent. Sorted by date, soonest first.",
+      "Things that lapse on a date unless someone acts: licenses (CCLI, ProPresenter seats), domains, warranties, subscriptions, certificates. Each has renewsOn (YYYY-MM-DD on the site's calendar), cost, whether it renews automatically, its owner and how many days before it reminders are sent. Sorted by date, soonest first.",
     cls: "read",
     method: "GET",
     path: "/renewals",
@@ -358,7 +358,7 @@ export const NETWORK_TOOLS = [
   defineTool({
     name: "renewals_get",
     title: "Read a renewal",
-    description: "One renewal (licence, domain, warranty, subscription) with its date, cost, owner, reminders and notes.",
+    description: "One renewal (license, domain, warranty, subscription) with its date, cost, owner, reminders and notes.",
     cls: "read",
     method: "GET",
     path: "/renewals/:id",
@@ -369,7 +369,7 @@ export const NETWORK_TOOLS = [
     name: "renewals_create",
     title: "Record a renewal",
     description:
-      "Add something that renews on a date (a licence, domain, warranty, subscription or certificate). The owner (a user id) is reminded remindDays before (default 30 and 7); with no owner the admin group is. Check renewals_list first so it is not recorded twice.",
+      "Add something that renews on a date (a license, domain, warranty, subscription or certificate). The owner (a user id) is reminded remindDays before (default 30 and 7); with no owner the admin group is. Check renewals_list first so it is not recorded twice.",
     cls: "write",
     method: "POST",
     path: "/renewals",

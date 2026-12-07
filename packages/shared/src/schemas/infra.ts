@@ -55,7 +55,7 @@ export interface InfraCapabilityDef {
 }
 
 export const INFRA_CAPABILITY_DEFS: readonly InfraCapabilityDef[] = [
-  { key: "cpu", label: "CPU", description: "Processor utilisation.", os: ["linux", "mac", "windows"] },
+  { key: "cpu", label: "CPU", description: "Processor utilization.", os: ["linux", "mac", "windows"] },
   { key: "memory", label: "Memory", description: "RAM usage.", os: ["linux", "mac", "windows"] },
   { key: "disk", label: "Disk", description: "Filesystem usage.", os: ["linux", "mac", "windows"] },
   { key: "load", label: "Load average", description: "Run-queue load (Unix-like hosts).", os: ["linux", "mac"] },
@@ -92,7 +92,7 @@ export const INFRA_CAPABILITY_DEFS: readonly InfraCapabilityDef[] = [
   },
 ];
 
-/** Capabilities selectable for a given OS, in catalogue order. */
+/** Capabilities selectable for a given OS, in catalog order. */
 export function infraCapabilitiesForOs(os: InfraOs): InfraCapabilityDef[] {
   return INFRA_CAPABILITY_DEFS.filter((c) => c.os.includes(os));
 }
@@ -176,7 +176,7 @@ export const infraThresholdRuleSchema = z.object({
 export type InfraThresholdRule = z.infer<typeof infraThresholdRuleSchema>;
 
 /**
- * Catalogue of target-level metrics an alert rule can watch, with human labels
+ * Catalog of target-level metrics an alert rule can watch, with human labels
  * so the threshold editor can offer a dropdown instead of a raw metric-path
  * text box. `path` is exactly what the collector's `resolveMetric` understands
  * (a promoted scalar or a dotted path into the metrics blob). `capability`
@@ -203,7 +203,7 @@ export const INFRA_TARGET_METRICS: readonly InfraMetricDef[] = [
     path: "cpuPct",
     label: "CPU usage",
     unit: "%",
-    description: "Overall processor utilisation across the host.",
+    description: "Overall processor utilization across the host.",
     capability: "cpu",
     suggestedOp: ">",
     suggestedValue: 90,
@@ -292,7 +292,7 @@ export const INFRA_TARGET_METRICS: readonly InfraMetricDef[] = [
 ];
 
 /**
- * Metrics selectable given a target's enabled capabilities, in catalogue order.
+ * Metrics selectable given a target's enabled capabilities, in catalog order.
  * A metric only appears once its capability is toggled on.
  */
 export function infraMetricsForCapabilities(capabilities: readonly string[]): InfraMetricDef[] {

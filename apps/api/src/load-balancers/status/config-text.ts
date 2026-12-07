@@ -34,7 +34,7 @@ const API_HEADER = /^#\s*(_md5hash=|_version=|Dataplaneapi managed File|changing
 
 /**
  * The file as sections: a key per section ("global", "defaults", "frontend http-in", "backend web") and its lines in file order,
- * normalised. Comments, the API's header lines, blank lines and the "from <defaults>" part of a section line are dropped, so
+ * normalized. Comments, the API's header lines, blank lines and the "from <defaults>" part of a section line are dropped, so
  * a file the API rewrote compares equal to the same configuration written by hand.
  */
 export function parseSections(text: string): Map<string, string[]> {

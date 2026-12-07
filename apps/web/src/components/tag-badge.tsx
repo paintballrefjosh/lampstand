@@ -18,7 +18,7 @@ export interface TagLike {
 }
 
 /**
- * Coloured pill rendering a single tag. Pass `onRemove` to add an X button
+ * Colored pill rendering a single tag. Pass `onRemove` to add an X button
  * (used by the picker); leave it off for read-only display on cards/lists.
  */
 export function TagBadge({

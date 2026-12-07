@@ -30,7 +30,7 @@ const setBody = z.object({ value: z.unknown() });
 const keyRe = /^[a-z][a-z0-9._-]{0,127}$/;
 
 /**
- * Per-category authorisation. Settings are no longer uniformly site-admin gated:
+ * Per-category authorization. Settings are no longer uniformly site-admin gated:
  * a module admin (e.g. printers:admin) may read AND write that module's settings
  * category — including secrets — without being a site admin. Core categories
  * (site/auth/oauth/smtp/...) map to a null manage-permission, so only site:admin

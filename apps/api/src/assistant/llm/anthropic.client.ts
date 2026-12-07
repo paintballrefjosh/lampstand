@@ -106,7 +106,7 @@ export class AnthropicLlm implements LlmClient {
 function classify(err: unknown): LlmError {
   if (err instanceof LlmError) return err;
   if (err instanceof Anthropic.AuthenticationError || err instanceof Anthropic.PermissionDeniedError) {
-    return new LlmError("unauthorised", "The provider refused the API key. Check it in the assistant settings.");
+    return new LlmError("unauthorized", "The provider refused the API key. Check it in the assistant settings.");
   }
   if (err instanceof Anthropic.NotFoundError) return new LlmError("model_not_found", "The provider does not know that model. Check the model id.");
   if (err instanceof Anthropic.RateLimitError) return new LlmError("rate_limited", "The provider is limiting requests right now. Try again in a minute.");

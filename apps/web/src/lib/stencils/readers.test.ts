@@ -190,7 +190,7 @@ describe("reading whatever file is given", () => {
 });
 
 describe("telling pictures apart by their bytes", () => {
-  it("recognises the kinds it knows", () => {
+  it("recognizes the kinds it knows", () => {
     expect(sniffPicture(PNG)).toBe("png");
     expect(sniffPicture(bytes([0xff, 0xd8, 0xff, 0xe0], new Array(10).fill(0)))).toBe("jpeg");
     expect(sniffPicture(emfA)).toBe("emf");

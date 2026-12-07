@@ -1,7 +1,7 @@
 import "reflect-metadata";
 import { describe, expect, it } from "vitest";
 import { pathParamNames } from "../src/mcp/bridge/bridge.types";
-import { BRIDGE_TOOLS } from "../src/mcp/bridge/catalogue";
+import { BRIDGE_TOOLS } from "../src/mcp/bridge/catalog";
 import { listRoutes, type RouteInfo } from "../src/mcp/bridge/routes";
 import { COMPLETED_PHASES, ROUTE_RULES, ruleFor } from "../src/mcp/bridge/route-rules";
 import { toInputSchema } from "../src/mcp/bridge/bridge-schema";
@@ -71,7 +71,7 @@ describe("MCP coverage of the REST API", () => {
   });
 });
 
-describe("MCP tool catalogue", () => {
+describe("MCP tool catalog", () => {
   it("keeps each tool's permissions equal to its route's @RequirePermissions", () => {
     for (const t of BRIDGE_TOOLS) {
       const route = BY_KEY.get(`${t.method} ${t.path}`)!;

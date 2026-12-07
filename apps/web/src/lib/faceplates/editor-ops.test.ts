@@ -93,7 +93,7 @@ describe("names", () => {
     expect(freeName([p("a", { name: "Port 1" }), p("b", { name: "port 1 (2)" })], "Port 1")).toBe("Port 1 (3)");
   });
 
-  it("adds a port like its neighbours, inside the picture", () => {
+  it("adds a port like its neighbors, inside the picture", () => {
     const n = newPort([p("a", { w: 0.04, h: 0.1 })], "rj45", { x: 1, y: 0 });
     expect(n.w).toBe(0.04);
     expect(n.x + n.w).toBeLessThanOrEqual(1);

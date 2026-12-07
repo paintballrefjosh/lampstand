@@ -26,6 +26,8 @@ export const SIGNAGE_KEYS = {
   notifyNewPis: "signage.notify_new_pis",
   bulkWindow: "signage.bulk_window",
   liveMaxMinutes: "signage.live_max_minutes",
+  checkGraceMinutes: "signage.check_grace_minutes",
+  thumbnailMinutes: "signage.thumbnail_minutes",
 } as const;
 
 /** Keys shown on the Security settings page (the rest are on the general Signage settings page or managed by actions). */
@@ -53,9 +55,32 @@ export const SIGNAGE_GENERAL_KEYS: readonly string[] = [
   SIGNAGE_KEYS.notifyNewPis,
   SIGNAGE_KEYS.bulkWindow,
   SIGNAGE_KEYS.liveMaxMinutes,
+  SIGNAGE_KEYS.checkGraceMinutes,
+  SIGNAGE_KEYS.thumbnailMinutes,
 ];
 
+/** Minutes a screen has after a start or a content change before a mismatch counts as an error. */
+export const SIGNAGE_CHECK_GRACE_DEFAULT_MIN = 5;
+export const SIGNAGE_CHECK_GRACE_MAX_MIN = 120;
+
 type Getter = (key: string) => unknown;
+
+/** How often each screen's picture is refreshed for the Screens page, in minutes; 0 = never. */
+export const SIGNAGE_THUMBNAIL_DEFAULT_MIN = 10;
+export function readThumbnailMinutes(get: Getter): number {
+  const v = get(SIGNAGE_KEYS.thumbnailMinutes);
+  const n = typeof v === "number" ? v : typeof v === "string" && v.trim() !== "" ? Number(v) : NaN;
+  if (!Number.isFinite(n)) return SIGNAGE_THUMBNAIL_DEFAULT_MIN;
+  return Math.min(1440, Math.max(0, Math.round(n)));
+}
+
+/** The grace period from the setting: a whole number of minutes from 0 to 120 (anything else is the default). */
+export function readCheckGraceMinutes(get: Getter): number {
+  const v = get(SIGNAGE_KEYS.checkGraceMinutes);
+  const n = typeof v === "number" ? v : typeof v === "string" && v.trim() !== "" ? Number(v) : NaN;
+  if (!Number.isFinite(n)) return SIGNAGE_CHECK_GRACE_DEFAULT_MIN;
+  return Math.min(SIGNAGE_CHECK_GRACE_MAX_MIN, Math.max(0, Math.round(n)));
+}
 
 const bool = (v: unknown, d: boolean) => (typeof v === "boolean" ? v : d);
 const str = (v: unknown, d: string) => (typeof v === "string" ? v.trim() : d);

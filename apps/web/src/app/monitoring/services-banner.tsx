@@ -36,7 +36,7 @@ interface ServicesResponse {
 /**
  * Banner of platform-service health that lives at the top of /monitoring. The
  * api probes its real runtime dependencies (DB, MinIO, Meili, monitor worker)
- * and we synthesise three implicit "we're here, so it must be up" cards for
+ * and we synthesize three implicit "we're here, so it must be up" cards for
  * the request-path components (Caddy, Web, API) — if any of those were down
  * this page wouldn't render at all.
  *
@@ -180,7 +180,7 @@ function ServiceDetail({
         ) : implicit ? (
           <p className="text-xs text-slate-500 dark:text-slate-400">
             No live probe — this card reports OK by inference: if this page rendered, the request
-            travelled through {service.name} successfully.
+            traveled through {service.name} successfully.
           </p>
         ) : (
           <p className="text-xs text-slate-500 dark:text-slate-400">No further details available.</p>

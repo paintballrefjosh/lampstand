@@ -37,7 +37,7 @@ const MOD_ID = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
 const IMG_ID = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";
 const NOW = new Date().toISOString();
 
-/** A flat grey picture drawn in the page, so the test needs no image files. */
+/** A flat gray picture drawn in the page, so the test needs no image files. */
 async function makePng(page: Page, w: number, h: number): Promise<Buffer> {
   const b64 = await page.evaluate(
     ([width, height]) => {

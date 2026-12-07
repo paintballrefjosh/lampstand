@@ -39,7 +39,7 @@ import { ClusterJobs } from "../cluster/cluster-jobs.service";
 import { NotificationDeliveryService } from "../notifications/notification-delivery.service";
 import { deleteInBatches } from "../retention/batched-delete";
 import { ApiBridge, BridgeError } from "../mcp/bridge/api-bridge.service";
-import { BRIDGE_TOOLS } from "../mcp/bridge/catalogue";
+import { BRIDGE_TOOLS } from "../mcp/bridge/catalog";
 import { strictInput, toInputSchema } from "../mcp/bridge/bridge-schema";
 import type { BridgeTool } from "../mcp/bridge/bridge.types";
 import { assistantFingerprint, gatherAssistantReadiness, readAssistantConfig, type AssistantConfig } from "./readiness";
@@ -90,7 +90,7 @@ interface ToolEntry {
 
 /**
  * The assistant (docs/assistant.md). Every lookup runs AS the person asking: search with their own filters, and the MCP
- * catalogue's read tools through the real routes with their session cookie, so it can never read what they could not in
+ * catalog's read tools through the real routes with their session cookie, so it can never read what they could not in
  * the browser. Read-only by construction (only `read` tools, minus a deny-list). Tool results are wrapped as untrusted
  * data. Nothing about the person's data is logged; the audit row has names and counts only.
  */
@@ -271,7 +271,7 @@ export class AssistantService implements OnModuleInit {
 
   // ---- the tools the model may use ----
 
-  /** The read tools this person may use: search, and the MCP catalogue's read tools minus the deny-list. */
+  /** The read tools this person may use: search, and the MCP catalog's read tools minus the deny-list. */
   tools(user: AuthenticatedUser, sessionCookie: string, ip: string | null): Map<string, ToolEntry> {
     const out = new Map<string, ToolEntry>();
     const searchArgs = z.object({ query: z.string().trim().min(1).max(200), kinds: z.array(z.enum(SEARCH_KINDS as [string, ...string[]])).max(8).optional() }).strict();

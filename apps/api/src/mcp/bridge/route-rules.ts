@@ -3,7 +3,7 @@ import type { RouteInfo } from "./routes";
 /**
  * Where every API route stands with regard to the MCP server. The coverage
  * test (`apps/api/test/mcp-coverage.test.ts`) fails when a route is neither a
- * catalogue tool nor named here, so a new endpoint cannot be forgotten: add a
+ * catalog tool nor named here, so a new endpoint cannot be forgotten: add a
  * tool, or add a rule that says why not.
  *
  *  - `excluded`: deliberately not offered to agents, with the reason.
@@ -69,6 +69,7 @@ export const ROUTE_RULES: RouteRule[] = [
   { pattern: "POST /notifications/test-email", status: "excluded", reason: "sends email on demand" },
   { pattern: "POST /search/reindex", status: "excluded", reason: "maintenance operation, not a task for an agent" },
   { pattern: "POST /dns/test", status: "excluded", reason: NO_SECRETS },
+  { pattern: "GET /infra/targets/:id/disk-forecast", status: "excluded", reason: "a line on the host page; the disk gauge and its history are already in the infra tools" },
   { pattern: "POST /infra/targets/test", status: "excluded", reason: NO_SECRETS },
   { pattern: "POST /printers/test", status: "excluded", reason: NO_SECRETS },
   { pattern: "POST /ups/test", status: "excluded", reason: NO_SECRETS },
@@ -124,6 +125,19 @@ export const ROUTE_RULES: RouteRule[] = [
   { pattern: "POST /assets/*/return", status: "excluded", reason: "checking an item back in is a person's own action at the item, done in the web app" },
   { pattern: "PUT /assets/*/due", status: "excluded", reason: "the due date is agreed with the person who has the item, in the web app" },
   { pattern: "POST /assets/import", status: "excluded", reason: "a bulk import from a spreadsheet, previewed by a person in the web app; an agent adds items one at a time (assets_create)" },
+  { pattern: "PUT /attendance/plans/*", status: "excluded", reason: "a floor plan is drawn on the canvas in the web app" },
+  { pattern: "POST /attendance/plans/*/background", status: "excluded", reason: "builds the room picture from camera pictures on the web page, after the admin checks the preview" },
+  { pattern: "POST /attendance/plans/*/background/preview", status: "excluded", reason: "a picture preview for the room picture page in the web app" },
+  { pattern: "* /attendance/plans/*/image", status: "excluded", reason: "a picture upload (or its removal or download) for the plan editor in the web app" },
+  { pattern: "GET /attendance/rooms", status: "excluded", reason: "the room list for the plan pages; locations_list has the rooms and attendance_plan_get one room's boxes" },
+  { pattern: "POST /attendance/events", status: "excluded", reason: "events and recurring series are set up by an Attendance admin in the web app" },
+  { pattern: "PATCH /attendance/events/*", status: "excluded", reason: "events and recurring series are set up by an Attendance admin in the web app" },
+  { pattern: "DELETE /attendance/events/*", status: "excluded", reason: "no delete tools for records people keep" },
+  { pattern: "* /attendance/series", status: "excluded", reason: "events and recurring series are set up by an Attendance admin in the web app" },
+  { pattern: "* /attendance/series/*", status: "excluded", reason: "events and recurring series are set up by an Attendance admin in the web app" },
+  { pattern: "* /attendance/cameras", status: "excluded", reason: "cameras hold a stream address (a credential) and are set up in the web app" },
+  { pattern: "* /attendance/cameras/**", status: "excluded", reason: "cameras hold a stream address (a credential), their pictures are for the web page, and a reading reaches the camera" },
+  { pattern: "GET /attendance/vision", status: "excluded", reason: "a status check of the bundled detector, shown on the cameras page" },
   { pattern: "POST /livestreams", status: "excluded", reason: "a stream is set up in the web app: its private link is a credential, and the form explains each platform" },
   { pattern: "PATCH /livestreams/:id", status: "excluded", reason: "a stream is set up in the web app: its private link is a credential" },
   { pattern: "DELETE /livestreams/:id", status: "excluded", reason: "no delete tools for records people keep" },
@@ -140,6 +154,8 @@ export const ROUTE_RULES: RouteRule[] = [
   { pattern: "POST|PATCH /signage/folders/**", status: "excluded", reason: "the library's folders are arranged by people in the web app, beside the pictures" },
   { pattern: "GET /signage/media/:id/file", status: "excluded", reason: "the picture or video itself, for the web page's preview" },
   { pattern: "GET /signage/media/:id/thumb", status: "excluded", reason: "a thumbnail for the web page" },
+  { pattern: "GET /signage/screens/:id/screenshot", status: "excluded", reason: "a picture for the web page; signage_screens_list carries the check and when it was taken" },
+  { pattern: "GET|POST|PUT|PATCH /signage/floorplan/**", status: "excluded", reason: "the floor plan is laid out by dragging screens onto pictures in the web app" },
   { pattern: "DELETE /signage/**", status: "excluded", reason: NO_DELETE },
   { pattern: "POST /signage/schedules/:id/end", status: "excluded", reason: "ends what every TV in the entry's target shows right now; a person presses End now" },
   { pattern: "POST|PATCH /signage/screens/**", status: "excluded", reason: "a screen describes equipment (its TV, Roku address and input); set up by a Signage admin in the web app" },
@@ -177,7 +193,7 @@ export const ROUTE_RULES: RouteRule[] = [
   { pattern: "POST|PUT|PATCH|DELETE /users/**", status: "excluded", reason: ADMIN_WRITES },
   { pattern: "POST|PUT|PATCH|DELETE /groups/**", status: "excluded", reason: ADMIN_WRITES },
   { pattern: "PUT|DELETE /settings/**", status: "excluded", reason: ADMIN_WRITES },
-  // ---- Load balancers (docs/load-balancers.md): reads are tools (catalogue/loadbalancers.tools.ts); every write is a person's, in the web app ----
+  // ---- Load balancers (docs/load-balancers.md): reads are tools (catalog/loadbalancers.tools.ts); every write is a person's, in the web app ----
   { pattern: "POST /load-balancers/clusters", status: "excluded", reason: `a cluster is created with its nodes and their logins: set up in the web app (${ADMIN_WRITES})` },
   { pattern: "PATCH /load-balancers/clusters/*", status: "excluded", reason: `a cluster's name and addresses are set in the web app (${ADMIN_WRITES})` },
   { pattern: "DELETE /load-balancers/clusters/*", status: "excluded", reason: NO_DELETE },
@@ -203,7 +219,7 @@ export const ROUTE_RULES: RouteRule[] = [
   { pattern: "DELETE /load-balancers/certificates/*", status: "excluded", reason: NO_DELETE },
   { pattern: "POST /load-balancers/endpoints/*/dns", status: "excluded", reason: "creating DNS records is a change to public or internal DNS: a person does it in the web app" },
   { pattern: "DELETE /load-balancers/dns-records/*", status: "excluded", reason: NO_DELETE },
-  // ---- Operational reads that are tools (catalogue/loadbalancers.tools.ts): the rule above is only for what has no tool ----
+  // ---- Operational reads that are tools (catalog/loadbalancers.tools.ts): the rule above is only for what has no tool ----
 ];
 
 function compile(pattern: string): { methods: Set<string> | null; path: RegExp } {

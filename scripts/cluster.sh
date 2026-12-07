@@ -13,7 +13,7 @@
 #                                bundle per node address, in data/cluster-certs/
 #   install-certs <bundle-dir>   on each node: install that node's bundle into data/certs/
 #   start-data                   on each node: start the database and object store (not the app)
-#   init-db                      ONCE, on one node: initialise the database cluster, create the
+#   init-db                      ONCE, on one node: initialize the database cluster, create the
 #                                lampstand database and the app's database user (safe to run again,
 #                                e.g. after restoring a backup made on a single-node install)
 #   db-members <count> [secs]    wait until <count> database nodes have joined (after init-db)
@@ -189,7 +189,7 @@ case "$cmd" in
     [[ ${#services[@]} -gt 0 ]] || die "nothing to start: this node uses an external database and object store."
     dc up -d "${services[@]}"
     echo "started: ${services[*]}"
-    echo "The database reports unhealthy until the cluster is initialised (init-db, once, on one node)."
+    echo "The database reports unhealthy until the cluster is initialized (init-db, once, on one node)."
     ;;
 
   init-db)
@@ -200,9 +200,9 @@ case "$cmd" in
     # which is fine. Every node must be started (start-data) before this is useful, because init
     # only wakes the nodes that this one can reach.
     if out="$(crdb_exec init "${SQLARGS[@]}" 2>&1)"; then
-      echo "cluster initialised."
+      echo "cluster initialized."
     elif grep -qi "already been initialized" <<<"$out"; then
-      echo "the cluster was already initialised."
+      echo "the cluster was already initialized."
     else
       echo "$out" >&2
       die "cockroach init failed (is every node started and reachable on its CLUSTER_DB_PORT?)"

@@ -61,7 +61,7 @@ export class AttachmentsService {
   ): Promise<StoredAttachment> {
     const declared = (file.mimetype || "").toLowerCase();
     const filename = sanitiseFilename(file.filename);
-    // The admin's lists (Site settings): checklist types, cut down to the built-in catalogue,
+    // The admin's lists (Site settings): checklist types, cut down to the built-in catalog,
     // and custom extensions.
     const [typeSetting, extSetting] = await Promise.all([
       this.settings.get(ATTACHMENT_TYPES_SETTING),

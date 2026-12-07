@@ -3,7 +3,7 @@ import { NaveArches } from "@/components/nave-arches";
 /**
  * "Toward the light": the receding nave archway of the sign-in page. The geometry and motion live
  * in the shared `NaveArches` (also used by the home page's Nave look); this file only supplies the
- * sign-in colours: cool indigo for the distant frame, warm candlelight near the light.
+ * sign-in colors: cool indigo for the distant frame, warm candlelight near the light.
  */
 const VP_Y = 358;
 

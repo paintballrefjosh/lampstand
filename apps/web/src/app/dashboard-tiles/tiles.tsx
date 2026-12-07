@@ -21,7 +21,7 @@ import type { InfraSummary, Note, Ticket as TicketType, TicketStatus, WikiPage }
 type Tone = "brand" | "amber" | "sky" | "emerald";
 
 // Solid, dark-enough gradients so white text is always readable (no per-theme
-// tuning, no color clash) — the whole tile becomes a coloured touch button.
+// tuning, no color clash) — the whole tile becomes a colored touch button.
 const TONE: Record<Tone, string> = {
   brand: "bg-gradient-to-br from-brand-600 to-brand-800",
   amber: "bg-gradient-to-br from-amber-600 to-orange-700",
@@ -66,7 +66,7 @@ function CountCard({
 }
 
 /**
- * Shared empty state for tiles with no content yet — a centred, muted icon over
+ * Shared empty state for tiles with no content yet — a centered, muted icon over
  * a short line and an optional call-to-action, so an empty tile reads as
  * intentional rather than unfinished.
  */
@@ -330,7 +330,7 @@ export function MonitoringOverviewTile() {
   const [rows, setRows] = useState<OverviewRow[] | null>(null);
 
   useEffect(() => {
-    let cancelled = false;
+    let canceled = false;
     async function load() {
       const [mon, infra, unifi, cisco, dns] = await Promise.all([
         getJson("/api/monitors/summary"),
@@ -339,14 +339,14 @@ export function MonitoringOverviewTile() {
         getJson("/api/cisco/switches"),
         getJson("/api/dns/summary"),
       ]);
-      if (!cancelled) setRows(buildOverviewRows(mon, infra, unifi, cisco, dns));
+      if (!canceled) setRows(buildOverviewRows(mon, infra, unifi, cisco, dns));
     }
     void load();
     const t = setInterval(() => {
       if (document.visibilityState !== "hidden") void load();
     }, 15_000);
     return () => {
-      cancelled = true;
+      canceled = true;
       clearInterval(t);
     };
   }, []);
@@ -423,7 +423,7 @@ export function PlanningCenterNextServiceTile() {
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   useEffect(() => {
-    let cancelled = false;
+    let canceled = false;
     async function load() {
       try {
         const h = await fetch("/api/planning-center/health", {
@@ -431,7 +431,7 @@ export function PlanningCenterNextServiceTile() {
           cache: "no-store",
         });
         if (!h.ok) {
-          if (!cancelled) {
+          if (!canceled) {
             setState("error");
             setErrorMsg(`health (${h.status})`);
           }
@@ -439,11 +439,11 @@ export function PlanningCenterNextServiceTile() {
         }
         const health = (await h.json()) as { configured: boolean; reachable: boolean; error: string | null };
         if (!health.configured) {
-          if (!cancelled) setState("unconfigured");
+          if (!canceled) setState("unconfigured");
           return;
         }
         if (!health.reachable) {
-          if (!cancelled) {
+          if (!canceled) {
             setState("error");
             setErrorMsg(health.error ?? "unreachable");
           }
@@ -457,7 +457,7 @@ export function PlanningCenterNextServiceTile() {
         const plans = (await plansRes.json()) as PcPlan[];
         const next = plans[0];
         if (!next) {
-          if (!cancelled) setState("empty");
+          if (!canceled) setState("empty");
           return;
         }
         const detailRes = await fetch(
@@ -470,13 +470,13 @@ export function PlanningCenterNextServiceTile() {
           times: { id: string; startsAt: string | null; description: string | null }[];
           assignments: PcAssignment[];
         };
-        if (cancelled) return;
+        if (canceled) return;
         setPlan(detail.plan ?? next);
         setTimes(detail.times ?? []);
         setAssignments(detail.assignments ?? []);
         setState("ready");
       } catch (err) {
-        if (!cancelled) {
+        if (!canceled) {
           setState("error");
           setErrorMsg((err as Error).message);
         }
@@ -489,7 +489,7 @@ export function PlanningCenterNextServiceTile() {
       if (document.visibilityState !== "hidden") void load();
     }, 5 * 60_000);
     return () => {
-      cancelled = true;
+      canceled = true;
       clearInterval(t);
     };
   }, []);
@@ -604,7 +604,7 @@ export function MyChecklistsTile({ limit = 5 }: { limit?: number }) {
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    let cancelled = false;
+    let canceled = false;
     async function load() {
       try {
         const r = await fetch("/api/checklists/my/open-tasks", {
@@ -612,12 +612,12 @@ export function MyChecklistsTile({ limit = 5 }: { limit?: number }) {
           cache: "no-store",
         });
         if (!r.ok) {
-          if (!cancelled) setError(`failed (${r.status})`);
+          if (!canceled) setError(`failed (${r.status})`);
           return;
         }
-        if (!cancelled) setTasks((await r.json()) as OpenTask[]);
+        if (!canceled) setTasks((await r.json()) as OpenTask[]);
       } catch {
-        if (!cancelled) setError("failed");
+        if (!canceled) setError("failed");
       }
     }
     void load();
@@ -626,7 +626,7 @@ export function MyChecklistsTile({ limit = 5 }: { limit?: number }) {
       if (document.visibilityState !== "hidden") void load();
     }, 60_000);
     return () => {
-      cancelled = true;
+      canceled = true;
       clearInterval(t);
     };
   }, []);

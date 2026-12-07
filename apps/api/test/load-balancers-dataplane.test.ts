@@ -6,7 +6,7 @@ import { fixtureBody } from "./load-balancers-fixture";
 
 /**
  * The Data Plane client (docs/load-balancers.md, docs/load-balancers-trial.md) against a fake node: a list of request
- * handlers, the transaction and reload behaviour the trial observed, and captured answers where there are some. The real
+ * handlers, the transaction and reload behavior the trial observed, and captured answers where there are some. The real
  * node is exercised by test/load-balancers-dataplane.harness.test.ts (LB_HARNESS=1).
  */
 

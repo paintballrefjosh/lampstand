@@ -20,7 +20,7 @@ interface Row extends SignagePlaylistItemInput {
   key: string;
 }
 
-const newRow = (target: { mediaId: string | null; folderId: string | null }): Row => ({ key: `new-${target.mediaId ?? target.folderId}-${Math.random()}`, ...target, durationS: null, enabled: true, validFrom: null, validUntil: null });
+const newRow = (target: { mediaId: string | null; folderId: string | null }): Row => ({ key: `new-${target.mediaId ?? target.folderId}-${Math.random()}`, ...target, durationS: null, enabled: true, validFrom: null, validUntil: null, sound: false });
 
 /** Edit one playlist: order, each item's time and dates, and add from the media library. Item changes save as they are made. */
 export default function SignagePlaylistPage({ params }: { params: Promise<{ id: string }> }) {
@@ -35,7 +35,7 @@ export default function SignagePlaylistPage({ params }: { params: Promise<{ id: 
   const [editing, setEditing] = useState(false);
   const [picking, setPicking] = useState(false);
   const saving = useItemSaving(async () => {
-    const items = rowsRef.current.map(({ mediaId, folderId, durationS, enabled, validFrom, validUntil }) => ({ mediaId, folderId, durationS, enabled, validFrom: validFrom || null, validUntil: validUntil || null }));
+    const items = rowsRef.current.map(({ mediaId, folderId, durationS, enabled, validFrom, validUntil, sound }) => ({ mediaId, folderId, durationS, enabled, validFrom: validFrom || null, validUntil: validUntil || null, sound }));
     // The rows on screen stay as they are: only the name, warnings and so on are taken from the answer.
     setPl(await sendJson<SignagePlaylist>(`/api/signage/playlists/${id}`, "PATCH", { items }));
   });
@@ -46,7 +46,7 @@ export default function SignagePlaylistPage({ params }: { params: Promise<{ id: 
       if (r.status === 403) return setState("forbidden");
       if (r.ok) {
         const p = (await r.json()) as SignagePlaylist;
-        rowsRef.current = p.items.map((it) => ({ key: it.id, mediaId: it.mediaId, folderId: it.folderId, durationS: it.durationS, enabled: it.enabled, validFrom: it.validFrom, validUntil: it.validUntil }));
+        rowsRef.current = p.items.map((it) => ({ key: it.id, mediaId: it.mediaId, folderId: it.folderId, durationS: it.durationS, enabled: it.enabled, validFrom: it.validFrom, validUntil: it.validUntil, sound: it.sound }));
         setRows(rowsRef.current);
         setPl(p);
         setState("ok");
@@ -102,12 +102,12 @@ export default function SignagePlaylistPage({ params }: { params: Promise<{ id: 
     if (r.folderId) {
       const inside = signageFolderMedia(r.folderId, folders, media ?? []);
       const empty = media !== null && inside.length === 0;
-      return { name: signageFolderPath(r.folderId, folders) || "Folder", kind: "folder", empty, thumb: inside.find((m) => m.hasThumb)?.id ?? null, detail: empty ? "Empty folder: nothing plays from it until files are added" : `Whole folder, ${inside.length} file${inside.length === 1 ? "" : "s"}` };
+      return { name: signageFolderPath(r.folderId, folders) || "Folder", kind: "folder", empty, silent: false, thumb: inside.find((m) => m.hasThumb)?.id ?? null, detail: empty ? "Empty folder: nothing plays from it until files are added" : `Whole folder, ${inside.length} file${inside.length === 1 ? "" : "s"}` };
     }
     const m = byId.get(r.mediaId!);
     const what = m?.kind === "video" ? `Video, ${seconds(m.durationS ?? 0)}` : m?.kind === "image" ? "Picture" : "New file";
     const state = !m || m.status === "ready" ? "" : m.status === "uploaded" || m.status === "processing" ? " · converting" : ` · ${m.status}`;
-    return { name: m?.name ?? "…", kind: m?.kind ?? null, empty: false, thumb: m?.hasThumb ? m.id : null, detail: what + state };
+    return { name: m?.name ?? "…", kind: m?.kind ?? null, empty: false, silent: m?.kind === "video" && m.status === "ready" && !m.hasAudio, thumb: m?.hasThumb ? m.id : null, detail: what + state + (m?.kind === "video" && m.hasAudio ? " · has sound" : "") };
   };
 
   return (
@@ -196,6 +196,12 @@ export default function SignagePlaylistPage({ params }: { params: Promise<{ id: 
               Until
               <input type="date" className={inputCls} disabled={ro} value={r.validUntil ?? ""} onChange={(e) => change((x) => x.map((y) => (y.key === r.key ? { ...y, validUntil: e.target.value || null } : y)), true)} onBlur={saving.flush} />
             </label>
+            {d.kind === "video" || r.folderId ? (
+              <label className="inline-flex items-center gap-1 text-xs text-slate-600 dark:text-slate-300" title={d.silent ? "This video has no sound: it was stored before sound was kept. Upload it again to get it." : undefined}>
+                <input type="checkbox" disabled={ro || d.silent} checked={r.sound && !d.silent} onChange={(e) => change((x) => x.map((y) => (y.key === r.key ? { ...y, sound: e.target.checked } : y)))} /> Play sound
+                {d.silent ? <span className="text-slate-500 dark:text-slate-400"> (none in file)</span> : null}
+              </label>
+            ) : null}
             <label className="inline-flex items-center gap-1 text-xs text-slate-600 dark:text-slate-300">
               <input type="checkbox" disabled={ro} checked={r.enabled} onChange={(e) => change((x) => x.map((y) => (y.key === r.key ? { ...y, enabled: e.target.checked } : y)))} /> On
             </label>

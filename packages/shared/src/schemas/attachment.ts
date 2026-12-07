@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-export const ATTACHMENT_PARENT_TYPES = ["note", "ticket", "ticket_comment", "wiki_page", "switch_model"] as const;
+export const ATTACHMENT_PARENT_TYPES = ["note", "ticket", "ticket_comment", "wiki_page", "switch_model", "attendance_plan", "signage_floor"] as const;
 export type AttachmentParentType = (typeof ATTACHMENT_PARENT_TYPES)[number];
 
 /**
@@ -29,7 +29,7 @@ export interface AttachmentTypeInfo {
  * fallback any client can claim, and it would defeat the byte check by giving the API no
  * declared type to compare against. Add to this list carefully, with a `check` that can verify it.
  */
-export const ATTACHMENT_TYPE_CATALOGUE: ReadonlyArray<AttachmentTypeInfo> = [
+export const ATTACHMENT_TYPE_CATALOG: ReadonlyArray<AttachmentTypeInfo> = [
   { mime: "image/png", label: "PNG image", ext: ".png", group: "Images", check: "magic" },
   { mime: "image/jpeg", label: "JPEG image", ext: ".jpg", group: "Images", check: "magic" },
   { mime: "image/gif", label: "GIF image", ext: ".gif", group: "Images", check: "magic" },
@@ -120,9 +120,9 @@ export const ATTACHMENT_TYPES_SETTING = "attachments.allowed_types";
 export const ATTACHMENT_CUSTOM_EXTENSIONS_SETTING = "attachments.custom_extensions";
 
 /**
- * Custom file extensions: types the catalogue does not know, added by an admin (setting
+ * Custom file extensions: types the catalog does not know, added by an admin (setting
  * `attachments.custom_extensions`, bare lowercase extensions such as "dwg"). They cannot be
- * verified against the file's bytes, so the rules are stricter than for catalogue types:
+ * verified against the file's bytes, so the rules are stricter than for catalog types:
  *  - matched by the file name's extension only, never by what the browser claims;
  *  - always stored and served as application/octet-stream, which downloads as a file
  *    (only image/* is ever shown inline) and is never sniffed (nosniff);
@@ -143,9 +143,9 @@ export const BLOCKED_ATTACHMENT_EXTENSIONS: ReadonlySet<string> = new Set([
   "php", "phtml", "asp", "aspx", "jsp", "cgi",
 ]);
 
-/** Extensions the checklist already covers (the catalogue's, plus the common alias .jpeg). */
-function catalogueExtensions(): Set<string> {
-  const out = new Set(ATTACHMENT_TYPE_CATALOGUE.map((t) => t.ext.replace(/^\./, "")));
+/** Extensions the checklist already covers (the catalog's, plus the common alias .jpeg). */
+function catalogExtensions(): Set<string> {
+  const out = new Set(ATTACHMENT_TYPE_CATALOG.map((t) => t.ext.replace(/^\./, "")));
   out.add("jpeg");
   return out;
 }
@@ -161,7 +161,7 @@ export function normaliseCustomExtension(input: string): CustomExtensionResult {
   if (BLOCKED_ATTACHMENT_EXTENSIONS.has(ext)) {
     return { ok: false, error: `.${ext} files can run code when opened, so they cannot be allowed.` };
   }
-  if (catalogueExtensions().has(ext)) {
+  if (catalogExtensions().has(ext)) {
     return { ok: false, error: `.${ext} is already covered by the checklist above; tick it there.` };
   }
   return { ok: true, ext };
@@ -180,24 +180,24 @@ export function resolveCustomAttachmentExtensions(stored: unknown): string[] {
   return out;
 }
 
-/** Catalogue entry for a content type, or undefined when it is not one an admin can allow. */
+/** Catalog entry for a content type, or undefined when it is not one an admin can allow. */
 export function findAttachmentType(mime: string): AttachmentTypeInfo | undefined {
   const lower = mime.toLowerCase();
-  return ATTACHMENT_TYPE_CATALOGUE.find((t) => t.mime === lower);
+  return ATTACHMENT_TYPE_CATALOG.find((t) => t.mime === lower);
 }
 
 /**
- * The effective allowed list from a stored setting value: catalogue entries only, so a bad
- * or hand-edited value can never allow a type outside the catalogue. Anything that is not a
- * list falls back to the defaults; an empty list is honoured (uploads off).
+ * The effective allowed list from a stored setting value: catalog entries only, so a bad
+ * or hand-edited value can never allow a type outside the catalog. Anything that is not a
+ * list falls back to the defaults; an empty list is honored (uploads off).
  */
 export function resolveAllowedAttachmentTypes(stored: unknown): string[] {
   if (!Array.isArray(stored)) return [...DEFAULT_ATTACHMENT_TYPES];
-  return ATTACHMENT_TYPE_CATALOGUE.map((t) => t.mime).filter((m) => stored.includes(m));
+  return ATTACHMENT_TYPE_CATALOG.map((t) => t.mime).filter((m) => stored.includes(m));
 }
 
-/** Subset of the catalogue that has no reliable signature (see `AttachmentCheck`). */
-export const ATTACHMENT_MAGICLESS_TYPES: ReadonlyArray<string> = ATTACHMENT_TYPE_CATALOGUE.filter(
+/** Subset of the catalog that has no reliable signature (see `AttachmentCheck`). */
+export const ATTACHMENT_MAGICLESS_TYPES: ReadonlyArray<string> = ATTACHMENT_TYPE_CATALOG.filter(
   (t) => t.check === "none",
 ).map((t) => t.mime);
 

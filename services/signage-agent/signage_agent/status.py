@@ -175,6 +175,7 @@ def collect(full: bool = True) -> Dict[str, object]:
         "tvError": player.get("tvError") if fresh else None,
         "roku": player.get("roku") if fresh else None,
         "displayMode": player.get("displayMode") if fresh else None,
+        "outputMode": player.get("outputSize") if fresh else None,
         "decoder": player.get("decoder") if fresh else None,
         "playback": player.get("playback") if fresh else None,
         "osUpdateState": (read_json(paths.OS_UPDATE_STATE) or {}).get("state"),

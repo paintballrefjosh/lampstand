@@ -22,13 +22,13 @@ export function NotificationDeliveryForm() {
   const [ok, setOk] = useState<string | null>(null);
 
   useEffect(() => {
-    let cancelled = false;
+    let canceled = false;
     void (async () => {
       try {
         const r = await fetch("/api/v1/me/notification-delivery", { credentials: "same-origin", cache: "no-store" });
         if (r.ok) {
           const { timeZone, ...rest } = (await r.json()) as Loaded;
-          if (!cancelled) {
+          if (!canceled) {
             setValue(rest);
             setZone(timeZone);
           }
@@ -36,10 +36,10 @@ export function NotificationDeliveryForm() {
       } catch {
         /* keep the defaults */
       }
-      if (!cancelled) setLoaded(true);
+      if (!canceled) setLoaded(true);
     })();
     return () => {
-      cancelled = true;
+      canceled = true;
     };
   }, []);
 

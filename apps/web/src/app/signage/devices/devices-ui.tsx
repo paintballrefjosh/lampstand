@@ -44,14 +44,14 @@ export function RunLog({ runId, onFinished }: { runId: string; onFinished?: (run
   const stepsRef = useRef<HTMLOListElement | null>(null);
 
   useEffect(() => {
-    let cancelled = false;
+    let canceled = false;
     let timer: ReturnType<typeof setTimeout> | null = null;
     const load = async () => {
       const r = await fetch(`/api/signage/runs/${runId}`, { credentials: "same-origin", cache: "no-store" }).catch(() => null);
-      if (cancelled) return;
+      if (canceled) return;
       if (r?.ok) {
         const next = (await r.json()) as SignageSetupRun;
-        if (cancelled) return;
+        if (canceled) return;
         setRun(next);
         if (!runBusy(next) && !finished.current) {
           finished.current = true;
@@ -64,7 +64,7 @@ export function RunLog({ runId, onFinished }: { runId: string; onFinished?: (run
     };
     void load();
     return () => {
-      cancelled = true;
+      canceled = true;
       if (timer) clearTimeout(timer);
     };
   }, [runId, onFinished]);

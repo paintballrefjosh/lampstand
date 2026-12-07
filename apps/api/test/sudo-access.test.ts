@@ -222,7 +222,7 @@ describe("helpers", () => {
     expect(sudoersFileFor("first.last")).toBe("/etc/sudoers.d/zz-lampstand-first_last");
   });
 
-  it("recognises the ways sudo says no", () => {
+  it("recognizes the ways sudo says no", () => {
     expect(looksDenied("josh is not in the sudoers file.")).toBe(true);
     expect(looksDenied("Sorry, user josh may not run sudo on host.")).toBe(true);
     expect(looksDenied("sudo-rs: I'm sorry bob. I'm afraid I can't do that")).toBe(true);

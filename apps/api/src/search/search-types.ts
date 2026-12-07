@@ -2,7 +2,7 @@
 
 /**
  * Type discriminator stamped on every indexed document. Drives the result
- * label/colour on the frontend.
+ * label/color on the frontend.
  */
 export type SearchKind =
   | "ticket"
@@ -82,7 +82,7 @@ export const LB_KINDS: SearchKind[] = ["lb_cluster", "lb_backend", "lb_endpoint"
 export function searchDocId(kind: SearchKind, resourceId: string): string {
   // Meilisearch primary keys allow only [A-Za-z0-9_-]; UUIDs already qualify,
   // but MAC-address-keyed docs (UniFi devices/clients) contain colons, so
-  // sanitise. The raw value is preserved separately in `resourceId`.
+  // sanitize. The raw value is preserved separately in `resourceId`.
   const safe = resourceId.replace(/[^A-Za-z0-9_-]/g, "_");
   return `${kind}_${safe}`;
 }

@@ -32,7 +32,7 @@ export function Markdown({ children }: { children: string }) {
         remarkPlugins={[remarkGfm, remarkTableMeta]}
         components={{
           // Mentions are emitted as <mention> via the pre-pass below. Without
-          // rehype-raw, react-markdown won't recognise raw HTML — so we use a
+          // rehype-raw, react-markdown won't recognize raw HTML — so we use a
           // text-only token (a backtick-wrapped string) that we then catch
           // here in the `code` renderer.
           code(props) {

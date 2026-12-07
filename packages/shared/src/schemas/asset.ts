@@ -253,7 +253,7 @@ export function parseCsv(text: string): string[][] {
 
 type ImportField = "tag" | "name" | "category" | "make" | "model" | "serial" | "room" | "status" | "lendable" | "purchasedOn" | "cost" | "warrantyUntil" | "notes";
 
-/** Column headings each field is recognised by (compared lower-case, spaces and punctuation ignored). */
+/** Column headings each field is recognized by (compared lower-case, spaces and punctuation ignored). */
 const HEADINGS: Record<ImportField, string[]> = {
   tag: ["tag", "assettag", "assetid", "asset", "assetnumber", "id"],
   name: ["name", "item", "itemname", "assetname", "description", "equipment"],

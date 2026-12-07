@@ -4,7 +4,7 @@ import { useState, useTransition } from "react";
 import {
   ATTACHMENT_CUSTOM_EXTENSIONS_SETTING,
   ATTACHMENT_TYPES_SETTING,
-  ATTACHMENT_TYPE_CATALOGUE,
+  ATTACHMENT_TYPE_CATALOG,
   DEFAULT_ATTACHMENT_TYPES,
   MAX_CUSTOM_ATTACHMENT_EXTENSIONS,
   normaliseCustomExtension,
@@ -18,7 +18,7 @@ function sameSet(a: readonly string[], b: readonly string[]): boolean {
 
 /**
  * Which file types people may upload as attachments (wiki pages, notes, tickets). The checklist comes
- * from a closed catalogue in @lampstand/shared, each type verified against the file's own bytes on upload.
+ * from a closed catalog in @lampstand/shared, each type verified against the file's own bytes on upload.
  * "Other file extensions" is free text but unverified, so it is download-only and the dangerous
  * extensions (html, svg, exe, ...) are refused; the same rules run on the server.
  */
@@ -92,7 +92,7 @@ export function AttachmentSettings({ allowed, custom }: { allowed: string[]; cus
       setDraftError(null);
     }
     startTransition(async () => {
-      const value = ATTACHMENT_TYPE_CATALOGUE.map((t) => t.mime).filter((m) => selected.includes(m));
+      const value = ATTACHMENT_TYPE_CATALOG.map((t) => t.mime).filter((m) => selected.includes(m));
       const failures: string[] = [];
       if (!sameSet(value, saved)) {
         const err = await post(ATTACHMENT_TYPES_SETTING, value);
@@ -131,7 +131,7 @@ export function AttachmentSettings({ allowed, custom }: { allowed: string[]; cus
           <fieldset key={group} className="text-sm">
             <legend className="font-medium">{group}</legend>
             <div className="mt-2 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-              {ATTACHMENT_TYPE_CATALOGUE.filter((t) => t.group === group).map((t) => (
+              {ATTACHMENT_TYPE_CATALOG.filter((t) => t.group === group).map((t) => (
                 <label key={t.mime} className="flex items-start gap-2">
                   <input
                     type="checkbox"

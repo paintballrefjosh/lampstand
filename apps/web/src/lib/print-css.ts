@@ -1,5 +1,5 @@
 /**
- * Rules shared by the printable pages (cabinet sheet, port sheets). The page is A4 portrait with a modest margin; colours
+ * Rules shared by the printable pages (cabinet sheet, port sheets). The page is A4 portrait with a modest margin; colors
  * and pictures are printed as drawn (browsers drop backgrounds unless asked), and the nav chrome is left out by the pages
  * themselves. A row of a table is never split across two pages and a table's heading repeats on each.
  */

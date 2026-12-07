@@ -90,7 +90,7 @@ test.describe("UniFi device page", () => {
     await page.waitForURL(new RegExp(`/monitoring/network/devices/${encodeURIComponent(MAC)}$`));
     await expect(page.getByRole("heading", { name: "Hall switch", exact: true })).toBeVisible();
     await expect(page.getByText("1 of 2 ports up.")).toBeVisible();
-    await expect(page.getByRole("list", { name: "Port colours" })).toHaveCount(1);
+    await expect(page.getByRole("list", { name: "Port colors" })).toHaveCount(1);
 
     const port1 = page.getByRole("button", { name: "1, up, 1 Gbps, PoE, 4.2 W" });
     await expect(port1).toBeVisible();

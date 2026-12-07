@@ -25,7 +25,7 @@ import "react-resizable/css/styles.css";
  */
 const ReactGridLayout = WidthProvider(GridLayout);
 // A coarse grid on purpose: 12 columns across and rows of 20 px with 12 px between, so a card moves and resizes in clear steps
-// (32 px up and down, a column across) and neighbours line up. A card that fits its content takes the rows that hold it.
+// (32 px up and down, a column across) and neighbors line up. A card that fits its content takes the rows that hold it.
 const ROW_HEIGHT = 20;
 const GAP = 12;
 const FALLBACK_ROWS = 6;

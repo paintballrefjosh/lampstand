@@ -43,7 +43,7 @@ const ROUTES = [
   "/", "/activity", "/notifications", "/notes", "/tickets", "/tickets/new", "/tickets/canned-replies",
   "/wiki", "/wiki/new", "/wiki/review", "/wiki/templates", "/wiki/import",
   "/checklists", "/printers", "/printers/settings", "/propresenter", "/propresenter/settings", "/planning-center", "/planning-center/settings", "/planning-center/links", "/dns", "/ipam", "/cabinets", "/device-profiles", "/status",
-  "/monitoring", "/monitoring/new", "/monitoring/infra", "/monitoring/infra/new", "/monitoring/infra/service-templates", "/monitoring/infra/service-groups", "/monitoring/network", "/monitoring/ups", "/monitoring/alert-channels", "/renewals", "/monitoring/network/vouchers", "/monitoring/settings", "/monitoring/network/settings", "/monitoring/ups/settings", "/dns/settings", "/ipam/settings", "/reports/monthly", "/assistant", "/assets", "/assets/import", "/rooms", "/livestreams", "/livestreams/settings",
+  "/monitoring", "/monitoring/new", "/monitoring/infra", "/monitoring/infra/new", "/monitoring/infra/service-templates", "/monitoring/infra/service-groups", "/monitoring/network", "/monitoring/ups", "/monitoring/alert-channels", "/renewals", "/monitoring/network/vouchers", "/monitoring/settings", "/monitoring/network/settings", "/monitoring/ups/settings", "/dns/settings", "/ipam/settings", "/reports/monthly", "/assistant", "/assets", "/assets/import", "/rooms", "/livestreams", "/livestreams/settings", "/attendance", "/attendance/events", "/attendance/plans", "/attendance/cameras", "/attendance/settings",
   "/signage", "/signage/schedules", "/signage/playlists", "/signage/media", "/signage/power", "/signage/devices", "/signage/devices?tab=found", "/signage/settings", "/signage/security", "/signage/guide",
   "/monitoring/network-cisco", "/monitoring/network-cisco/backups", "/monitoring/network-cisco/drift",
   "/monitoring/network-cisco/lookup", "/monitoring/network-cisco/topology", "/monitoring/network-cisco/vlans",
@@ -94,7 +94,7 @@ const scanned: string[] = [];
  * other rule, and target-size for the menu's own items, still counts.
  */
 async function scan(page: Page, where: string, scheme: string, size: string, opts: { menuOpen?: boolean } = {}) {
-  // A colour caught half way through a transition is not what a person sees at rest.
+  // A color caught half way through a transition is not what a person sees at rest.
   await page.addStyleTag({ content: "*,*::before,*::after{transition:none!important;animation:none!important}" });
   await page.mouse.move(0, 0);
   const result = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"]).analyze();

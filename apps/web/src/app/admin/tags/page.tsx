@@ -20,7 +20,7 @@ export default async function AdminTagsPage() {
         <PageTitle icon={Tags}>Tags</PageTitle>
         <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
           Tags can be applied to tickets, notes, and wiki pages. Anyone can use a tag they
-          can read; admins can rename/recolour or delete them.
+          can read; admins can rename/recolor or delete them.
         </p>
         <TagsAdminClient initial={tags} />
       </main>

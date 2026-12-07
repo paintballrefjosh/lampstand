@@ -106,25 +106,25 @@ export function CommandPalette({ access }: { access: Access }) {
   // offered matches the moment: "Resume alerts" only while they are paused.
   useEffect(() => {
     if (!open) return;
-    let cancelled = false;
+    let canceled = false;
     void (async () => {
       try {
         const r = await fetch("/api/v1/me", { credentials: "same-origin", cache: "no-store" });
         if (!r.ok) return;
         const body = (await r.json()) as { id?: string; permissions?: string[] };
-        if (cancelled || !body.id) return;
+        if (canceled || !body.id) return;
         const user: PaletteUser = { id: body.id, permissions: body.permissions ?? [], access };
         setMe(user);
         if (user.permissions.includes("monitors:write:any")) {
           const m = await fetch("/api/v1/monitors/maintenance", { credentials: "same-origin", cache: "no-store" });
-          if (m.ok && !cancelled) setAlertsPaused(((await m.json()) as { enabled: boolean }).enabled === true);
+          if (m.ok && !canceled) setAlertsPaused(((await m.json()) as { enabled: boolean }).enabled === true);
         }
       } catch {
         /* the palette still searches and lists nothing it cannot be sure of */
       }
     })();
     return () => {
-      cancelled = true;
+      canceled = true;
     };
   }, [open, access]);
 

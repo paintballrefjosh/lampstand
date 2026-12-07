@@ -26,7 +26,7 @@ export const OFFSITE_RETRY_MINUTES = 30;
 export const OFFSITE_STALE_DAYS = 8;
 
 /**
- * Normalise the folder inside the bucket: no leading slash, one trailing slash, or empty for the bucket's top.
+ * Normalize the folder inside the bucket: no leading slash, one trailing slash, or empty for the bucket's top.
  * Returns an error message for something that cannot be a safe key prefix.
  */
 export function normaliseOffsitePrefix(raw: string): { ok: true; prefix: string } | { ok: false; error: string } {

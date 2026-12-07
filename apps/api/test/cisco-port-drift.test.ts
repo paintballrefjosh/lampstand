@@ -55,7 +55,7 @@ describe("normaliseSpeed", () => {
     expect(normaliseSpeed("100M")).toBe("100");
     expect(normaliseSpeed("100")).toBe("100");
   });
-  it("treats blank and auto forms as auto, and keeps what it does not recognise", () => {
+  it("treats blank and auto forms as auto, and keeps what it does not recognize", () => {
     for (const v of ["", "auto", "AUTO", null, undefined, "auto 10 100"]) expect(normaliseSpeed(v)).toBe("auto");
     expect(normaliseSpeed("fast")).toBe("fast");
   });

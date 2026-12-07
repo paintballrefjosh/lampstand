@@ -12,7 +12,7 @@ import { SettingsService } from "./settings.service";
  * If you add more values here, keep them visible-to-everyone things (name,
  * tagline) — not anything secret.
  */
-/** Never saved: the catalogue's text. Saved blank: nothing (an admin hid it). */
+/** Never saved: the catalog's text. Saved blank: nothing (an admin hid it). */
 function defaultSigninMessage(): string {
   const d = findKnownSetting("site.signin_message")?.defaultValue;
   return typeof d === "string" ? d : "";

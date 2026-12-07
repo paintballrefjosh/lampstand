@@ -2,7 +2,8 @@
 export interface NavAlert {
   /** Stable for as long as the problem is the same one (a subnet's id, "primary-unreachable"); the source's key is put in front. */
   id: string;
-  severity: "warning" | "critical";
+  /** `notice` is "something to do when convenient" (an update waiting), shown as a blue circle; it is never an outage. */
+  severity: "notice" | "warning" | "critical";
   /** One short line for the menu. No credentials. */
   text: string;
   /** A person may dismiss it for themselves. Leave false for what has its own acknowledge (incidents). */
@@ -32,6 +33,7 @@ export interface NavAlertView extends NavAlert {
 }
 
 export interface NavAlertPage {
+  notice: number;
   warning: number;
   critical: number;
   items: NavAlertView[];

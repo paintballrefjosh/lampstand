@@ -5,7 +5,7 @@ import { pgTable, text, timestamp, uuid, index, primaryKey } from "drizzle-orm/p
  * "worship" collapse to one row — keeps tag lists tidy on the UI.
  *
  * Color is one of a fixed palette (see TAG_COLORS in @lampstand/shared) so we
- * never end up with a sea of subtly-different greys.
+ * never end up with a sea of subtly-different grays.
  */
 export const tags = pgTable(
   "tags",

@@ -36,7 +36,7 @@ type Getter = (key: string) => Promise<unknown>;
 const num = (v: unknown, d: number) => (typeof v === "number" && Number.isFinite(v) ? v : d);
 const str = (v: unknown) => (typeof v === "string" ? v.trim() : "");
 
-/** The assistant's settings, with the catalogue's defaults for anything unset. */
+/** The assistant's settings, with the catalog's defaults for anything unset. */
 export async function readAssistantConfig(get: Getter): Promise<AssistantConfig> {
   const k = ASSISTANT_KEYS;
   const [enabled, provider, baseUrl, apiKey, model, verifyTls, maxOut, steps, timeout, pin, pout, budget, rate, daily, conc, ret] = await Promise.all(

@@ -1,11 +1,11 @@
 from signage_agent import console
 
 
-def test_the_message_is_centred_on_a_clear_screen():
+def test_the_message_is_centered_on_a_clear_screen():
     out = console.render("Updating the screen software", "Back in a moment", 33, 120)
     assert out.startswith("\x1b[0m\x1b[?25l\x1b[2J\x1b[H")  # reset, cursor hidden, cleared, top left
     lines = out.split("\n")
-    assert len(lines) == 15 + 3  # centred vertically: the title on the middle row
+    assert len(lines) == 15 + 3  # centered vertically: the title on the middle row
     title = lines[15].replace("\x1b[1m", "").replace("\x1b[0m", "")
     assert title.strip() == "Updating the screen software"
     assert title.index("U") == (120 - len("Updating the screen software")) // 2

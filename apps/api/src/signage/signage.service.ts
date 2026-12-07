@@ -2,6 +2,9 @@ import { BadRequestException, ConflictException, Inject, Injectable, NotFoundExc
 import { SearchService } from "../search/search.service";
 import { and, asc, eq, inArray, isNotNull, isNull, or, sql } from "drizzle-orm";
 import {
+  SIGNAGE_RESOLUTIONS,
+  SIGNAGE_RESOLUTION_MODES,
+  type SignageResolution,
   compilePlaylist,
   legacySignagePriority,
   localDate,
@@ -134,7 +137,7 @@ export class SignageService {
       this.db.select().from(signageMedia),
     ]);
     const mediaById = new Map(library.map((m) => [m.id, m]));
-    const compileMedia = Object.fromEntries(library.map((m) => [m.id, { id: m.id, sha256: m.sha256, kind: m.kind as SignageMediaKind | null, durationS: m.durationS, sizeBytes: m.sizeBytes, status: m.status as SignageMediaStatus }]));
+    const compileMedia = Object.fromEntries(library.map((m) => [m.id, { id: m.id, sha256: m.sha256, kind: m.kind as SignageMediaKind | null, durationS: m.durationS, sizeBytes: m.sizeBytes, status: m.status as SignageMediaStatus, hasAudio: m.hasAudio }]));
     const today = localDate(new Date(), await this.zone());
     return rows.map((r) => {
       const mine = items.filter((x) => x.playlistId === r.id);
@@ -167,6 +170,8 @@ export class SignageService {
             enabled: x.enabled,
             validFrom: x.validFrom,
             validUntil: x.validUntil,
+            sound: x.sound,
+            mediaHasAudio: !!m?.hasAudio,
           };
         }),
         loopSeconds: Math.round(compiled.items.reduce((sum, i) => sum + i.dur, 0)),
@@ -182,7 +187,7 @@ export class SignageService {
     await this.db.transaction(async (tx) => {
       await tx.delete(signagePlaylistItems).where(eq(signagePlaylistItems.playlistId, playlistId));
       if (items.length) {
-        await tx.insert(signagePlaylistItems).values(items.map((it, i) => ({ playlistId, mediaId: it.mediaId, folderId: it.folderId, position: i, durationS: it.durationS, enabled: it.enabled, validFrom: it.validFrom, validUntil: it.validUntil })));
+        await tx.insert(signagePlaylistItems).values(items.map((it, i) => ({ playlistId, mediaId: it.mediaId, folderId: it.folderId, position: i, durationS: it.durationS, enabled: it.enabled, validFrom: it.validFrom, validUntil: it.validUntil, sound: it.sound })));
       }
     });
   }
@@ -295,8 +300,8 @@ export class SignageService {
   async createScreen(input: CreateSignageScreenInput): Promise<ScreenRow> {
     await this.checkScreenLinks(input);
     this.checkLive({ tvControl: input.tvControl, hdmiInput: input.hdmiInput, liveInput: input.liveInput ?? null, liveTimerUuid: input.liveTimerUuid ?? null });
-    const { groupIds, ...rest } = input;
-    const [r] = await this.db.insert(signageScreens).values({ ...rest, manifestDirtyAt: new Date() }).returning();
+    const { groupIds, resolution, ...rest } = input;
+    const [r] = await this.db.insert(signageScreens).values({ ...rest, ...resolutionColumns(resolution), manifestDirtyAt: new Date() }).returning();
     await this.setGroups(r!.id, groupIds);
     this.searchChanged();
     return r!;
@@ -312,12 +317,12 @@ export class SignageService {
       liveTimerUuid: input.liveTimerUuid === undefined ? before.liveTimerUuid : input.liveTimerUuid,
     };
     this.checkLive(merged);
-    const { groupIds, ...rest } = input;
+    const { groupIds, resolution, ...rest } = input;
     // A different feed or timer starts afresh: what was seen of the old one says nothing about it.
     if (merged.liveInput !== before.liveInput || merged.liveTimerUuid !== before.liveTimerUuid) {
       await this.db.delete(signageLiveStates).where(eq(signageLiveStates.screenId, id));
     }
-    await this.db.update(signageScreens).set({ ...rest, updatedAt: new Date(), manifestDirtyAt: new Date() }).where(eq(signageScreens.id, id));
+    await this.db.update(signageScreens).set({ ...rest, ...(resolution ? resolutionColumns(resolution) : {}), updatedAt: new Date(), manifestDirtyAt: new Date() }).where(eq(signageScreens.id, id));
     if (groupIds) await this.setGroups(id, groupIds);
     this.searchChanged();
     return this.screenRow(id);
@@ -646,4 +651,15 @@ export function scheduleRowToCompile(r: typeof signageSchedules.$inferSelect): C
     enabled: r.enabled,
     createdAt: r.createdAt,
   };
+}
+
+/** The columns a screen's resolution is stored as. */
+export function resolutionColumns(resolution: SignageResolution): { width: number; height: number } {
+  const m = SIGNAGE_RESOLUTION_MODES[resolution];
+  return { width: m.width, height: m.height };
+}
+
+/** The resolution a screen's stored size stands for (a size that is none of the three reads as 1080p). */
+export function resolutionOf(width: number, height: number): SignageResolution {
+  return SIGNAGE_RESOLUTIONS.find((r) => SIGNAGE_RESOLUTION_MODES[r].width === width && SIGNAGE_RESOLUTION_MODES[r].height === height) ?? "1080p";
 }

@@ -7,7 +7,7 @@ import { useTheme } from "next-themes";
  * Renders a ```mermaid fenced block as an SVG diagram. Client-only: mermaid
  * needs the DOM and is large, so it is dynamically imported on first use and
  * never lands in the bundle of pages without a diagram. `securityLevel:
- * "strict"` makes mermaid sanitise labels, so wiki authors cannot inject
+ * "strict"` makes mermaid sanitize labels, so wiki authors cannot inject
  * HTML/script through a diagram. A diagram that fails to parse falls back to
  * showing its source with the error, so a typo never blanks the page.
  */
@@ -18,7 +18,7 @@ export function MermaidDiagram({ chart }: { chart: string }) {
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    let cancelled = false;
+    let canceled = false;
     (async () => {
       try {
         const { default: mermaid } = await import("mermaid");
@@ -34,16 +34,16 @@ export function MermaidDiagram({ chart }: { chart: string }) {
         // Mermaid uses the id as a DOM id; useId() output contains colons.
         const id = `mermaid-${reactId.replace(/[^a-zA-Z0-9]/g, "")}`;
         const out = await mermaid.render(id, chart.trim());
-        if (!cancelled) {
+        if (!canceled) {
           setSvg(out.svg);
           setError(null);
         }
       } catch (err) {
-        if (!cancelled) setError(err instanceof Error ? err.message : String(err));
+        if (!canceled) setError(err instanceof Error ? err.message : String(err));
       }
     })();
     return () => {
-      cancelled = true;
+      canceled = true;
     };
   }, [chart, resolvedTheme, reactId]);
 

@@ -65,7 +65,7 @@ hostname) as each is toggled on. (Bonjour/mDNS was dropped: it is link-local
 only, so an off-subnet scanner's queries are never answered — UniFi already
 holds those friendly names, including phones/IoT.) Ranges are added
 manually or discovered from Cisco SVI config lines + ARP and UniFi
-`rest/networkconf` (`IpamService.discover`), each candidate labelled from its
+`rest/networkconf` (`IpamService.discover`), each candidate labeled from its
 source name (UniFi network name, or the matching switch's VLAN name from
 `show vlan brief`/`cisco_vlan_db`) when adopted. Every scanner tick also calls
 `IpamService.syncLabels()` — unconditionally, not gated by the scan-enable
@@ -115,9 +115,9 @@ clears the pin. Writes to a switch (`pushToSwitch`, manual backup) refuse to run
 
 **Switch view** (Cisco switch page): the ports open as a picture of the switch from the front with a hover popover per port, and a
 "Switch view | List view" toggle (remembered in this browser) beside the Rows selector. On the switch LIST, hovering a row with the mouse
-shows a card that follows the pointer with that switch's picture, ports coloured by state (`switch-hover-preview.tsx`, the static `FacePreview`,
+shows a card that follows the pointer with that switch's picture, ports colored by state (`switch-hover-preview.tsx`, the static `FacePreview`,
 ports read on first hover and reused 30 s; no card for a switch with no picture; port items from the shared `ciscoFaceItems`). The UniFi devices list and the infra overview do the same (`components/follow-card.tsx` `useFollowCard`, shared by all three), but
-**only for a device profile**, never a built-in drawing: UniFi by its choice or model text (ports coloured from the list's own `port_table`, or the plain
+**only for a device profile**, never a built-in drawing: UniFi by its choice or model text (ports colored from the list's own `port_table`, or the plain
 picture for a profile with no ports), an infra host by its chosen profile (picture only). `DataTable` takes `rowProps` for this. **Device profiles** (called switch models in the
 code and database, and "switch models" in the UI until 2026-10-25) are admin data
 (`switch_models`, migration 0070, `apps/api/src/switch-models/`, `/api/v1/switch-models`; their own page **`/device-profiles`** in the IT menu, from the shared `components/switch-models-page.tsx` and `switch-model-editor.tsx`; the old `/monitoring/{network-cisco,network,infra}/models*` addresses redirect there in `next.config.mjs`; reads
@@ -130,7 +130,7 @@ the server is unchanged (the binary Visio reader was checked byte for byte again
 migration 0071, `PUT /cisco/switches/:id/switch-view`; else the model text matched against the models' match strings; else a built-in), and the
 page shows which one it was ("matched on C3064PQ"); the choice is made in the Edit switch form (shared `SwitchFormModal`). A matching model wins over the three rough built-in layouts in
 `apps/web/src/lib/faceplates/layouts.ts`; `SwitchFaceplate` is generic and not Cisco-specific (the UniFi device page, `/monitoring/network/devices/<mac>`, reuses it
-and the profiles: ports matched by number, `apps/web/src/lib/unifi-ports.ts`; read-only, no new API route). Rules (name-to-port matching, cage aliases, colours never alone, popover behaviour, how Auto works):
+and the profiles: ports matched by number, `apps/web/src/lib/unifi-ports.ts`; read-only, no new API route). Rules (name-to-port matching, cage aliases, colors never alone, popover behavior, how Auto works):
 **Add-on modules** (migration 0072: `switch_models.kind` `switch`|`module`, `switch_models.modules` placements) are models too, placed on a host's picture; a module is drawn only while the switch reports one of its ports (`layoutFromSwitchModel(host, all)`), see the docs. [docs/switch-faceplates.md](../../docs/switch-faceplates.md). The routes are MCP-excluded (picture curation).
 **Sharing profiles** (2026-12-01): "Export" on a row and "Export all" write one `.lampstand-profiles.json` (the profiles, the modules they place, pictures as base64; schema `profileBundleSchema` in shared, ids never shared: placements point at a key inside the file); "Import shared profiles" (writers) creates NEW profiles through the ordinary routes (`apps/web/src/lib/profile-share.ts`, all in the browser, so every create is audited and nothing existing is changed; a taken name becomes "Name (2)"). Exporting needs only read access, like seeing the pictures. Test: `profile-share.test.ts`.
 

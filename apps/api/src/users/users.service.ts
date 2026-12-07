@@ -365,7 +365,7 @@ export class UsersService {
    *
    * Called TWICE per OAuth sign-in by the web Auth.js layer, because of the v5
    * ordering: the `signIn` callback runs BEFORE the adapter persists a new user
-   * row (to authorise the sign-in), and `events.signIn` runs AFTER persistence.
+   * row (to authorize the sign-in), and `events.signIn` runs AFTER persistence.
    * Writes (ensureDefaultGroup/setApprovalStatus) reference users.id via a FK,
    * so they must not run until the row exists — otherwise they hit
    * `group_memberships_user_id_users_id_fk`. We therefore guard every write
@@ -547,8 +547,8 @@ export class UsersService {
 
   /**
    * Admin removal of another person's two-factor (a lost phone and no recovery codes). Deletes the secret and
-   * recovery codes, turns the flag off and ends the account's sessions; they can enrol again from their profile.
-   * If the policy requires two-factor for them, they are asked to enrol at next sign-in.
+   * recovery codes, turns the flag off and ends the account's sessions; they can enroll again from their profile.
+   * If the policy requires two-factor for them, they are asked to enroll at next sign-in.
    */
   async adminResetTotp(userId: string): Promise<{ ok: true }> {
     await this.getById(userId);

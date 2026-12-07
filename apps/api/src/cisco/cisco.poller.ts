@@ -179,7 +179,7 @@ export class CiscoPoller implements OnModuleInit {
     };
   }
 
-  /** Connection settings for a write to the switch: refuses to send credentials to a host not yet recognised. */
+  /** Connection settings for a write to the switch: refuses to send credentials to a host not yet recognized. */
   private pinnedConn(sw: SwitchRow) {
     if (!sw.enabled) throw new Error(`Monitoring is switched off for ${sw.hostname}: switch it on first.`);
     if (!sw.knownHostKey) {
@@ -601,7 +601,7 @@ export class CiscoPoller implements OnModuleInit {
         .orderBy(desc(ciscoConfigBackups.backedUpAt))
         .limit(1);
       if (latest?.checksum === checksum) return false; // unchanged
-      // Backups saved under older normalising rules carry a different checksum
+      // Backups saved under older normalizing rules carry a different checksum
       // for the same config: judge the stored text by today's rules too.
       if (latest && configChecksum(normalizeConfig(latest.configText)) === checksum) return false;
     }

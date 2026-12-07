@@ -1,5 +1,5 @@
 /**
- * Catalogue of known DB-stored settings. Anything the operator can change at
+ * Catalog of known DB-stored settings. Anything the operator can change at
  * runtime (without editing files) goes here. Future Phase 1+ wiring reads
  * values from the `settings` table using these keys.
  *
@@ -68,6 +68,7 @@ export interface KnownSetting<T = unknown> {
     | "wiki"
     | "assistant"
     | "livestreams"
+    | "attendance"
     | "signage"
     | "loadbalancers"
     | "experimental";
@@ -192,7 +193,7 @@ export const KNOWN_SETTINGS: ReadonlyArray<KnownSetting> = [
   {
     key: "site.color_theme",
     type: "string",
-    label: "Default colour theme",
+    label: "Default color theme",
     description:
       "What a browser shows until someone there switches between light and dark themselves; that choice is kept. Reload to see a change.",
     defaultValue: "dark",
@@ -239,10 +240,10 @@ export const KNOWN_SETTINGS: ReadonlyArray<KnownSetting> = [
     label: "Temperature unit",
     description:
       "Unit for every temperature shown: host and signage readings, their charts and warnings. Readings are stored in Celsius whatever this is set to, so changing it loses nothing.",
-    defaultValue: "C",
+    defaultValue: "F",
     choices: [
-      { value: "C", label: "Celsius (°C)" },
       { value: "F", label: "Fahrenheit (°F)" },
+      { value: "C", label: "Celsius (°C)" },
     ],
       category: "site",
     },
@@ -276,7 +277,7 @@ export const KNOWN_SETTINGS: ReadonlyArray<KnownSetting> = [
     type: "json",
     label: "Allowed attachment types",
     description:
-      "Content types people may upload as attachments (wiki, notes, tickets). A JSON list chosen from the built-in catalogue; edit it on the Site page.",
+      "Content types people may upload as attachments (wiki, notes, tickets). A JSON list chosen from the built-in catalog; edit it on the Site page.",
     defaultValue: [...DEFAULT_ATTACHMENT_TYPES],
     category: "site",
   },
@@ -420,7 +421,7 @@ export const KNOWN_SETTINGS: ReadonlyArray<KnownSetting> = [
     type: "number",
     label: "Notification retention (days)",
     description:
-      "Notifications older than this are removed from everyone's notification centre by a background job, read or not. 0 keeps them all. Defaults to 180 days.",
+      "Notifications older than this are removed from everyone's notification center by a background job, read or not. 0 keeps them all. Defaults to 180 days.",
     defaultValue: 180,
     category: "site",
   },
@@ -1100,6 +1101,16 @@ export const KNOWN_SETTINGS: ReadonlyArray<KnownSetting> = [
     defaultValue: "",
     category: "planning_center",
   },
+  // Attendance (docs/attendance.md). Managed on /attendance/settings by the module's admin tier.
+  {
+    key: "attendance.live_counts_for_viewers",
+    type: "boolean",
+    label: "Show live counts to viewers",
+    description:
+      "While an event is on, people with read-only access (the user tier) can see the numbers as they are counted. Off: they see an event's figure only after it has ended. Counters and admins always see live numbers.",
+    defaultValue: false,
+    category: "attendance",
+  },
   // Livestreams (docs/livestreams.md). Every key is optional: a public stream is read from its page or link without any. The
   // platforms' APIs only add "is it live" for private streams and the viewer count. Managed by the Livestreams admin tier.
   {
@@ -1361,6 +1372,23 @@ export const KNOWN_SETTINGS: ReadonlyArray<KnownSetting> = [
     category: "signage",
   },
   {
+    key: SIGNAGE_KEYS.checkGraceMinutes,
+    type: "number",
+    label: "Screen check grace period (minutes)",
+    description:
+      "While a schedule entry is running or a TV should be on, the dashboard checks that the TV is on, the Pi reports, its content is current and nothing is wrong. After a start or a content change a screen has this long to settle before a mismatch is raised as an error (0 to 120).",
+    defaultValue: 5,
+    category: "signage",
+  },
+  {
+    key: SIGNAGE_KEYS.thumbnailMinutes,
+    type: "number",
+    label: "Screen picture refresh (minutes)",
+    description: "How often the dashboard asks each Pi that is showing something for a picture of its TV, for the Screens page. 0 = never (the page then shows the first picture of what is scheduled).",
+    defaultValue: 10,
+    category: "signage",
+  },
+  {
     key: SIGNAGE_KEYS.keyGeneration,
     type: "number",
     label: "Dashboard key generation",
@@ -1587,7 +1615,7 @@ export function findKnownSetting(key: string): KnownSetting | undefined {
  * administration: only `site:admin` may write it (a `settings:read:any` role
  * may still read it, redacted).
  *
- * Authorisation semantics (enforced in the settings controller):
+ * Authorization semantics (enforced in the settings controller):
  *   - canWrite(category) = site:admin OR holds the category's manage permission
  *   - canRead(category)  = canWrite OR settings:read:any
  *   - a `secret` value is returned unredacted only when the caller canWrite.
@@ -1616,11 +1644,12 @@ export const SETTING_CATEGORY_MANAGE_PERMISSION: Record<string, PermissionString
   ipam: PERMISSIONS.MONITORS_WRITE_ANY,
   ups: PERMISSIONS.MONITORS_WRITE_ANY,
   livestreams: PERMISSIONS.LIVESTREAMS_ADMIN,
+  attendance: PERMISSIONS.ATTENDANCE_ADMIN,
   signage: PERMISSIONS.SIGNAGE_ADMIN,
   loadbalancers: PERMISSIONS.LOADBALANCERS_ADMIN,
 };
 
-/** Category of a known setting key, or null when the key isn't in the catalogue. */
+/** Category of a known setting key, or null when the key isn't in the catalog. */
 export function settingCategory(key: string): string | null {
   return findKnownSetting(key)?.category ?? null;
 }
@@ -1727,6 +1756,10 @@ export function validateSettingValue(key: string, value: unknown): string | null
       return typeof value === "string" && /^[A-Za-z0-9.:-]{0,253}$/.test(value.trim()) ? null : "Enter just a host name or address.";
     case SIGNAGE_KEYS.liveMaxMinutes:
       return typeof value === "number" && Number.isInteger(value) && value >= 0 && value <= 1440 ? null : "A whole number of minutes from 0 (no limit) to 1440.";
+    case SIGNAGE_KEYS.checkGraceMinutes:
+      return typeof value === "number" && Number.isInteger(value) && value >= 0 && value <= 120 ? null : "A whole number of minutes from 0 to 120.";
+    case SIGNAGE_KEYS.thumbnailMinutes:
+      return typeof value === "number" && Number.isInteger(value) && value >= 0 && value <= 1440 ? null : "A whole number of minutes from 0 (never) to 1440.";
     case SIGNAGE_KEYS.keyGeneration:
       return typeof value === "number" && Number.isInteger(value) && value >= 1 ? null : "A whole number, 1 or more.";
     case UPDATE_KEYS.interval:
@@ -1755,7 +1788,7 @@ export function validateSettingValue(key: string, value: unknown): string | null
     case "attachments.allowed_types":
       return Array.isArray(value) && value.every((v) => typeof v === "string" && findAttachmentType(v))
         ? null
-        : "Enter a JSON list using only content types from the attachment catalogue.";
+        : "Enter a JSON list using only content types from the attachment catalog.";
     case "attachments.custom_extensions": {
       if (!Array.isArray(value)) return "Enter a JSON list of file extensions.";
       if (value.length > MAX_CUSTOM_ATTACHMENT_EXTENSIONS) {

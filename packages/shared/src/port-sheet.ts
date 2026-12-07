@@ -14,7 +14,7 @@ export interface PortSheetRow {
   mode: string;
   /** "10 Staff" for an access port, "trunk, native 1; allowed 10,20" for a trunk. */
   vlan: string;
-  /** "10.0.10.0/24" (one per VLAN named in `vlan`, labelled with the VLAN when there are several). */
+  /** "10.0.10.0/24" (one per VLAN named in `vlan`, labeled with the VLAN when there are several). */
   subnet: string;
   /** Link state in a word: up, down, shut, disabled ... */
   link: string;
@@ -51,7 +51,7 @@ export function comparePortNames(a: string, b: string): number {
 }
 
 const NO_VALUE = "-";
-/** A trunk that lists more VLANs than this has them summarised rather than spelt out in a table cell. */
+/** A trunk that lists more VLANs than this has them summarized rather than spelled out in a table cell. */
 const MAX_VLANS_SPELT_OUT = 6;
 
 function vlanLabel(id: number, lookup: VlanLookup): string {
@@ -59,12 +59,12 @@ function vlanLabel(id: number, lookup: VlanLookup): string {
   return name ? `${id} ${name}` : String(id);
 }
 
-function subnetText(ids: number[], lookup: VlanLookup, labelled: boolean): string {
+function subnetText(ids: number[], lookup: VlanLookup, labeled: boolean): string {
   const parts: string[] = [];
   for (const id of ids) {
     const subs = lookup.subnets(id);
     if (subs.length === 0) continue;
-    parts.push(labelled ? `${id}: ${subs.join(", ")}` : subs.join(", "));
+    parts.push(labeled ? `${id}: ${subs.join(", ")}` : subs.join(", "));
   }
   return parts.length > 0 ? parts.join("; ") : NO_VALUE;
 }

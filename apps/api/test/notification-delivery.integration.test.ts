@@ -93,7 +93,7 @@ describe.skipIf(!url)("notification delivery", () => {
   });
 
   describe("quiet hours", () => {
-    it("sends at once when nothing is set (the old behaviour)", async () => {
+    it("sends at once when nothing is set (the old behavior)", async () => {
       await svc.create(notice(a));
       expect(mails).toHaveLength(1);
       expect(await heldCount(a)).toBe(0);

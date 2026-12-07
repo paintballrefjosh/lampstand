@@ -9,7 +9,7 @@ import { PageTitle } from "@/components/page-title";
  * standalone web build always carries it and links, settings tables and other components can sit in the text.
  *
  * Rules: a guide explains the module to the people who run it, it is not the design record (that stays in `docs/`); a
- * settings reference is rendered FROM the catalogue (`KNOWN_SETTINGS`), never retyped, so it cannot drift; a part that only
+ * settings reference is rendered FROM the catalog (`KNOWN_SETTINGS`), never retyped, so it cannot drift; a part that only
  * administrators can use says so in its heading note (`adminOnly`) and is left out for everyone else by the page.
  */
 export interface GuideEntry {
@@ -119,7 +119,7 @@ export function Troubleshooting({ rows, label, heads = ["What you see", "What it
   );
 }
 
-/** A settings reference made from catalogue entries (label, description, default), so it always matches the real settings. */
+/** A settings reference made from catalog entries (label, description, default), so it always matches the real settings. */
 export function SettingsReference({ settings, label }: { settings: ReadonlyArray<{ key: string; type: string; label: string; description: string; defaultValue: unknown }>; label: string }) {
   const shown = (s: { type: string; defaultValue: unknown }) => {
     if (s.type === "secret") return "not set";

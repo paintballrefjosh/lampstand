@@ -1,8 +1,9 @@
 import { SIGNAGE_LIMITS, type SignageDeviceProblem, type SignageDeviceStatus, type SignageEvidence, type SignagePiStatus } from "./schemas";
+import { manifestEntryAt, manifestPowerAt, type SignageManifest } from "./compile";
 import { formatTemperature, type TemperatureUnit } from "../temperature";
 
 /**
- * Pure rules about Pis (docs/signage.md sections 2, 5, 6): recognising one during discovery, what "needs attention" means,
+ * Pure rules about Pis (docs/signage.md sections 2, 5, 6): recognizing one during discovery, what "needs attention" means,
  * identify codes, and the security settings as the Pi receives them.
  */
 
@@ -140,6 +141,8 @@ export interface SignageApplyConfig {
   ntpServer: string;
   timezone: string;
   hostname: string | null;
+  /** Only present when not the default 1920x1080@60: the HDMI mode the Pi forces at boot ("1280x720@60", "3840x2160@30"). */
+  displayMode?: string;
   /** The dashboard's public keys (current generation first). */
   authorizedKeys: string[];
 }
@@ -188,7 +191,9 @@ export function parseCidrList(text: string): { cidrs: string[]; bad: string[] } 
   return { cidrs: [...new Set(cidrs)], bad };
 }
 
-export function buildApplyConfig(s: SignageSecuritySettings, ctx: { setupUser: string; dashboardSources: string[]; timezone: string; deviceName: string; authorizedKeys: string[] }): SignageApplyConfig {
+export const DEFAULT_DISPLAY_MODE = "1920x1080@60";
+
+export function buildApplyConfig(s: SignageSecuritySettings, ctx: { setupUser: string; dashboardSources: string[]; timezone: string; deviceName: string; authorizedKeys: string[]; displayMode?: string | null }): SignageApplyConfig {
   return {
     v: 1,
     loginAccount: s.loginAccount,
@@ -206,6 +211,7 @@ export function buildApplyConfig(s: SignageSecuritySettings, ctx: { setupUser: s
     ntpServer: s.ntpServer,
     timezone: ctx.timezone,
     hostname: s.setHostname ? hostnameFor(ctx.deviceName) : null,
+    ...(ctx.displayMode && ctx.displayMode !== DEFAULT_DISPLAY_MODE ? { displayMode: ctx.displayMode } : {}),
     authorizedKeys: ctx.authorizedKeys,
   };
 }
@@ -250,10 +256,91 @@ export interface DeviceProblemInput {
   currentAgent: string | null;
   /** Automatic OS updates are switched off in the Signage settings. */
   osUpdatesOff?: boolean;
+  /** When the next OS update window opens ("Tue 02:00"), for the sentence about a Pi that installs its updates itself. */
+  osUpdateNext?: string | null;
+  /**
+   * The screen check (docs/signage.md "Screen checks"): present while a schedule entry is running or the TV should be on. A mismatch
+   * is only raised once `graceMin` minutes have passed since `since` (the latest of the window's start and the last content change).
+   */
+  check?: ScreenCheckInput | null;
+  /** The screen's mode ("1280x720@60"): when the TV runs another, say so. null = the default or no screen. */
+  wantedMode?: string | null;
+}
+
+export interface ScreenCheckInput {
+  graceMin: number;
+  /** The latest of: when the entry or power window began, and when the content last changed. null = long ago. */
+  since: Date | null;
+  /** The TV should be on now (power on, or an entry is running where power is not managed). */
+  tvShouldBeOn: boolean;
+  /** What the manifest says plays now: its source (`schedule:<id>`, `fallback`) and the entry's name for the message. */
+  expected: { source: string; name: string | null } | null;
+}
+
+/**
+ * What a screen should be doing right now, for the check: null when nothing is running and the TV is not wanted on (the check is
+ * off: a fallback playlist on a screen whose power is not managed is not worth a mismatch). `contentChangedAt` is when the
+ * Pi was last behind the schedule (`manifest_wanted_since`).
+ */
+export function buildScreenCheck(m: SignageManifest | null | undefined, now: Date, graceMin: number, contentChangedAt: Date | null, names: ReadonlyMap<string, string> = new Map()): ScreenCheckInput | null {
+  if (!m) return null;
+  const entry = manifestEntryAt(m, now);
+  const power = manifestPowerAt(m, now);
+  const scheduled = !!entry && entry.source !== "fallback" && entry.source !== "logo";
+  if (power !== "on" && !scheduled) return null;
+  const tvShouldBeOn = power === "on" || (power === null && scheduled);
+  const starts: number[] = [];
+  if (scheduled && entry) starts.push(Date.parse(entry.start));
+  if (power === "on") {
+    // When the current "on" began: the last event that switched it on.
+    for (const e of m.power) {
+      if (Date.parse(e.at) > now.getTime()) break;
+      if (e.state === "on") starts.push(Date.parse(e.at));
+    }
+  }
+  starts.push(Date.parse(m.generatedAt));
+  if (contentChangedAt) starts.push(contentChangedAt.getTime());
+  const latest = Math.max(...starts.filter(Number.isFinite));
+  return {
+    graceMin,
+    since: Number.isFinite(latest) ? new Date(latest) : null,
+    tvShouldBeOn,
+    expected: entry ? { source: entry.source, name: names.get(entry.source) ?? null } : null,
+  };
+}
+
+/**
+ * The problems that count against a screen while it is being checked (the Screens page's red, the menu, the notice): the Pi not
+ * reporting, the TV, the player, the content and the Pi's own health. Setup, key and settings drift are not about what the screen shows.
+ * Information-only problems never count. `[]` while the screen is not being checked.
+ */
+export const SCREEN_CHECK_CODES: ReadonlySet<string> = new Set([
+  "offline",
+  "check_tv_off",
+  "check_wrong_content",
+  "check_content",
+  "check_copying",
+  "player",
+  "tv",
+  "power",
+  "disk",
+  "clock",
+  "display_mode",
+  "temperature",
+  "os_update_failed",
+]);
+
+export function screenCheckIssues(problems: SignageDeviceProblem[], checking: boolean): SignageDeviceProblem[] {
+  return checking ? problems.filter((p) => p.severity !== "info" && SCREEN_CHECK_CODES.has(p.code)) : [];
+}
+
+/** True once a screen has had its grace period since `check.since`. */
+export function pastGrace(check: ScreenCheckInput, now: Date): boolean {
+  return !check.since || now.getTime() - check.since.getTime() >= check.graceMin * 60_000;
 }
 
 /** Everything about one device that needs a person, most serious first (`[]` = all fine). */
-export function deviceProblems(d: DeviceProblemInput, now: Date, temperatureUnit: TemperatureUnit = "C"): SignageDeviceProblem[] {
+export function deviceProblems(d: DeviceProblemInput, now: Date, temperatureUnit: TemperatureUnit = "F"): SignageDeviceProblem[] {
   if (!d.enabled || d.status === "disabled") return [];
   const out: SignageDeviceProblem[] = [];
   if (d.status === "failed") {
@@ -270,28 +357,77 @@ export function deviceProblems(d: DeviceProblemInput, now: Date, temperatureUnit
     out.push({ code: "offline", severity: d.shouldBeOn === false ? "warning" : "critical", message: `Offline: ${since}${d.lastError ? ` (${d.lastError})` : ""}` });
     return out;
   }
-  if (!d.settingsApplied) out.push({ code: "settings", severity: "warning", message: "Its security or system settings differ from the Signage settings: apply them again" });
+  if (!d.settingsApplied) out.push({ code: "settings", severity: "warning", message: `Its security or system settings differ from the Signage settings${d.latest?.settingsDrift?.length ? ` (${d.latest.settingsDrift.join("; ")})` : ""}: apply them again` });
   if (d.keyOutOfDate) out.push({ code: "key", severity: "warning", message: "It still has the old dashboard key" });
   if (!d.hasScreen) out.push({ code: "no_screen", severity: "info", message: "Not assigned to a screen" });
-  if (d.manifestWanted !== null && d.manifestApplied !== d.manifestWanted && d.manifestWantedSince && now.getTime() - d.manifestWantedSince.getTime() > SIGNAGE_LIMITS.syncBehindMin * 60_000) {
+  const behindNow = d.manifestWanted !== null && d.manifestApplied !== d.manifestWanted;
+  const chk = d.check ?? null;
+  if (behindNow && chk) {
+    // A screen being checked: after the grace period, content still copying is a warning that says so, anything else is an error.
+    if (pastGrace(chk, now)) {
+      const missingFiles = d.latest?.missingMedia ?? 0;
+      if (missingFiles > 0) out.push({ code: "check_copying", severity: "warning", message: `Content is still copying to it (${missingFiles} file${missingFiles === 1 ? "" : "s"} to go), so it may not show what is scheduled yet` });
+      else out.push({ code: "check_content", severity: "critical", message: "Its content is not up to date: the schedule changed and the Pi has not taken the new version" });
+    }
+  } else if (behindNow && d.manifestWantedSince && now.getTime() - d.manifestWantedSince.getTime() > SIGNAGE_LIMITS.syncBehindMin * 60_000) {
     const missing = d.latest?.missingMedia ? ` (${d.latest.missingMedia} file${d.latest.missingMedia === 1 ? "" : "s"} still to copy)` : "";
     out.push({ code: "behind", severity: "warning", message: `Content is more than an hour behind${missing}` });
   }
   const s = d.latest;
   if (s) {
     if (s.playerRunning === false) out.push({ code: "player", severity: "critical", message: "The player is not running" });
+    if (chk && pastGrace(chk, now)) {
+      if (chk.tvShouldBeOn && s.tvPower === "standby") out.push({ code: "check_tv_off", severity: "critical", message: "The TV is off but should be on" });
+      // Showing something else than the schedule says. Skipped while the Pi is on an older version of the schedule (the content check says that) or reports nothing.
+      const shown = s.nowPlaying?.source ?? null;
+      if (!behindNow && s.playerRunning !== false && chk.expected && shown && shown !== chk.expected.source && s.clockSynced !== false) {
+        out.push({ code: "check_wrong_content", severity: "critical", message: `It is showing ${shown === "logo" ? "the logo slide" : shown === "fallback" ? "the fallback playlist" : "something else"} but ${chk.expected.name ? `"${chk.expected.name}"` : "a scheduled entry"} should be on` });
+      }
+    }
     if (s.tvError) out.push({ code: "tv", severity: "warning", message: `The TV is not responding: ${s.tvError}` });
     if (s.underVoltage) out.push({ code: "power", severity: "warning", message: "Under-voltage: use the official power supply, not the TV's USB port" });
     if (s.diskFreeMb !== null && s.diskFreeMb !== undefined && s.diskTotalMb && s.diskFreeMb / s.diskTotalMb < 0.15) out.push({ code: "disk", severity: "warning", message: `Disk ${Math.round((1 - s.diskFreeMb / s.diskTotalMb) * 100)}% full` });
+    const ran = /^(\d{3,5})x(\d{3,5})/.exec(s.outputMode ?? "");
+    const want = /^(\d{3,5})x(\d{3,5})/.exec(d.wantedMode ?? DEFAULT_DISPLAY_MODE);
+    if (ran && want && (ran[1] !== want[1] || ran[2] !== want[2])) out.push({ code: "display_mode", severity: "warning", message: `The TV runs at ${ran[1]}x${ran[2]} but the screen is set to ${want[1]}x${want[2]}: apply the settings again (it restarts the Pi), or check what the TV accepts` });
     if (s.clockSynced === false) out.push({ code: "clock", severity: "warning", message: "Its clock is not synced: it plays the fallback and skips power times until it is" });
     if (s.cpuTempC !== null && s.cpuTempC !== undefined && s.cpuTempC >= 80) out.push({ code: "temperature", severity: "warning", message: `Running hot (${formatTemperature(s.cpuTempC, temperatureUnit)})` });
     // The agent's words for an update that failed or was cut off (osupdate.py); they stay until one succeeds.
     if (s.osUpdateState?.startsWith("failed")) out.push({ code: "os_update_failed", severity: "warning", message: `The last OS update ${s.osUpdateState}` });
-    if ((s.osUpdatesPending ?? 0) > 0) out.push({ code: "os_updates", severity: "info", message: `${s.osUpdatesPending} OS update${s.osUpdatesPending === 1 ? "" : "s"} waiting${d.osUpdatesOff ? " (automatic updates are off)" : " for the update window"}` });
+    if ((s.osUpdatesPending ?? 0) > 0) out.push({ code: "os_updates", severity: "info", message: `${s.osUpdatesPending} OS update${s.osUpdatesPending === 1 ? "" : "s"} waiting${d.osUpdatesOff ? " (automatic updates are off)" : d.osUpdateNext ? `, set to be installed automatically at ${d.osUpdateNext}` : " for the update window"}` });
   }
   if (d.agentOutOfDate) out.push({ code: "agent", severity: "info", message: `Agent ${s?.agentVersion ?? "unknown"} (current is ${d.currentAgent})` });
   const rank = { critical: 0, warning: 1, info: 2 } as const;
   return out.sort((a, b) => rank[a.severity] - rank[b.severity]);
+}
+
+export interface SignageUpdateNoticeInput {
+  status: SignageDeviceStatus;
+  enabled: boolean;
+  hostKeyMismatch: boolean;
+  /** Answered a poll recently. */
+  online: boolean;
+  /** The agent version the Pi reports now. */
+  agentVersion: string | null;
+  /** True when that is older than the agent in the dashboard. */
+  agentOutOfDate: boolean;
+  osUpdatesPending: number | null;
+  /** Automatic OS updates are on: the Pi installs them itself in its window, so the menu does not ask anyone. */
+  osUpdatesAutomatic: boolean;
+}
+
+/**
+ * The menu notice for one Pi, or null: only a Pi that is set up, switched on, trusted and answering, and then only for what a
+ * person has to do (an agent update, always; OS updates only when the Pi will not install them itself). One notice per Pi, so the
+ * count in the menu is Pis, never the number of updates.
+ */
+export function signageUpdateNotice(d: SignageUpdateNoticeInput): string | null {
+  if (d.status !== "active" || !d.enabled || d.hostKeyMismatch || !d.online) return null;
+  const parts: string[] = [];
+  if (d.agentOutOfDate) parts.push("an agent update");
+  const pending = d.osUpdatesPending ?? 0;
+  if (pending > 0 && !d.osUpdatesAutomatic) parts.push(`${pending} OS update${pending === 1 ? "" : "s"}`);
+  return parts.length ? `${parts.join(" and ")} waiting` : null;
 }
 
 /** Problems that put a device on the "Needs attention" tab (info-only ones do not). */

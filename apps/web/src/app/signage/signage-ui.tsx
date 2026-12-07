@@ -3,13 +3,14 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
-import { CalendarRange, Clapperboard, Cpu, ListVideo, Power, BookOpen, Settings, Tv, type LucideIcon } from "lucide-react";
+import { CalendarRange, Clapperboard, Cpu, ListVideo, Power, BookOpen, Settings, Tv, Map as MapIcon, type LucideIcon } from "lucide-react";
 import { PERMISSIONS, type SignageDeviceProblem, type SignagePlaylist, type SignageScreen, type SignageScreenGroup } from "@lampstand/shared";
 import { can, useViewer, type Viewer } from "@/components/assets-ui";
 
 /** Every page of the module, its settings included (docs/signage.md section 6: you stay within the module). */
 const TABS: Array<{ href: string; label: string; Icon: LucideIcon; need: string; match: (p: string) => boolean }> = [
   { href: "/signage", label: "Screens", Icon: Tv, need: PERMISSIONS.SIGNAGE_READ_ANY, match: (p) => p === "/signage" || p.startsWith("/signage/screens") },
+  { href: "/signage/floorplan", label: "Floor plan", Icon: MapIcon, need: PERMISSIONS.SIGNAGE_READ_ANY, match: (p) => p.startsWith("/signage/floorplan") },
   { href: "/signage/schedules", label: "Schedule", Icon: CalendarRange, need: PERMISSIONS.SIGNAGE_READ_ANY, match: (p) => p.startsWith("/signage/schedules") },
   { href: "/signage/playlists", label: "Playlists", Icon: ListVideo, need: PERMISSIONS.SIGNAGE_READ_ANY, match: (p) => p.startsWith("/signage/playlists") },
   { href: "/signage/media", label: "Media", Icon: Clapperboard, need: PERMISSIONS.SIGNAGE_READ_ANY, match: (p) => p.startsWith("/signage/media") },
@@ -27,12 +28,12 @@ export function SignageTabs() {
   const admin = can(me, PERMISSIONS.SIGNAGE_ADMIN);
   useEffect(() => {
     if (!admin) return;
-    let cancelled = false;
+    let canceled = false;
     const load = () =>
       fetch("/api/signage/summary", { credentials: "same-origin", cache: "no-store" })
         .then((r) => (r.ok ? (r.json() as Promise<{ attention: number; newFound: number }>) : null))
         .then((s) => {
-          if (!cancelled && s) setAttention(s.attention + s.newFound);
+          if (!canceled && s) setAttention(s.attention + s.newFound);
         })
         .catch(() => undefined);
     void load();
@@ -40,7 +41,7 @@ export function SignageTabs() {
       if (document.visibilityState !== "hidden") void load();
     }, 30_000);
     return () => {
-      cancelled = true;
+      canceled = true;
       clearInterval(t);
     };
   }, [admin]);
@@ -286,7 +287,7 @@ export function ProblemBadges({ problems }: { problems: SignageDeviceProblem[] }
               : p.severity === "warning"
                 ? "bg-amber-100 text-amber-800 dark:bg-amber-900/60 dark:text-amber-200"
                 : UPDATE_CODES.has(p.code)
-                  ? // Updates are not faults (they stay off "Needs attention") but are something to do: blue, not the grey of plain notes.
+                  ? // Updates are not faults (they stay off "Needs attention") but are something to do: blue, not the gray of plain notes.
                     "bg-sky-100 text-sky-900 ring-1 ring-inset ring-sky-300 dark:bg-sky-900/60 dark:text-sky-100 dark:ring-sky-700"
                   : "bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-200"
           }`}

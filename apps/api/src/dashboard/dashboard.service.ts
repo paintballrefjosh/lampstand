@@ -32,7 +32,7 @@ export function normaliseSiteDefault(value: unknown): LookId {
   return isLookId(value) ? value : DEFAULT_LOOK;
 }
 
-/** The offered looks, in catalogue order; every look when the setting is missing, malformed or empty. */
+/** The offered looks, in catalog order; every look when the setting is missing, malformed or empty. */
 export function normaliseEnabled(value: unknown): LookId[] {
   if (!Array.isArray(value)) return [...LOOK_IDS];
   const ids = LOOK_IDS.filter((id) => value.includes(id));
@@ -108,7 +108,7 @@ export class DashboardService {
 
   /**
    * Returns the user's saved layout, or the seeded default if they've never
-   * customised theirs. The default is returned by value, not persisted — only
+   * customized theirs. The default is returned by value, not persisted — only
    * an explicit save writes a row.
    */
   async getLayout(userId: string): Promise<TilePlacement[]> {

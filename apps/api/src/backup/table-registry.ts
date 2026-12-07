@@ -47,6 +47,7 @@ const CHECKLISTS = "Checklists";
 const MONITORING = "Monitoring";
 const ASSETS = "Assets and rooms";
 const LIVESTREAMS = "Livestreams";
+const ATTENDANCE = "Attendance";
 const SIGNAGE = "Signage";
 const PRINTERS = "Printers";
 const FILES = "Files";
@@ -185,6 +186,17 @@ export const TABLE_REGISTRY: Record<string, TableInfo> = {
   livestream_pictures: runtime("Livestream pictures", "The latest still of each destination; the next sample makes a new one."),
   livestream_snapshots: runtime("Livestream pictures", "The latest still of each stream; the next sample makes a new one."),
   livestream_checks: runtime("Livestream history", "Readings kept 30 days, written by the checker."),
+  // ---- attendance (docs/attendance.md) ----
+  attendance_plans: { policy: "data", group: ATTENDANCE, title: "Floor plans and count boxes", label: ["location_id"] },
+  attendance_series: { policy: "data", group: ATTENDANCE, title: "Recurring events", label: ["title"] },
+  attendance_events: { policy: "data", group: ATTENDANCE, title: "Events", label: ["title", "starts_at"] },
+  attendance_counts: { policy: "data", group: ATTENDANCE, title: "Counts", label: ["event_id", "count"] },
+  attendance_cameras: {
+    policy: "data", group: ATTENDANCE, title: "Cameras", label: ["name"], sensitive: ["source_url_enc"],
+    // Everything the reader writes: a restored reading would be stale at once.
+    volatile: ["claimed_until", "next_read_at", "last_count", "last_read_at", "last_error", "detections"],
+  },
+  attendance_camera_pictures: runtime("Camera pictures", "The latest picture of each camera; the next reading makes a new one."),
   // ---- signage (docs/signage.md) ----
   // Media rows are always kept; the files themselves only when a backup asks for them ("Include signage media"). A row
   // whose file is gone after a restore shows as "missing" and its items are left out of the screens' playlists.
@@ -193,6 +205,9 @@ export const TABLE_REGISTRY: Record<string, TableInfo> = {
   signage_playlists: { policy: "data", group: SIGNAGE, title: "Signage playlists", label: ["name"] },
   signage_playlist_items: { policy: "data", group: SIGNAGE, title: "Signage playlist items", label: ["position"] },
   signage_screens: { policy: "data", group: SIGNAGE, title: "Signage screens", label: ["name"], volatile: ["manifest_dirty_at", "manifest_version", "manifest_compiled_at", "roku_serial"] },
+  signage_buildings: { policy: "data", group: SIGNAGE, title: "Floor plan buildings", label: ["name"] },
+  signage_floors: { policy: "data", group: SIGNAGE, title: "Floor plan floors (the pictures are attachments and travel with them)", label: ["name"] },
+  signage_floor_screens: { policy: "data", group: SIGNAGE, title: "Screens placed on floors" },
   signage_groups: { policy: "data", group: SIGNAGE, title: "Screen groups", label: ["name"] },
   signage_screen_groups: { policy: "data", group: SIGNAGE, title: "Screen group members" },
   signage_schedules: { policy: "data", group: SIGNAGE, title: "Signage schedules", label: ["name"] },
@@ -203,7 +218,7 @@ export const TABLE_REGISTRY: Record<string, TableInfo> = {
     // What the poller and sync write: a restored reading would be stale at once, and a restored claim would block the Pi.
     volatile: [
       "host_key_mismatch", "agent_version", "applied_settings_hash", "dashboard_sources", "manifest_version_applied", "manifest_wanted_since", "status",
-      "last_seen_at", "last_error", "latest", "identify_code", "identify_until", "offline_alerted", "claimed_until", "sync_claimed_until", "os_release",
+      "last_seen_at", "last_error", "latest", "identify_code", "identify_until", "offline_alerted", "check_alerted", "claimed_until", "sync_claimed_until", "os_release",
     ],
   },
   signage_discovery_subnets: { policy: "data", group: SIGNAGE, title: "Signage discovery subnets", label: ["cidr"], volatile: ["last_run_at", "last_found"] },
@@ -255,7 +270,7 @@ export const TABLE_REGISTRY: Record<string, TableInfo> = {
   cisco_config_backups: { policy: "data", group: MONITORING, title: "Cisco configuration backups", label: ["backup_type", "backed_up_at"] },
   cisco_arp_cache: rebuilt("Cisco ARP cache"),
   cisco_mac_table: rebuilt("Cisco MAC tables"),
-  cisco_neighbors: rebuilt("Cisco neighbours"),
+  cisco_neighbors: rebuilt("Cisco neighbors"),
   cisco_port_live_state: rebuilt("Cisco live port state"),
   cisco_vlan_db: rebuilt("Cisco VLAN database"),
   cisco_drift_events: rebuilt("Cisco drift events"),
@@ -323,7 +338,7 @@ export interface RestoreSection {
   hasFiles: boolean;
 }
 
-const SECTION_ORDER = [PEOPLE, SETTINGS, HELPDESK, WIKI, NOTES, CHECKLISTS, MONITORING, PRINTERS, ASSETS, LIVESTREAMS, SIGNAGE, FILES];
+const SECTION_ORDER = [PEOPLE, SETTINGS, HELPDESK, WIKI, NOTES, CHECKLISTS, MONITORING, PRINTERS, ASSETS, LIVESTREAMS, ATTENDANCE, SIGNAGE, FILES];
 
 const SECTION_BLURBS: Record<string, string> = {
   [PEOPLE]: "Users, groups and who can do what, sign-in links, passwords, two-factor secrets and API tokens.",
@@ -336,6 +351,7 @@ const SECTION_BLURBS: Record<string, string> = {
   [PRINTERS]: "Printers and their SNMP settings.",
   [ASSETS]: "Rooms, the equipment inventory and who has had each item.",
   [LIVESTREAMS]: "The livestreams that are checked and how (their readings, pictures and history are not kept).",
+  [ATTENDANCE]: "Floor plans and their count boxes, events and recurring series, every number counted, and the cameras (not their latest pictures).",
   [SIGNAGE]: "TV screens, screen groups, media records, playlists, schedules, power times, discovery subnets and the Pis (the media files themselves only when the backup includes them).",
   [FILES]: "Uploaded files (attachments, note images, wiki uploads): their records and the files themselves.",
 };

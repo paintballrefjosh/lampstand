@@ -3,7 +3,7 @@
  * sits on it. The web draws a photo of the switch (`image`) and lays a button over each port; with no photo it draws
  * a plain chassis instead, so a model can be added before its picture is.
  *
- * Positions are in millimetres on the front panel (a 19" 1U switch is 482.6 x 44.45), measured from the top left.
+ * Positions are in millimeters on the front panel (a 19" 1U switch is 482.6 x 44.45 mm, 19 x 1.75 in; these drawing units are never shown), measured from the top left.
  * Photos are scaled to the same width and height, so recalibrating a model is changing numbers here, nothing else.
  *
  * `calibrated` is false until the numbers have been checked against the photo they are drawn over.
