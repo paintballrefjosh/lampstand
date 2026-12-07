@@ -168,6 +168,16 @@ export const serviceMembersSchema = z.object({
    * has none of them, so the expressions use `coalesce`.
    */
   join: z.object({ from: keySchema, on: text(100), prefix: keySchema.optional() }).optional(),
+  /**
+   * Columns drawn together in one cell as small labelled fields, three to a line (two lines for six), instead of one column
+   * each. The page puts that block after the name and health and before the remaining columns, which stay one per column.
+   */
+  stack: z.array(text(100)).max(12).optional(),
+  /**
+   * Per column, when the value is shown in warning (yellow) or critical (red) text: an expression over the member's row. Critical
+   * wins when both hold. This is only color; what raises an incident is `checks`.
+   */
+  tone: z.record(z.object({ warning: text(1000).optional(), critical: text(1000).optional() })).optional(),
 });
 export type ServiceMembers = z.infer<typeof serviceMembersSchema>;
 
@@ -415,6 +425,12 @@ export function serviceTemplateProblems(raw: unknown): string[] {
     expr("members where", t.members.where, () => true);
     expr("members ok", t.members.ok, () => true);
     for (const [col, src] of Object.entries(t.members.columns ?? {})) expr(`members column ${col}`, src, () => true);
+    for (const [col, tone] of Object.entries(t.members.tone ?? {})) {
+      if (!(col in (t.members.columns ?? {}))) problems.push(`members tone: no column "${col}"`);
+      expr(`members tone ${col} warning`, tone.warning, () => true);
+      expr(`members tone ${col} critical`, tone.critical, () => true);
+    }
+    for (const col of t.members.stack ?? []) if (!(col in (t.members.columns ?? {}))) problems.push(`members stack: no column "${col}"`);
   }
   const knownForChecks = (n: string) =>
     seen.has(n) || (t.members !== undefined && (n === "members_down" || n === "members_total" || (n === "gone" && t.members.gone === true)));

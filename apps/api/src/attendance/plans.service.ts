@@ -1,9 +1,9 @@
 import { BadRequestException, Inject, Injectable, NotFoundException } from "@nestjs/common";
-import { eq } from "drizzle-orm";
+import { eq, isNotNull } from "drizzle-orm";
 import { Readable } from "node:stream";
-import { PLAN_IMAGE_MAX_BYTES, normalizePlanObject, type AttendancePlan, type SavePlanInput } from "@lampstand/shared";
+import { PLAN_IMAGE_MAX_BYTES, normalizePlanObject, planSeats, type AttendancePlan, type SavePlanInput } from "@lampstand/shared";
 import { DB, type Db } from "../db/db.module";
-import { attendancePlans, locations } from "../db/schema";
+import { attendanceCameras, attendancePlans, locations } from "../db/schema";
 import { AttachmentsService } from "../attachments/attachments.service";
 import { imageSize } from "../switch-models/image-size";
 
@@ -37,6 +37,7 @@ export class PlansService {
       imageVersion: row?.imageAttachmentId ?? null,
       objects: row?.objects ?? [],
       boxes: row?.boxes ?? [],
+      outline: row?.outline ?? null,
       updatedAt: row ? row.updatedAt.toISOString() : null,
     };
   }
@@ -48,14 +49,29 @@ export class PlansService {
     return this.toPlan(loc, row);
   }
 
-  /** Every room with its boxes (what the event page and the list need), without the drawn objects. */
-  async rooms(): Promise<Array<{ locationId: string; name: string; building: string; hasPlan: boolean; boxes: number; hasImage: boolean }>> {
-    const [locs, plans] = await Promise.all([this.db.select().from(locations), this.db.select().from(attendancePlans)]);
+  /** Every room with its boxes (what the event page and the list need), without the drawn objects; `seats` and `fisheyeCameras` say whether the seat view has anything to show. */
+  async rooms(): Promise<Array<{ locationId: string; name: string; building: string; hasPlan: boolean; boxes: number; hasImage: boolean; seats: number; fisheyeCameras: number }>> {
+    const [locs, plans, cams] = await Promise.all([
+      this.db.select().from(locations),
+      this.db.select().from(attendancePlans),
+      this.db.select({ locationId: attendanceCameras.locationId }).from(attendanceCameras).where(isNotNull(attendanceCameras.fisheye)),
+    ]);
     const by = new Map(plans.map((p) => [p.locationId, p]));
+    const fish = new Map<string, number>();
+    for (const c of cams) fish.set(c.locationId, (fish.get(c.locationId) ?? 0) + 1);
     return locs
       .map((l) => {
         const p = by.get(l.id);
-        return { locationId: l.id, name: l.name, building: l.building, hasPlan: !!p && (p.objects.length > 0 || p.boxes.length > 0 || !!p.imageAttachmentId), boxes: p?.boxes.length ?? 0, hasImage: !!p?.imageAttachmentId };
+        return {
+          locationId: l.id,
+          name: l.name,
+          building: l.building,
+          hasPlan: !!p && (p.objects.length > 0 || p.boxes.length > 0 || !!p.imageAttachmentId),
+          boxes: p?.boxes.length ?? 0,
+          hasImage: !!p?.imageAttachmentId,
+          seats: planSeats(p?.objects ?? []).length,
+          fisheyeCameras: fish.get(l.id) ?? 0,
+        };
       })
       .sort((a, b) => a.name.localeCompare(b.name));
   }
@@ -63,7 +79,8 @@ export class PlansService {
   async save(locationId: string, input: SavePlanInput, userId: string): Promise<AttendancePlan> {
     const loc = await this.room(locationId);
     const objects = input.objects.map(normalizePlanObject);
-    const values = { widthFt: input.widthFt, depthFt: input.depthFt, imageOpacity: input.imageOpacity, objects, boxes: input.boxes, updatedBy: userId, updatedAt: new Date() };
+    // Leaving `outline` out keeps the saved one (an older page); null makes the room a rectangle again.
+    const values = { widthFt: input.widthFt, depthFt: input.depthFt, imageOpacity: input.imageOpacity, objects, boxes: input.boxes, ...(input.outline !== undefined ? { outline: input.outline } : {}), updatedBy: userId, updatedAt: new Date() };
     const [row] = await this.db
       .insert(attendancePlans)
       .values({ locationId, ...values })

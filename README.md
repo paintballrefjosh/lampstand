@@ -4,7 +4,7 @@
 [![CodeQL](https://github.com/paintballrefjosh/lampstand/actions/workflows/codeql.yml/badge.svg?branch=master)](https://github.com/paintballrefjosh/lampstand/actions/workflows/codeql.yml)
 [![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/paintballrefjosh/lampstand/badge)](https://scorecard.dev/viewer/?uri=github.com/paintballrefjosh/lampstand)
 [![codecov](https://codecov.io/gh/paintballrefjosh/lampstand/graph/badge.svg)](https://codecov.io/gh/paintballrefjosh/lampstand)
-[![Version](https://img.shields.io/badge/version-v1.45-blue)](./packages/shared/src/version.ts)
+[![Version](https://img.shields.io/badge/version-v1.46-blue)](./packages/shared/src/version.ts)
 [![License: AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-blue)](./LICENSE)
 
 > "Nor do people light a lamp and put it under a basket, but on a stand, and it gives light to

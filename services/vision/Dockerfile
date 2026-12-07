@@ -12,7 +12,7 @@ ADD --checksum=sha256:${YOLOX_SHA256} ${YOLOX_URL} /models/yolox_s.onnx
 
 ARG BUILD_ID=dev
 ENV BUILD_ID=$BUILD_ID
-COPY app.py fisheye.py ./
+COPY app.py fisheye.py fisheye_count.py fisheye_align.py ./
 RUN useradd --system --uid 10001 vision && chmod 0444 /models/yolox_s.onnx
 USER vision
 EXPOSE 8080

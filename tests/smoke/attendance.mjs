@@ -105,6 +105,46 @@ export async function attendanceTests({ test, assert, fetchWithCookies, jar }) {
       assert(none.res.status === 400, `no cameras gave ${none.res.status}`);
     });
 
+    await test("attendance: a room outline is saved and checked, the seat view lists the chairs, and lining up and the empty-room picture refuse bad requests", async () => {
+      const made = await admin("/api/v1/locations", { method: "POST", ...json({ name: `[smoke] Attendance seats ${stamp}` }) });
+      const seatRoom = (await made.res.json()).id;
+      try {
+        const L = [{ x: 0, y: 0 }, { x: 60, y: 0 }, { x: 60, y: 30 }, { x: 30, y: 30 }, { x: 30, y: 60 }, { x: 0, y: 60 }];
+        const row = { id: "row1", type: "chair-row", name: "", x: 15, y: 40, widthFt: 14.4, depthFt: 1.6, rotationDeg: 0, locked: false, order: 1, count: 8, spacingFt: 1.8 };
+        const chair = { id: "c1", type: "chair", name: "", x: 5, y: 5, widthFt: 1.5, depthFt: 1.5, rotationDeg: 0, locked: false, order: 2 };
+        const base = { widthFt: 60, depthFt: 60, objects: [row, chair], boxes: [] };
+        const saved = await admin(`/api/v1/attendance/plans/${seatRoom}`, { method: "PUT", ...json({ ...base, outline: L }) });
+        assert(saved.res.status === 200, `saving an outline gave ${saved.res.status}`);
+        assert((await saved.res.json()).outline?.length === 6, "the outline was not kept");
+        const kept = await admin(`/api/v1/attendance/plans/${seatRoom}`, { method: "PUT", ...json(base) }).then(({ res }) => res.json());
+        assert(kept.outline?.length === 6, "an older page that leaves the outline out must keep it");
+        const crossing = await admin(`/api/v1/attendance/plans/${seatRoom}`, { method: "PUT", ...json({ ...base, outline: [{ x: 0, y: 0 }, { x: 10, y: 10 }, { x: 10, y: 0 }, { x: 0, y: 10 }] }) });
+        assert(crossing.res.status === 400, `walls that cross gave ${crossing.res.status}`);
+        const outside = await admin(`/api/v1/attendance/plans/${seatRoom}`, { method: "PUT", ...json({ ...base, outline: [{ x: 0, y: 0 }, { x: 90, y: 0 }, { x: 0, y: 40 }] }) });
+        assert(outside.res.status === 400, `a corner outside the room gave ${outside.res.status}`);
+
+        const seats = await admin(`/api/v1/attendance/rooms/${seatRoom}/seats`);
+        assert(seats.res.status === 200, `the seat view gave ${seats.res.status}`);
+        const view = await seats.res.json();
+        assert(view.seats.length === 9 && view.counts.unknown === 9 && view.counts.free === 0, `no camera is reading, so all 9 seats are unknown: ${JSON.stringify(view.counts)}`);
+        assert(view.seats.some((x) => x.id === "row1#7") && view.seats.some((x) => x.id === "c1"), "seat ids");
+        const rooms = await admin("/api/v1/attendance/rooms").then(({ res }) => res.json());
+        assert(rooms.find((r) => r.locationId === seatRoom)?.seats === 9, "the room list should count the seats");
+
+        const unknown = "00000000-0000-4000-8000-000000000000";
+        const one = await admin(`/api/v1/attendance/plans/${seatRoom}/background/align`, { method: "POST", ...json({ cameras: [{ cameraId: unknown, fisheye: { x: 1, y: 1, heightFt: 12 } }] }) });
+        assert(one.res.status === 400, `lining up an unknown camera gave ${one.res.status}`);
+        const none = await admin(`/api/v1/attendance/plans/${seatRoom}/background/align`, { method: "POST", ...json({ cameras: [] }) });
+        assert(none.res.status === 400, `lining up no cameras gave ${none.res.status}`);
+        assert((await admin(`/api/v1/attendance/cameras/${unknown}/reference`, { method: "POST" })).res.status === 404, "an empty-room picture for a camera that is not there");
+
+        const cleared = await admin(`/api/v1/attendance/plans/${seatRoom}`, { method: "PUT", ...json({ ...base, outline: null }) }).then(({ res }) => res.json());
+        assert(cleared.outline === null, "null makes the room a rectangle again");
+      } finally {
+        await admin(`/api/v1/locations/${seatRoom}`, { method: "DELETE" });
+      }
+    });
+
     await test("attendance: cameras refuse addresses that point at this machine or at nothing", async () => {
       for (const sourceUrl of ["rtsp://localhost/x", "rtsp://api/x", "file:///etc/passwd", "ftp://cam.example.invalid/x", ""]) {
         const { res } = await admin("/api/v1/attendance/cameras", { method: "POST", ...json({ name: "bad", locationId: roomId, sourceUrl }) });
@@ -138,8 +178,10 @@ export async function attendanceTests({ test, assert, fetchWithCookies, jar }) {
       assert(live.counts.figure === null && live.entries.length === 0 && Object.keys(live.latest).length === 0, `a live event leaked: ${JSON.stringify(live.counts)}`);
       const list = await viewer(`/api/v1/attendance/events?series=&location=${roomId}`).then(({ res }) => res.json());
       assert(list.find((e) => e.id === liveEvent.id)?.counts.figure === null, "the live event in the list leaked");
+      assert((await viewer(`/api/v1/attendance/rooms/${roomId}/seats`)).res.status === 403, "the live seat view must follow the live-counts setting");
       // With the setting on, the viewer sees live numbers.
       await admin(`/api/v1/settings/${SETTING}`, { method: "PUT", ...json({ value: true }) });
+      assert((await viewer(`/api/v1/attendance/rooms/${roomId}/seats`)).res.status === 200, "with live counts on, a viewer sees the seat view");
       const on = await viewer(`/api/v1/attendance/events/${liveEvent.id}`).then(({ res }) => res.json());
       assert(on.counts.figure === 55, `live count with the setting on: ${on.counts.figure}`);
       await admin(`/api/v1/settings/${SETTING}`, { method: "PUT", ...json({ value: false }) });

@@ -129,6 +129,7 @@ export const ROUTE_RULES: RouteRule[] = [
   { pattern: "POST /assets/import", status: "excluded", reason: "a bulk import from a spreadsheet, previewed by a person in the web app; an agent adds items one at a time (assets_create)" },
   { pattern: "PUT /attendance/plans/*", status: "excluded", reason: "a floor plan is drawn on the canvas in the web app" },
   { pattern: "POST /attendance/plans/*/background", status: "excluded", reason: "builds the room picture from camera pictures on the web page, after the admin checks the preview" },
+  { pattern: "POST /attendance/plans/*/background/align", status: "excluded", reason: "suggests camera settings on the room picture page in the web app, for the admin to review" },
   { pattern: "POST /attendance/plans/*/background/preview", status: "excluded", reason: "a picture preview for the room picture page in the web app" },
   { pattern: "* /attendance/plans/*/image", status: "excluded", reason: "a picture upload (or its removal or download) for the plan editor in the web app" },
   { pattern: "GET /attendance/rooms", status: "excluded", reason: "the room list for the plan pages; locations_list has the rooms and attendance_plan_get one room's boxes" },

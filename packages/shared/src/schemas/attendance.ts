@@ -54,6 +54,7 @@ export type PlanPoint = z.infer<typeof planPointSchema>;
 
 export const PLAN_MAX_OBJECTS = 600;
 export const PLAN_MAX_BOXES = 60;
+export const PLAN_MAX_OUTLINE_POINTS = 100;
 
 export const planObjectSchema = z
   .object({
@@ -111,9 +112,15 @@ export const savePlanSchema = z
     imageOpacity: z.number().min(0.1).max(1).default(0.6),
     objects: z.array(planObjectSchema).max(PLAN_MAX_OBJECTS),
     boxes: z.array(countBoxSchema).max(PLAN_MAX_BOXES),
+    /** The room's walls when it is not a rectangle (corners in feet inside the width x depth rectangle). Left out = keep what is saved; null = a rectangle. */
+    outline: z.array(planPointSchema).min(3).max(PLAN_MAX_OUTLINE_POINTS).nullable().optional(),
   })
   .strict()
   .superRefine((v, ctx) => {
+    if (v.outline) {
+      const problem = outlineProblem(v.outline, v.widthFt, v.depthFt);
+      if (problem) ctx.addIssue({ code: "custom", path: ["outline"], message: problem });
+    }
     const seen = new Set<string>();
     v.boxes.forEach((b, i) => {
       if (seen.has(b.id)) ctx.addIssue({ code: "custom", path: ["boxes", i, "id"], message: "Two count boxes share an id." });
@@ -143,6 +150,8 @@ export interface AttendancePlan {
   imageVersion: string | null;
   objects: PlanObject[];
   boxes: CountBox[];
+  /** The room's walls when it is not a rectangle; null = the whole width x depth rectangle. */
+  outline: PlanPoint[] | null;
   updatedAt: string | null;
 }
 
@@ -177,6 +186,258 @@ export function normalizePlanObject(o: PlanObject): PlanObject {
     return { ...o, count, spacingFt, widthFt: Math.round(count * spacingFt * 1000) / 1000 };
   }
   return o;
+}
+
+
+// ---- the room's outline (a room that is not a rectangle) ----
+
+/** Even-odd test: is the point inside the polygon (corners in order, either way round)? */
+export function pointInPolygon(poly: readonly PlanPoint[], x: number, y: number): boolean {
+  let inside = false;
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    const a = poly[i]!;
+    const b = poly[j]!;
+    if (a.y > y !== b.y > y && x < ((b.x - a.x) * (y - a.y)) / (b.y - a.y) + a.x) inside = !inside;
+  }
+  return inside;
+}
+
+function distToSegment(px: number, py: number, a: PlanPoint, b: PlanPoint): number {
+  const dx = b.x - a.x;
+  const dy = b.y - a.y;
+  const len2 = dx * dx + dy * dy;
+  const t = len2 === 0 ? 0 : Math.max(0, Math.min(1, ((px - a.x) * dx + (py - a.y) * dy) / len2));
+  return Math.hypot(px - (a.x + t * dx), py - (a.y + t * dy));
+}
+
+/** Inside the polygon, or within `tol` feet of a wall (a person standing against it). */
+export function nearOrInPolygon(poly: readonly PlanPoint[], x: number, y: number, tol = 0): boolean {
+  if (pointInPolygon(poly, x, y)) return true;
+  if (tol <= 0) return false;
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) if (distToSegment(x, y, poly[j]!, poly[i]!) <= tol) return true;
+  return false;
+}
+
+function orient(a: PlanPoint, b: PlanPoint, c: PlanPoint): number {
+  return (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x);
+}
+
+function segmentsCross(a: PlanPoint, b: PlanPoint, c: PlanPoint, d: PlanPoint): boolean {
+  const o1 = orient(a, b, c);
+  const o2 = orient(a, b, d);
+  const o3 = orient(c, d, a);
+  const o4 = orient(c, d, b);
+  return o1 * o2 < 0 && o3 * o4 < 0;
+}
+
+export function polygonArea(poly: readonly PlanPoint[]): number {
+  let a = 0;
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) a += (poly[j]!.x + poly[i]!.x) * (poly[j]!.y - poly[i]!.y);
+  return Math.abs(a) / 2;
+}
+
+/** Why a room outline cannot be used, or null: too few corners, a corner outside the room's rectangle, walls crossing, or no floor. */
+export function outlineProblem(poly: readonly PlanPoint[], widthFt: number, depthFt: number): string | null {
+  if (poly.length < 3) return "A room outline needs at least 3 corners.";
+  if (poly.some((p) => p.x < -0.01 || p.y < -0.01 || p.x > widthFt + 0.01 || p.y > depthFt + 0.01)) return "A corner of the outline is outside the room's width and depth.";
+  for (let i = 0; i < poly.length; i++) {
+    for (let j = i + 1; j < poly.length; j++) {
+      if (j === i + 1 || (i === 0 && j === poly.length - 1)) continue;
+      if (segmentsCross(poly[i]!, poly[(i + 1) % poly.length]!, poly[j]!, poly[(j + 1) % poly.length]!)) return "The outline crosses itself.";
+    }
+  }
+  if (polygonArea(poly) < 10) return "The outline has almost no floor.";
+  return null;
+}
+
+/** Is a point on the floor of the room (the rectangle, or the outline when there is one), allowing `tol` feet at a wall? */
+export function onRoomFloor(room: { widthFt: number; depthFt: number; outline: readonly PlanPoint[] | null }, x: number, y: number, tol = 1): boolean {
+  if (room.outline) return nearOrInPolygon(room.outline, x, y, tol);
+  return x >= -tol && y >= -tol && x <= room.widthFt + tol && y <= room.depthFt + tol;
+}
+
+// ---- seats ----
+
+export interface PlanSeat {
+  /** The chair's id, or `<row id>#<n>` for the n-th chair of a row of chairs. */
+  id: string;
+  x: number;
+  y: number;
+}
+
+/** Every seat of a plan in feet: a chair is one, a row of chairs is `count` (centered on the row, spaced like the drawing). */
+export function planSeats(objects: readonly Pick<PlanObject, "id" | "type" | "x" | "y" | "rotationDeg" | "count" | "spacingFt">[]): PlanSeat[] {
+  const out: PlanSeat[] = [];
+  for (const o of objects) {
+    if (o.type === "chair") {
+      out.push({ id: o.id, x: o.x, y: o.y });
+    } else if (o.type === "chair-row") {
+      const n = o.count ?? PLAN_OBJECT_DEFAULTS["chair-row"].count ?? 8;
+      const sp = o.spacingFt ?? PLAN_OBJECT_DEFAULTS["chair-row"].spacingFt ?? 1.8;
+      const r = (o.rotationDeg * Math.PI) / 180;
+      for (let i = 0; i < n; i++) {
+        const lx = (i - (n - 1) / 2) * sp;
+        out.push({ id: `${o.id}#${i}`, x: o.x + lx * Math.cos(r), y: o.y + lx * Math.sin(r) });
+      }
+    }
+  }
+  return out;
+}
+
+// ---- counting people under fisheye cameras, and the state of each seat ----
+
+/** How high above the floor the middle of a person is taken to be (standing or seated); the vision service uses the same figure. */
+export const PERSON_CENTER_FT = 2.4;
+/** Two readings of one person closer than this are one person. */
+export const PERSON_MERGE_FT = 1.3;
+/** A seat is only judged by a camera that sees it within this angle of straight down: farther out, a person's depth is too uncertain. */
+export const SEAT_MAX_ANGLE_DEG = 45;
+/** A person within this distance of a seat is sitting in it. */
+export const SEAT_MATCH_FT = 1.2;
+/** How much the floor around a seat must differ from the empty room (0 to 1) to say something is on it that no person was seen on. */
+export const SEAT_CHANGED = 0.06;
+/** A camera whose last good reading is older than this many intervals (at least `STALE_MIN_SEC`) no longer says anything about the room. */
+export const STALE_INTERVALS = 4;
+export const STALE_MIN_SEC = 120;
+
+/** A person on the floor found under a fisheye camera: plan feet, how sure the detector was, where they are in the camera's picture (0 to 1). */
+export interface FloorPerson {
+  x: number;
+  y: number;
+  score: number;
+  u: number | null;
+  v: number | null;
+  /** Written at reading time: this camera counts the person (it is the nearest to straight down) and the person is on the floor of the room. */
+  own?: boolean;
+}
+
+export function fisheyeFresh(cam: { lastReadAt: string | Date | null; lastError: string | null; intervalSec: number; enabled: boolean }, now: Date = new Date()): boolean {
+  if (!cam.enabled || cam.lastError || !cam.lastReadAt) return false;
+  const at = typeof cam.lastReadAt === "string" ? Date.parse(cam.lastReadAt) : cam.lastReadAt.getTime();
+  return now.getTime() - at <= Math.max(STALE_MIN_SEC, STALE_INTERVALS * cam.intervalSec) * 1000;
+}
+
+/** The angle off straight down, degrees, at which a camera sees the point `z` feet above the floor. */
+export function angleDeg(cam: Pick<Fisheye, "x" | "y" | "heightFt">, x: number, y: number, z: number = PERSON_CENTER_FT): number {
+  return (Math.atan2(Math.hypot(x - cam.x, y - cam.y), Math.max(cam.heightFt - z, 0.5)) * 180) / Math.PI;
+}
+
+export interface FisheyeCamState {
+  id: string;
+  fisheye: Fisheye;
+}
+
+/**
+ * Which camera counts a person: of the cameras that can see the spot, the one nearest to straight down over it (ties go to the lower
+ * id). Every camera counts only its own, so a person under two cameras is counted once without the cameras having to agree in time.
+ */
+export function ownerOf(cams: readonly FisheyeCamState[], x: number, y: number): string | null {
+  let best: { id: string; a: number } | null = null;
+  for (const c of cams) {
+    const a = angleDeg(c.fisheye, x, y);
+    if (a > c.fisheye.maxAngleDeg) continue;
+    if (!best || a < best.a - 1e-9 || (Math.abs(a - best.a) <= 1e-9 && c.id < best.id)) best = { id: c.id, a };
+  }
+  return best?.id ?? null;
+}
+
+/** Mark each person `own` (this camera counts them) and say how many that is. `others` are the other cameras of the room that are working now. */
+export function countFloorPeople(
+  people: readonly FloorPerson[],
+  confidence: number,
+  self: FisheyeCamState,
+  others: readonly FisheyeCamState[],
+  room: { widthFt: number; depthFt: number; outline: readonly PlanPoint[] | null },
+): { count: number; people: FloorPerson[] } {
+  const all = [self, ...others.filter((o) => o.id !== self.id)];
+  let count = 0;
+  const marked = people.map((p) => {
+    const own = ownerOf(all, p.x, p.y) === self.id && onRoomFloor(room, p.x, p.y);
+    if (own && p.score >= confidence) count++;
+    return { ...p, own };
+  });
+  return { count, people: marked };
+}
+
+export type SeatState = "free" | "taken" | "unknown";
+
+export interface SeatCamera {
+  id: string;
+  fisheye: Fisheye;
+  confidence: number;
+  /** Only a camera that read recently is asked (see `fisheyeFresh`). */
+  people: readonly FloorPerson[];
+  /** How much the floor at each seat differs from the empty room, when the camera has an empty-room picture. */
+  seatChange: Readonly<Record<string, number>> | null;
+}
+
+export interface SeatReading extends PlanSeat {
+  state: SeatState;
+}
+
+/**
+ * The state of each seat from the cameras that are reading now. People seen by several cameras are merged first. A seat is judged by
+ * the camera that sees it nearest to straight down, and only within `SEAT_MAX_ANGLE_DEG`; beyond that, or with no camera reading, it is
+ * unknown. Each person takes the nearest seat within `SEAT_MATCH_FT` and a seat takes one person. A seat with nobody but with the floor
+ * changed from the empty room (a coat, a bag, someone half hidden) is unknown, not free.
+ */
+export function seatStates(seats: readonly PlanSeat[], cams: readonly SeatCamera[]): SeatReading[] {
+  const found: FloorPerson[] = [];
+  for (const c of cams) for (const p of c.people) if (p.score >= c.confidence) found.push(p);
+  found.sort((a, b) => b.score - a.score);
+  const people: FloorPerson[] = [];
+  for (const p of found) if (people.every((k) => Math.hypot(p.x - k.x, p.y - k.y) > PERSON_MERGE_FT)) people.push(p);
+
+  const judged = new Map<string, SeatCamera>();
+  for (const s of seats) {
+    let best: { cam: SeatCamera; a: number } | null = null;
+    for (const c of cams) {
+      const a = angleDeg(c.fisheye, s.x, s.y, 1.5);
+      if (a > Math.min(SEAT_MAX_ANGLE_DEG, c.fisheye.maxAngleDeg)) continue;
+      if (!best || a < best.a) best = { cam: c, a };
+    }
+    if (best) judged.set(s.id, best.cam);
+  }
+  const pairs: Array<{ seat: number; person: number; d: number }> = [];
+  seats.forEach((s, si) => {
+    if (!judged.has(s.id)) return;
+    people.forEach((p, pi) => {
+      const d = Math.hypot(p.x - s.x, p.y - s.y);
+      if (d <= SEAT_MATCH_FT) pairs.push({ seat: si, person: pi, d });
+    });
+  });
+  pairs.sort((a, b) => a.d - b.d);
+  const seatTaken = new Set<number>();
+  const personUsed = new Set<number>();
+  for (const p of pairs) {
+    if (seatTaken.has(p.seat) || personUsed.has(p.person)) continue;
+    seatTaken.add(p.seat);
+    personUsed.add(p.person);
+  }
+  return seats.map((s, i) => {
+    const cam = judged.get(s.id);
+    if (!cam) return { ...s, state: "unknown" as const };
+    if (seatTaken.has(i)) return { ...s, state: "taken" as const };
+    const change = cam.seatChange?.[s.id];
+    return { ...s, state: change !== undefined && change > SEAT_CHANGED ? ("unknown" as const) : ("free" as const) };
+  });
+}
+
+export interface RoomSeats {
+  locationId: string;
+  /** Seats the plan has (chairs and rows of chairs). */
+  seats: SeatReading[];
+  counts: { free: number; taken: number; unknown: number };
+  /** People seen on the floor of the room right now, each counted once (seated or not). */
+  people: number;
+  cameras: Array<{ id: string; name: string; fresh: boolean; readAt: string | null }>;
+  /** The oldest reading in use, so a screen can say how old the picture of the room is. */
+  oldestReadAt: string | null;
+}
+
+/** What the lens setup alignment answers: the same setups, moved, for the admin to review. Nothing is saved. */
+export interface AlignResult {
+  cameras: Array<{ cameraId: string; fisheye: Fisheye; moved: boolean; before: number | null; after: number | null; overlapPx: number; note: string }>;
 }
 
 // ---- events and recurring series ----
@@ -582,6 +843,11 @@ export interface AttendanceCamera {
   lastError: string | null;
   hasPicture: boolean;
   detections: Detection[];
+  /** A fisheye camera's last reading in plan feet (each person once per camera; see `FloorPerson.own`). */
+  people: FloorPerson[];
+  /** An empty-room picture is kept (seat changes are judged against it). */
+  hasReference: boolean;
+  referenceAt: string | null;
 }
 
 /** Is a point (fractions) inside the zone polygon? Even-odd rule. A null zone is everywhere. */

@@ -1,7 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { PLAN_OBJECT_DEFAULTS, type AttendancePlan, type CountBox, type PlanObject, type PlanObjectType } from "@lampstand/shared";
+import { PLAN_OBJECT_DEFAULTS, type AttendancePlan, type CountBox, type PlanObject, type PlanObjectType, type PlanPoint } from "@lampstand/shared";
 
 /** Default color of each kind of object (fill; the outline is always the current text color so both themes read). */
 export const OBJECT_COLORS: Record<PlanObjectType, string> = {
@@ -119,11 +119,27 @@ export function drawOrder(objects: readonly PlanObject[]): PlanObject[] {
 }
 
 /** The drawing without any editing: the room, the picture under it and the objects. Boxes are drawn by the caller (they differ per page). */
-export function PlanBackdrop({ plan, objects, children }: { plan: Pick<AttendancePlan, "locationId" | "widthFt" | "depthFt" | "hasImage" | "imageVersion" | "imageOpacity">; objects: readonly PlanObject[]; children?: ReactNode }) {
+export function PlanBackdrop({ plan, objects, children }: { plan: Pick<AttendancePlan, "locationId" | "widthFt" | "depthFt" | "hasImage" | "imageVersion" | "imageOpacity"> & { outline?: readonly PlanPoint[] | null }; objects: readonly PlanObject[]; children?: ReactNode }) {
+  const outline = plan.outline && plan.outline.length >= 3 ? plan.outline : null;
+  const points = outline?.map((p) => `${p.x},${p.y}`).join(" ");
+  const clipId = `room-clip-${plan.locationId}`;
   return (
     <>
-      <rect x={0} y={0} width={plan.widthFt} height={plan.depthFt} fill="currentColor" fillOpacity={0.04} stroke="currentColor" strokeOpacity={0.4} strokeWidth={1.5} vectorEffect="non-scaling-stroke" />
-      {plan.hasImage ? <image href={imageUrl(plan)} x={0} y={0} width={plan.widthFt} height={plan.depthFt} preserveAspectRatio="none" opacity={plan.imageOpacity} /> : null}
+      {outline ? (
+        <>
+          <defs>
+            <clipPath id={clipId}>
+              <polygon points={points} />
+            </clipPath>
+          </defs>
+          {/* What lies outside the walls is shaded; the floor inside is the room. */}
+          <path d={`M0 0H${plan.widthFt}V${plan.depthFt}H0Z M${outline.map((p) => `${p.x} ${p.y}`).join(" L")}Z`} fillRule="evenodd" fill="currentColor" fillOpacity={0.14} />
+          <polygon points={points} fill="currentColor" fillOpacity={0.04} stroke="currentColor" strokeOpacity={0.5} strokeWidth={1.5} strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
+        </>
+      ) : (
+        <rect x={0} y={0} width={plan.widthFt} height={plan.depthFt} fill="currentColor" fillOpacity={0.04} stroke="currentColor" strokeOpacity={0.4} strokeWidth={1.5} vectorEffect="non-scaling-stroke" />
+      )}
+      {plan.hasImage ? <image href={imageUrl(plan)} x={0} y={0} width={plan.widthFt} height={plan.depthFt} preserveAspectRatio="none" opacity={plan.imageOpacity} clipPath={outline ? `url(#${clipId})` : undefined} /> : null}
       {drawOrder(objects).map((o) => (
         <PlanObjectShape key={o.id} o={o} />
       ))}

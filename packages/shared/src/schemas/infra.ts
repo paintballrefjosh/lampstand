@@ -327,6 +327,8 @@ export const infraTargetSchema = z.object({
   lastPolledAt: z.string().datetime().nullable(),
   lastError: z.string().nullable(),
   lastSample: z.record(z.unknown()).nullable(),
+  /** Open incidents of this host by severity (host rules and service checks); only the list answers it. */
+  openAlerts: z.object({ critical: z.number().int(), warning: z.number().int() }).optional(),
   /** Whether a credential row exists (so the UI can show "configured" without leaking it). */
   hasCredential: z.boolean(),
   /** Auth type of the stored credential, if any (not the secret itself). */
@@ -444,10 +446,13 @@ export const infraSummarySchema = z.object({
   }),
   openAlerts: z.number().int(),
   /** Fleet-wide OS-updates rollup, from the `updates` capability's last sample. */
+  serviceAlerts: z.object({ critical: z.number().int(), warning: z.number().int() }),
   updates: z.object({
     hostsWithUpdates: z.number().int(),
     hostsWithSecurityUpdates: z.number().int(),
     hostsNeedingReboot: z.number().int(),
+    /** Hosts that get a blue notice: updates waiting on a host that is up or degraded (the menu's rule). */
+    hostsNotified: z.number().int(),
   }),
 });
 export type InfraSummary = z.infer<typeof infraSummarySchema>;

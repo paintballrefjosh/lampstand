@@ -287,7 +287,7 @@ export function evalExpr(node: ExprNode, lookup: (name: string) => ExprValue): E
       const b = evalExpr(node.b, lookup);
       if (node.op === "==") return equal(a, b);
       if (node.op === "!=") return !equal(a, b);
-      if (node.op === "+" && (typeof a === "string" || typeof b === "string") && toNum(a) === null) {
+      if (node.op === "+" && (typeof a === "string" || typeof b === "string") && (toNum(a) === null || toNum(b) === null)) {
         return a === null || b === null ? null : `${a}${b}`;
       }
       if (["<", "<=", ">", ">="].includes(node.op)) {

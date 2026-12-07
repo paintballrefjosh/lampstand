@@ -1,4 +1,4 @@
-import { BadRequestException, Body, Controller, Delete, Get, Param, ParseUUIDPipe, Patch, PayloadTooLargeException, Post, Put, Query, Req, Res } from "@nestjs/common";
+import { BadRequestException, Body, Controller, Delete, ForbiddenException, Get, Param, ParseUUIDPipe, Patch, PayloadTooLargeException, Post, Put, Query, Req, Res } from "@nestjs/common";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import {
   PERMISSIONS,
@@ -91,6 +91,18 @@ export class AttendanceController {
   @RequirePermissions(READ)
   rooms() {
     return this.plans.rooms();
+  }
+
+  /**
+   * The state of every seat of a room, from its fisheye cameras' latest readings: free, taken, or unknown (no camera sees it well, or
+   * nothing recent). Live numbers, so it follows the same rule as an event in progress: counters and admins always, a read-only viewer
+   * only when an admin switched live counts on for viewers. Colors and positions only; no camera picture.
+   */
+  @Get("rooms/:locationId/seats")
+  @RequirePermissions(READ)
+  async roomSeats(@Param("locationId", ParseUUIDPipe) id: string, @CurrentUser() user: AuthenticatedUser) {
+    if (!(await this.seesLive(user))) throw new ForbiddenException("Live seat availability is shown to counters and admins. An admin can turn it on for everyone in Attendance Settings.");
+    return this.cameras.roomSeats(id);
   }
 
   // ---- floor plans ----
@@ -334,6 +346,29 @@ export class AttendanceController {
     const out = await this.cameras.composeBackground(id, input, room, "jpeg", ppf);
     for (const c of input.cameras) await this.cameras.update(c.cameraId, { fisheye: c.fisheye });
     return this.plans.setImage(id, user.id, { filename: "from-cameras.jpg", bytes: out.data });
+  }
+
+  /** Keep the camera's latest picture as the picture of the empty room (what seats are compared with). Uses the stored picture; the camera is not contacted. */
+  @Post("cameras/:id/reference")
+  @RequirePermissions(ADMIN)
+  @Audited({ action: "attendance.camera.reference", resourceType: "attendance_camera", resourceIdFromParams: (p) => p.id ?? null })
+  setReference(@Param("id", ParseUUIDPipe) id: string) {
+    return this.cameras.setReference(id);
+  }
+
+  @Delete("cameras/:id/reference")
+  @RequirePermissions(ADMIN)
+  @Audited({ action: "attendance.camera.reference_remove", resourceType: "attendance_camera", resourceIdFromParams: (p) => p.id ?? null })
+  clearReference(@Param("id", ParseUUIDPipe) id: string) {
+    return this.cameras.clearReference(id);
+  }
+
+  /** Suggested lens setups that make overlapping cameras agree (nothing saved: the page shows them for review). */
+  @Post("plans/:locationId/background/align")
+  @RequirePermissions(ADMIN)
+  async alignBackground(@Param("locationId", ParseUUIDPipe) id: string, @Body() body: unknown) {
+    const input = parse(composeBackgroundSchema, body);
+    return this.cameras.alignCameras(id, input, await this.plans.get(id));
   }
 
   /** One reading now, to check the address, the zone and the confidence. Reaches the camera, so session only. */

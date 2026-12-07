@@ -38,17 +38,17 @@ describe("mdadm-detail built-in", () => {
     const rows = parse("detail", line);
     expect(rows).toHaveLength(1);
     expect(rows[0]).toMatchObject({ c1: "md0", c2: "active", c3: "14.55 TiB 16.00 TB", c5: "5", c6: "5", c7: "0", c8: "0" });
-    expect(String(rows[0]!.c11)).toContain("sda: active sync; sdb: active sync; sdd: active sync; sde: active sync; sdf: active sync");
+    expect(String(rows[0]!.c11)).toContain("[0] sda: active sync; [1] sdb: active sync; [2] sdd: active sync; [3] sde: active sync; [5] sdf: active sync");
     const r = evaluateService(t, { arrays: ok(arrays), detail: ok(rows) }, {}, {}, 0, []);
     expect(r.checks.filter((c) => c.breaching)).toEqual([]);
-    expect(r.members[0]).toMatchObject({ ok: true, columns: { "mdadm state": "active", size: "14.55 TiB 16.00 TB", "disk counts": "active 5, working 5, failed 0, spare 0" } });
+    expect(r.members[0]).toMatchObject({ ok: true, columns: { state: "active", size: "14.55 TiB 16.00 TB", disks: "5 of 5 working", mismatches: "0" } });
     expect(r.values).toMatchObject({ spares: 0, detail_failed: 0 });
   });
 
   it("reads a degraded rebuilding array, an empty slot and a faulty disk (made up)", () => {
     const rows = parse("detail", runAwk("made-up-mdadm-detail-degraded-rebuilding.txt", "3"));
     expect(rows[0]).toMatchObject({ c2: "clean, degraded, recovering", c7: "1", c8: "1", c9: "Rebuild Status : 42% complete", c10: "3" });
-    expect(String(rows[0]!.c11)).toBe("sda: active sync; (empty slot): removed; sdd: active sync; sdg: spare rebuilding; sdf: faulty");
+    expect(String(rows[0]!.c11)).toBe("[0] sda: active sync; [slot 1] (empty): removed; [2] sdd: active sync; [4] sdg: spare rebuilding; [5] sdf: faulty");
     const r = evaluateService(t, { arrays: ok(arrays), detail: ok(rows) }, {}, {}, 0, []);
     expect(r.values).toMatchObject({ mismatches: 3, spares: 1, detail_failed: 1 });
     expect(r.checks.find((c) => c.id === "mismatch")?.breaching).toBe(true);
@@ -58,12 +58,46 @@ describe("mdadm-detail built-in", () => {
     const r = evaluateService(t, { arrays: ok(arrays), detail: { rows: null, error: "sudo refused (a password is required): the host's login needs passwordless sudo for this command" } }, {}, {}, 0, []);
     expect(r.down).toBe(false);
     expect(r.errors.detail).toContain("passwordless sudo");
-    expect(r.members[0]).toMatchObject({ ok: true, columns: { "mdadm state": "-", state: "active" } });
+    expect(r.members[0]).toMatchObject({ ok: true, columns: { state: "active", size: "-", mismatches: "-" } });
     expect(r.checks.filter((c) => c.breaching)).toEqual([]);
   });
 
   it("a serial number shows when udev has one", () => {
-    const line = "md0\tactive\t1 TiB\tnow\t2\t2\t0\t0\t\t0\tsda [WD-123]: active sync; sdb [WD-456]: active sync\n";
-    expect(String(parse("detail", line)[0]!.c11)).toContain("sda [WD-123]");
+    const line = "md0\tactive\t1 TiB\tnow\t2\t2\t0\t0\t\t0\t[0] sda (WD-123): active sync; [1] sdb (WD-456): active sync\n";
+    expect(String(parse("detail", line)[0]!.c11)).toContain("(WD-123)");
+  });
+});
+
+describe("expression +", () => {
+  it("joins a number and text in either order, so '4 of 5' can be built", () => {
+    const rows = parse("arrays", readFileSync(join(FIX, "mdstat-raid5-healthy.txt"), "utf8"));
+    const r = evaluateService(t, { arrays: ok(rows), detail: { rows: null, error: "x" } }, {}, {}, 0, []);
+    expect(r.members[0]!.columns.disks).toBe("5 of 5 working");
+  });
+});
+
+describe("array colors and severities", () => {
+  const detailRows = (file: string, mm = "0") => parse("detail", runAwk(file, mm));
+  const stat = (text: string) => parse("arrays", text);
+  const degradedStat = "Personalities : [raid5]\nmd0 : active raid5 sda[0] sdd[2] sdf[5]\n      15627544576 blocks super 1.2 level 5, 512k chunk, algorithm 2 [5/4] [U_UUU]\n\nunused devices: <none>\n";
+
+  it("a degraded array is yellow, not red, and raises a warning", () => {
+    const r = evaluateService(t, { arrays: ok(stat(degradedStat)), detail: ok(detailRows("made-up-mdadm-detail-degraded-rebuilding.txt")) }, {}, {}, 0, []);
+    expect(r.members[0]!.tones).toMatchObject({ state: "warning", disks: "warning" });
+    expect(r.checks.find((c) => c.id === "degraded")).toMatchObject({ severity: "warning", breaching: true });
+  });
+  it("mismatches are yellow", () => {
+    const rows = detailRows("mdadm-detail-raid5-healthy.txt", "8");
+    const r = evaluateService(t, { arrays: ok(arrays), detail: ok(rows) }, {}, {}, 0, []);
+    expect(r.members[0]!.tones).toEqual({ mismatches: "warning" });
+  });
+  it("an array that is not running is red", () => {
+    const r = evaluateService(t, { arrays: ok(stat("md0 : inactive sda[0](S) sdb[1](S)\n      7813772288 blocks super 1.2\n\nunused devices: <none>\n")), detail: ok([]) }, {}, {}, 0, []);
+    expect(r.members[0]!.tones?.state).toBe("critical");
+    expect(r.checks.find((c) => c.id === "inactive")).toMatchObject({ severity: "critical", breaching: true });
+  });
+  it("a healthy array has no color", () => {
+    const r = evaluateService(t, { arrays: ok(arrays), detail: ok(detailRows("mdadm-detail-raid5-healthy.txt")) }, {}, {}, 0, []);
+    expect(r.members[0]!.tones).toBeUndefined();
   });
 });

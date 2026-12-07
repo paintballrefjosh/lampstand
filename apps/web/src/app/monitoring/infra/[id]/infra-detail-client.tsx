@@ -890,11 +890,11 @@ function UpdatesCard({
         <div className="flex flex-wrap items-center gap-3">
           <div className="flex items-center gap-2">
             {count > 0 ? (
-              <AlertTriangle className="h-4 w-4 shrink-0 text-amber-700 dark:text-amber-400" aria-hidden />
+              <Download className="h-4 w-4 shrink-0 text-blue-700 dark:text-blue-300" aria-hidden />
             ) : (
               <CircleCheck className="h-4 w-4 shrink-0 text-emerald-700 dark:text-emerald-400" aria-hidden />
             )}
-            <span className="text-sm font-medium">
+            <span className={`text-sm font-medium ${count > 0 ? "text-blue-800 dark:text-blue-300" : ""}`}>
               {count === 0 ? "Up to date" : `${count} update${count === 1 ? "" : "s"} available`}
             </span>
           </div>

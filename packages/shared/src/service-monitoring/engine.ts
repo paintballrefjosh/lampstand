@@ -23,6 +23,8 @@ export interface ServiceMember {
   name: string;
   ok: boolean | null;
   columns: Record<string, ExprValue>;
+  /** Columns to draw in warning or critical text (`members.tone`). */
+  tones?: Record<string, "warning" | "critical">;
   /** Listed at an earlier good poll, not listed now (only with `members.gone`). */
   missing?: boolean;
 }
@@ -134,7 +136,12 @@ export function evaluateService(
       }
       const columns: Record<string, ExprValue> = {};
       for (const [col, src] of Object.entries(m.columns ?? {})) columns[col] = evalExpr(compiled(src), look);
-      members.push({ key, name: m.name ? formatServiceValue(scalar(rowField(row, m.name))) : key, ok, columns });
+      let tones: Record<string, "warning" | "critical"> | undefined;
+      for (const [col, tone] of Object.entries(m.tone ?? {})) {
+        const level = tone.critical && exprTruthy(evalExpr(compiled(tone.critical), look)) ? "critical" : tone.warning && exprTruthy(evalExpr(compiled(tone.warning), look)) ? "warning" : null;
+        if (level) (tones ??= {})[col] = level;
+      }
+      members.push({ key, name: m.name ? formatServiceValue(scalar(rowField(row, m.name))) : key, ok, columns, ...(tones ? { tones } : {}) });
     }
     // A member listed at the last good poll and not now stays on the list as missing, until it is listed again.
     if (m.gone && !down) {

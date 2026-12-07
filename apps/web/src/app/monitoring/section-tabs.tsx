@@ -84,6 +84,8 @@ const SETTINGS_TAB = {
 interface Health {
   critical: number;
   degraded: number;
+  /** Informational (blue): hosts with updates waiting. Shown beside the problem count, never mixed into it. */
+  notice?: number;
 }
 type HealthMap = Partial<Record<string, Health>>;
 
@@ -145,24 +147,22 @@ export function MonitoringTabs() {
 
 function HealthBadge({ health }: { health?: Health }) {
   if (!health) return null;
-  const total = health.critical + health.degraded;
-  if (total === 0) return null;
-  const critical = health.critical > 0;
-  const title =
-    health.critical > 0 && health.degraded > 0
-      ? `${health.critical} critical, ${health.degraded} degraded`
-      : health.critical > 0
-        ? `${health.critical} critical`
-        : `${health.degraded} degraded`;
+  const notice = health.notice ?? 0;
+  if (health.critical + health.degraded + notice === 0) return null;
+  // One circle per kind, so a warning is not hidden inside the red count of offline hosts.
+  const dot = (n: number, cls: string, title: string, sr: string) =>
+    n > 0 ? (
+      <span title={title} className={`ml-0.5 inline-flex h-[1.1rem] min-w-[1.1rem] items-center justify-center rounded-full px-1 text-[10px] font-semibold leading-none text-white ${cls}`}>
+        <span aria-hidden>{n}</span>
+        <span className="sr-only">{sr}</span>
+      </span>
+    ) : null;
   return (
-    <span
-      title={title}
-      className={`ml-0.5 inline-flex h-[1.1rem] min-w-[1.1rem] items-center justify-center rounded-full px-1 text-[10px] font-semibold leading-none text-white ${
-        critical ? "bg-rose-500" : "bg-amber-500"
-      }`}
-    >
-      {total}
-    </span>
+    <>
+      {dot(health.critical, "bg-rose-500", `${health.critical} critical`, `${health.critical} critical`)}
+      {dot(health.degraded, "bg-amber-500", `${health.degraded} warning${health.degraded === 1 ? "" : "s"}`, `${health.degraded} ${health.degraded === 1 ? "warning" : "warnings"}`)}
+      {dot(notice, "bg-blue-700", `${notice} ${notice === 1 ? "host has" : "hosts have"} software updates waiting`, `${notice} ${notice === 1 ? "host has" : "hosts have"} updates waiting`)}
+    </>
   );
 }
 
@@ -191,8 +191,9 @@ async function loadHealth(): Promise<HealthMap> {
     out.services = { critical: s.down ?? 0, degraded: s.unknown ?? 0 };
   }
   if (infra) {
-    const s = infra as { targets?: { down?: number; degraded?: number } };
-    out.infra = { critical: s.targets?.down ?? 0, degraded: s.targets?.degraded ?? 0 };
+    const s = infra as { targets?: { down?: number; degraded?: number }; serviceAlerts?: { critical?: number; warning?: number }; updates?: { hostsNotified?: number } };
+    // Hosts that are down or degraded, plus open service-check incidents (a degraded RAID array is a yellow one).
+    out.infra = { critical: (s.targets?.down ?? 0) + (s.serviceAlerts?.critical ?? 0), degraded: (s.targets?.degraded ?? 0) + (s.serviceAlerts?.warning ?? 0), notice: s.updates?.hostsNotified ?? 0 };
   }
   if (unifi) {
     const s = unifi as {

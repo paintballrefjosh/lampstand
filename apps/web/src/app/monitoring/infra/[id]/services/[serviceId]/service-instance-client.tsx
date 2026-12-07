@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { AlertTriangle, ArrowLeft, CircleCheck, Pencil, Power, RefreshCw, Trash2 } from "lucide-react";
 import type { InfraMetricPoint, ServiceInstance, ServiceSeriesPoint, ServiceTemplate } from "@lampstand/shared";
 import { GoneNotice } from "@/components/gone-notice";
+import { HoverTip } from "@/components/hover-tip";
 import { usePoll } from "@/lib/use-poll";
 import { ToastStack, cardCls, useCanWrite, useToasts } from "../../../../network-cisco/cisco-ui";
 import { AcknowledgeButton } from "../../../../acknowledge-button";
@@ -134,7 +135,10 @@ export function ServiceInstanceClient({ targetId, id }: { targetId: string; id: 
       .filter(([, m]) => m.kind !== "state")
       .slice(0, 4)
       .map(([k, m]) => ({ title: metricLabel(k, m), metrics: [k] }));
-  const memberCols = Object.keys(body?.members?.columns ?? {});
+  const allCols = Object.keys(body?.members?.columns ?? {});
+  // Stacked columns are drawn together in one cell; the others keep a column each.
+  const stacked = (body?.members?.stack ?? []).filter((c) => allCols.includes(c));
+  const memberCols = allCols.filter((c) => !stacked.includes(c));
   const chartPoints = points as unknown as InfraMetricPoint[];
 
   return (
@@ -283,10 +287,11 @@ export function ServiceInstanceClient({ targetId, id }: { targetId: string; id: 
           </h2>
           <div className="mt-2 overflow-x-auto" tabIndex={0} role="region" aria-label="Members">
             <table className="w-full text-left text-xs">
-              <thead className="text-slate-500 dark:text-slate-400">
+              <thead className="border-b border-slate-300 text-slate-500 dark:border-slate-700 dark:text-slate-400">
                 <tr>
                   <th className="py-1 pr-3 font-medium">Name</th>
                   <th className="py-1 pr-3 font-medium">Healthy</th>
+                  {stacked.length ? <th className="py-1 pr-3 font-medium">Details</th> : null}
                   {memberCols.map((c) => (
                     <th key={c} className="py-1 pr-3 font-medium">
                       {c.replace(/_/g, " ")}
@@ -297,13 +302,30 @@ export function ServiceInstanceClient({ targetId, id }: { targetId: string; id: 
               <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
                 {s.members.map((m) => (
                   <tr key={m.key}>
-                    <td className="py-1 pr-3 font-medium">{m.name}</td>
-                    <td className="py-1 pr-3">
+                    <td className={`py-1 pr-3 align-top font-medium ${m.missing ? "text-rose-700 dark:text-rose-300" : ""}`}>
+                      {m.name}
+                      {m.missing ? <span className="font-normal"> (missing)</span> : null}
+                    </td>
+                    <td className="py-1 pr-3 align-top">
                       {m.ok === null ? "-" : m.ok ? <span className="text-emerald-700 dark:text-emerald-400">yes</span> : <span className="font-medium text-rose-700 dark:text-rose-300">no</span>}
                     </td>
+                    {stacked.length ? (
+                      <td className="py-1 pr-3 align-top">
+                        <dl className="grid grid-cols-3 gap-x-6 gap-y-2">
+                          {stacked.map((c) => (
+                            <div key={c} className="min-w-[7rem]">
+                              <dt className="text-[10px] uppercase tracking-wide text-slate-500 dark:text-slate-400">{c.replace(/_/g, " ")}</dt>
+                              <dd className="font-mono">
+                                <MemberCell column={c} value={m.columns[c]} tone={m.tones?.[c]} />
+                              </dd>
+                            </div>
+                          ))}
+                        </dl>
+                      </td>
+                    ) : null}
                     {memberCols.map((c) => (
-                      <td key={c} className="py-1 pr-3 font-mono">
-                        {m.columns[c] === null || m.columns[c] === undefined ? "-" : String(m.columns[c])}
+                      <td key={c} className="py-1 pr-3 align-top font-mono">
+                        <MemberCell column={c} value={m.columns[c]} tone={m.tones?.[c]} />
                       </td>
                     ))}
                   </tr>
@@ -370,5 +392,57 @@ export function ServiceInstanceClient({ targetId, id }: { targetId: string; id: 
       ) : null}
       <ToastStack toasts={toasts} onDismiss={dismiss} />
     </div>
+  );
+}
+
+/** A list cell shows at most this many entries; the rest are in a popover. */
+const LIST_SHOWN = 5;
+
+/**
+ * A member column holding a list (the disks of an array: "sda [serial]: active sync; sdb ..." or "sda[0] sdb[1] ...") is
+ * printed one entry per row. Past `LIST_SHOWN` entries the rest is cut off behind "+N more", which shows the full list
+ * on hover or keyboard focus.
+ */
+const TONE_CLS = { warning: "font-medium text-amber-700 dark:text-amber-300", critical: "font-medium text-rose-700 dark:text-rose-300" } as const;
+
+function MemberCell({ column, value, tone }: { column: string; value: unknown; tone?: "warning" | "critical" }) {
+  if (tone) {
+    return (
+      <span className={TONE_CLS[tone]}>
+        <MemberCell column={column} value={value} />
+        <span className="sr-only"> ({tone === "critical" ? "error" : "warning"})</span>
+      </span>
+    );
+  }
+  if (value === null || value === undefined || value === "") return <>-</>;
+  const text = String(value);
+  // "recovery 42.5%, 12 min left, 1000 KiB/s": a bar for the percentage, the words under it.
+  const progress = column === "rebuilding" ? /^(\w+) (\d+(?:\.\d+)?)%(.*)$/.exec(text) : null;
+  if (progress) {
+    const pct = Math.min(100, Math.max(0, Number(progress[2])));
+    return (
+      <span className="block w-44">
+        <span role="progressbar" aria-label={`${progress[1]} progress`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct} className="block h-2 w-full overflow-hidden rounded-full bg-slate-200 dark:bg-slate-700">
+          <span className="block h-full rounded-full bg-brand-600 dark:bg-brand-400" style={{ width: `${pct}%` }} />
+        </span>
+        <span className="mt-0.5 block whitespace-nowrap">
+          {progress[1]} {pct}%{progress[3]}
+        </span>
+      </span>
+    );
+  }
+  const entries = column === "member disks" ? text.split(/\s+/).filter(Boolean) : text.includes("; ") ? text.split("; ") : null;
+  if (!entries || entries.length < 2) return <>{text}</>;
+  const rows = (list: string[]) => list.map((e, i) => <span key={`${i}:${e}`} className="block whitespace-nowrap">{e}</span>);
+  if (entries.length <= LIST_SHOWN) return <>{rows(entries)}</>;
+  return (
+    <>
+      {rows(entries.slice(0, LIST_SHOWN))}
+      <HoverTip tip={<span className="block font-mono">{rows(entries)}</span>}>
+        <button type="button" className="mt-0.5 text-brand-600 underline hover:no-underline dark:text-brand-400">
+          +{entries.length - LIST_SHOWN} more ({entries.length} in all)
+        </button>
+      </HoverTip>
+    </>
   );
 }

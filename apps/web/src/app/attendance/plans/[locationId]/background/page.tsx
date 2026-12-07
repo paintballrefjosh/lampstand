@@ -2,8 +2,8 @@
 
 import { use, useEffect, useId, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { ArrowLeft, Camera, ImageUp, Wand2 } from "lucide-react";
-import { FISHEYE_LENSES, fisheyeSchema, type AttendanceCamera, type AttendancePlan, type Fisheye } from "@lampstand/shared";
+import { AlignHorizontalJustifyCenter, ArrowLeft, Camera, ImageUp, Undo2, Wand2 } from "lucide-react";
+import { FISHEYE_LENSES, fisheyeSchema, type AlignResult, type AttendanceCamera, type AttendancePlan, type Fisheye } from "@lampstand/shared";
 import { sendJson } from "@/components/assets-ui";
 import { inputCls } from "../../../../monitoring/network-cisco/cisco-ui";
 import { primaryBtn, quietBtn, useAttendance } from "../../../attendance-ui";
@@ -39,6 +39,9 @@ function Builder({ plan, cameras, reload }: { plan: AttendancePlan; cameras: Att
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const [stamp, setStamp] = useState(0);
+  // The settings as they were before "Line the cameras up", so it can be undone; and what it said about each camera.
+  const [beforeAlign, setBeforeAlign] = useState<Setups | null>(null);
+  const [alignNotes, setAlignNotes] = useState<AlignResult["cameras"] | null>(null);
   const svgRef = useRef<SVGSVGElement | null>(null);
   const dragId = useRef<string | null>(null);
 
@@ -127,6 +130,28 @@ function Builder({ plan, cameras, reload }: { plan: AttendancePlan; cameras: Att
       setBusy(false);
     }
   }
+  async function alignCameras() {
+    setBusy(true);
+    setMessage(null);
+    try {
+      const out = await sendJson<AlignResult>(`/api/attendance/plans/${plan.locationId}/background/align`, "POST", { cameras: used.map((c) => ({ cameraId: c.id, fisheye: setups[c.id] })) });
+      const moved = out.cameras.filter((c) => c.moved);
+      setBeforeAlign(setups);
+      setAlignNotes(out.cameras);
+      setSetups((cur) => ({ ...cur, ...Object.fromEntries(moved.map((c) => [c.cameraId, c.fisheye])) }));
+      setMessage({ ok: true, text: moved.length ? `Moved ${moved.length} camera${moved.length === 1 ? "" : "s"}. Check the preview, then use it or undo.` : "The cameras already agree as well as they can." });
+    } catch (err) {
+      setMessage({ ok: false, text: (err as Error).message });
+    } finally {
+      setBusy(false);
+    }
+  }
+  function undoAlign() {
+    if (beforeAlign) setSetups(beforeAlign);
+    setBeforeAlign(null);
+    setAlignNotes(null);
+    setMessage({ ok: true, text: "Back to the settings from before." });
+  }
   async function apply() {
     if (plan.hasImage && !window.confirm("This replaces the room's current picture. Continue?")) return;
     setBusy(true);
@@ -154,6 +179,8 @@ function Builder({ plan, cameras, reload }: { plan: AttendancePlan; cameras: Att
         </div>
         <div className="flex items-center gap-2">
           <span role="status" aria-live="polite" className={`text-sm ${message?.ok ? "text-green-700 dark:text-green-400" : "text-red-700 dark:text-red-300"}`}>{message?.text}</span>
+          {beforeAlign ? <button onClick={undoAlign} disabled={busy} className={quietBtn}><Undo2 className="h-4 w-4" aria-hidden /> Undo the line-up</button> : null}
+          <button onClick={() => void alignCameras()} disabled={busy || used.length < 2} className={quietBtn} title={used.length < 2 ? "Needs two cameras with pictures that see some of the same floor" : undefined}><AlignHorizontalJustifyCenter className="h-4 w-4" aria-hidden /> Line the cameras up</button>
           <button onClick={() => void apply()} disabled={busy || used.length === 0} className={primaryBtn}><Wand2 className="h-4 w-4" aria-hidden /> Use this as the room picture</button>
         </div>
       </div>
@@ -232,6 +259,25 @@ function Builder({ plan, cameras, reload }: { plan: AttendancePlan; cameras: Att
                 </li>
               ))}
             </ul>
+            {alignNotes ? (
+              <section aria-labelledby="align-h" className="rounded-md border border-slate-300 p-2 text-xs dark:border-slate-700">
+                <h2 id="align-h" className="mb-1 text-sm font-semibold">What lining up did</h2>
+                <ul className="space-y-1">
+                  {alignNotes.map((n) => {
+                    const cam = cameras.find((c) => c.id === n.cameraId);
+                    const was = beforeAlign?.[n.cameraId];
+                    return (
+                      <li key={n.cameraId}>
+                        <strong>{cam?.name ?? "Camera"}:</strong> {n.note}
+                        {n.moved && was ? ` Moved ${Math.hypot(n.fisheye.x - was.x, n.fisheye.y - was.y).toFixed(1)} ft, turned ${(n.fisheye.rotationDeg - was.rotationDeg).toFixed(1)} degrees, height ${was.heightFt} to ${n.fisheye.heightFt} ft.` : ""}
+                        {n.before !== null && n.after !== null ? ` Mismatch ${Math.round(n.before * 100)} % to ${Math.round(n.after * 100)} %.` : ""}
+                      </li>
+                    );
+                  })}
+                </ul>
+                <p className="mt-1 text-slate-600 dark:text-slate-300">It needs a floor with something to see, such as carpet, tape or chairs. A bare floor, or little in common between two cameras, leaves them alone.</p>
+              </section>
+            ) : null}
             {sel ? <CameraPanel camera={sel} setup={selSetup} stamp={stamp} busy={busy} onPatch={(p) => patch(sel.id, p)} onSnapshot={() => void snapshot(sel)} onUpload={(f) => void uploadPicture(sel, f)} /> : null}
           </div>
         </div>

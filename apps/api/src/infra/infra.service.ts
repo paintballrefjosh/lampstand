@@ -1,5 +1,5 @@
 import { Injectable, Inject, NotFoundException } from "@nestjs/common";
-import { and, asc, desc, eq, gt, gte, lte, isNull, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gt, gte, lte, isNotNull, isNull, or, sql } from "drizzle-orm";
 import { DB, type Db } from "../db/db.module";
 import { forecastDiskFull, type DiskForecast, type DiskPoint } from "@lampstand/shared";
 import { checkRunbookPage } from "../wiki/runbook";
@@ -49,7 +49,18 @@ export class InfraService {
       .select({ targetId: infraTargetCredentials.targetId, authType: infraTargetCredentials.authType })
       .from(infraTargetCredentials);
     const credByTarget = new Map(creds.map((c) => [c.targetId, c.authType]));
-    return rows.map((r) => toTarget(r, credByTarget.get(r.id) ?? null));
+    // Open incidents per host, so a card can flag a host that has warnings.
+    const open = await this.db
+      .select({
+        targetId: monitorIncidents.targetId,
+        critical: sql<number>`count(*) filter (where coalesce(${monitorIncidents.detail}->>'severity', 'critical') <> 'warning')::int`,
+        warning: sql<number>`count(*) filter (where ${monitorIncidents.detail}->>'severity' = 'warning')::int`,
+      })
+      .from(monitorIncidents)
+      .where(and(isNull(monitorIncidents.resolvedAt), isNotNull(monitorIncidents.targetId)))
+      .groupBy(monitorIncidents.targetId);
+    const alerts = new Map(open.map((o) => [o.targetId, { critical: Number(o.critical), warning: Number(o.warning) }]));
+    return rows.map((r) => ({ ...toTarget(r, credByTarget.get(r.id) ?? null), openAlerts: alerts.get(r.id) ?? { critical: 0, warning: 0 } }));
   }
 
   async getById(id: string): Promise<InfraTarget> {
@@ -369,6 +380,16 @@ export class InfraService {
       .innerJoin(infraTargets, eq(infraTargets.id, monitorIncidents.targetId))
       .where(and(eq(infraTargets.enabled, true), isNull(monitorIncidents.resolvedAt)));
 
+    // Open incidents of service checks (not host rules, which targets.down/degraded already show), by severity.
+    const [svc] = await this.db
+      .select({
+        critical: sql<number>`count(*) filter (where coalesce(${monitorIncidents.detail}->>'severity', 'critical') <> 'warning')::int`,
+        warning: sql<number>`count(*) filter (where ${monitorIncidents.detail}->>'severity' = 'warning')::int`,
+      })
+      .from(monitorIncidents)
+      .innerJoin(infraTargets, eq(infraTargets.id, monitorIncidents.targetId))
+      .where(and(eq(infraTargets.enabled, true), isNull(monitorIncidents.resolvedAt), sql`${monitorIncidents.detail}->>'service' is not null`));
+
     // Read straight off each target's last_sample (denormalized, no extra
     // poll) — safe against nulls throughout: a target without the `updates`
     // capability (or never polled) has no metrics.updates path at all, and
@@ -379,6 +400,7 @@ export class InfraService {
         hostsWithUpdates: sql<number>`count(*) filter (where (${infraTargets.lastSample}->'metrics'->'updates'->>'count')::int > 0)::int`,
         hostsWithSecurityUpdates: sql<number>`count(*) filter (where (${infraTargets.lastSample}->'metrics'->'updates'->>'securityCount')::int > 0)::int`,
         hostsNeedingReboot: sql<number>`count(*) filter (where (${infraTargets.lastSample}->'metrics'->'updates'->>'rebootRequired')::int = 1)::int`,
+        hostsNotified: sql<number>`count(*) filter (where ${infraTargets.status} in ('up', 'degraded') and (${infraTargets.lastSample}->'metrics'->'updates'->>'count')::int > 0)::int`,
       })
       .from(infraTargets)
       .where(eq(infraTargets.enabled, true));
@@ -388,10 +410,12 @@ export class InfraService {
       containers,
       guests,
       openAlerts: Number(openAlerts?.n ?? 0),
+      serviceAlerts: { critical: Number(svc?.critical ?? 0), warning: Number(svc?.warning ?? 0) },
       updates: {
         hostsWithUpdates: Number(updRow?.hostsWithUpdates ?? 0),
         hostsWithSecurityUpdates: Number(updRow?.hostsWithSecurityUpdates ?? 0),
         hostsNeedingReboot: Number(updRow?.hostsNeedingReboot ?? 0),
+        hostsNotified: Number(updRow?.hostsNotified ?? 0),
       },
     };
   }

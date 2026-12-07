@@ -2,7 +2,7 @@ import { pgTable, text, boolean, timestamp, uuid, integer, real, jsonb, index, u
 import { sql } from "drizzle-orm";
 import { users } from "./users";
 import { locations } from "./assets";
-import type { CameraZone, CountBox, Detection, Fisheye, PlanObject } from "@lampstand/shared";
+import type { CameraZone, CountBox, Detection, Fisheye, FloorPerson, PlanObject, PlanPoint } from "@lampstand/shared";
 
 /**
  * Attendance (docs/attendance.md). `attendance_plans` is one drawing per room (`objects`, `boxes` as JSON the editor saves
@@ -22,6 +22,7 @@ export const attendancePlans = pgTable("attendance_plans", {
   imageOpacity: real("image_opacity").notNull().default(0.6),
   objects: jsonb("objects").$type<PlanObject[]>().notNull().default(sql`'[]'::jsonb`),
   boxes: jsonb("boxes").$type<CountBox[]>().notNull().default(sql`'[]'::jsonb`),
+  outline: jsonb("outline").$type<PlanPoint[] | null>(),
   updatedBy: uuid("updated_by").references(() => users.id, { onDelete: "set null" }),
   updatedAt: timestamp("updated_at").notNull().defaultNow(),
 });
@@ -85,6 +86,9 @@ export const attendanceCameras = pgTable("attendance_cameras", {
   lastReadAt: timestamp("last_read_at"),
   lastError: text("last_error"),
   detections: jsonb("detections").$type<Detection[] | null>(),
+  /** A fisheye camera's last reading: people in plan feet, and how much each seat differs from the empty-room picture. */
+  people: jsonb("people").$type<FloorPerson[] | null>(),
+  seatChange: jsonb("seat_change").$type<Record<string, number> | null>(),
 });
 
 export const attendanceCounts = pgTable(
@@ -111,4 +115,7 @@ export const attendanceCameraPictures = pgTable("attendance_camera_pictures", {
     .references(() => attendanceCameras.id, { onDelete: "cascade" }),
   jpegB64: text("jpeg_b64").notNull(),
   takenAt: timestamp("taken_at").notNull().defaultNow(),
+  /** The picture of the empty room that seat changes are judged against (kept apart from the latest picture, which each reading replaces). */
+  referenceB64: text("reference_b64"),
+  referenceAt: timestamp("reference_at"),
 });

@@ -5,7 +5,7 @@ import { usePathname } from "next/navigation";
 import { PERMISSIONS } from "@lampstand/shared";
 import { can, useViewer } from "@/components/assets-ui";
 
-/** The module's tabs. Counters see Events (where they type numbers); only admins see Floor plans, Cameras and Settings. */
+/** The module's tabs. Counters see Events (where they type numbers) and Cameras; Seats is for whoever may see live numbers; only admins see Floor plans and Settings. */
 export function AttendanceNav() {
   const path = usePathname();
   const me = useViewer();
@@ -15,6 +15,7 @@ export function AttendanceNav() {
     { href: "/attendance", label: "Dashboard", exact: true, show: true },
     { href: "/attendance/events", label: "Events", show: true },
     { href: "/attendance/plans", label: "Floor plans", show: admin },
+    { href: "/attendance/seats", label: "Seats", show: true },
     { href: "/attendance/cameras", label: "Cameras", show: counter },
     { href: "/attendance/settings", label: "Settings", show: admin },
   ].filter((t) => t.show);

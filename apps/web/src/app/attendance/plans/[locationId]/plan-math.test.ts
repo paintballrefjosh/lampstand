@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { PLAN_OBJECT_DEFAULTS, type CountBox, type PlanObject } from "@lampstand/shared";
-import { keepInside, resizeBox, resizeObject, toWorld } from "./plan-math";
+import { fitsOutline, keepInside, keepInsideOutline, resizeBox, resizeObject, toWorld } from "./plan-math";
 
 const rect = (over: Partial<PlanObject> = {}): PlanObject => ({ id: "a", type: "rectangle", name: "", x: 10, y: 5, widthFt: 4, depthFt: 2, rotationDeg: 0, locked: false, order: 0, ...over }) as PlanObject;
 
@@ -55,5 +55,43 @@ describe("keepInside", () => {
   it("leaves an object that fits alone and accounts for rotation", () => {
     expect(keepInside(base, 100, 80)).toBe(base);
     expect(keepInside({ ...base, x: 3, y: 5, rotationDeg: 90 }, 100, 80).x).toBe(3);
+  });
+});
+
+describe("a room that is not a rectangle", () => {
+  // An L: the whole top 30 ft, and the left 30 ft of the rest.
+  const L = [
+    { x: 0, y: 0 },
+    { x: 60, y: 0 },
+    { x: 60, y: 30 },
+    { x: 30, y: 30 },
+    { x: 30, y: 60 },
+    { x: 0, y: 60 },
+  ];
+  it("fits inside the walls, and not across the missing corner", () => {
+    expect(fitsOutline(rect({ x: 10, y: 50 }), L)).toBe(true);
+    expect(fitsOutline(rect({ x: 50, y: 10 }), L)).toBe(true);
+    expect(fitsOutline(rect({ x: 50, y: 50 }), L)).toBe(false);
+  });
+  it("a shape straddling the inner corner is outside even though its own corners are on the floor", () => {
+    expect(fitsOutline(rect({ x: 30, y: 30, widthFt: 8, depthFt: 8 }), L)).toBe(false);
+  });
+  it("slides the shortest way back onto the floor", () => {
+    const out = keepInsideOutline(rect({ x: 50, y: 40 }), L);
+    expect(fitsOutline(out, L)).toBe(true);
+    expect(Math.hypot(out.x - 50, out.y - 40)).toBeLessThan(12);
+    expect(out.widthFt).toBe(4);
+  });
+  it("leaves what already fits alone, and works for a count box and a turned row", () => {
+    const o = rect({ x: 10, y: 10 });
+    expect(keepInsideOutline(o, L)).toBe(o);
+    const b = { id: "b", label: "Block", x: 50, y: 50, widthFt: 10, depthFt: 8, capacity: null } as CountBox;
+    expect(fitsOutline(keepInsideOutline(b, L), L)).toBe(true);
+    const row = rect({ type: "chair-row", x: 50, y: 45, widthFt: 14, depthFt: 1.6, rotationDeg: 40 } as Partial<PlanObject>);
+    expect(fitsOutline(keepInsideOutline(row, L), L)).toBe(true);
+  });
+  it("a rectangle (no outline) is never moved by it", () => {
+    const o = rect({ x: 50, y: 50 });
+    expect(keepInsideOutline(o, null)).toBe(o);
   });
 });

@@ -1,8 +1,27 @@
 import { BadRequestException, Inject, Injectable, Logger, NotFoundException, OnModuleInit, ServiceUnavailableException } from "@nestjs/common";
 import { and, asc, eq, isNull, lt, or, sql } from "drizzle-orm";
-import { SAVED_CAMERA_URL, countDetections, type AttendanceCamera, type ComposeBackgroundInput, type CreateCameraInput, type Detection, type UpdateCameraInput } from "@lampstand/shared";
+import {
+  SAVED_CAMERA_URL,
+  SEAT_MAX_ANGLE_DEG,
+  angleDeg,
+  countDetections,
+  countFloorPeople,
+  fisheyeFresh,
+  fisheyeSchema,
+  planSeats,
+  seatStates,
+  type AlignResult,
+  type AttendanceCamera,
+  type ComposeBackgroundInput,
+  type CreateCameraInput,
+  type Detection,
+  type Fisheye,
+  type FloorPerson,
+  type RoomSeats,
+  type UpdateCameraInput,
+} from "@lampstand/shared";
 import { DB, type Db } from "../db/db.module";
-import { attendanceCameraPictures, attendanceCameras, locations } from "../db/schema";
+import { attendanceCameraPictures, attendanceCameras, attendancePlans, locations } from "../db/schema";
 import { ClusterJobs } from "../cluster/cluster-jobs.service";
 import { decryptStoredSecret, encryptSecret } from "../settings/crypto";
 import { UnifiService } from "../unifi/unifi.service";
@@ -45,7 +64,7 @@ export class CamerasService implements OnModuleInit {
     this.jobs.register({ name: "attendance-camera-reads", everyMs: TICK_MS, initialDelayMs: 30_000, run: () => this.tick() });
   }
 
-  private toCamera(r: CameraRow, locationName: string, hasPicture: boolean): AttendanceCamera {
+  private toCamera(r: CameraRow, locationName: string, hasPicture: boolean, referenceAt: Date | null): AttendanceCamera {
     return {
       id: r.id,
       name: r.name,
@@ -63,18 +82,21 @@ export class CamerasService implements OnModuleInit {
       lastError: r.lastError,
       hasPicture,
       detections: r.detections ?? [],
+      people: r.people ?? [],
+      hasReference: !!referenceAt,
+      referenceAt: referenceAt ? referenceAt.toISOString() : null,
     };
   }
 
   async list(locationId?: string): Promise<AttendanceCamera[]> {
     const rows = await this.db
-      .select({ c: attendanceCameras, loc: locations.name, pic: attendanceCameraPictures.cameraId })
+      .select({ c: attendanceCameras, loc: locations.name, pic: attendanceCameraPictures.cameraId, refAt: attendanceCameraPictures.referenceAt })
       .from(attendanceCameras)
       .innerJoin(locations, eq(locations.id, attendanceCameras.locationId))
       .leftJoin(attendanceCameraPictures, eq(attendanceCameraPictures.cameraId, attendanceCameras.id))
       .where(locationId ? eq(attendanceCameras.locationId, locationId) : undefined)
       .orderBy(asc(locations.name), asc(attendanceCameras.name));
-    return rows.map(({ c, loc, pic }) => this.toCamera(c, loc, !!pic));
+    return rows.map(({ c, loc, pic, refAt }) => this.toCamera(c, loc, !!pic, refAt));
   }
 
   private async row(id: string): Promise<CameraRow> {
@@ -212,6 +234,97 @@ export class CamerasService implements OnModuleInit {
     return { data: Buffer.from(await res.arrayBuffer()), contentType: res.headers.get("content-type") ?? "image/png", info: res.headers.get("x-compose-info") ?? "{}" };
   }
 
+  /** Keep the camera's latest picture as the picture of the empty room: seats are judged by how much the floor has changed from it. */
+  async setReference(id: string): Promise<AttendanceCamera> {
+    const cam = await this.row(id);
+    if (!cam.fisheye) throw new BadRequestException("Only a fisheye camera uses an empty-room picture.");
+    const done = await this.db
+      .update(attendanceCameraPictures)
+      .set({ referenceB64: sql`${attendanceCameraPictures.jpegB64}`, referenceAt: new Date() })
+      .where(eq(attendanceCameraPictures.cameraId, id))
+      .returning({ id: attendanceCameraPictures.cameraId });
+    if (done.length === 0) throw new BadRequestException("This camera has no picture yet. Take one while the room is empty, then keep it.");
+    return this.get(id);
+  }
+
+  async clearReference(id: string): Promise<AttendanceCamera> {
+    await this.row(id);
+    await this.db.update(attendanceCameraPictures).set({ referenceB64: null, referenceAt: null }).where(eq(attendanceCameraPictures.cameraId, id));
+    await this.db.update(attendanceCameras).set({ seatChange: null }).where(eq(attendanceCameras.id, id));
+    return this.get(id);
+  }
+
+  /**
+   * Suggested lens setups that make the cameras' flattened pictures agree where they overlap (the vision service searches a small slide,
+   * turn and height change; the first camera is held). Nothing is saved: the page shows the result for the admin to review.
+   */
+  async alignCameras(locationId: string, input: ComposeBackgroundInput, room: { widthFt: number; depthFt: number }): Promise<AlignResult> {
+    const base = process.env.VISION_URL;
+    if (!base) throw new ServiceUnavailableException("This install has no vision service.");
+    const cameras: Array<Record<string, unknown>> = [];
+    for (const c of input.cameras) {
+      const [row] = await this.db.select().from(attendanceCameras).where(eq(attendanceCameras.id, c.cameraId)).limit(1);
+      if (!row || row.locationId !== locationId) throw new BadRequestException("A camera in the list is not one of this room's cameras.");
+      const pic = await this.picture(c.cameraId);
+      if (!pic) throw new BadRequestException(`"${row.name}" has no picture yet. Take one first.`);
+      cameras.push({ ...c.fisheye, jpegB64: pic.jpeg.toString("base64") });
+    }
+    if (cameras.length < 2) throw new BadRequestException("Lining up needs at least two cameras.");
+    let res: Response;
+    try {
+      res = await fetch(`${base.replace(/\/+$/, "")}/align`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ planW: room.widthFt, planD: room.depthFt, cameras }),
+        signal: AbortSignal.timeout(120_000),
+      });
+    } catch (err) {
+      throw new ServiceUnavailableException(`The vision service did not answer (${(err as Error).message}).`);
+    }
+    if (!res.ok) throw new BadRequestException(((await res.json().catch(() => ({}))) as { error?: string }).error ?? `The vision service answered ${res.status}.`);
+    const body = (await res.json()) as { cameras?: Array<{ index: number; camera: Record<string, unknown>; moved: boolean; before: number | null; after: number | null; overlapPx: number; note: string }> };
+    const out: AlignResult["cameras"] = [];
+    for (const r of body.cameras ?? []) {
+      const given = input.cameras[r.index];
+      if (!given) continue;
+      const c = r.camera as Partial<Fisheye>;
+      const rounded = { ...given.fisheye, ...c, x: round(c.x ?? given.fisheye.x, 2), y: round(c.y ?? given.fisheye.y, 2), rotationDeg: round(c.rotationDeg ?? given.fisheye.rotationDeg, 1), heightFt: round(c.heightFt ?? given.fisheye.heightFt, 2) };
+      const fisheye = fisheyeSchema.safeParse(rounded);
+      out.push({ cameraId: given.cameraId, fisheye: fisheye.success ? fisheye.data : given.fisheye, moved: r.moved && fisheye.success, before: r.before, after: r.after, overlapPx: r.overlapPx, note: r.note });
+    }
+    return { cameras: out };
+  }
+
+  /**
+   * The state of every seat of a room from its fisheye cameras' latest readings (see `seatStates`): only the latest reading of each camera
+   * is kept, so this is a read of what is stored, cheap enough for a screen that asks every few seconds.
+   */
+  async roomSeats(locationId: string): Promise<RoomSeats & { eventNow: { id: string; title: string } | null }> {
+    const [plan] = await this.db.select({ objects: attendancePlans.objects }).from(attendancePlans).where(eq(attendancePlans.locationId, locationId)).limit(1);
+    const seats = planSeats(plan?.objects ?? []);
+    const rows = await this.db.select().from(attendanceCameras).where(and(eq(attendanceCameras.locationId, locationId), eq(attendanceCameras.enabled, true)));
+    const fish = rows.filter((r): r is CameraRow & { fisheye: Fisheye } => !!r.fisheye);
+    const now = new Date();
+    const live = fish.filter((r) => fisheyeFresh(r, now));
+    const readings = seatStates(
+      seats,
+      live.map((r) => ({ id: r.id, fisheye: r.fisheye, confidence: r.confidence, people: r.people ?? [], seatChange: r.seatChange ?? null })),
+    );
+    const counts = { free: 0, taken: 0, unknown: 0 };
+    for (const r of readings) counts[r.state]++;
+    const reads = live.map((r) => r.lastReadAt).filter((d): d is Date => !!d);
+    const active = await this.events.cameraEventsNow(locationId, now);
+    return {
+      locationId,
+      seats: readings,
+      counts,
+      people: live.reduce((n, r) => n + (r.lastCount ?? 0), 0),
+      cameras: fish.map((r) => ({ id: r.id, name: r.name, fresh: fisheyeFresh(r, now), readAt: r.lastReadAt ? r.lastReadAt.toISOString() : null })),
+      oldestReadAt: reads.length ? new Date(Math.min(...reads.map((d) => d.getTime()))).toISOString() : null,
+      eventNow: active[0] ? { id: active[0].id, title: active[0].title } : null,
+    };
+  }
+
   /** The UniFi Protect cameras that can be picked (empty, with the reason, when Protect is off or unreachable). */
   unifiChoices() {
     return this.unifi.cameras();
@@ -280,9 +393,10 @@ export class CamerasService implements OnModuleInit {
     const now = new Date();
     try {
       const jpeg = await this.grab(cam);
+      if (cam.fisheye) return await this.readFisheye(cam, cam.fisheye, jpeg, now);
       const detections = await this.detect(jpeg);
       const count = countDetections(detections, cam.confidence, cam.zone ?? null);
-      await this.db.update(attendanceCameras).set({ lastCount: count, lastReadAt: now, lastError: null, detections, nextReadAt: new Date(now.getTime() + cam.intervalSec * 1000) }).where(eq(attendanceCameras.id, cam.id));
+      await this.db.update(attendanceCameras).set({ lastCount: count, lastReadAt: now, lastError: null, detections, people: null, seatChange: null, nextReadAt: new Date(now.getTime() + cam.intervalSec * 1000) }).where(eq(attendanceCameras.id, cam.id));
       await this.storePicture(cam.id, jpeg, now);
       return { count };
     } catch (err) {
@@ -290,6 +404,52 @@ export class CamerasService implements OnModuleInit {
       await this.db.update(attendanceCameras).set({ lastError: message, lastReadAt: now, nextReadAt: new Date(now.getTime() + Math.max(cam.intervalSec, 60) * 1000) }).where(eq(attendanceCameras.id, cam.id));
       throw err;
     }
+  }
+
+  /**
+   * A ceiling fisheye camera's reading: the vision service cuts virtual side-on views, finds people and answers where each stands on the
+   * plan (feet). This camera counts the people it is nearest to straight down over, so cameras that overlap never count one person twice
+   * (`countFloorPeople`); the camera's zone is not used (the room's floor is). The seat changes against the empty-room picture, if there is one, are kept too.
+   */
+  private async readFisheye(cam: CameraRow, fisheye: Fisheye, jpeg: Buffer, now: Date): Promise<{ count: number }> {
+    const base = process.env.VISION_URL;
+    if (!base) throw new ServiceUnavailableException("Camera counting is not set up on this install (no vision service).");
+    const [plan] = await this.db.select().from(attendancePlans).where(eq(attendancePlans.locationId, cam.locationId)).limit(1);
+    const room = { widthFt: plan?.widthFt ?? 200, depthFt: plan?.depthFt ?? 150, outline: plan?.outline ?? null };
+    const [pic] = await this.db.select({ ref: attendanceCameraPictures.referenceB64 }).from(attendanceCameraPictures).where(eq(attendanceCameraPictures.cameraId, cam.id)).limit(1);
+    const reach = Math.min(SEAT_MAX_ANGLE_DEG, fisheye.maxAngleDeg);
+    const seats = planSeats(plan?.objects ?? [])
+      .filter((s) => angleDeg(fisheye, s.x, s.y, 1.5) <= reach)
+      .slice(0, 3000);
+    let res: Response;
+    try {
+      res = await fetch(`${base.replace(/\/+$/, "")}/fisheye/read`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ jpegB64: jpeg.toString("base64"), referenceB64: pic?.ref ?? undefined, camera: fisheye, seats, minScore: 0.1 }),
+        signal: AbortSignal.timeout(90_000),
+      });
+    } catch (err) {
+      throw new Error(`The vision service did not answer (${(err as Error).message}).`);
+    }
+    if (!res.ok) throw new Error(((await res.json().catch(() => ({}))) as { error?: string }).error ?? `The vision service answered ${res.status}.`);
+    const body = (await res.json()) as { people?: FloorPerson[]; seatChange?: Record<string, number> };
+    const people = (Array.isArray(body.people) ? body.people : [])
+      .filter((p) => [p?.x, p?.y, p?.score].every((n) => typeof n === "number" && Number.isFinite(n)))
+      .map((p) => ({ x: p.x, y: p.y, score: clamp01(p.score), u: typeof p.u === "number" ? p.u : null, v: typeof p.v === "number" ? p.v : null }))
+      .slice(0, 500);
+    const change: Record<string, number> = {};
+    for (const [k, v] of Object.entries(body.seatChange ?? {})) if (typeof v === "number" && Number.isFinite(v)) change[k] = clamp01(v);
+    // The other fisheye cameras of the room that are reading now share the floor with this one.
+    const siblings = await this.db.select().from(attendanceCameras).where(and(eq(attendanceCameras.locationId, cam.locationId), eq(attendanceCameras.enabled, true)));
+    const others = siblings.filter((r): r is CameraRow & { fisheye: Fisheye } => r.id !== cam.id && !!r.fisheye && fisheyeFresh(r, now)).map((r) => ({ id: r.id, fisheye: r.fisheye }));
+    const { count, people: marked } = countFloorPeople(people, cam.confidence, { id: cam.id, fisheye }, others, room);
+    await this.db
+      .update(attendanceCameras)
+      .set({ lastCount: count, lastReadAt: now, lastError: null, detections: null, people: marked, seatChange: pic?.ref ? change : null, nextReadAt: new Date(now.getTime() + cam.intervalSec * 1000) })
+      .where(eq(attendanceCameras.id, cam.id));
+    await this.storePicture(cam.id, jpeg, now);
+    return { count };
   }
 
   private async grab(cam: CameraRow): Promise<Buffer> {
@@ -365,6 +525,11 @@ export class CamerasService implements OnModuleInit {
       return { configured: true, ok: false, error: (err as Error).message, model: null };
     }
   }
+}
+
+function round(n: number, places: number): number {
+  const k = 10 ** places;
+  return Math.round(n * k) / k;
 }
 
 function clamp01(n: number): number {

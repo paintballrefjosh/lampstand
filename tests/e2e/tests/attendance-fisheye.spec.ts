@@ -83,6 +83,12 @@ test("attendance: a room picture from two ceiling fisheye cameras", async ({ pag
     await line("South camera", 55);
     await expect(page.getByText(/The cameras together see \d+ % of the room/)).toBeVisible({ timeout: 20_000 });
     await expect(page.locator("svg image").first()).toBeVisible();
+    // Lining up suggests settings for the admin to review, and can be undone (nothing is saved by it).
+    await page.getByRole("button", { name: "Line the cameras up" }).click();
+    await expect(page.getByRole("heading", { name: "What lining up did" })).toBeVisible({ timeout: 60_000 });
+    await page.getByRole("button", { name: "Undo the line-up" }).click();
+    await expect(page.getByText("Back to the settings from before.")).toBeVisible();
+    await expect(page.getByLabel("Across (ft)", { exact: true })).toHaveValue("55");
     // Light and dark, desktop and phone-sized (the sweep in zz-accessibility cannot reach a page that needs a room and cameras).
     for (const scheme of ["light", "dark"] as const) {
       for (const size of [{ width: 1280, height: 900 }, { width: 390, height: 800 }]) {

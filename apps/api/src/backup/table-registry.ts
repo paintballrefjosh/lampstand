@@ -194,9 +194,9 @@ export const TABLE_REGISTRY: Record<string, TableInfo> = {
   attendance_cameras: {
     policy: "data", group: ATTENDANCE, title: "Cameras", label: ["name"], sensitive: ["source_url_enc"],
     // Everything the reader writes: a restored reading would be stale at once.
-    volatile: ["claimed_until", "next_read_at", "last_count", "last_read_at", "last_error", "detections"],
+    volatile: ["claimed_until", "next_read_at", "last_count", "last_read_at", "last_error", "detections", "people", "seat_change"],
   },
-  attendance_camera_pictures: runtime("Camera pictures", "The latest picture of each camera; the next reading makes a new one."),
+  attendance_camera_pictures: runtime("Camera pictures", "The latest picture of each camera (and its empty-room picture, which is taken again after a restore); the next reading makes a new one."),
   // ---- signage (docs/signage.md) ----
   // Media rows are always kept; the files themselves only when a backup asks for them ("Include signage media"). A row
   // whose file is gone after a restore shows as "missing" and its items are left out of the screens' playlists.

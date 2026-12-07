@@ -1,7 +1,8 @@
 "use client";
 
 import { useCallback, useState } from "react";
-import { Camera, Pencil, Plus, RefreshCw, Trash2 } from "lucide-react";
+import Link from "next/link";
+import { Armchair, Camera, ImageMinus, Pencil, Plus, RefreshCw, Trash2 } from "lucide-react";
 import { PERMISSIONS, type AttendanceCamera } from "@lampstand/shared";
 import { PageTitle } from "@/components/page-title";
 import { can, sendJson, useViewer } from "@/components/assets-ui";
@@ -42,6 +43,18 @@ export default function CamerasPage() {
       setBusy(null);
     }
   }
+  async function reference(c: AttendanceCamera, keep: boolean) {
+    setBusy(c.id);
+    setError(null);
+    try {
+      await sendJson(`/api/attendance/cameras/${c.id}/reference`, keep ? "POST" : "DELETE");
+    } catch (err) {
+      setError(`${c.name}: ${(err as Error).message}`);
+    } finally {
+      await reload();
+      setBusy(null);
+    }
+  }
   async function remove(c: AttendanceCamera) {
     if (!window.confirm(`Remove the camera "${c.name}"? Counts already read from it stay with their events.`)) return;
     try {
@@ -59,7 +72,7 @@ export default function CamerasPage() {
         <div>
           <PageTitle icon={Camera}>Cameras</PageTitle>
           <p className="mt-1 max-w-3xl text-sm text-slate-600 dark:text-slate-300">
-            While an event that counts by camera is on, each camera in its room is read about once a minute and the people in the picture are counted. Several cameras can cover one large room: draw a zone on each so a person is only counted by one of them.
+            While an event that counts by camera is on, each camera in its room is read about once a minute and the people in the picture are counted. Several side-on cameras can cover one large room: draw a zone on each so a person is only counted by one of them. Ceiling fisheye cameras need no zones: each counts the people it is nearest to straight down over, so one person under two cameras is counted once.
           </p>
         </div>
         {admin ? <button onClick={() => setEditing("new")} className={primaryBtn}><Plus className="h-4 w-4" aria-hidden /> Add a camera</button> : null}
@@ -82,7 +95,7 @@ export default function CamerasPage() {
             <div className="flex items-start justify-between gap-2">
               <div>
                 <div className="font-medium">{c.name} {!c.enabled ? <span className="ml-1 rounded bg-slate-200 px-1.5 py-0.5 text-xs dark:bg-slate-700">off</span> : null}</div>
-                <div className="text-xs text-slate-600 dark:text-slate-300">{c.locationName} · {c.unifiCameraId ? "UniFi Protect" : "address saved"} · every {c.intervalSec} s · confidence {Math.round(c.confidence * 100)}%{c.zone ? " · zone set" : ""}</div>
+                <div className="text-xs text-slate-600 dark:text-slate-300">{c.locationName} · {c.unifiCameraId ? "UniFi Protect" : "address saved"} · every {c.intervalSec} s · confidence {Math.round(c.confidence * 100)}%{c.fisheye ? " · ceiling fisheye" : c.zone ? " · zone set" : ""}</div>
               </div>
               {admin ? (
                 <div className="flex shrink-0 gap-1">
@@ -93,8 +106,16 @@ export default function CamerasPage() {
               ) : null}
             </div>
             {c.hasPicture ? <CameraPicture camera={c} stamp={stamp} /> : <p className="mt-2 rounded bg-slate-100 p-6 text-center text-sm text-slate-600 dark:bg-slate-900 dark:text-slate-400">No picture yet.{admin ? " Press the refresh button to read it now." : ""}</p>}
+            {c.fisheye ? (
+              <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-slate-600 dark:text-slate-300">
+                <span>{c.hasReference && c.referenceAt ? `Empty-room picture kept ${fmtTime(c.referenceAt)}.` : "No empty-room picture: a seat with a coat or bag on it reads as free."}</span>
+                {admin && c.hasPicture ? <button onClick={() => void reference(c, true)} disabled={busy === c.id} className={quietBtn}><ImageMinus className="h-4 w-4" aria-hidden /> Keep this picture as the empty room</button> : null}
+                {admin && c.hasReference ? <button onClick={() => void reference(c, false)} disabled={busy === c.id} className={quietBtn}>Forget it</button> : null}
+                {c.hasPicture ? <Link href={`/attendance/seats/${c.locationId}`} className="inline-flex items-center gap-1 text-brand-700 underline dark:text-brand-300"><Armchair className="h-4 w-4" aria-hidden /> Seat view</Link> : null}
+              </div>
+            ) : null}
             <p className="mt-2 text-sm">
-              {c.lastError ? <span className="text-red-700 dark:text-red-300">{c.lastError}</span> : c.lastCount !== null ? <><strong className="text-lg">{c.lastCount}</strong> people at {c.lastReadAt ? fmtTime(c.lastReadAt) : ""}</> : "Not read yet."}
+              {c.lastError ? <span className="text-red-700 dark:text-red-300">{c.lastError}</span> : c.lastCount !== null ? <><strong className="text-lg">{c.lastCount}</strong> people at {c.lastReadAt ? fmtTime(c.lastReadAt) : ""}{c.fisheye && c.people.length > c.lastCount ? ` (${c.people.length} seen; the rest are another camera's, or out of the room, or too doubtful)` : ""}</> : "Not read yet."}
             </p>
           </li>
         ))}
@@ -104,7 +125,7 @@ export default function CamerasPage() {
   );
 }
 
-/** The last picture with a box on each person counted (green) and each one left out (gray: unsure, or outside the zone). */
+/** The last picture with a box on each person counted (green) and each one left out (gray: unsure, or outside the zone). A fisheye camera marks each person with a dot where they stand instead. */
 export function CameraPicture({ camera, stamp = 0 }: { camera: AttendanceCamera; stamp?: number }) {
   return (
     <div className="relative mt-2 overflow-hidden rounded bg-black">
@@ -112,6 +133,10 @@ export function CameraPicture({ camera, stamp = 0 }: { camera: AttendanceCamera;
       <img src={`/api/attendance/cameras/${camera.id}/picture?t=${encodeURIComponent(camera.lastReadAt ?? "")}${stamp}`} alt={`${camera.name}, last picture`} className="block h-auto w-full" />
       <svg viewBox="0 0 1 1" preserveAspectRatio="none" className="absolute inset-0 h-full w-full" aria-hidden>
         {camera.zone ? <polygon points={camera.zone.map((p) => `${p.x},${p.y}`).join(" ")} fill="#2563eb" fillOpacity={0.12} stroke="#60a5fa" strokeWidth={2} vectorEffect="non-scaling-stroke" /> : null}
+        {camera.people.filter((p) => p.u !== null && p.v !== null).map((p, i) => {
+          const counted = p.own === true && p.score >= camera.confidence;
+          return <circle key={`p${i}`} cx={p.u!} cy={p.v!} r={counted ? 0.014 : 0.01} fill={counted ? "#22c55e" : "none"} stroke={counted ? "#14532d" : "#9ca3af"} strokeWidth={2} vectorEffect="non-scaling-stroke" />;
+        })}
         {camera.detections.filter((d) => d.score >= 0.1).map((d, i) => {
           const counted = d.score >= camera.confidence && insideZoneFeet(camera, d);
           return <rect key={i} x={d.x} y={d.y} width={d.w} height={d.h} fill="none" stroke={counted ? "#22c55e" : "#9ca3af"} strokeWidth={counted ? 2 : 1} vectorEffect="non-scaling-stroke" />;

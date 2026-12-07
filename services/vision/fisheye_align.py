@@ -137,12 +137,14 @@ def align(pictures: list[tuple[bytes, dict]], plan_w: float, plan_d: float) -> d
 
         best_p = (0.0, 0.0, 0.0, 0.0)
         best = c0
-        # A coarse look first so a start several feet out still finds its way, then a fine search from the best of it.
-        for dx in (-4.0, -2.0, 0.0, 2.0, 4.0):
-            for dy in (-4.0, -2.0, 0.0, 2.0, 4.0):
-                s = score((dx, dy, 0.0, 0.0))
-                if s < best:
-                    best, best_p = s, (dx, dy, 0.0, 0.0)
+        # A coarse look first, over every setting, so a start a few feet or degrees out finds the right valley; then a fine search from the best.
+        for dx in (-3.0, 0.0, 3.0):
+            for dy in (-3.0, 0.0, 3.0):
+                for dr in (-6.0, 0.0, 6.0):
+                    for dh in (-0.1, 0.0, 0.1):
+                        s = score((dx, dy, dr, dh))
+                        if s < best:
+                            best, best_p = s, (dx, dy, dr, dh)
         for sx, sr, sh in ((1.0, 4.0, 0.10), (0.5, 2.0, 0.05), (0.25, 1.0, 0.025), (0.12, 0.5, 0.0125)):
             for _ in range(6):
                 improved = False

@@ -10,6 +10,7 @@ CREATE TABLE IF NOT EXISTS "attendance_plans" (
   "image_opacity" real DEFAULT 0.6 NOT NULL,
   "objects" jsonb DEFAULT '[]'::jsonb NOT NULL,
   "boxes" jsonb DEFAULT '[]'::jsonb NOT NULL,
+  "outline" jsonb,
   "updated_by" uuid REFERENCES "users"("id") ON DELETE SET NULL,
   "updated_at" timestamp DEFAULT now() NOT NULL
 );
@@ -67,7 +68,9 @@ CREATE TABLE IF NOT EXISTS "attendance_cameras" (
   "last_count" integer,
   "last_read_at" timestamp,
   "last_error" text,
-  "detections" jsonb
+  "detections" jsonb,
+  "people" jsonb,
+  "seat_change" jsonb
 );
 --> statement-breakpoint
 CREATE TABLE IF NOT EXISTS "attendance_counts" (
@@ -87,5 +90,7 @@ CREATE INDEX IF NOT EXISTS "attendance_counts_event_idx" ON "attendance_counts" 
 CREATE TABLE IF NOT EXISTS "attendance_camera_pictures" (
   "camera_id" uuid PRIMARY KEY NOT NULL REFERENCES "attendance_cameras"("id") ON DELETE CASCADE,
   "jpeg_b64" text NOT NULL,
-  "taken_at" timestamp DEFAULT now() NOT NULL
+  "taken_at" timestamp DEFAULT now() NOT NULL,
+  "reference_b64" text,
+  "reference_at" timestamp
 );

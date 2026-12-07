@@ -8,7 +8,7 @@ import type { ServiceTemplateBody } from "./template";
  *
  * `BUILTIN_TEMPLATE_VERSION` goes up when any built-in changes, so an instance page can say "the template changed".
  */
-export const BUILTIN_TEMPLATE_VERSION = 5;
+export const BUILTIN_TEMPLATE_VERSION = 6;
 
 const port = (def: number) => ({ key: "port", label: "Port", type: "number" as const, default: def });
 const verify = { key: "verify_tls", label: "Check the TLS certificate", type: "bool" as const, default: true, help: "Turn off for a self-signed certificate." };
@@ -839,10 +839,15 @@ const mdadm: ServiceTemplateBody = {
       "member disks": "members",
       rebuilding: "sync != null ? sync + ' ' + sync_pct + '%, ' + coalesce(finish, '?') + ' min left, ' + coalesce(speed, '?') + ' KiB/s' : ''",
     },
+    // Yellow: a disk is missing or failed (degraded). Red: the array is not running.
+    tone: {
+      state: { critical: "state != 'active'", warning: "contains(coalesce(map, ''), '_') || contains(members, '(F)')" },
+      "disks working": { warning: "contains(coalesce(map, ''), '_') || contains(members, '(F)')" },
+    },
   },
   checks: [
     { id: "inactive", expr: "inactive > 0", severity: "critical", for: 0, text: "{{inactive}} array(s) inactive: not running" },
-    { id: "degraded", expr: "degraded > 0", severity: "critical", for: 60, text: "{{degraded}} array(s) degraded: a disk has failed or is missing" },
+    { id: "degraded", expr: "degraded > 0", severity: "warning", for: 60, text: "{{degraded}} array(s) degraded: a disk has failed or is missing" },
     { id: "failed", expr: "failed_disks > 0", severity: "warning", for: 60, text: "{{failed_disks}} array(s) list a failed disk (F): replace it" },
     { id: "gone", expr: "gone > 0", severity: "critical", for: 0, text: "{{gone}} array(s) no longer in /proc/mdstat" },
   ],
@@ -880,7 +885,8 @@ export const MDADM_DETAIL_AWK = String.raw`function val(s) { sub(/^[^:]*: */, ""
     close(cmd)
     sub(/^\/dev\//, "", dev)
   }
-  disks = disks (disks == "" ? "" : "; ") (dev == "" ? "(empty slot)" : dev) (ser == "" ? "" : " [" ser "]") ": " s
+  id = dev == "" ? "[slot " $4 "] (empty)" : "[" $1 "] " dev
+  disks = disks (disks == "" ? "" : "; ") id (ser == "" ? "" : " (" ser ")") ": " s
 }
 END { printf "%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n", a, st, sz, up, ac, wk, fl, sp, rb, mm, disks }`;
 
@@ -907,15 +913,21 @@ const mdadmDetail: ServiceTemplateBody = {
   members: {
     ...mdadm.members!,
     join: { from: "detail", on: "c1", prefix: "d" },
+    stack: ["state", "level", "size", "disks", "rebuilding", "mismatches"],
+    tone: {
+      state: { critical: "state != 'active'", warning: "contains(coalesce(d_c2, ''), 'degraded') || contains(coalesce(map, ''), '_') || contains(members, '(F)')" },
+      disks: { warning: "contains(coalesce(map, ''), '_') || contains(members, '(F)')" },
+      mismatches: { warning: "num(coalesce(d_c10, '0')) > 0" },
+    },
+    // Fewer, plainer columns than the plain template: what is wrong first, one disk per row at the end.
     columns: {
-      ...mdadm.members!.columns,
-      "mdadm state": "coalesce(d_c2, '-')",
+      state: "coalesce(d_c2, state)",
+      level: "coalesce(level, '-')",
       size: "coalesce(d_c3, '-')",
-      "disk counts": "d_c5 != null ? 'active ' + d_c5 + ', working ' + d_c6 + ', failed ' + d_c7 + ', spare ' + d_c8 : '-'",
-      "last update": "coalesce(d_c4, '-')",
-      "rebuild status": "coalesce(d_c9, '')",
-      "mismatch count": "coalesce(d_c10, '-')",
-      "member disks and serials": "coalesce(d_c11, coalesce(total, '-'))",
+      disks: "total != null ? coalesce(working, '?') + ' of ' + total + ' working' : '-'",
+      rebuilding: mdadm.members!.columns!.rebuilding!,
+      mismatches: "coalesce(d_c10, '-')",
+      "member disks and serials": "coalesce(d_c11, coalesce(members, '-'))",
     },
   },
   checks: [

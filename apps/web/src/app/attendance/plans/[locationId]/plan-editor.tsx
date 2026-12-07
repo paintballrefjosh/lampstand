@@ -2,13 +2,14 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
-import { Armchair, Copy, Circle, ImageUp, Minus, Monitor, MousePointer2, Redo2, Rows3, Save, Spline, Square, SquareDashed, Table2, Theater, Trash2, Type, Undo2, User, ZoomIn, ZoomOut } from "lucide-react";
+import { Armchair, Copy, Circle, Hexagon, ImageUp, Minus, Monitor, MousePointer2, Redo2, Rows3, Save, Spline, Square, SquareDashed, Table2, Theater, Trash2, Type, Undo2, User, ZoomIn, ZoomOut } from "lucide-react";
 import {
   PLAN_MAX_BOXES,
   PLAN_MAX_OBJECTS,
   PLAN_OBJECT_DEFAULTS,
   PLAN_OBJECT_LABELS,
   normalizePlanObject,
+  outlineProblem,
   type AttendancePlan,
   type CountBox,
   type PlanObject,
@@ -19,7 +20,7 @@ import { sendJson } from "@/components/assets-ui";
 import { inputCls } from "../../../monitoring/network-cisco/cisco-ui";
 import { BoxShape, OBJECT_COLORS, PlanBackdrop, PlanObjectShape, drawOrder } from "../../plan-svg";
 import { primaryBtn, quietBtn } from "../../attendance-ui";
-import { absolutePoints, angleTo, boxHits, clamp, hits, isLine, keepInside, moveBy, newId, resizeBox, resizeObject, round3, snap, withAbsolutePoints } from "./plan-math";
+import { absolutePoints, angleTo, boxHits, clamp, hits, isLine, keepInside, keepInsideOutline, moveBy, newId, resizeBox, resizeObject, round3, snap, withAbsolutePoints } from "./plan-math";
 
 type Tool = "select" | "box" | PlanObjectType;
 type Sel = { kind: "object" | "box"; id: string } | null;
@@ -31,6 +32,7 @@ type Drag =
   | { mode: "move"; start: PlanPoint; orig: Doc; sel: NonNullable<Sel> }
   | { mode: "resize" | "rotate"; sel: NonNullable<Sel> }
   | { mode: "point"; sel: NonNullable<Sel>; index: number }
+  | { mode: "corner"; index: number }
   | { mode: "create"; start: PlanPoint; tool: Tool };
 
 const TOOL_ICONS: Record<string, typeof Square> = {
@@ -64,10 +66,18 @@ export function PlanEditor({ initial, onSaved }: { initial: AttendancePlan; onSa
   const [opacity, setOpacity] = useState(initial.imageOpacity);
   const [lockAspect, setLockAspect] = useState(initial.hasImage);
   const [doc, setDocRaw] = useState<Doc>({ objects: initial.objects, boxes: initial.boxes });
-  // Nothing may sit outside the walls: every change to the drawing is slid back inside the room.
-  const fitDoc = (c: Doc, w: number, d: number): Doc => ({ objects: c.objects.map((o) => keepInside(o, w, d)), boxes: c.boxes.map((b) => keepInside(b, w, d)) });
+  // The room's walls when it is not a rectangle; `outlineDraft` holds the corners while they are being clicked in.
+  const [outline, setOutline] = useState<PlanPoint[] | null>(initial.outline);
+  const [outlineDraft, setOutlineDraft] = useState<PlanPoint[] | null>(null);
+  const [editCorners, setEditCorners] = useState(false);
+  const [corner, setCorner] = useState<number | null>(null);
+  // Nothing may sit outside the walls: every change to the drawing is slid back inside the room (and inside its outline, when it has one).
+  const fitDoc = (c: Doc, w: number, d: number, walls: PlanPoint[] | null = outline): Doc => ({
+    objects: c.objects.map((o) => keepInsideOutline(keepInside(o, w, d), walls)),
+    boxes: c.boxes.map((b) => keepInsideOutline(keepInside(b, w, d), walls)),
+  });
   const setDoc = (next: Doc | ((c: Doc) => Doc)) => setDocRaw((c) => fitDoc(typeof next === "function" ? next(c) : next, widthFt, depthFt));
-  const [saved, setSaved] = useState(() => JSON.stringify({ w: initial.widthFt, d: initial.depthFt, o: initial.imageOpacity, objects: initial.objects, boxes: initial.boxes }));
+  const [saved, setSaved] = useState(() => JSON.stringify({ w: initial.widthFt, d: initial.depthFt, o: initial.imageOpacity, ol: initial.outline, objects: initial.objects, boxes: initial.boxes }));
   const [undo, setUndo] = useState<Doc[]>([]);
   const [redo, setRedo] = useState<Doc[]>([]);
   const [tool, setTool] = useState<Tool>("select");
@@ -81,7 +91,7 @@ export function PlanEditor({ initial, onSaved }: { initial: AttendancePlan; onSa
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
   const drag = useRef<Drag | null>(null);
 
-  const current = JSON.stringify({ w: widthFt, d: depthFt, o: opacity, objects: doc.objects, boxes: doc.boxes });
+  const current = JSON.stringify({ w: widthFt, d: depthFt, o: opacity, ol: outline, objects: doc.objects, boxes: doc.boxes });
   const dirty = current !== saved;
   useEffect(() => {
     if (!dirty) return;
@@ -126,6 +136,74 @@ export function PlanEditor({ initial, onSaved }: { initial: AttendancePlan; onSa
   const sp = (p: PlanPoint): PlanPoint => ({ x: round3(clamp(snap(p.x, gridStep), 0, widthFt)), y: round3(clamp(snap(p.y, gridStep), 0, depthFt)) });
 
   const inRoom = (p: PlanPoint): PlanPoint => ({ x: clamp(p.x, 0, widthFt), y: clamp(p.y, 0, depthFt) });
+
+  /** Make the clicked-in corners the room's walls, if they make a room. */
+  function finishOutline() {
+    const pts = outlineDraft ?? [];
+    setHoverPt(null);
+    if (pts.length < 3) {
+      setMessage({ ok: false, text: "The walls need at least 3 corners. Click the corners of the room in order." });
+      return;
+    }
+    const problem = outlineProblem(pts, widthFt, depthFt);
+    if (problem) {
+      setMessage({ ok: false, text: problem });
+      return;
+    }
+    setOutline(pts);
+    setOutlineDraft(null);
+    setEditCorners(true);
+    setCorner(null);
+    setDocRaw((c) => fitDoc(c, widthFt, depthFt, pts));
+    setMessage({ ok: true, text: "The walls are set. Drag a corner to adjust it; anything outside was moved in." });
+  }
+  function dropOutline() {
+    setOutline(null);
+    setEditCorners(false);
+    setCorner(null);
+  }
+  function addCorner() {
+    if (!outline) return;
+    // Split the longest wall in two, then the new corner is dragged where it should be.
+    let at = 0;
+    let best = -1;
+    outline.forEach((p, i) => {
+      const q = outline[(i + 1) % outline.length]!;
+      const len = Math.hypot(q.x - p.x, q.y - p.y);
+      if (len > best) {
+        best = len;
+        at = i;
+      }
+    });
+    const a = outline[at]!;
+    const b = outline[(at + 1) % outline.length]!;
+    const next = [...outline.slice(0, at + 1), { x: round3((a.x + b.x) / 2), y: round3((a.y + b.y) / 2) }, ...outline.slice(at + 1)];
+    setOutline(next);
+    setCorner(at + 1);
+  }
+  function removeCorner() {
+    if (!outline || corner === null || outline.length <= 3) return;
+    const next = outline.filter((_, i) => i !== corner);
+    const problem = outlineProblem(next, widthFt, depthFt);
+    if (problem) return setMessage({ ok: false, text: problem });
+    setOutline(next);
+    setCorner(null);
+    setDocRaw((c) => fitDoc(c, widthFt, depthFt, next));
+  }
+  /** A room made smaller: the walls follow, never past the new width and depth. */
+  const fitOutline = (w: number, d: number): PlanPoint[] | null => {
+    if (!outline) return null;
+    const next = outline.map((p) => ({ x: Math.min(p.x, w), y: Math.min(p.y, d) }));
+    return outlineProblem(next, w, d) ? null : next;
+  };
+  function resizedRoom() {
+    const walls = fitOutline(widthFt, depthFt);
+    if (outline && !walls) {
+      setOutline(null);
+      setMessage({ ok: false, text: "The room's walls no longer fit the new size, so the room is a rectangle again. Draw them again if you need to." });
+    } else if (walls) setOutline(walls);
+    setDocRaw((c) => fitDoc(c, widthFt, depthFt, walls));
+  }
 
   function nextBoxLabel(): string {
     let n = doc.boxes.length + 1;
@@ -175,6 +253,17 @@ export function PlanEditor({ initial, onSaved }: { initial: AttendancePlan; onSa
     const handle = target.closest("[data-handle]")?.getAttribute("data-handle");
     const p = pointOf(e);
     svgRef.current?.setPointerCapture(e.pointerId);
+    if (handle?.startsWith("ol:")) {
+      const i = Number(handle.slice(3));
+      setCorner(i);
+      drag.current = { mode: "corner", index: i };
+      return;
+    }
+    if (outlineDraft) {
+      const q = sp(p);
+      setOutlineDraft((pts) => (pts && pts.length > 0 && pts[pts.length - 1]!.x === q.x && pts[pts.length - 1]!.y === q.y ? pts : [...(pts ?? []), q]));
+      return;
+    }
     if (handle && sel) {
       push(doc);
       if (handle === "resize") drag.current = { mode: "resize", sel };
@@ -200,9 +289,14 @@ export function PlanEditor({ initial, onSaved }: { initial: AttendancePlan; onSa
 
   function onPointerMove(e: React.PointerEvent<SVGSVGElement>) {
     const p = pointOf(e);
-    if (tool === "polyline") setHoverPt(sp(p));
+    if (tool === "polyline" || outlineDraft) setHoverPt(sp(p));
     const d = drag.current;
     if (!d) return;
+    if (d.mode === "corner") {
+      const q = sp(p);
+      setOutline((o) => (o ? o.map((pt, i) => (i === d.index ? q : pt)) : o));
+      return;
+    }
     if (d.mode === "create") {
       const q = sp(p);
       const w = Math.abs(q.x - d.start.x);
@@ -248,6 +342,15 @@ export function PlanEditor({ initial, onSaved }: { initial: AttendancePlan; onSa
     drag.current = null;
     svgRef.current?.releasePointerCapture?.(e.pointerId);
     if (!d) return;
+    if (d.mode === "corner") {
+      // Objects follow the walls once the corner is let go, not while it is dragged.
+      if (outline) {
+        const problem = outlineProblem(outline, widthFt, depthFt);
+        if (problem) setMessage({ ok: false, text: `${problem} Drag the corner somewhere else.` });
+        else setDocRaw((c) => fitDoc(c, widthFt, depthFt, outline));
+      }
+      return;
+    }
     if (d.mode === "create") {
       const tooSmall = !draft;
       if (d.tool === "box") add(draft && "label" in draft ? (draft as CountBox) : makeBox(d.start), "box");
@@ -278,12 +381,15 @@ export function PlanEditor({ initial, onSaved }: { initial: AttendancePlan; onSa
       return duplicate();
     }
     if (e.key === "Escape") {
+      setOutlineDraft(null);
+      setHoverPt(null);
       setTool("select");
       setPolyPts([]);
       setDraft(null);
       return setSel(null);
     }
     if (e.key === "Enter") {
+      if (outlineDraft) return finishOutline();
       if (tool === "polyline") return finishPoly();
       if (tool !== "select") {
         // Keyboard way to place something: arm a tool, press Enter on the canvas, and it appears in the middle of the room.
@@ -329,7 +435,7 @@ export function PlanEditor({ initial, onSaved }: { initial: AttendancePlan; onSa
     setBusy(true);
     setMessage(null);
     try {
-      const out = await sendJson<AttendancePlan>(`/api/attendance/plans/${plan.locationId}`, "PUT", { widthFt, depthFt, imageOpacity: opacity, ...fitDoc(doc, widthFt, depthFt) });
+      const out = await sendJson<AttendancePlan>(`/api/attendance/plans/${plan.locationId}`, "PUT", { widthFt, depthFt, imageOpacity: opacity, outline, ...fitDoc(doc, widthFt, depthFt) });
       setPlan(out);
       setSaved(current);
       setMessage({ ok: true, text: "Saved." });
@@ -376,7 +482,7 @@ export function PlanEditor({ initial, onSaved }: { initial: AttendancePlan; onSa
   }
 
   const pad = 1;
-  const viewPlan = useMemo(() => ({ ...plan, widthFt, depthFt, imageOpacity: opacity }), [plan, widthFt, depthFt, opacity]);
+  const viewPlan = useMemo(() => ({ ...plan, widthFt, depthFt, imageOpacity: opacity, outline }), [plan, widthFt, depthFt, opacity, outline]);
   const toolList: Tool[] = ["select", "box", "rectangle", "ellipse", "line", "polyline", "stage", "booth", "table", "chair", "chair-row", "person", "label"];
   const toolName = (t: Tool) => (t === "select" ? "Select and move" : t === "box" ? "Count box" : PLAN_OBJECT_LABELS[t]);
 
@@ -404,7 +510,7 @@ export function PlanEditor({ initial, onSaved }: { initial: AttendancePlan; onSa
         })}
       </div>
       <p className="text-xs text-slate-600 dark:text-slate-300">
-        {tool === "select" ? "Click a shape to select it, drag to move, use the square handle to resize and the round one to rotate. Arrow keys nudge the selection; Delete removes it." : tool === "polyline" ? "Click to add points, then double-click or press Enter to finish." : tool === "box" ? "Drag where a counter will count a section. Press Enter to put one in the middle." : "Drag on the plan to draw it, or click to place it at its usual size. Press Enter while the plan is focused to put one in the middle."}
+        {outlineDraft ? "Click each corner of the room in order, then double-click or press Enter to close the walls. Escape cancels." : tool === "select" ? "Click a shape to select it, drag to move, use the square handle to resize and the round one to rotate. Arrow keys nudge the selection; Delete removes it." : tool === "polyline" ? "Click to add points, then double-click or press Enter to finish." : tool === "box" ? "Drag where a counter will count a section. Press Enter to put one in the middle." : "Drag on the plan to draw it, or click to place it at its usual size. Press Enter while the plan is focused to put one in the middle."}
       </p>
 
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_20rem]">
@@ -430,7 +536,7 @@ export function PlanEditor({ initial, onSaved }: { initial: AttendancePlan; onSa
               onPointerDown={onPointerDown}
               onPointerMove={onPointerMove}
               onPointerUp={onPointerUp}
-              onDoubleClick={() => tool === "polyline" && finishPoly()}
+              onDoubleClick={() => (outlineDraft ? finishOutline() : tool === "polyline" && finishPoly())}
             >
               <Grid w={widthFt} d={depthFt} />
               <PlanBackdrop plan={viewPlan} objects={doc.objects}>
@@ -438,6 +544,9 @@ export function PlanEditor({ initial, onSaved }: { initial: AttendancePlan; onSa
               </PlanBackdrop>
               {draft ? ("label" in draft ? <BoxShape b={draft} /> : <g opacity={0.7}><PlanObjectShape o={draft} /></g>) : null}
               {polyPts.length > 0 ? <polyline points={[...polyPts, ...(hoverPt ? [hoverPt] : [])].map((p) => `${p.x},${p.y}`).join(" ")} fill="none" stroke="#2563eb" strokeWidth={2} strokeDasharray="6 4" vectorEffect="non-scaling-stroke" /> : null}
+              {outlineDraft && outlineDraft.length > 0 ? <polyline points={[...outlineDraft, ...(hoverPt ? [hoverPt] : [])].map((p) => `${p.x},${p.y}`).join(" ")} fill="none" stroke="#0d9488" strokeWidth={2.5} strokeDasharray="6 4" vectorEffect="non-scaling-stroke" /> : null}
+              {outlineDraft ? outlineDraft.map((p, i) => <circle key={i} cx={p.x} cy={p.y} r={HANDLE * 0.7} fill="#0d9488" pointerEvents="none" />) : null}
+              {outline && editCorners && !outlineDraft ? outline.map((p, i) => <circle key={i} data-handle={`ol:${i}`} cx={p.x} cy={p.y} r={HANDLE} fill={corner === i ? "#0d9488" : "#fff"} stroke="#0d9488" strokeWidth={2} vectorEffect="non-scaling-stroke" style={{ cursor: "move" }} />) : null}
               {selectedObject ? <ObjectHandles o={selectedObject} /> : null}
               {selectedBox ? <BoxHandles b={selectedBox} /> : null}
             </svg>
@@ -449,10 +558,10 @@ export function PlanEditor({ initial, onSaved }: { initial: AttendancePlan; onSa
             <h2 id="room-h" className="mb-2 text-sm font-semibold">Room</h2>
             <div className="grid grid-cols-2 gap-2">
               <label htmlFor={ids.w} className="text-xs">Width (ft)
-                <input id={ids.w} type="number" min={3} max={1500} step={1} value={widthFt} onChange={(e) => setWidth(Number(e.target.value) || 1)} onBlur={() => setDocRaw((c) => fitDoc(c, widthFt, depthFt))} className={`${inputCls} mt-0.5 w-full`} />
+                <input id={ids.w} type="number" min={3} max={1500} step={1} value={widthFt} onChange={(e) => setWidth(Number(e.target.value) || 1)} onBlur={resizedRoom} className={`${inputCls} mt-0.5 w-full`} />
               </label>
               <label htmlFor={ids.d} className="text-xs">Depth (ft)
-                <input id={ids.d} type="number" min={3} max={1500} step={1} value={depthFt} disabled={lockAspect && plan.hasImage} onChange={(e) => setDepthFt(Number(e.target.value) || 1)} onBlur={() => setDocRaw((c) => fitDoc(c, widthFt, depthFt))} className={`${inputCls} mt-0.5 w-full`} />
+                <input id={ids.d} type="number" min={3} max={1500} step={1} value={depthFt} disabled={lockAspect && plan.hasImage} onChange={(e) => setDepthFt(Number(e.target.value) || 1)} onBlur={resizedRoom} className={`${inputCls} mt-0.5 w-full`} />
               </label>
             </div>
             <div className="mt-3 space-y-2 text-sm">
@@ -480,6 +589,36 @@ export function PlanEditor({ initial, onSaved }: { initial: AttendancePlan; onSa
                 Make it from ceiling fisheye cameras
               </Link>
             </div>
+          </section>
+
+          <section aria-labelledby="shape-h" className="rounded-md border border-slate-300 p-3 dark:border-slate-800">
+            <h2 id="shape-h" className="mb-2 text-sm font-semibold">Room shape</h2>
+            {outlineDraft ? (
+              <div className="space-y-2">
+                <p className="text-xs text-slate-600 dark:text-slate-300">{outlineDraft.length} corner{outlineDraft.length === 1 ? "" : "s"} so far. Click the next one on the plan.</p>
+                <div className="flex flex-wrap gap-1.5">
+                  <button onClick={finishOutline} disabled={outlineDraft.length < 3} className={primaryBtn}>Close the walls</button>
+                  <button onClick={() => setOutlineDraft((pts) => (pts ? pts.slice(0, -1) : pts))} disabled={outlineDraft.length === 0} className={quietBtn}><Undo2 className="h-4 w-4" aria-hidden /> Remove last corner</button>
+                  <button onClick={() => { setOutlineDraft(null); setHoverPt(null); }} className={quietBtn}>Cancel</button>
+                </div>
+              </div>
+            ) : outline ? (
+              <div className="space-y-2">
+                <p className="text-xs text-slate-600 dark:text-slate-300">The room has {outline.length} walls. Nothing can be placed outside them, and people outside them are not counted.</p>
+                <div className="flex flex-wrap gap-1.5">
+                  <button onClick={() => setEditCorners((v) => !v)} aria-pressed={editCorners} className={quietBtn}>{editCorners ? "Done with corners" : "Move the corners"}</button>
+                  {editCorners ? <button onClick={addCorner} className={quietBtn}>Add a corner</button> : null}
+                  {editCorners ? <button onClick={removeCorner} disabled={corner === null || outline.length <= 3} className={quietBtn}>Remove this corner</button> : null}
+                  <button onClick={() => { setOutlineDraft([]); setEditCorners(false); setTool("select"); }} className={quietBtn}>Draw them again</button>
+                  <button onClick={dropOutline} className={quietBtn}>Make it a rectangle again</button>
+                </div>
+              </div>
+            ) : (
+              <div className="space-y-2">
+                <p className="text-xs text-slate-600 dark:text-slate-300">The room is the rectangle above. If it has an L shape, a cut corner or a balcony, draw its walls and nothing can sit outside them.</p>
+                <button onClick={() => { setOutlineDraft([]); setTool("select"); }} className={quietBtn}><Hexagon className="h-4 w-4" aria-hidden /> Draw the room&apos;s walls</button>
+              </div>
+            )}
           </section>
 
           <section aria-labelledby="sel-h" className="rounded-md border border-slate-300 p-3 dark:border-slate-800">

@@ -1,6 +1,8 @@
 """Person detector for Lampstand's Attendance module (docs/attendance.md).
 
 POST /compose (body: JSON, see fisheye.py)  ->  a flat top-down picture (PNG or JPEG) of a room made from ceiling fisheye cameras
+POST /fisheye/read (body: JSON, see fisheye_count.py)  ->  {"people": [{x, y, score, u, v}], "seatChange": {id: 0..1}, "views": n}: people under a ceiling fisheye camera, in plan feet
+POST /align   (body: JSON, see fisheye_align.py)  ->  suggested lens setups that make overlapping cameras agree
 POST /detect  (body: a JPEG or PNG; query: min_score, tiles)  ->  {"detections": [{x, y, w, h, score}], "width", "height"}
 GET  /health  ->  {"ok": true, "model": "yolox-s"}
 
@@ -27,6 +29,8 @@ import onnxruntime as ort
 from PIL import Image
 
 import fisheye
+import fisheye_align
+import fisheye_count
 
 MODEL_PATH = os.environ.get("VISION_MODEL", "/models/yolox_s.onnx")
 MODEL_NAME = "yolox-s"
@@ -216,10 +220,69 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(data)
 
+    def _json_body(self) -> dict | None:
+        """The request's JSON object, or None after answering 400/413 itself."""
+        try:
+            length = int(self.headers.get("content-length", "0"))
+        except ValueError:
+            self._send(400, {"error": "bad request"})
+            return None
+        if length <= 0 or length > MAX_COMPOSE_BYTES:
+            self._send(413, {"error": "the request is empty or larger than 48 MiB"})
+            return None
+        try:
+            body = json.loads(self.rfile.read(length))
+        except ValueError:
+            self._send(400, {"error": "the request is not JSON"})
+            return None
+        if not isinstance(body, dict):
+            self._send(400, {"error": "the request is not an object"})
+            return None
+        return body
+
+    def _fisheye_read(self) -> None:
+        body = self._json_body()
+        if body is None:
+            return
+        try:
+            jpeg = base64.b64decode(body["jpegB64"], validate=True)
+            ref = base64.b64decode(body["referenceB64"], validate=True) if body.get("referenceB64") else None
+            seats = [{"id": str(s["id"]), "x": float(s["x"]), "y": float(s["y"])} for s in body.get("seats", [])][: fisheye_count.MAX_SEATS]
+            min_score = min(0.95, max(0.01, float(body.get("minScore", 0.1))))
+            answer = fisheye_count.read(jpeg, ref, body["camera"], seats, detect_tile, min_score)
+        except (ValueError, KeyError, TypeError, binascii.Error) as e:
+            self._send(400, {"error": f"cannot read: {str(e)[:160]}"})
+            return
+        except Exception as e:  # noqa: BLE001 - an unreadable picture is the caller's 400, anything else a 500
+            self._send(400 if "cannot identify" in str(e) else 500, {"error": str(e)[:200]})
+            return
+        self._send(200, answer)
+
+    def _align(self) -> None:
+        body = self._json_body()
+        if body is None:
+            return
+        try:
+            pictures = [(base64.b64decode(c["jpegB64"], validate=True), c) for c in body["cameras"]]
+            answer = fisheye_align.align(pictures, float(body["planW"]), float(body["planD"]))
+        except (ValueError, KeyError, TypeError, binascii.Error) as e:
+            self._send(400, {"error": f"cannot line up: {str(e)[:160]}"})
+            return
+        except Exception as e:  # noqa: BLE001
+            self._send(400 if "cannot identify" in str(e) else 500, {"error": str(e)[:200]})
+            return
+        self._send(200, answer)
+
     def do_POST(self) -> None:
         url = urlparse(self.path)
         if url.path == "/compose":
             self._compose()
+            return
+        if url.path == "/fisheye/read":
+            self._fisheye_read()
+            return
+        if url.path == "/align":
+            self._align()
             return
         if url.path != "/detect":
             self._send(404, {"error": "not found"})

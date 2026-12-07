@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState, type HTMLAttributes } from "react";
-import { Server as ServerIcon } from "lucide-react";
+import { AlertTriangle, Server as ServerIcon } from "lucide-react";
 import type { InfraTarget, InfraSummary } from "@lampstand/shared";
 import { OS_META, capabilityLabels, StatusPill, Gauge } from "./infra-ui";
 import { useRealtimeRoom } from "@/lib/use-realtime";
@@ -93,7 +93,7 @@ export function InfraOverviewClient({
               summary.updates.hostsWithSecurityUpdates > 0
                 ? "bad"
                 : summary.updates.hostsWithUpdates > 0
-                  ? "warn"
+                  ? "info"
                   : "ok"
             }
             sub={
@@ -163,6 +163,24 @@ function TargetCard({ target, hoverProps }: { target: InfraTarget; hoverProps: H
         <div className="flex items-center gap-2">
           <meta.Icon className={`h-4 w-4 shrink-0 text-slate-500 dark:text-slate-400 ${off ? "opacity-50" : ""}`} aria-hidden />
           <span className={`min-w-0 flex-1 truncate font-medium ${off ? "text-slate-500 dark:text-slate-400" : ""}`}>{target.name}</span>
+          {!off && (target.openAlerts?.warning ?? 0) > 0 ? (
+            <span
+              title={`${target.openAlerts!.warning} open warning${target.openAlerts!.warning === 1 ? "" : "s"}`}
+              className="inline-flex items-center gap-1 rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-medium text-amber-800 dark:bg-amber-900/40 dark:text-amber-300"
+            >
+              <AlertTriangle className="h-3 w-3" aria-hidden />
+              {target.openAlerts!.warning} warning{target.openAlerts!.warning === 1 ? "" : "s"}
+            </span>
+          ) : null}
+          {!off && (target.openAlerts?.critical ?? 0) > 0 ? (
+            <span
+              title={`${target.openAlerts!.critical} open alert${target.openAlerts!.critical === 1 ? "" : "s"}`}
+              className="inline-flex items-center gap-1 rounded bg-rose-100 px-1.5 py-0.5 text-[10px] font-medium text-rose-700 dark:bg-rose-900/40 dark:text-rose-300"
+            >
+              <AlertTriangle className="h-3 w-3" aria-hidden />
+              {target.openAlerts!.critical} alert{target.openAlerts!.critical === 1 ? "" : "s"}
+            </span>
+          ) : null}
           <StatusPill status={target.status} enabled={target.enabled} />
         </div>
         <div className="mt-0.5 truncate font-mono text-xs text-slate-500 dark:text-slate-400">
@@ -226,15 +244,13 @@ function UpdatesBadge({ updates }: { updates: UpdatesMetric | null }) {
   return (
     <div className="mt-1.5 flex flex-wrap gap-1">
       {count !== null && count > 0 ? (
-        <span
-          className={`rounded px-1.5 py-0.5 text-[10px] font-medium ${
-            security
-              ? "bg-rose-100 text-rose-700 dark:bg-rose-900/40 dark:text-rose-300"
-              : "bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300"
-          }`}
-        >
+        <span className="rounded bg-blue-100 px-1.5 py-0.5 text-[10px] font-medium text-blue-800 dark:bg-blue-900/40 dark:text-blue-300">
           {count} update{count === 1 ? "" : "s"}
-          {security ? ` (${securityCount} security)` : ""}
+        </span>
+      ) : null}
+      {security ? (
+        <span className="rounded bg-rose-100 px-1.5 py-0.5 text-[10px] font-medium text-rose-700 dark:bg-rose-900/40 dark:text-rose-300">
+          {securityCount} security
         </span>
       ) : null}
       {rebootRequired ? (
@@ -255,12 +271,14 @@ function SummaryTile({
   label: string;
   value: string;
   /** "ok" is the plain text color; "good" is green. */
-  tone: "ok" | "good" | "warn" | "bad";
+  tone: "ok" | "good" | "warn" | "bad" | "info";
   sub?: string;
 }) {
   const toneClass =
     tone === "bad"
       ? "text-rose-600 dark:text-rose-400"
+      : tone === "info"
+        ? "text-blue-700 dark:text-blue-300"
       : tone === "warn"
         ? "text-amber-700 dark:text-amber-400"
         : tone === "good"

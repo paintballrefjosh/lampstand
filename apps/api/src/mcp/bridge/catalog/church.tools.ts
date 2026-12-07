@@ -164,6 +164,16 @@ export const CHURCH_TOOLS = [
     input: z.object({ locationId: z.string().uuid() }),
   }),
   defineTool({
+    name: "attendance_seats",
+    title: "Which seats are free in a room",
+    description: "The state of each seat of a room (a chair, or one chair of a row) right now, from its ceiling fisheye cameras: `free`, `taken` or `unknown` (no camera sees it well, or nothing was read lately), with the counts, the people seen, and each camera's last reading. Live numbers: for counters and admins, or everyone when live counts are on for viewers. `locationId` is a room id from locations_list.",
+    cls: "read",
+    method: "GET",
+    path: "/attendance/rooms/:locationId/seats",
+    permissions: [PERMISSIONS.ATTENDANCE_READ_ANY],
+    input: z.object({ locationId: z.string().uuid() }),
+  }),
+  defineTool({
     name: "attendance_counts_enter",
     title: "Enter attendance numbers",
     description: "Type numbers into an event's count boxes (`boxId` from attendance_plan_get, or null for the whole room). A box entered again replaces its number; every entry stays in the event's history. Refused for a closed event.",

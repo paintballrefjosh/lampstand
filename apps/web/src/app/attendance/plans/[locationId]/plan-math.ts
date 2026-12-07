@@ -1,4 +1,4 @@
-import { PLAN_LINE_TYPES, normalizePlanObject, type CountBox, type PlanObject, type PlanPoint } from "@lampstand/shared";
+import { PLAN_LINE_TYPES, normalizePlanObject, nearOrInPolygon, type CountBox, type PlanObject, type PlanPoint } from "@lampstand/shared";
 
 /** Geometry of the plan editor, kept apart from the component so it can be tested. Metres, y down, rotation clockwise in degrees. */
 
@@ -100,14 +100,16 @@ export function boxHits(b: CountBox, p: PlanPoint): boolean {
   return Math.abs(p.x - b.x) <= b.widthFt / 2 && Math.abs(p.y - b.y) <= b.depthFt / 2;
 }
 
+/** The corners of what an object is drawn from (a line's points, or its rotated box), in plan coordinates. */
+export function cornersOf(o: PlanObject): PlanPoint[] {
+  if (isLine(o)) return absolutePoints(o);
+  const w = o.type === "label" ? Math.max(o.widthFt, o.name.length * o.depthFt * 0.58) : o.widthFt;
+  return [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([sx, sy]) => toWorld({ x: (sx! * w) / 2, y: (sy! * o.depthFt) / 2 }, o.x, o.y, o.rotationDeg));
+}
+
 /** The box (plan coordinates) that encloses everything an object is drawn from, rotation included. */
 export function boundsOf(o: PlanObject): { minX: number; minY: number; maxX: number; maxY: number } {
-  let pts: PlanPoint[];
-  if (isLine(o)) pts = absolutePoints(o);
-  else {
-    const w = o.type === "label" ? Math.max(o.widthFt, o.name.length * o.depthFt * 0.58) : o.widthFt;
-    pts = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([sx, sy]) => toWorld({ x: (sx! * w) / 2, y: (sy! * o.depthFt) / 2 }, o.x, o.y, o.rotationDeg));
-  }
+  let pts = cornersOf(o);
   if (pts.length === 0) pts = [{ x: o.x, y: o.y }];
   const xs = pts.map((p) => p.x);
   const ys = pts.map((p) => p.y);
@@ -139,3 +141,56 @@ export function newId(): string {
   // `crypto.randomUUID` needs a secure context, and an install may be opened over plain http on the LAN.
   return Math.random().toString(36).slice(2, 6) + Date.now().toString(36).slice(-4);
 }
+
+/** The corners of a count box. */
+function boxCorners(b: CountBox): PlanPoint[] {
+  return [
+    { x: b.x - b.widthFt / 2, y: b.y - b.depthFt / 2 },
+    { x: b.x + b.widthFt / 2, y: b.y - b.depthFt / 2 },
+    { x: b.x + b.widthFt / 2, y: b.y + b.depthFt / 2 },
+    { x: b.x - b.widthFt / 2, y: b.y + b.depthFt / 2 },
+  ];
+}
+
+/** Does an object or count box lie inside the room's outline: every corner on the floor, and no wall corner poking into it? */
+export function fitsOutline(item: PlanObject | CountBox, outline: readonly PlanPoint[]): boolean {
+  const corners = "label" in item ? boxCorners(item) : cornersOf(item);
+  if (!corners.every((c) => nearOrInPolygon(outline, c.x, c.y, 0.02))) return false;
+  const line = !("label" in item) && isLine(item);
+  if (line || corners.length !== 4) return true;
+  // A reflex corner of the walls inside the shape means it straddles the wall.
+  const [a, , c] = corners as [PlanPoint, PlanPoint, PlanPoint, PlanPoint];
+  const cx = (a.x + c.x) / 2;
+  const cy = (a.y + c.y) / 2;
+  const deg = "label" in item ? 0 : item.rotationDeg;
+  const hw = "label" in item ? item.widthFt / 2 : Math.hypot(corners[1]!.x - a.x, corners[1]!.y - a.y) / 2;
+  const hd = "label" in item ? item.depthFt / 2 : Math.hypot(corners[3]!.x - a.x, corners[3]!.y - a.y) / 2;
+  return !outline.some((v) => {
+    const l = toLocal(v, cx, cy, deg);
+    return Math.abs(l.x) < hw - 0.05 && Math.abs(l.y) < hd - 0.05;
+  });
+}
+
+/**
+ * Slide an object (or count box) the shortest way that puts it inside the outline, trying rings of growing radius around where it is.
+ * One that cannot fit anywhere (larger than the room) is left alone.
+ */
+export function keepInsideOutline<T extends PlanObject | CountBox>(item: T, outline: readonly PlanPoint[] | null): T {
+  if (!outline || outline.length < 3 || fitsOutline(item, outline)) return item;
+  for (let r = 0.5; r <= 150; r += 0.5) {
+    const n = Math.max(8, Math.round(r * 4));
+    let best: { dx: number; dy: number } | null = null;
+    for (let k = 0; k < n; k++) {
+      const a = (k / n) * Math.PI * 2;
+      const dx = r * Math.cos(a);
+      const dy = r * Math.sin(a);
+      if (fitsOutline({ ...item, x: item.x + dx, y: item.y + dy }, outline)) {
+        best = { dx, dy };
+        break;
+      }
+    }
+    if (best) return { ...item, x: round3(item.x + best.dx), y: round3(item.y + best.dy) };
+  }
+  return item;
+}
+
