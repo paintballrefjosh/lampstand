@@ -5,6 +5,7 @@ import { ChevronLeft, ChevronRight, Square, CircleCheck, AlertTriangle, Lock, Lo
 import type { ProPresenterDeck, ProPresenterPosition } from "@lampstand/shared";
 import { usePoll } from "@/lib/use-poll";
 import { SlideGrid } from "./slide-grid";
+import { PlaylistView } from "./playlist-view";
 
 /** The slides are read again this often (an edit in ProPresenter), and at once when the presentation changes. */
 const DECK_EVERY_MS = 5_000;
@@ -14,6 +15,7 @@ export function PropresenterClient({ canControl }: { canControl: boolean }) {
   const [deck, setDeck] = useState<ProPresenterDeck | null | undefined>(undefined);
   // Every visit starts view-only: a stray click goes straight to the screens in the building.
   const [unlocked, setUnlocked] = useState(false);
+  const [view, setView] = useState<"slides" | "playlist">("slides");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const read = useRef({ key: "", at: 0 });
@@ -123,7 +125,17 @@ export function PropresenterClient({ canControl }: { canControl: boolean }) {
         </p>
       </div>
 
-      <section aria-labelledby="pp-presentation" className="space-y-3 rounded-md border border-slate-300 p-4 dark:border-slate-800">
+      <div role="group" aria-label="View" className="inline-flex overflow-hidden rounded-md border border-slate-300 text-sm dark:border-slate-700">
+        {(["slides", "playlist"] as const).map((v) => (
+          <button key={v} type="button" aria-pressed={view === v} onClick={() => setView(v)} className={`px-4 py-1.5 ${view === v ? "bg-brand-600 font-medium text-white" : "hover:bg-slate-100 dark:hover:bg-slate-800"}`}>
+            {v === "slides" ? "Active presentation" : "Playlist"}
+          </button>
+        ))}
+      </div>
+
+      {view === "playlist" ? <PlaylistView position={position} /> : null}
+
+      <section hidden={view !== "slides"} aria-labelledby="pp-presentation" className="space-y-3 rounded-md border border-slate-300 p-4 dark:border-slate-800">
         <div>
           <h2 id="pp-presentation" className="text-lg font-semibold">
             {deck ? deck.name : deck === null ? "(no active presentation)" : "Active presentation"}

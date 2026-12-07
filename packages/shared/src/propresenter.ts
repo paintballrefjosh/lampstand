@@ -114,3 +114,127 @@ export function propresenterSlideIndex(body: unknown): { presentationUuid: strin
 export const propresenterTriggerSchema = z
   .object({ uuid: z.string().regex(PROPRESENTER_UUID), index: z.number().int().min(0).max(PROPRESENTER_MAX_CUES - 1), version: z.string().min(1).max(16) })
   .strict();
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Playlists (read only). Shapes follow ProPresenter's published API (openapi.propresenter.com: /v1/playlists, /v1/playlist/{id},
+// /v1/playlist/active); they were NOT captured from a running ProPresenter, so every reader is tolerant: a field it does not
+// find is left out, never guessed.
+// ---------------------------------------------------------------------------------------------------------------------
+
+/** A playlist (or a folder of them) as the picker lists it. */
+export interface ProPresenterPlaylistNode {
+  uuid: string;
+  name: string;
+  /** A folder holds more playlists and has no items of its own. */
+  folder: boolean;
+  children: ProPresenterPlaylistNode[];
+}
+
+export type ProPresenterItemKind = "presentation" | "header" | "media" | "audio" | "placeholder" | "other";
+
+export interface ProPresenterPlaylistItem {
+  index: number;
+  uuid: string;
+  name: string;
+  kind: ProPresenterItemKind;
+  hidden: boolean;
+  /** A header's color "#rrggbb". */
+  color: string | null;
+  /** Set for a presentation: which one, and the arrangement THIS item plays (null = the presentation's own). */
+  presentationUuid: string | null;
+  arrangementUuid: string | null;
+  arrangementName: string | null;
+  /** The item's own length, for media and audio (seconds), when ProPresenter says. */
+  duration: number | null;
+}
+
+export interface ProPresenterPlaylist {
+  uuid: string;
+  name: string;
+  items: ProPresenterPlaylistItem[];
+}
+
+/** What is playing now: which playlist, which item. Null parts mean ProPresenter is not playing from a playlist. */
+export interface ProPresenterActivePlaylist {
+  configured: boolean;
+  reachable: boolean;
+  playlistUuid: string | null;
+  itemUuid: string | null;
+  itemIndex: number | null;
+}
+
+const asObj = (v: unknown): Record<string, unknown> | null => (v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : null);
+const idOf = (v: unknown): { uuid: string; name: string; index: number | null } | null => {
+  const id = asObj(asObj(v)?.id) ?? asObj(v);
+  if (!id || typeof id.uuid !== "string" || !id.uuid) return null;
+  return { uuid: id.uuid, name: typeof id.name === "string" ? id.name : "", index: typeof id.index === "number" && Number.isInteger(id.index) && id.index >= 0 ? id.index : null };
+};
+
+/** /v1/playlists: folders may nest. Depth and count are capped (a hostile or broken answer cannot make a huge tree). */
+export function propresenterPlaylists(body: unknown, depth = 0): ProPresenterPlaylistNode[] {
+  if (!Array.isArray(body) || depth > 6) return [];
+  const out: ProPresenterPlaylistNode[] = [];
+  for (const raw of body.slice(0, 500)) {
+    const id = idOf(raw);
+    if (!id) continue;
+    const o = asObj(raw)!;
+    const children = propresenterPlaylists(o.children, depth + 1);
+    const kind = String(o.field_type ?? o.type ?? "").toLowerCase();
+    out.push({ uuid: id.uuid, name: id.name || "(unnamed)", folder: kind === "group" || kind === "folder" || (Array.isArray(o.children) && kind !== "playlist"), children });
+  }
+  return out;
+}
+
+/** Every real playlist in the tree, depth first, with the folder path in front of its name. */
+export function flattenPlaylists(nodes: ProPresenterPlaylistNode[], path = ""): Array<{ uuid: string; name: string }> {
+  return nodes.flatMap((n) => (n.folder ? flattenPlaylists(n.children, `${path}${n.name} / `) : [{ uuid: n.uuid, name: `${path}${n.name}` }]));
+}
+
+const KINDS: Record<string, ProPresenterItemKind> = { presentation: "presentation", header: "header", media: "media", video: "media", image: "media", audio: "audio", placeholder: "placeholder" };
+
+/** /v1/playlist/{id}: the items in order. */
+export function propresenterPlaylist(body: unknown): ProPresenterPlaylist | null {
+  const o = asObj(body);
+  const id = idOf(o);
+  if (!o || !id || !Array.isArray(o.items)) return null;
+  const items: ProPresenterPlaylistItem[] = [];
+  for (const raw of o.items.slice(0, 1000)) {
+    const it = idOf(raw);
+    if (!it) continue;
+    const r = asObj(raw)!;
+    const info = asObj(r.presentation_info);
+    const kind = KINDS[String(r.type ?? "").toLowerCase()] ?? "other";
+    items.push({
+      index: it.index ?? items.length,
+      uuid: it.uuid,
+      name: it.name || "(unnamed)",
+      kind,
+      hidden: r.is_hidden === true,
+      color: kind === "header" ? hex(r.header_color) : null,
+      presentationUuid: kind === "presentation" && typeof info?.presentation_uuid === "string" && PROPRESENTER_UUID.test(info.presentation_uuid) ? info.presentation_uuid : null,
+      arrangementUuid: typeof info?.arrangement_uuid === "string" && info.arrangement_uuid ? info.arrangement_uuid : null,
+      arrangementName: typeof info?.arrangement_name === "string" && info.arrangement_name ? info.arrangement_name : null,
+      duration: typeof r.duration === "number" && r.duration >= 0 ? r.duration : null,
+    });
+  }
+  return { uuid: id.uuid, name: id.name || "(unnamed)", items };
+}
+
+/** /v1/playlist/active: where the playing presentation sits in its playlist. */
+export function propresenterActivePlaylist(body: unknown): Pick<ProPresenterActivePlaylist, "playlistUuid" | "itemUuid" | "itemIndex"> {
+  const p = asObj(asObj(body)?.presentation);
+  const pl = idOf(p?.playlist);
+  const item = idOf(p?.playlist_item);
+  return { playlistUuid: pl?.uuid ?? null, itemUuid: item?.uuid ?? null, itemIndex: item?.index ?? null };
+}
+
+/**
+ * The slides of a playlist item's presentation (answer of /v1/presentation/{uuid}) in the arrangement the ITEM plays. `item` is
+ * the playlist item. Reuses `propresenterDeck`, so the cue order and picture numbers follow the same rules; it cannot check the
+ * count against ProPresenter (only the active presentation has one), so it is for looking, never for clicking.
+ */
+export function propresenterItemDeck(presentation: unknown, item: Pick<ProPresenterPlaylistItem, "presentationUuid" | "arrangementUuid">, playlistName: string): ProPresenterDeck | null {
+  return propresenterDeck(presentation, undefined, {
+    presentation: { playlist: { name: playlistName }, playlist_item: { presentation_info: { presentation_uuid: item.presentationUuid, arrangement_uuid: item.arrangementUuid } } },
+  });
+}

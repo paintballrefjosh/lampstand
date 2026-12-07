@@ -41,6 +41,33 @@ export class PropresenterController {
     return { deck: await this.pp.deck() };
   }
 
+  /** The playlist picker: every playlist, folders nested. Read only. */
+  @Get("playlists")
+  @RequirePermissions(PERMISSIONS.PROPRESENTER_READ_ANY)
+  playlists() {
+    return this.pp.playlists().then((playlists) => ({ playlists }));
+  }
+
+  /** Which playlist and item is playing now (polled by the playlist view). */
+  @Get("playlists/active")
+  @RequirePermissions(PERMISSIONS.PROPRESENTER_READ_ANY)
+  activePlaylist() {
+    return this.pp.activePlaylist();
+  }
+
+  @Get("playlists/:uuid")
+  @RequirePermissions(PERMISSIONS.PROPRESENTER_READ_ANY)
+  playlist(@Param("uuid") uuid: string) {
+    return this.pp.playlist(uuid);
+  }
+
+  /** The slides of one presentation item, in the arrangement the item plays. For looking only. */
+  @Get("playlists/:uuid/items/:index/deck")
+  @RequirePermissions(PERMISSIONS.PROPRESENTER_READ_ANY)
+  async itemDeck(@Param("uuid") uuid: string, @Param("index", ParseIntPipe) index: number) {
+    return { deck: await this.pp.playlistItemDeck(uuid, index) };
+  }
+
   @Get("thumbnail/:uuid/:index")
   @RequirePermissions(PERMISSIONS.PROPRESENTER_READ_ANY)
   async thumbnail(@Param("uuid") uuid: string, @Param("index", ParseIntPipe) index: number, @Res() reply: FastifyReply) {

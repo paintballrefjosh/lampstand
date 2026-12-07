@@ -44,3 +44,50 @@ describe("propresenterDeck", () => {
     expect(propresenterSlideIndex({ presentation_index: { index: 1, total_cues: 39, presentation_id: { uuid: "u" } } })).toEqual({ presentationUuid: "u", index: 1, totalCues: 39 });
   });
 });
+
+import { flattenPlaylists, propresenterActivePlaylist, propresenterItemDeck, propresenterPlaylist, propresenterPlaylists } from "@lampstand/shared";
+
+/** The playlist readers, on JSON written in the shape of ProPresenter's published API (not captured from a running ProPresenter). */
+describe("propresenter playlists", () => {
+  const U = "60693093-3b0d-4356-9ce0-8a5430f4055b";
+  const tree = [
+    { id: { uuid: "f1", name: "Sundays", index: 0 }, field_type: "group", children: [{ id: { uuid: "p1", name: "Morning", index: 0 }, field_type: "playlist", children: [] }] },
+    { id: { uuid: "p2", name: "Youth", index: 1 }, field_type: "playlist" },
+    { nonsense: true },
+  ];
+  it("lists folders and playlists, and flattens with the folder in the name", () => {
+    const nodes = propresenterPlaylists(tree);
+    expect(nodes.map((n) => [n.name, n.folder])).toEqual([["Sundays", true], ["Youth", false]]);
+    expect(flattenPlaylists(nodes)).toEqual([{ uuid: "p1", name: "Sundays / Morning" }, { uuid: "p2", name: "Youth" }]);
+    expect(propresenterPlaylists("x")).toEqual([]);
+  });
+  it("reads items in order: headers with a color, presentations with their arrangement, media and audio", () => {
+    const pl = propresenterPlaylist({
+      id: { uuid: "p1", name: "Morning" },
+      items: [
+        { id: { uuid: "i0", name: "Welcome", index: 0 }, type: "header", header_color: { red: 1, green: 0, blue: 0 } },
+        { id: { uuid: "i1", name: "Battle Belongs", index: 1 }, type: "presentation", presentation_info: { presentation_uuid: U, arrangement_uuid: "a1", arrangement_name: "NP Youth" } },
+        { id: { uuid: "i2", name: "Loop", index: 2 }, type: "video", is_hidden: true, duration: 12 },
+        { id: { uuid: "i3", name: "Bed", index: 3 }, type: "audio" },
+        { id: { uuid: "i4", name: "?", index: 4 }, type: "weird" },
+      ],
+    })!;
+    expect(pl.items.map((i) => [i.kind, i.hidden])).toEqual([["header", false], ["presentation", false], ["media", true], ["audio", false], ["other", false]]);
+    expect(pl.items[0]!.color).toBe("#ff0000");
+    expect(pl.items[1]).toMatchObject({ presentationUuid: U, arrangementUuid: "a1", arrangementName: "NP Youth" });
+    expect(pl.items[2]!.duration).toBe(12);
+    expect(propresenterPlaylist({ id: { uuid: "p" } })).toBeNull();
+  });
+  it("says which item is playing, and nothing when ProPresenter is not in a playlist", () => {
+    expect(propresenterActivePlaylist({ presentation: { playlist: { id: { uuid: "p1", name: "Morning" } }, playlist_item: { id: { uuid: "i1", name: "x", index: 1 } } } })).toEqual({ playlistUuid: "p1", itemUuid: "i1", itemIndex: 1 });
+    expect(propresenterActivePlaylist({ presentation: null })).toEqual({ playlistUuid: null, itemUuid: null, itemIndex: null });
+  });
+  it("lists an item's slides in the item's arrangement, not the presentation's", () => {
+    const g = (uuid: string, name: string, texts: string[]) => ({ uuid, name, color: null, slides: texts.map((text) => ({ text, label: "", enabled: true })) });
+    const presentation = { presentation: { id: { uuid: U, name: "Song" }, groups: [g("v", "Verse", ["v1"]), g("c", "Chorus", ["c1"])], arrangements: [{ id: { uuid: "a1", name: "Youth" }, groups: ["c", "v"] }], current_arrangement: "" } };
+    const d = propresenterItemDeck(presentation, { presentationUuid: U, arrangementUuid: "a1" }, "Morning")!;
+    expect(d.arrangement).toBe("Youth");
+    expect(d.cues.map((c) => c.text)).toEqual(["c1", "v1"]);
+    expect(propresenterItemDeck(presentation, { presentationUuid: U, arrangementUuid: null }, "Morning")!.cues.map((c) => c.text)).toEqual(["v1", "c1"]);
+  });
+});

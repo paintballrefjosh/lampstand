@@ -121,6 +121,8 @@ smoke `tests/smoke/signage.mjs` (never reaches a Pi), e2e `signage.spec.ts`.
   lost, so Next skips repeats). The API has no cue trigger inside a playlist item, and the legacy `/remote` socket answers "Remote
   not enabled" even with Remote on. `triggerCue` refuses when a playlist is active or cannot be asked; next and previous keep it.
 
+- **Playlist view** (2026-12-07, read only): `/propresenter` has a second view listing a playlist's items in order, each presentation openable to its slides in the arrangement THAT ITEM plays (`propresenterItemDeck`, built on `propresenterDeck`; thumbnails keep the presentation's own numbers). Routes `GET /propresenter/playlists`, `playlists/active`, `playlists/:uuid`, `playlists/:uuid/items/:index/deck`; the parsers (`propresenterPlaylists`, `propresenterPlaylist`, `propresenterActivePlaylist`) follow the published API and are tolerant, never captured from a real ProPresenter. Slides stay unclickable there; no command was added (jumping to an item waits for the operator-watched trigger test in `TODO.md`).
+
 ## Attendance
 
 Design and limits: [docs/attendance.md](../../docs/attendance.md). Rules that are not obvious from the code:

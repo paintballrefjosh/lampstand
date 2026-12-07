@@ -8,7 +8,7 @@ import type { ServiceTemplateBody } from "./template";
  *
  * `BUILTIN_TEMPLATE_VERSION` goes up when any built-in changes, so an instance page can say "the template changed".
  */
-export const BUILTIN_TEMPLATE_VERSION = 4;
+export const BUILTIN_TEMPLATE_VERSION = 5;
 
 const port = (def: number) => ({ key: "port", label: "Port", type: "number" as const, default: def });
 const verify = { key: "verify_tls", label: "Check the TLS certificate", type: "bool" as const, default: true, help: "Turn off for a self-signed certificate." };
@@ -849,6 +849,82 @@ const mdadm: ServiceTemplateBody = {
   display: { cards: ["arrays", "inactive", "degraded", "failed_disks", "syncing"] },
 };
 
+/**
+ * mdadm with `mdadm --detail` (needs root, so passwordless sudo for the host's login). A SEPARATE built-in on purpose: a service
+ * already running the plain "mdadm" template keeps running only `cat /proc/mdstat`; changing that template would have run sudo on
+ * existing hosts without anyone confirming the command. Without sudo this one still shows the /proc/mdstat figures and says
+ * what is missing (the detail collector is optional).
+ *
+ * One tab-separated line per array: name, state, size, update time, active, working, failed and spare disks, rebuild status,
+ * mismatch count (/sys, no root), then the member disks as "sda [serial]: active sync; ...". The awk is exercised against a real
+ * `mdadm --detail` capture in apps/api/test/service-mdadm-detail.test.ts.
+ */
+export const MDADM_DETAIL_AWK = String.raw`function val(s) { sub(/^[^:]*: */, "", s); return s }
+/^ *Array Size :/ { sz = val($0); if (match(sz, /\(.*\)/)) sz = substr(sz, RSTART + 1, RLENGTH - 2); next }
+/^ *Update Time :/ { up = val($0); next }
+/^ *State :/ { st = val($0); next }
+/^ *Active Devices :/ { ac = val($0); next }
+/^ *Working Devices :/ { wk = val($0); next }
+/^ *Failed Devices :/ { fl = val($0); next }
+/^ *Spare Devices :/ { sp = val($0); next }
+/^ *(Rebuild|Resync|Check|Reshape) Status :/ { rb = $0; sub(/^ */, "", rb); next }
+/^ +[0-9-]+ +[0-9]+ +[0-9]+ +[0-9-]+ +/ {
+  dev = ($NF ~ /^\/dev\//) ? $NF : ""
+  last = dev == "" ? NF : NF - 1
+  s = ""
+  for (i = 5; i <= last; i++) s = s (s == "" ? "" : " ") $i
+  ser = ""
+  if (dev != "") {
+    cmd = "udevadm info -q property -n " dev " 2>/dev/null"
+    while ((cmd | getline l) > 0) if (l ~ /^ID_SERIAL_SHORT=/) { sub(/^[^=]*=/, "", l); ser = l }
+    close(cmd)
+    sub(/^\/dev\//, "", dev)
+  }
+  disks = disks (disks == "" ? "" : "; ") (dev == "" ? "(empty slot)" : dev) (ser == "" ? "" : " [" ser "]") ": " s
+}
+END { printf "%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n", a, st, sz, up, ac, wk, fl, sp, rb, mm, disks }`;
+
+export const MDADM_DETAIL_COMMAND = String.raw`for d in $(awk '/^md[0-9a-zA-Z_]+ :/ {print $1}' /proc/mdstat); do mm=$(cat /sys/block/$d/md/mismatch_cnt 2>/dev/null); mdadm --detail /dev/$d 2>/dev/null | awk -v a="$d" -v mm="$mm" '`+MDADM_DETAIL_AWK+String.raw`'; done`;
+
+const mdadmDetail: ServiceTemplateBody = {
+  ...mdadm,
+  name: "Linux software RAID with detail (mdadm, needs sudo)",
+  description:
+    "Everything the plain mdadm template shows, plus mdadm --detail for each array: array size, active, working, failed and spare disks, rebuild status, when the array was last updated, the mismatch count, and each member disk with its state and serial number (so the right drive is pulled). Without passwordless sudo it still shows the /proc/mdstat figures and says what is missing.",
+  needs:
+    "The host's SSH login, and passwordless sudo for mdadm --detail. Sudo commands run as `sudo -n sh -c ...`, so a sudoers rule can only be written for sh itself, which is root; give the login NOPASSWD only if that is acceptable for it. Without sudo only /proc/mdstat is read. The time of the last consistency check is not available from mdadm.",
+  detect: undefined,
+  collect: {
+    ...mdadm.collect,
+    detail: { transport: "ssh", command: MDADM_DETAIL_COMMAND, sudo: true, optional: true, parse: { type: "csv", delimiter: "\t", header: false } },
+  },
+  metrics: {
+    ...mdadm.metrics,
+    mismatches: { label: "Mismatched blocks (largest)", from: "detail", field: "c10", where: "c10 != ''", agg: "max" },
+    spares: { label: "Spare disks", from: "detail", field: "c8", agg: "sum" },
+    detail_failed: { label: "Failed disks (mdadm)", from: "detail", field: "c7", agg: "sum" },
+  },
+  members: {
+    ...mdadm.members!,
+    join: { from: "detail", on: "c1", prefix: "d" },
+    columns: {
+      ...mdadm.members!.columns,
+      "mdadm state": "coalesce(d_c2, '-')",
+      size: "coalesce(d_c3, '-')",
+      "disk counts": "d_c5 != null ? 'active ' + d_c5 + ', working ' + d_c6 + ', failed ' + d_c7 + ', spare ' + d_c8 : '-'",
+      "last update": "coalesce(d_c4, '-')",
+      "rebuild status": "coalesce(d_c9, '')",
+      "mismatch count": "coalesce(d_c10, '-')",
+      "member disks and serials": "coalesce(d_c11, coalesce(total, '-'))",
+    },
+  },
+  checks: [
+    ...mdadm.checks,
+    { id: "mismatch", expr: "mismatches > 0", severity: "warning", for: 3600, text: "An array has {{mismatches}} mismatched blocks after a check" },
+  ],
+  display: { cards: ["arrays", "inactive", "degraded", "failed_disks", "syncing", "spares"] },
+};
+
 const zfs: ServiceTemplateBody = {
   name: "ZFS pools",
   description: "Every pool's health and how full it is, from zpool list.",
@@ -1003,6 +1079,7 @@ export const BUILTIN_TEMPLATES: Record<string, ServiceTemplateBody> = {
   chrony,
   postfix,
   mdadm,
+  "mdadm-detail": mdadmDetail,
   zfs,
   "systemd-failed": systemdFailed,
   garage,

@@ -76,6 +76,8 @@ export const ROUTE_RULES: RouteRule[] = [
   { pattern: "POST /unifi/test", status: "excluded", reason: NO_SECRETS },
   { pattern: "GET /propresenter/position", status: "excluded", reason: "the page's once-a-second poll; propresenter_get_status says what is showing" },
   { pattern: "GET /propresenter/deck", status: "excluded", reason: "the slide grid of the web page; propresenter_get_status carries the active presentation" },
+  { pattern: "GET /propresenter/playlists", status: "excluded", reason: "the playlist picker of the web page" },
+  { pattern: "GET /propresenter/playlists/**", status: "excluded", reason: "the playlist view of the web page: items, the playing item and each item's slides" },
   { pattern: "GET /propresenter/thumbnail/**", status: "excluded", reason: "slide pictures for the web page" },
   { pattern: "POST /propresenter/trigger", status: "excluded", reason: "puts a chosen slide on the screens during a service; a person clicks it" },
   { pattern: "POST /propresenter/test", status: "excluded", reason: NO_SECRETS },

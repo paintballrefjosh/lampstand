@@ -350,3 +350,7 @@ scraping with Prometheus would be less work.
   timeout and a read-only login; never reuse the app's own pool for monitored databases.
 - No `any`; Zod schemas in `packages/shared` for the template format and every route.
 - Update `CLAUDE.md` (Access control / monitoring section) and `docs/infrastructure-monitoring.md` when it ships.
+
+## mdadm detail (2026-12-07)
+
+Built-in `mdadm-detail`: the plain mdadm template plus an optional `sudo -n` collector for `mdadm --detail` (state, size, update time, active/working/failed/spare counts, rebuild status, mismatch count from `/sys/block/mdX/md/mismatch_cnt`, and each member disk with its state and udev serial). The engine's `members.join` adds the detail row's fields (prefix `d_`) to the matching array's row. Sudo commands run as `sudo -n sh -c ...`, so a sudoers rule for them is a rule for sh, which is root: the page's "needs" text says so. Tested with the real healthy capture and a made-up degraded one; no degraded array was ever made on a real machine. Not built: SMART health (needs smartmontools), last consistency-check time.

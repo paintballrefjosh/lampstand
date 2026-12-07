@@ -113,7 +113,16 @@ export function evaluateService(
     const okExpr = m.ok ? compiled(m.ok) : null;
     const limit = m.limit ?? 100;
     const listed = new Set<string>();
-    for (const row of rows) {
+    const join = m.join;
+    const joinRows = join ? rowsOf(join.from) ?? [] : [];
+    const joinPrefix = `${join?.prefix ?? "j"}_`;
+    for (const base of rows) {
+      let row = base;
+      if (join) {
+        const k = formatServiceValue(scalar(rowField(base, m.key)));
+        const hit = joinRows.find((r) => formatServiceValue(scalar(rowField(r, join.on))) === k);
+        if (hit) row = { ...base, ...Object.fromEntries(Object.entries(hit).map(([f, v]) => [joinPrefix + f, v])) } as Row;
+      }
       const look = rowLookup(row, inputs);
       if (where && !exprTruthy(evalExpr(where, look))) continue;
       const key = formatServiceValue(scalar(rowField(row, m.key)));

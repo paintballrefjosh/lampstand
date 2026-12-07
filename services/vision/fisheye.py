@@ -75,6 +75,47 @@ def clean(cam: dict) -> dict:
     return out
 
 
+def img_to_plan(gx, gy, cam: dict):
+    """A displacement in the camera picture's own axes (right, down; feet on the floor) as a displacement on the plan."""
+    if cam["flip"]:
+        gx = -gx
+    rot = math.radians(cam["rotationDeg"])
+    return gx * math.cos(rot) - gy * math.sin(rot), gx * math.sin(rot) + gy * math.cos(rot)
+
+
+def plan_to_img(dx, dy, cam: dict):
+    """The inverse of `img_to_plan`."""
+    rot = math.radians(cam["rotationDeg"])
+    ix = dx * math.cos(rot) + dy * math.sin(rot)
+    iy = -dx * math.sin(rot) + dy * math.cos(rot)
+    if cam["flip"]:
+        ix = -ix
+    return ix, iy
+
+
+def to_picture(cam: dict, px, py, z, pw: int, ph: int):
+    """Where the plan point (px, py) `z` feet above the floor lands in a `pw` x `ph` picture from `cam`: (sx, sy, theta, ok).
+
+    `theta` is the angle off straight down. `ok` is False for a point the lens cannot see (past its field of view, or off the picture).
+    """
+    px = np.asarray(px, dtype=np.float32)
+    py = np.asarray(py, dtype=np.float32)
+    ix, iy = plan_to_img(px - cam["x"], py - cam["y"], cam)
+    ground = np.hypot(ix, iy)
+    below = max(cam["heightFt"] - z, 0.05)
+    theta = np.arctan2(ground, below)
+    half = math.radians(cam["fovDeg"]) / 2
+    rn = radius_for(np.minimum(theta, half), cam["lens"], half)
+    safe = np.where(ground > 1e-6, ground, 1.0)
+    ux = np.where(ground > 1e-6, ix / safe, 0.0)
+    uy = np.where(ground > 1e-6, iy / safe, 0.0)
+    rpx = cam["radius"] * min(pw, ph)
+    sx = cam["cx"] * pw + rn * rpx * ux
+    sy = cam["cy"] * ph + rn * rpx * uy
+    ok = (theta <= half) & (rn <= 1.0) & (sx >= 0) & (sx <= pw - 1.001) & (sy >= 0) & (sy <= ph - 1.001)
+    return sx, sy, theta, ok
+
+
 def _bilinear(img: np.ndarray, sx: np.ndarray, sy: np.ndarray) -> np.ndarray:
     h, w = img.shape[:2]
     x0 = np.clip(np.floor(sx).astype(np.int32), 0, w - 2)
@@ -170,10 +211,12 @@ def compose(pictures: list[tuple[bytes, dict]], plan_w: float, plan_d: float, pp
     return buf.getvalue(), "image/png", info
 
 
-def simulate(floor, cam: dict, size: int = 1200) -> bytes:
+def simulate(floor, cam: dict, size: int = 1200, people: list[dict] | None = None) -> bytes:
     """A picture such a camera would take of `floor(x_ft, y_ft) -> rgb array` (for tests and for trying the screen without hardware).
 
-    Walks the other way round from `layer`: every pixel of the circle is traced out to the floor.
+    Walks the other way round from `layer`: every pixel of the circle is traced out to the floor. `people` are upright cylinders
+    standing on the floor (`x`, `y`, `radius` and `height` in feet, `color`), traced the same way, so they lean away from the
+    camera as real people do and hide what is behind them.
     """
     c = clean(cam)
     half = math.radians(c["fovDeg"]) / 2
@@ -189,14 +232,33 @@ def simulate(floor, cam: dict, size: int = 1200) -> bytes:
     ground = c["heightFt"] * np.tan(np.minimum(theta, math.radians(85)))
     safe = np.where(r > 1e-6, r, 1.0)
     ux, uy = px / safe, py / safe
-    if c["flip"]:
-        ux = -ux
-    rot = math.radians(c["rotationDeg"])
-    # image vector -> plan vector is the clockwise rotation by rotationDeg
-    wx = ground * (ux * math.cos(rot) - uy * math.sin(rot))
-    wy = ground * (ux * math.sin(rot) + uy * math.cos(rot))
+    wdx, wdy = img_to_plan(ux, uy, c)
+    wx, wy = ground * wdx, ground * wdy
     img = np.full((size, size, 3), 12, dtype=np.uint8)
     img[usable] = np.clip(floor(c["x"] + wx[usable], c["y"] + wy[usable]), 0, 255).astype(np.uint8)
+    if people:
+        h = c["heightFt"]
+        sin_t = np.sin(np.minimum(theta, math.radians(85)))
+        cos_t = np.cos(np.minimum(theta, math.radians(85)))
+        best = np.where(usable, h / cos_t, np.inf)
+        for p in people:
+            rad, top = float(p.get("radius", 0.8)), float(p.get("height", 5.5))
+            ox, oy = c["x"] - float(p["x"]), c["y"] - float(p["y"])
+            a = sin_t**2
+            b = 2 * sin_t * (ox * wdx + oy * wdy)
+            cc = ox * ox + oy * oy - rad * rad
+            disc = b * b - 4 * a * cc
+            ok = usable & (a > 1e-9) & (disc >= 0)
+            t1 = np.where(ok, (-b - np.sqrt(np.maximum(disc, 0))) / (2 * np.where(a > 1e-9, a, 1.0)), np.inf)
+            z1 = h - t1 * cos_t
+            side = ok & (t1 > 0) & (z1 >= 0) & (z1 <= top) & (t1 < best)
+            t_cap = np.where(usable & (cos_t > 1e-6) & (h > top), (h - top) / cos_t, np.inf)
+            cx_, cy_ = ox + t_cap * sin_t * wdx, oy + t_cap * sin_t * wdy
+            cap = usable & (t_cap < best) & (cx_ * cx_ + cy_ * cy_ <= rad * rad) & ~side
+            col = np.array(p.get("color", (255, 0, 255)), dtype=np.float32)
+            img[side] = (col * 0.85).astype(np.uint8)
+            img[cap] = col.astype(np.uint8)
+            best = np.where(side, t1, np.where(cap, t_cap, best))
     buf = io.BytesIO()
     Image.fromarray(img, "RGB").save(buf, "JPEG", quality=92)
     return buf.getvalue()

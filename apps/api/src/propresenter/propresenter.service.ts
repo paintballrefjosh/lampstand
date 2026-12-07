@@ -4,9 +4,16 @@ import {
   PROPRESENTER_UUID,
   contactHostProblem,
   parseProPresenterTimers,
+  propresenterActivePlaylist,
   propresenterDeck,
+  propresenterItemDeck,
+  propresenterPlaylist,
+  propresenterPlaylists,
   propresenterSlideIndex,
+  type ProPresenterActivePlaylist,
   type ProPresenterDeck,
+  type ProPresenterPlaylist,
+  type ProPresenterPlaylistNode,
   type ProPresenterPosition,
   type SignageLiveTimers,
 } from "@lampstand/shared";
@@ -251,6 +258,38 @@ export class PropresenterService {
       throw new ConflictException("ProPresenter counts a different number of slides, so nothing was sent.");
     }
     return this.command(`/v1/presentation/active/${index}/trigger`);
+  }
+
+  /** Every playlist, folders nested (read only). Never sends a command. */
+  async playlists(): Promise<ProPresenterPlaylistNode[]> {
+    return propresenterPlaylists(await this.request("GET", "/v1/playlists"));
+  }
+
+  async playlist(uuid: string): Promise<ProPresenterPlaylist> {
+    if (!PROPRESENTER_UUID.test(uuid)) throw new NotFoundException("No such playlist");
+    const p = propresenterPlaylist(await this.request("GET", `/v1/playlist/${uuid}`));
+    if (!p) throw new ServiceUnavailableException("ProPresenter did not answer with a playlist");
+    return p;
+  }
+
+  /** Where the playing presentation sits in its playlist. Never throws (a page polls it). */
+  async activePlaylist(): Promise<ProPresenterActivePlaylist> {
+    const none = { playlistUuid: null, itemUuid: null, itemIndex: null };
+    if (!(await this.config())) return { configured: false, reachable: false, ...none };
+    try {
+      return { configured: true, reachable: true, ...propresenterActivePlaylist(await this.request("GET", "/v1/playlist/active")) };
+    } catch {
+      return { configured: true, reachable: false, ...none };
+    }
+  }
+
+  /** The slides of one presentation item of a playlist, in the arrangement the item plays. */
+  async playlistItemDeck(playlistUuid: string, index: number): Promise<ProPresenterDeck | null> {
+    const pl = await this.playlist(playlistUuid);
+    const item = pl.items.find((i) => i.index === index);
+    if (!item) throw new NotFoundException("No such item");
+    if (!item.presentationUuid) return null;
+    return propresenterItemDeck(await this.request("GET", `/v1/presentation/${item.presentationUuid}`), item, pl.name);
   }
 
   /** Every timer and its state. Never throws: the answer says why there is none. */

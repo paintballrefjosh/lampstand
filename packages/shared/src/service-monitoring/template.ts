@@ -162,6 +162,12 @@ export const serviceMembersSchema = z.object({
    * `gone` metric until it is listed again (an array that vanished from /proc/mdstat, a service's row that went).
    */
   gone: z.boolean().optional(),
+  /**
+   * Fields of another collector's row, added to each member's row under `<prefix>_<field>` (default `j_`): the row of `from`
+   * whose `on` field equals the member's key. A member with no such row (the collector failed, or lists no such array) just
+   * has none of them, so the expressions use `coalesce`.
+   */
+  join: z.object({ from: keySchema, on: text(100), prefix: keySchema.optional() }).optional(),
 });
 export type ServiceMembers = z.infer<typeof serviceMembersSchema>;
 
@@ -405,6 +411,7 @@ export function serviceTemplateProblems(raw: unknown): string[] {
   }
   if (t.members) {
     if (!t.collect[t.members.from]) problems.push(`members: no collector "${t.members.from}"`);
+    if (t.members.join && !t.collect[t.members.join.from]) problems.push(`members join: no collector "${t.members.join.from}"`);
     expr("members where", t.members.where, () => true);
     expr("members ok", t.members.ok, () => true);
     for (const [col, src] of Object.entries(t.members.columns ?? {})) expr(`members column ${col}`, src, () => true);
