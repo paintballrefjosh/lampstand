@@ -219,13 +219,17 @@ export class AcmeIssuer {
     }
     for (const group of byHost.values()) {
       const { zoneName, host } = group[0]!;
+      let lastError = "";
       const visible = await waitForTxtValues(this.txt, zoneName, host, group.map((g) => g.value), {
         ...this.wait,
+        onError: (err) => {
+          lastError = err instanceof Error ? err.message : String(err);
+        },
         sleep: this.sleep,
       });
       if (!visible) {
         const seconds = Math.round(this.wait.timeoutMs / 1000);
-        throw new AcmeIssueError(`The TXT record ${host} did not appear on the zone's name servers within ${seconds} seconds, so the authority was not asked. If an internal DNS server is authoritative for this name, it must forward ${host} to the public zone (a conditional forwarder for that name).`);
+        throw new AcmeIssueError(`The TXT record ${host} did not appear on the zone's name servers within ${seconds} seconds, so the authority was not asked.${lastError ? ` Last problem: ${lastError}.` : ""} The check asks the zone's own name servers directly (found through the DNS servers on the load balancer settings page), so this host needs outbound DNS (UDP and TCP 53) to the internet.`);
       }
     }
     for (const item of items) await this.complete(acme, item);

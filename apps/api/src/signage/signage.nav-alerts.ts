@@ -33,9 +33,10 @@ export class SignageNavAlerts implements OnModuleInit {
     this.registry.register({ key: "signage", href: "/signage", permission: PERMISSIONS.SIGNAGE_READ_ANY, collect: () => this.collect() });
   }
 
-  async collect(): Promise<NavAlert[]> {
+  /** One notice per Pi with an agent update (or OS updates, when automatic updates are off) waiting. The Signage tab row counts these too. */
+  async updateNotices(): Promise<NavAlert[]> {
     const rows = await this.db
-      .select({ id: signageDevices.id, name: signageDevices.name, agentVersion: signageDevices.agentVersion, latest: signageDevices.latest, offline: signageDevices.offlineAlerted, mismatch: signageDevices.hostKeyMismatch, lastSeenAt: signageDevices.lastSeenAt })
+      .select({ id: signageDevices.id, name: signageDevices.name, agentVersion: signageDevices.agentVersion, latest: signageDevices.latest, mismatch: signageDevices.hostKeyMismatch, lastSeenAt: signageDevices.lastSeenAt })
       .from(signageDevices)
       .where(and(eq(signageDevices.status, "active"), eq(signageDevices.enabled, true)));
     const out: NavAlert[] = [];
@@ -55,6 +56,17 @@ export class SignageNavAlerts implements OnModuleInit {
         osUpdatesAutomatic: automatic,
       });
       if (notice) out.push({ id: `${d.id}:updates`, severity: "notice", text: `${d.name}: ${notice}`, dismissible: true });
+    }
+    return out;
+  }
+
+  async collect(): Promise<NavAlert[]> {
+    const rows = await this.db
+      .select({ id: signageDevices.id, name: signageDevices.name, offline: signageDevices.offlineAlerted, mismatch: signageDevices.hostKeyMismatch, lastSeenAt: signageDevices.lastSeenAt })
+      .from(signageDevices)
+      .where(and(eq(signageDevices.status, "active"), eq(signageDevices.enabled, true)));
+    const out: NavAlert[] = await this.updateNotices();
+    for (const d of rows) {
       if (d.offline) out.push({ id: `${d.id}:offline`, severity: "critical", text: `${d.name} is offline${d.lastSeenAt ? "" : " (never answered)"}`, dismissible: true });
       if (d.mismatch) out.push({ id: `${d.id}:hostkey`, severity: "critical", text: `${d.name}: its SSH host key changed`, dismissible: true });
     }

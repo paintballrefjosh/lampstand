@@ -457,7 +457,7 @@ No configuration reload is needed (*to prove:* the rule syntax, and that entries
 ### 6.2 DNS-01
 
 Lampstand creates the `_acme-challenge` TXT record through Cloudflare, waits until the zone's own name servers return
-it, asks for validation, then deletes only the record it created. The token needs Zone Read and DNS Edit, limited to
+it, asks for validation, then deletes only the record it created. "The zone's own name servers" are found through the DNS servers set on `/load-balancers/settings` (default 1.1.1.1, 8.8.8.8, 9.9.9.9, tried in order; the system resolver only if none answers, or if the list is empty), so by default never through the network's own DNS, so a split-horizon DNS server that is authoritative for the name needs no conditional forwarder. The API host needs outbound DNS (UDP and TCP 53) to the internet; a failed check names the last problem it saw. The token needs Zone Read and DNS Edit, limited to
 the zones used. Other DNS providers can be added behind the same interface; only Cloudflare is planned.
 
 ### 6.3 Turning on HTTPS for an endpoint

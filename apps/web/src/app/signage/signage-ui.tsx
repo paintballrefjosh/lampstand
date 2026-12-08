@@ -25,15 +25,18 @@ export function SignageTabs() {
   const pathname = usePathname();
   const me = useViewer();
   const [attention, setAttention] = useState(0);
+  const [updates, setUpdates] = useState(0);
   const admin = can(me, PERMISSIONS.SIGNAGE_ADMIN);
   useEffect(() => {
     if (!admin) return;
     let canceled = false;
     const load = () =>
       fetch("/api/signage/summary", { credentials: "same-origin", cache: "no-store" })
-        .then((r) => (r.ok ? (r.json() as Promise<{ attention: number; newFound: number }>) : null))
+        .then((r) => (r.ok ? (r.json() as Promise<{ attention: number; newFound: number; updates?: number }>) : null))
         .then((s) => {
-          if (!canceled && s) setAttention(s.attention + s.newFound);
+          if (canceled || !s) return;
+          setAttention(s.attention + s.newFound);
+          setUpdates(s.updates ?? 0);
         })
         .catch(() => undefined);
     void load();
@@ -63,6 +66,11 @@ export function SignageTabs() {
             {t.href === "/signage/devices" && attention > 0 ? (
               <span className="rounded-full bg-amber-100 px-1.5 text-xs font-semibold text-amber-800 dark:bg-amber-900/60 dark:text-amber-200" aria-label={`${attention} need attention`}>
                 {attention}
+              </span>
+            ) : null}
+            {t.href === "/signage/devices" && updates > 0 ? (
+              <span className="rounded-full bg-sky-100 px-1.5 text-xs font-semibold text-sky-800 dark:bg-sky-900/60 dark:text-sky-200" aria-label={`${updates} with updates waiting`}>
+                {updates}
               </span>
             ) : null}
           </Link>

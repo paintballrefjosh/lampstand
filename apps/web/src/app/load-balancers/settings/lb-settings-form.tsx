@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { lbSettingsInputSchema, type LbSettings } from "@lampstand/shared";
+import { lbSettingsInputSchema, parseDnsResolverList, type LbSettings } from "@lampstand/shared";
 import { lbCall } from "../_components/routing/lb-client";
 import { lbBtnPrimary, lbBtnSecondary, lbError, lbHint, lbInput, lbLabel, lbOk } from "../_components/routing/lb-ui";
 
@@ -20,6 +20,7 @@ export function LbSettingsForm({ initial }: { initial: LbSettings }) {
   const [email, setEmail] = useState(initial.acmeEmail);
   const [directory, setDirectory] = useState<LbSettings["acmeDirectory"]>(initial.acmeDirectory);
   const [customUrl, setCustomUrl] = useState(initial.acmeCustomUrl);
+  const [dnsResolvers, setDnsResolvers] = useState(initial.dnsResolvers);
   const [tokenDraft, setTokenDraft] = useState("");
   const [clearToken, setClearToken] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -46,8 +47,14 @@ export function LbSettingsForm({ initial }: { initial: LbSettings }) {
       acmeEmail: email.trim(),
       acmeDirectory: directory,
       acmeCustomUrl: directory === "custom" ? customUrl.trim() : "",
+      dnsResolvers: dnsResolvers.trim(),
       cloudflareToken: tokenValue(),
     };
+    const badServers = parseDnsResolverList(dnsResolvers).bad;
+    if (badServers.length) {
+      setError(`Not an IP address: ${badServers.join(", ")}`);
+      return;
+    }
     const parsed = lbSettingsInputSchema.safeParse(body);
     if (!parsed.success) {
       setError(parsed.error.issues[0]?.message ?? "Check the settings.");
@@ -64,6 +71,7 @@ export function LbSettingsForm({ initial }: { initial: LbSettings }) {
     setEmail(res.data.acmeEmail);
     setDirectory(res.data.acmeDirectory);
     setCustomUrl(res.data.acmeCustomUrl);
+    setDnsResolvers(res.data.dnsResolvers);
     setTokenDraft("");
     setClearToken(false);
     setNotice("Settings saved.");
@@ -178,6 +186,28 @@ export function LbSettingsForm({ initial }: { initial: LbSettings }) {
         </p>
         <p id="lb-cf-token-hint" className={lbHint}>
           Create it in Cloudflare with Zone Read and DNS Edit, limited to only the zones used for certificates and records.
+        </p>
+      </div>
+
+      <div>
+        <label htmlFor="lb-dns-resolvers" className={lbLabel}>
+          DNS servers for certificate checks
+        </label>
+        <input
+          id="lb-dns-resolvers"
+          type="text"
+          autoComplete="off"
+          spellCheck={false}
+          className={`${lbInput} sm:max-w-md`}
+          value={dnsResolvers}
+          placeholder="1.1.1.1, 8.8.8.8, 9.9.9.9"
+          aria-describedby="lb-dns-resolvers-hint"
+          onChange={(e) => setDnsResolvers(e.target.value)}
+        />
+        <p id="lb-dns-resolvers-hint" className={lbHint}>
+          For DNS validation, Lampstand asks these servers (in order) for the domain&apos;s name servers, then asks those name
+          servers for the temporary record. Use public servers if your own DNS is authoritative for the domain. Leave empty to
+          use this server&apos;s own resolver. They need to be reachable on port 53 from the API host.
         </p>
       </div>
 

@@ -211,6 +211,8 @@ export const lbSettingsInputSchema = z.object({
   acmeDirectory: z.enum(LB_ACME_DIRECTORIES),
   /** Used when acmeDirectory is "custom" (https only). */
   acmeCustomUrl: z.string().trim().max(300).default(""),
+  /** Public DNS servers DNS-01 asks for a zone's name servers (addresses; "" = the system resolver only). */
+  dnsResolvers: z.string().trim().max(200).default("1.1.1.1, 8.8.8.8, 9.9.9.9"),
   /** "[saved]" keeps the stored token, "" removes it. */
   cloudflareToken: z.string().max(300),
 });

@@ -1,8 +1,9 @@
 import { Inject, Injectable, Optional, BadRequestException } from "@nestjs/common";
-import { LOADBALANCER_KEYS, type LbCertMethod } from "@lampstand/shared";
+import { LOADBALANCER_KEYS, parseDnsResolverList, type LbCertMethod } from "@lampstand/shared";
 import { SettingsService } from "../../settings/settings.service";
 import { LoadBalancerSettings } from "../core/load-balancer-settings.service";
 import { CloudflareClientFactory, type CloudflareApi } from "../dns-providers/cloudflare";
+import { ZoneNameServerResolver } from "./dns-check";
 import { AcmeIssuer, type AcmeIssuerOptions } from "./issuer";
 import type { AcmeAccountKeyStore, HttpChallengePublisher, IssuedCertificate } from "./types";
 
@@ -69,6 +70,7 @@ export class AcmeService {
       accountKeys: this.accountKeys,
       http,
       cloudflare: (): Promise<CloudflareApi> => this.cloudflare.client(),
+      txtResolver: new ZoneNameServerResolver(undefined, parseDnsResolverList(site.dnsResolvers).servers),
       ...(this.extras ?? {}),
     });
     return issuer.issue({ names, method });

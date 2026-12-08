@@ -24,6 +24,7 @@ export class LoadBalancerSettings {
       acmeEmail: await this.text(LOADBALANCER_KEYS.acmeEmail),
       acmeDirectory: (await this.text(LOADBALANCER_KEYS.acmeDirectory)) as LbSettings["acmeDirectory"],
       acmeCustomUrl: await this.text(LOADBALANCER_KEYS.acmeCustomUrl),
+      dnsResolvers: await this.text(LOADBALANCER_KEYS.dnsResolvers),
       cloudflareToken: token === "" ? "" : "[saved]",
     };
   }
@@ -38,6 +39,7 @@ export class LoadBalancerSettings {
       [LOADBALANCER_KEYS.acmeEmail, input.acmeEmail],
       [LOADBALANCER_KEYS.acmeDirectory, input.acmeDirectory],
       [LOADBALANCER_KEYS.acmeCustomUrl, customUrl],
+      [LOADBALANCER_KEYS.dnsResolvers, input.dnsResolvers.trim()],
     ];
     if (input.cloudflareToken !== "[saved]") writes.push([LOADBALANCER_KEYS.cloudflareToken, input.cloudflareToken]);
     for (const [key, value] of writes) {

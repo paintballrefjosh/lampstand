@@ -53,3 +53,23 @@ Added 2026-12-07. Built as a separate built-in so existing services keep running
 - [ ] Review and decide. Keep two templates (nothing changes for current hosts; people must pick the detail one and confirm the command), or merge into one (one template to choose, but needs a way to ask people to confirm the new command on existing services first, and `BUILTIN_TEMPLATE_VERSION` is already 5)
 - [ ] If merged: remove `mdadm-detail` from `builtins.ts`, move its collector into `mdadm`, and update `docs/service-monitoring.md`, `.claude/rules/monitoring.md` and `apps/api/test/service-mdadm-detail.test.ts`
 
+
+## Upgrade the cluster from the web GUI
+
+Explored 2026-12-08 (no code written). Modeled on Spindle's self-update (`paintballrefjosh/Spindle`, `docs/runbooks/self-update.md`):
+a detector shows "update available", an admin clicks Roll out, and an agent outside the recreated services runs the upgrade.
+
+- Reuse `scripts/upgrade.sh` and `scripts/upgrade-cluster.sh` (`--status`, `--check`, `--to <sha>`, `--rollback`); do not reimplement them.
+- One small agent per node (Docker socket, repo mounted), coordinated through a `rollout` table: an ordered plan, each agent claims
+  its step with a conditional UPDATE when the previous node is healthy. No SSH keys in containers.
+- Main risk is the Docker socket (root on the host): the API only writes a request row, the agent accepts only a sha of the
+  configured repo, `@SessionOnly`, re-auth or 2FA to start, off by default, Security overview check, audited.
+- The agent must survive its own node's upgrade (kept out of the `api web monitor` swap set) and needs its own refresh step.
+- Also needed: detector as a `ClusterJobs` job (GitHub address through `net/outbound.ts`, token encrypted), log chunks with a
+  retention window and a `table-registry.ts` decision, MCP `route-rules.ts`, `install.sh` + `dry-run.sh`, `rebuild.sh`, compose files.
+- Check that `upgrade.sh` runs cleanly with no terminal (`--yes`, `NO_COLOR`).
+- Estimate: MVP single node about 4-5 days; cluster coordination +4-5; hardening and repo rules +3-4; tests +2-3. Likely a major bump.
+- Open questions: is the GitHub repo public or private (token needed?); stage single node first (recommended); detector signal
+  from CI status or from "images published to `IMAGE_REGISTRY`".
+
+- [ ] Decide to proceed, then write `docs/upgrade-gui.md` as the design note

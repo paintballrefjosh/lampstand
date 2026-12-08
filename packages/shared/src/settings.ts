@@ -78,11 +78,16 @@ export interface KnownSetting<T = unknown> {
  * Load balancers (docs/load-balancers.md): the ACME account and the Cloudflare token for DNS-01. Managed on
  * /load-balancers/settings by the module's admin tier; the token is a secret (encrypted, answered "[saved]").
  */
+/** What the DNS servers setting holds until an admin changes it. */
+export const DEFAULT_LB_DNS_RESOLVERS = "1.1.1.1, 8.8.8.8, 9.9.9.9";
+
 export const LOADBALANCER_KEYS = {
   acmeEmail: "loadbalancers.acme_email",
   acmeDirectory: "loadbalancers.acme_directory",
   acmeCustomUrl: "loadbalancers.acme_custom_url",
   cloudflareToken: "loadbalancers.cloudflare_token",
+  /** Public DNS servers that DNS-01 asks for a zone's name servers (comma-separated addresses; empty = the system resolver only). */
+  dnsResolvers: "loadbalancers.dns_resolvers",
   /** The ACME account's private key (PEM), generated once. Never returned by any route. */
   acmeAccountKey: "loadbalancers.acme_account_key",
 } as const;
@@ -1202,6 +1207,15 @@ export const KNOWN_SETTINGS: ReadonlyArray<KnownSetting> = [
     category: "loadbalancers",
   },
   {
+    key: LOADBALANCER_KEYS.dnsResolvers,
+    type: "string",
+    label: "DNS servers for certificate checks",
+    description:
+      "DNS-01 asks these servers (tried in order) for the zone's name servers, then asks those name servers for the temporary TXT record. Use public servers so an internal DNS server that is authoritative for the name is not consulted. Addresses separated by commas; empty means the system resolver only.",
+    defaultValue: DEFAULT_LB_DNS_RESOLVERS,
+    category: "loadbalancers",
+  },
+  {
     key: LOADBALANCER_KEYS.acmeAccountKey,
     type: "secret",
     label: "ACME account key",
@@ -1725,6 +1739,20 @@ export function findTogglePrerequisite(key: string): TogglePrerequisite | undefi
   return TOGGLE_PREREQUISITES.find((t) => t.toggleKey === key);
 }
 
+/** Reads "1.1.1.1, 8.8.8.8 2606:4700:4700::1111": IPv4 and IPv6 addresses split on commas or spaces, anything else is `bad`. */
+export function parseDnsResolverList(text: string): { servers: string[]; bad: string[] } {
+  const servers: string[] = [];
+  const bad: string[] = [];
+  for (const raw of text.split(/[,\s]+/).map((s) => s.trim()).filter(Boolean)) {
+    const v4 = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(raw);
+    const okV4 = !!v4 && v4.slice(1).every((n) => Number(n) <= 255);
+    const okV6 = !v4 && /^[0-9a-f:.]+$/i.test(raw) && (raw.match(/:/g) ?? []).length >= 2 && raw.length <= 45 && !/:::|[0-9a-f]{5}/i.test(raw);
+    if (okV4 || okV6) servers.push(raw);
+    else bad.push(raw);
+  }
+  return { servers: [...new Set(servers)], bad };
+}
+
 /**
  * Extra validation for settings whose value has a fixed shape. Returns an error message, or null
  * when the value is acceptable (or the key has no special rule).
@@ -1739,6 +1767,13 @@ export function validateSettingValue(key: string, value: unknown): string | null
       if (typeof value !== "string") return "Enter a web address, like https://acme.example.org/directory.";
       if (value.trim() !== "" && !/^https:\/\//i.test(value.trim())) return "Use an https address, such as https://acme.example.org/directory.";
       return contactUrlProblem(value, { allowShortNames: true });
+    case LOADBALANCER_KEYS.dnsResolvers: {
+      // Asked over DNS (UDP/TCP 53), not HTTP: it only takes addresses, never names, so there is nothing to resolve or redirect.
+      if (typeof value !== "string") return "Enter IP addresses separated by commas.";
+      const { servers, bad } = parseDnsResolverList(value);
+      if (bad.length) return `Not an IP address: ${bad.join(", ")}`;
+      return servers.length > 6 ? "Use at most 6 servers." : null;
+    }
     case SIGNAGE_KEYS.loginAccount:
       return value === "dedicated" || value === "setup" ? null : "Enter dedicated or setup.";
     case SIGNAGE_KEYS.setupUsername:
