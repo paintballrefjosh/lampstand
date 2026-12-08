@@ -117,13 +117,13 @@ export type DnsRecord = z.infer<typeof dnsRecordSchema>;
 
 /**
  * A record name as typed in the form: "@" (zone apex), a relative name
- * ("printer", "_sip._tcp"), or a fully qualified one inside the zone.
+ * ("printer", "_sip._tcp"), a wildcard ("*" or "*.lab"), or a fully qualified one inside the zone.
  */
 const recordName = z
   .string()
   .trim()
   .max(253)
-  .refine((v) => v === "" || v === "@" || DOMAIN_RE.test(v), "Invalid record name");
+  .refine((v) => v === "" || v === "@" || v === "*" || DOMAIN_RE.test(v), "Invalid record name");
 
 const recordComments = z
   .string()
