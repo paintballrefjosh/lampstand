@@ -34,6 +34,7 @@ import {
 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { usePoll } from "@/lib/use-poll";
+import { NAV_ALERTS_CHANGED } from "@/lib/use-tab-alerts";
 import { MONITORING_HEALTH_REFRESH } from "@/app/monitoring/section-tabs";
 import { NavDropdown, type AlertPage, type NavDropdownItem, type NavDropdownEntry } from "./nav-dropdown";
 
@@ -183,6 +184,7 @@ export function TopBarNav({
         });
       } finally {
         await refresh();
+        window.dispatchEvent(new Event(NAV_ALERTS_CHANGED));
       }
     },
     [refresh],

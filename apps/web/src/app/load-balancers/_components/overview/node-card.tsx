@@ -118,7 +118,7 @@ export function NodeCard({
         </div>
       ) : null}
 
-      <details open className="mt-4 rounded-md border border-slate-200 p-3 dark:border-slate-800">
+      <details className="mt-4 rounded-md border border-slate-200 p-3 dark:border-slate-800">
         <summary className="cursor-pointer text-sm font-medium">Live status</summary>
         <div className="mt-3">
           <NodeStatusPanel nodeId={node.id} />

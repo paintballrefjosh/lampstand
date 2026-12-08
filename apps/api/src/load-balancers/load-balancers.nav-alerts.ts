@@ -33,10 +33,11 @@ export class LoadBalancersNavAlerts implements OnModuleInit {
           severity: n.lastCheck.status === "fail" ? "critical" : "warning",
           text: `${n.name}: ${failing?.message ?? "the last check found a problem"}`.slice(0, 160),
           dismissible: true,
+          tab: `${n.clusterId}/overview`,
         });
       }
       if (n.degraded !== "") {
-        out.push({ id: `degraded:${n.id}`, severity: "warning", text: `${n.name} is degraded and will be resynced before the next change`, dismissible: true });
+        out.push({ id: `degraded:${n.id}`, severity: "warning", text: `${n.name} is degraded and will be resynced before the next change`, dismissible: true, tab: `${n.clusterId}/overview` });
       }
     }
     const now = new Date();
@@ -56,7 +57,7 @@ export class LoadBalancersNavAlerts implements OnModuleInit {
             : problem === "expiring"
               ? `Certificate for ${label} expires soon`
               : `A node serves another certificate for ${label}`;
-        out.push({ id: `cert:${c.id}:${problem}`, severity: problem === "renewal-failing" ? "critical" : "warning", text: text.slice(0, 160), dismissible: true });
+        out.push({ id: `cert:${c.id}:${problem}`, severity: problem === "renewal-failing" ? "critical" : "warning", text: text.slice(0, 160), dismissible: true, tab: `${c.clusterId}/certificates` });
       }
     }
     return out;

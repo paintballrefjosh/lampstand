@@ -31,6 +31,8 @@ export interface AlertItem {
   text: string;
   dismissible: boolean;
   dismissed: boolean;
+  /** The tab of the page's own tab row this belongs to (see `useTabAlerts`). */
+  tab?: string;
 }
 
 export interface AlertPage extends AlertCounts {

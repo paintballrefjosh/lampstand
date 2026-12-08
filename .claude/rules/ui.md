@@ -135,6 +135,11 @@ shows the sum. `GET /nav-alerts` answers each person only for the sources whose 
   trigger it lists every page's alerts, on an entry only that page's. It stays open while the pointer or focus is inside it, so
   Dismiss is reachable. Keep it wide: a narrow box wraps one alert into several lines.
 - An id includes what the problem is about (a subnet's id), not a counter, or a dismissal would hide the next one.
+- **A module with a tab row puts the dots on its tabs too (2026-12-08).** A source tags each alert with `tab` (any string the tab row
+  also uses; the Load balancers' cluster tabs use `<clusterId>/overview|certificates`), and the tab row calls
+  `useTabAlerts(<the source's href>)` (`lib/use-tab-alerts.ts`) and draws `<AlertDots alerts={counts[tab]} />` on each tab. An alert with no
+  `tab` is only in the menu. Dismissed alerts are left out; the menu dispatches `NAV_ALERTS_CHANGED` after a dismiss. Monitoring's tab row has its own
+  summaries (`section-tabs.tsx`). A new tab row, or a new alert on a page that has one, does both halves.
 - Test: `apps/api/test/nav-alert-registry.test.ts`.
 
 **Menu alert severities (2026-12-07).** A source's alerts are `notice` (blue circle, informational such as updates waiting), `warning` or `critical`; counts are per page. Update notices count hosts or Pis once each.

@@ -6,16 +6,18 @@ import { useCallback, useEffect, useState } from "react";
 import { CalendarRange, Clapperboard, Cpu, ListVideo, Power, BookOpen, Settings, Tv, Map as MapIcon, type LucideIcon } from "lucide-react";
 import { PERMISSIONS, type SignageDeviceProblem, type SignagePlaylist, type SignageScreen, type SignageScreenGroup } from "@lampstand/shared";
 import { can, useViewer, type Viewer } from "@/components/assets-ui";
+import { AlertDots } from "@/components/nav-dropdown";
+import { useTabAlerts } from "@/lib/use-tab-alerts";
 
 /** Every page of the module, its settings included (docs/signage.md section 6: you stay within the module). */
-const TABS: Array<{ href: string; label: string; Icon: LucideIcon; need: string; match: (p: string) => boolean }> = [
-  { href: "/signage", label: "Screens", Icon: Tv, need: PERMISSIONS.SIGNAGE_READ_ANY, match: (p) => p === "/signage" || p.startsWith("/signage/screens") },
+const TABS: Array<{ href: string; label: string; Icon: LucideIcon; need: string; alertTab?: string; match: (p: string) => boolean }> = [
+  { href: "/signage", label: "Screens", Icon: Tv, need: PERMISSIONS.SIGNAGE_READ_ANY, alertTab: "screens", match: (p) => p === "/signage" || p.startsWith("/signage/screens") },
   { href: "/signage/floorplan", label: "Floor plan", Icon: MapIcon, need: PERMISSIONS.SIGNAGE_READ_ANY, match: (p) => p.startsWith("/signage/floorplan") },
   { href: "/signage/schedules", label: "Schedule", Icon: CalendarRange, need: PERMISSIONS.SIGNAGE_READ_ANY, match: (p) => p.startsWith("/signage/schedules") },
   { href: "/signage/playlists", label: "Playlists", Icon: ListVideo, need: PERMISSIONS.SIGNAGE_READ_ANY, match: (p) => p.startsWith("/signage/playlists") },
   { href: "/signage/media", label: "Media", Icon: Clapperboard, need: PERMISSIONS.SIGNAGE_READ_ANY, match: (p) => p.startsWith("/signage/media") },
   { href: "/signage/power", label: "Power", Icon: Power, need: PERMISSIONS.SIGNAGE_READ_ANY, match: (p) => p.startsWith("/signage/power") },
-  { href: "/signage/devices", label: "Devices", Icon: Cpu, need: PERMISSIONS.SIGNAGE_ADMIN, match: (p) => p.startsWith("/signage/devices") },
+  { href: "/signage/devices", label: "Devices", Icon: Cpu, need: PERMISSIONS.SIGNAGE_ADMIN, alertTab: "devices", match: (p) => p.startsWith("/signage/devices") },
   { href: "/signage/settings", label: "Settings", Icon: Settings, need: PERMISSIONS.SIGNAGE_ADMIN, match: (p) => p.startsWith("/signage/settings") || p.startsWith("/signage/security") },
   { href: "/signage/guide", label: "Guide", Icon: BookOpen, need: PERMISSIONS.SIGNAGE_READ_ANY, match: (p) => p.startsWith("/signage/guide") },
 ];
@@ -25,18 +27,16 @@ export function SignageTabs() {
   const pathname = usePathname();
   const me = useViewer();
   const [attention, setAttention] = useState(0);
-  const [updates, setUpdates] = useState(0);
   const admin = can(me, PERMISSIONS.SIGNAGE_ADMIN);
+  const alerts = useTabAlerts("/signage");
   useEffect(() => {
     if (!admin) return;
     let canceled = false;
     const load = () =>
       fetch("/api/signage/summary", { credentials: "same-origin", cache: "no-store" })
-        .then((r) => (r.ok ? (r.json() as Promise<{ attention: number; newFound: number; updates?: number }>) : null))
+        .then((r) => (r.ok ? (r.json() as Promise<{ attention: number; newFound: number }>) : null))
         .then((s) => {
-          if (canceled || !s) return;
-          setAttention(s.attention + s.newFound);
-          setUpdates(s.updates ?? 0);
+          if (!canceled && s) setAttention(s.attention + s.newFound);
         })
         .catch(() => undefined);
     void load();
@@ -68,11 +68,7 @@ export function SignageTabs() {
                 {attention}
               </span>
             ) : null}
-            {t.href === "/signage/devices" && updates > 0 ? (
-              <span className="rounded-full bg-sky-100 px-1.5 text-xs font-semibold text-sky-800 dark:bg-sky-900/60 dark:text-sky-200" aria-label={`${updates} with updates waiting`}>
-                {updates}
-              </span>
-            ) : null}
+            {t.alertTab ? <AlertDots alerts={alerts[t.alertTab]} /> : null}
           </Link>
         );
       })}

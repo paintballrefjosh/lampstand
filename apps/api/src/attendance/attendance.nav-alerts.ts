@@ -27,6 +27,6 @@ export class AttendanceNavAlerts implements OnModuleInit {
       .select({ id: attendanceCameras.id, name: attendanceCameras.name, error: attendanceCameras.lastError })
       .from(attendanceCameras)
       .where(and(eq(attendanceCameras.enabled, true), isNotNull(attendanceCameras.lastError), gt(attendanceCameras.lastReadAt, new Date(Date.now() - 3_600_000))));
-    return rows.map((c) => ({ id: `${c.id}:read`, severity: "warning" as const, text: `Camera ${c.name} could not be read`, dismissible: true }));
+    return rows.map((c) => ({ id: `${c.id}:read`, severity: "warning" as const, text: `Camera ${c.name} could not be read`, dismissible: true, tab: "cameras" }));
   }
 }

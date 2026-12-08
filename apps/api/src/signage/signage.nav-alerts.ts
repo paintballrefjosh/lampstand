@@ -55,7 +55,7 @@ export class SignageNavAlerts implements OnModuleInit {
         osUpdatesPending: d.latest?.osUpdatesPending ?? null,
         osUpdatesAutomatic: automatic,
       });
-      if (notice) out.push({ id: `${d.id}:updates`, severity: "notice", text: `${d.name}: ${notice}`, dismissible: true });
+      if (notice) out.push({ id: `${d.id}:updates`, severity: "notice", text: `${d.name}: ${notice}`, dismissible: true, tab: "devices" });
     }
     return out;
   }
@@ -67,15 +67,15 @@ export class SignageNavAlerts implements OnModuleInit {
       .where(and(eq(signageDevices.status, "active"), eq(signageDevices.enabled, true)));
     const out: NavAlert[] = await this.updateNotices();
     for (const d of rows) {
-      if (d.offline) out.push({ id: `${d.id}:offline`, severity: "critical", text: `${d.name} is offline${d.lastSeenAt ? "" : " (never answered)"}`, dismissible: true });
-      if (d.mismatch) out.push({ id: `${d.id}:hostkey`, severity: "critical", text: `${d.name}: its SSH host key changed`, dismissible: true });
+      if (d.offline) out.push({ id: `${d.id}:offline`, severity: "critical", text: `${d.name} is offline${d.lastSeenAt ? "" : " (never answered)"}`, dismissible: true, tab: "devices" });
+      if (d.mismatch) out.push({ id: `${d.id}:hostkey`, severity: "critical", text: `${d.name}: its SSH host key changed`, dismissible: true, tab: "devices" });
     }
     // The screen check: while a screen is being checked, what is wrong with it besides being offline (shown above).
     for (const dto of await this.devices.list()) {
       if (!dto.enabled || dto.status !== "active") continue;
       for (const p of screenCheckIssues(dto.problems, dto.checking)) {
         if (p.code === "offline") continue;
-        out.push({ id: `${dto.id}:check:${p.code}`, severity: p.severity === "critical" ? "critical" : "warning", text: `${dto.name}: ${p.message}`.slice(0, 200), dismissible: true });
+        out.push({ id: `${dto.id}:check:${p.code}`, severity: p.severity === "critical" ? "critical" : "warning", text: `${dto.name}: ${p.message}`.slice(0, 200), dismissible: true, tab: "screens" });
       }
     }
     return out;

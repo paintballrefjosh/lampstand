@@ -8,6 +8,8 @@ export interface NavAlert {
   text: string;
   /** A person may dismiss it for themselves. Leave false for what has its own acknowledge (incidents). */
   dismissible: boolean;
+  /** The tab of the module's own tab row this belongs to (any string the tab row also uses), so the tab can carry the dots too. Optional. */
+  tab?: string;
 }
 
 /**

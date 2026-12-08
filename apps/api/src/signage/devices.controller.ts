@@ -29,7 +29,6 @@ import { SignageDiscovery } from "./discovery.service";
 import { SignageSetup } from "./setup.service";
 import { SignageSync } from "./sync.service";
 import { SignageReleases } from "./releases.service";
-import { SignageNavAlerts } from "./signage.nav-alerts";
 
 const ADMIN = PERMISSIONS.SIGNAGE_ADMIN;
 const idParam = (p: Record<string, string>) => p.id ?? null;
@@ -376,7 +375,6 @@ export class SignageSummaryController {
   constructor(
     private readonly devices: SignageDevices,
     private readonly discovery: SignageDiscovery,
-    private readonly navAlerts: SignageNavAlerts,
   ) {}
 
   @Get("summary")
@@ -388,8 +386,6 @@ export class SignageSummaryController {
       online: list.filter((d) => d.online).length,
       attention: list.filter((d) => d.problems.some((p) => p.severity !== "info")).length,
       newFound: await this.discovery.newCount(),
-      /** Pis with an agent or OS update waiting (the same rule as the menu's blue notices). */
-      updates: (await this.navAlerts.updateNotices()).length,
       /** The site's time zone: schedule times are on this clock (the Schedule page draws its calendar in it). */
       timezone: await this.devices.zone(),
     };

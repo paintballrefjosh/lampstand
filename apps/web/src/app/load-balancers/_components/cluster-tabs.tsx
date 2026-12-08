@@ -8,15 +8,19 @@ import type { LbCluster } from "@lampstand/shared";
 import { PageTitle } from "@/components/page-title";
 import { GoneNotice } from "@/components/gone-notice";
 import { usePoll } from "@/lib/use-poll";
+import { useTabAlerts } from "@/lib/use-tab-alerts";
+import { AlertDots } from "@/components/nav-dropdown";
 import { loadJson, readProblem, type Loaded } from "./overview/api";
 
 /** The sections of one cluster, in order. `href` is relative to the cluster's page. */
 const TABS = [
-  { href: "", label: "Overview" },
+  { href: "", label: "Overview", alert: "overview" },
   { href: "/routing", label: "Routing" },
-  { href: "/certificates", label: "Certificates" },
+  { href: "/certificates", label: "Certificates", alert: "certificates" },
   { href: "/adopt", label: "Adopt" },
 ] as const;
+
+const ALERT_TAB_OF = (t: (typeof TABS)[number]): string | null => ("alert" in t ? t.alert : null);
 
 /**
  * The header and section tabs shared by every page of one cluster (`[id]/layout.tsx`). The name is read again every
@@ -25,6 +29,7 @@ const TABS = [
 export function ClusterChrome({ clusterId, children }: { clusterId: string; children: ReactNode }) {
   const pathname = usePathname();
   const base = `/load-balancers/${clusterId}`;
+  const alerts = useTabAlerts("/load-balancers");
   const [res, setRes] = useState<Loaded<LbCluster> | null>(null);
   const load = useCallback(async () => setRes(await loadJson<LbCluster>(`/api/load-balancers/clusters/${clusterId}`)), [clusterId]);
   usePoll(load, 60_000);
@@ -61,13 +66,14 @@ export function ClusterChrome({ clusterId, children }: { clusterId: string; chil
                 <Link
                   href={`${base}${t.href}`}
                   aria-current={isActive ? "page" : undefined}
-                  className={`-mb-px inline-block border-b-2 px-3 py-2 text-sm ${
+                  className={`-mb-px inline-flex items-center gap-1.5 border-b-2 px-3 py-2 text-sm ${
                     isActive
                       ? "border-brand-600 font-medium text-brand-700 dark:border-brand-400 dark:text-brand-300"
                       : "border-transparent text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white"
                   }`}
                 >
                   {t.label}
+                  {ALERT_TAB_OF(t) ? <AlertDots alerts={alerts[`${clusterId}/${ALERT_TAB_OF(t)}`]} /> : null}
                 </Link>
               </li>
             );
