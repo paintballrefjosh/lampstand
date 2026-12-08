@@ -64,7 +64,7 @@ test.describe("Phase 1.3 — Tickets", () => {
     await page.goto("/");
     // Tickets now lives inside the IT dropdown as "Help Desk". Open the menu
     // then click the menu item.
-    await page.getByRole("button", { name: /^it$/i }).click();
+    await page.getByRole("button", { name: /^it\b/i }).click();
     await page.getByRole("menuitem", { name: /help desk/i }).click();
     await page.waitForURL(/\/tickets(\?|$)/);
     await expect(page.getByRole("heading", { name: "Tickets" })).toBeVisible();

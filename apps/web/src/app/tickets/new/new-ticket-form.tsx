@@ -57,7 +57,7 @@ export function NewTicketForm({ roomId = null, asset: givenAsset = null }: { roo
         <p className="flex flex-wrap items-center gap-2 text-sm">
           <span className="text-slate-600 dark:text-slate-400">About</span>
           <span className="inline-flex items-center gap-1 rounded-md bg-slate-100 px-2 py-1 dark:bg-slate-800">
-            <span className="font-mono text-xs">{asset.tag}</span> {asset.name}
+            <span className="font-mono text-xs text-slate-700 dark:text-slate-200">{asset.tag}</span> {asset.name}
             <button type="button" onClick={() => setAsset(null)} className="ml-1 rounded p-0.5 hover:bg-slate-200 dark:hover:bg-slate-700" aria-label={`Not about ${asset.tag}`}>
               <X className="h-3.5 w-3.5" aria-hidden />
             </button>

@@ -60,7 +60,7 @@ test("service monitoring: add a service from the host page, its page, and the te
     await search.fill("zzz no such template");
     await expect(dialog.getByRole("status")).toContainText("No template matches");
     await search.fill("raid");
-    await expect(dialog.getByRole("option", { name: /Linux software RAID/ })).toBeVisible();
+    await expect(dialog.getByRole("option", { name: /^Linux software RAID \(mdadm\)/ })).toBeVisible();
     await search.fill("json endpoint");
     await expect(dialog.getByRole("option")).toHaveCount(1);
     await search.press("ArrowDown");

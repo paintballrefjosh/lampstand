@@ -153,7 +153,7 @@ test-e2e:
 	@docker run --rm -v "$$PWD/tests/e2e":/t alpine rm -rf /t/test-results
 	docker run --rm --network=host --ipc=host -v "$$PWD":/w -w /w/tests/e2e \
 	  -u $$(id -u):$$(id -g) -e HOME=/tmp -e BASE=http://localhost:$${EXTERNAL_PORT:-8100} \
-	  mcr.microsoft.com/playwright:v1.48.0-jammy npx playwright test --reporter=line
+	  mcr.microsoft.com/playwright:v1.65.1-jammy npx playwright test --reporter=line
 
 # regression uses a dedicated test user (regression-test@local) — the bootstrap
 # admin's credentials are NEVER modified by tests. reset-test-user runs before

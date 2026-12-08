@@ -237,7 +237,7 @@ cmd_test() {
     reset_user
     local out
     out="$(docker run --rm --network=host --ipc=host -v "$PWD":/w -w /w/tests/e2e -u "$(id -u):$(id -g)" -e HOME=/tmp -e BASE="http://localhost:$LB_PORT" \
-      mcr.microsoft.com/playwright:v1.48.0-jammy npx playwright test --reporter=line 2>&1)"
+      mcr.microsoft.com/playwright:v1.65.1-jammy npx playwright test --reporter=line 2>&1)"
     echo "$out" | grep -E "passed|failed|flaky|FAIL|\) \[" | tail -n 8 | sed 's/^/   /'
     echo "$out" | grep -qE "[0-9]+ passed" && ! echo "$out" | grep -qE "[0-9]+ failed"
   }

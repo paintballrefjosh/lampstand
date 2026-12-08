@@ -276,7 +276,7 @@ test.describe("the keyboard", () => {
 
   test("a drop-down menu opens from the keyboard and Escape returns to its button", async () => {
     await visit(page, "/");
-    const trigger = page.getByRole("button", { name: "IT", exact: true }).first();
+    const trigger = page.getByRole("button", { name: /^IT\b/ }).first();
     await trigger.focus();
     await page.keyboard.press("Enter");
     await expect(page.getByRole("menu")).toBeVisible();

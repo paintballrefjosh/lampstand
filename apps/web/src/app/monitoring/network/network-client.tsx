@@ -312,7 +312,7 @@ function DevicesTable({
         d.mac && Array.isArray(d.port_table) && d.port_table.length > 0 ? (
           <Link
             href={`/print/unifi/${encodeURIComponent(d.mac)}`}
-            aria-label={`Printable port sheet for ${d.name ?? d.mac}`}
+            aria-label={`Print ports for ${d.name ?? d.mac}`}
             className="inline-flex items-center gap-1 rounded-md border border-slate-300 px-2 py-1 text-xs text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
           >
             <Printer className="h-3.5 w-3.5" aria-hidden /> Print ports
