@@ -10,6 +10,7 @@ import {
   ticketSubjectToken,
   type NotificationDelivery,
   type NotificationKind,
+  defaultChannelsFor,
 } from "@lampstand/shared";
 import { DB, type Db } from "../db/db.module";
 import { alertOutbox, notificationHeld, notifications, notificationPrefs, users } from "../db/schema";
@@ -25,7 +26,6 @@ import { PushService } from "./push.service";
  * Matches the legacy behavior (in-app + email) so existing users feel no
  * change after the per-kind matrix rolls out.
  */
-const DEFAULT_CHANNELS: ReadonlyArray<string> = ["in_app", "email"];
 
 interface ResolvedChannels {
   inApp: boolean;
@@ -34,8 +34,8 @@ interface ResolvedChannels {
   push: boolean;
 }
 
-function resolveChannels(channels: string[] | undefined): ResolvedChannels {
-  const list = channels ?? DEFAULT_CHANNELS;
+function resolveChannels(kind: string, channels: string[] | undefined): ResolvedChannels {
+  const list = channels ?? defaultChannelsFor(kind);
   return { inApp: list.includes("in_app"), email: list.includes("email"), push: list.includes("push") };
 }
 
@@ -172,7 +172,7 @@ export class NotificationsService {
           ),
         )
         .limit(1);
-      const ch = resolveChannels(pref?.channels);
+      const ch = resolveChannels(String(input.kind), pref?.channels);
 
       if (ch.inApp) {
         const [row] = await this.db
@@ -267,7 +267,7 @@ export class NotificationsService {
           const r = recipientById.get(w.recipientUserId);
           if (!r || r.muted?.includes(String(w.kind))) return null;
           const channels = prefByUserKind.get(`${w.recipientUserId}|${String(w.kind)}`);
-          return { meta: w, ch: resolveChannels(channels), recipient: r };
+          return { meta: w, ch: resolveChannels(String(w.kind), channels), recipient: r };
         })
         .filter((x): x is NonNullable<typeof x> => x !== null);
       if (decided.length === 0) return;

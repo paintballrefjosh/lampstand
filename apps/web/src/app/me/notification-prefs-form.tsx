@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { Save, Bell, Mail, Smartphone } from "lucide-react";
-import type { NotificationKind } from "@lampstand/shared";
+import { defaultChannelsFor, type NotificationKind } from "@lampstand/shared";
 
 // Human-readable labels for the catalog. Anything not listed here falls
 // back to the raw kind id so a new kind shows up immediately even before we
@@ -164,9 +164,9 @@ interface PrefsResponse {
  * Map the stored channel array (or the muted flag) to the two-toggle model.
  * No row => default to in-app + email (matches the server's default).
  */
-function toPref(channels: string[] | undefined, muted: boolean): Pref {
+function toPref(kind: string, channels: string[] | undefined, muted: boolean): Pref {
   if (muted) return { enabled: false, email: false, push: false };
-  const ch = channels ?? ["in_app", "email"];
+  const ch = channels ?? defaultChannelsFor(kind);
   const enabled = ch.length > 0;
   return { enabled, email: enabled && ch.includes("email"), push: enabled && ch.includes("push") };
 }
@@ -216,7 +216,7 @@ export function NotificationPrefsForm({ kinds }: Props) {
       if (canceled) return;
       const mutedSet = new Set(data.muted ?? []);
       const next: Record<string, Pref> = {};
-      for (const k of kinds) next[k] = toPref(data.channels?.[k], mutedSet.has(k));
+      for (const k of kinds) next[k] = toPref(k, data.channels?.[k], mutedSet.has(k));
       setPrefs(next);
       setLoaded(true);
     })();

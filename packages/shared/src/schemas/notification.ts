@@ -44,6 +44,14 @@ export const NOTIFICATION_KINDS = [
 ] as const;
 export type NotificationKind = (typeof NOTIFICATION_KINDS)[number];
 
+/** Kinds that are off (no in-app row, no email) until a person turns them on in their preferences. */
+const OFF_BY_DEFAULT: ReadonlySet<string> = new Set(["infra.update_run"]);
+
+/** Channels used when a person has no saved choice for a kind. Push is always opt-in. */
+export function defaultChannelsFor(kind: string): string[] {
+  return OFF_BY_DEFAULT.has(kind) ? [] : ["in_app", "email"];
+}
+
 /** OAuth account approval states stored in users.approval_status. */
 export const APPROVAL_STATUSES = ["approved", "pending"] as const;
 export type ApprovalStatus = (typeof APPROVAL_STATUSES)[number];
