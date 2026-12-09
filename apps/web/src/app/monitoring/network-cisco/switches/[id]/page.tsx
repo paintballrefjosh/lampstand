@@ -21,7 +21,7 @@ import { PortViewToggle, usePortView } from "@/components/port-view-toggle";
 import { SwitchFaceplate } from "@/components/switch-faceplate";
 import { resolveSwitchView } from "@/lib/faceplates/custom";
 import { faceState } from "@/lib/faceplates/face-state";
-import { ciscoFaceItems } from "@/lib/faceplates/cisco-items";
+import { ciscoFaceItems, stackMembers } from "@/lib/faceplates/cisco-items";
 import { poeInUse, poeProviding, poeRows, poeSummary } from "@/lib/poe";
 import { SwitchViewLine } from "@/components/switch-view-line";
 import { GoneNotice } from "@/components/gone-notice";
@@ -155,6 +155,7 @@ export default function CiscoSwitchDetailPage() {
   const [sw, setSw] = useState<CiscoSwitch | null>(null);
   // The switch was deleted (an old notification can still link here).
   const [gone, setGone] = useState(false);
+  const [memberPick, setMemberPick] = useState<number | null>(null);
   const [ports, setPorts] = useState<CiscoPortRow[]>([]);
   const [vlans, setVlans] = useState<CiscoSwitchVlan[]>([{ vlanId: 1, name: "default" }]);
   const [form, setForm] = useState<PortForm | null>(null);
@@ -526,11 +527,27 @@ export default function CiscoSwitchDetailPage() {
               {ports.filter((p) => p.operStatus === "up").length} of {ports.length} interfaces up.
               {poeInUse(ports) ? ` ${poeInUse(ports)} of PoE in use.` : ""} Hover a port for its details.
             </span>
+            {stackMembers(ports).length > 1 ? (
+              <label className="flex items-center gap-1.5 text-xs text-slate-600 dark:text-slate-300">
+                Stack member
+                <select
+                  value={memberPick ?? stackMembers(ports)[0]}
+                  onChange={(e) => setMemberPick(Number(e.target.value))}
+                  className="rounded-md border border-slate-300 bg-white px-1.5 py-0.5 dark:border-slate-600 dark:bg-slate-800"
+                >
+                  {stackMembers(ports).map((n) => (
+                    <option key={n} value={n}>
+                      Switch {n}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            ) : null}
             {toggle}
           </div>
           <SwitchFaceplate
             layout={layout}
-            items={ciscoFaceItems(ports, layout)}
+            items={ciscoFaceItems(ports, layout, memberPick ?? undefined)}
             renderDetails={(portRowId, close) => {
               const p = ports.find((x) => x.id === portRowId);
               if (!p) return null;
