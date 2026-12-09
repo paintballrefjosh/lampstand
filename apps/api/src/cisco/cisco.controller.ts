@@ -18,6 +18,7 @@ import {
   createCiscoSwitchSchema,
   updateCiscoSwitchSchema,
   setSwitchViewSchema,
+  setStackMemberSchema,
   ciscoPortInputSchema,
   ciscoVlanSetSchema,
   updateCiscoPortSchema,
@@ -102,6 +103,16 @@ export class CiscoController {
     const parsed = setSwitchViewSchema.safeParse(body ?? {});
     if (!parsed.success) throw new BadRequestException(parsed.error.flatten());
     return this.cisco.setSwitchView(id, parsed.data);
+  }
+
+  /** Which stack member the picture shows. Display only: nothing is sent to the switch. */
+  @Put("switches/:id/stack-member")
+  @RequirePermissions(WRITE)
+  @Audited({ action: "cisco.switch.stack_member", resourceType: "cisco_switch", resourceIdFromParams: (p) => p.id ?? null })
+  setStackMember(@Param("id") id: string, @Body() body: unknown) {
+    const parsed = setStackMemberSchema.safeParse(body ?? {});
+    if (!parsed.success) throw new BadRequestException(parsed.error.flatten());
+    return this.cisco.setStackMember(id, parsed.data);
   }
 
   @Post("switches/:id/reset-host-key")

@@ -17,6 +17,7 @@ import type {
   CreateCiscoSwitchInput,
   UpdateCiscoSwitchInput,
   SetSwitchViewInput,
+  SetStackMemberInput,
   CiscoBackupListItem,
   CiscoBackupRow,
   CiscoDriftEvent,
@@ -187,6 +188,13 @@ export class CiscoService {
         updatedAt: new Date(),
       })
       .where(eq(ciscoSwitches.id, id));
+    return this.getById(id);
+  }
+
+  /** Which stack member the picture shows (null = the lowest the switch reports). Display only: nothing is sent to the switch. */
+  async setStackMember(id: string, input: SetStackMemberInput): Promise<CiscoSwitch> {
+    await this.rowById(id);
+    await this.db.update(ciscoSwitches).set({ stackMember: input.member, updatedAt: new Date() }).where(eq(ciscoSwitches.id, id));
     return this.getById(id);
   }
 
@@ -938,6 +946,7 @@ function toSwitch(row: SwitchRow): CiscoSwitch {
     hostKeyPinned: Boolean(row.knownHostKey),
     switchModelId: row.switchModelId ?? null,
     switchViewOff: row.switchViewOff,
+    stackMember: row.stackMember ?? null,
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
   };

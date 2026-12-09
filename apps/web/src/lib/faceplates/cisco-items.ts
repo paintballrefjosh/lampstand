@@ -33,7 +33,9 @@ function asMemberOne(portId: string, member: number): string {
  */
 export function ciscoFaceItems(ports: CiscoPortRow[], layout: FaceplateLayout, member?: number): FaceItem[] {
   // A switch that used to be stack member 2 names its ports Gi2/0/x: show the lowest member it has, or the one chosen.
-  const shown = member ?? stackMembers(ports)[0] ?? 1;
+  const members = stackMembers(ports);
+  // A remembered member the switch no longer reports falls back to the lowest one.
+  const shown = member !== undefined && members.includes(member) ? member : (members[0] ?? 1);
   const slotOf = (portId: string) => slotForPort(asMemberOne(portId, shown), layout);
   const sorted = [...ports].sort((a, b) => a.portId.localeCompare(b.portId, undefined, { numeric: true }));
   const claimed = new Map<string, CiscoPortRow>();

@@ -43,6 +43,8 @@ export const ciscoSwitches = pgTable(
     // strings), and "no picture for this switch". See switch_models and docs/switch-faceplates.md.
     switchModelId: uuid("switch_model_id").references(() => switchModels.id, { onDelete: "set null" }),
     switchViewOff: boolean("switch_view_off").notNull().default(false),
+    // Which stack member (the first number in Gi2/0/5) the picture shows; null = the lowest member the switch reports.
+    stackMember: integer("stack_member"),
     createdAt: timestamp("created_at").notNull().defaultNow(),
     updatedAt: timestamp("updated_at").notNull().defaultNow(),
   },

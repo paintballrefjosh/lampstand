@@ -45,7 +45,7 @@ export function useSwitchHoverPreview(models: SwitchModel[] | null) {
     if (!layout) return null;
     // undefined = still being read, null = could not be read.
     const ports = cache.current.get(sw.id)?.ports;
-    const items = ports ? ciscoFaceItems(ports, layout) : [];
+    const items = ports ? ciscoFaceItems(ports, layout, sw.stackMember ?? undefined) : [];
     return (
       <>
         <FollowCardHeader name={sw.hostname} detail={layout.title} />

@@ -778,6 +778,13 @@
       "when": 1796300006000,
       "tag": "0110_signage_floorplan",
       "breakpoints": true
+    },
+    {
+      "idx": 111,
+      "version": "7",
+      "when": 1796300007000,
+      "tag": "0111_cisco_stack_member",
+      "breakpoints": true
     }
   ]
 }

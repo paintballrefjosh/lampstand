@@ -155,7 +155,21 @@ export default function CiscoSwitchDetailPage() {
   const [sw, setSw] = useState<CiscoSwitch | null>(null);
   // The switch was deleted (an old notification can still link here).
   const [gone, setGone] = useState(false);
-  const [memberPick, setMemberPick] = useState<number | null>(null);
+  // The stack member the picture shows is saved on the switch, so every session sees the same one.
+  const setMemberPick = async (n: number) => {
+    if (!sw) return;
+    setSw({ ...sw, stackMember: n });
+    const r = await fetch(`/api/cisco/switches/${sw.id}/stack-member`, {
+      method: "PUT",
+      credentials: "same-origin",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ member: n }),
+    });
+    if (!r.ok) {
+      setSw({ ...sw });
+      showToast(false, "The stack member was not saved.");
+    }
+  };
   const [ports, setPorts] = useState<CiscoPortRow[]>([]);
   const [vlans, setVlans] = useState<CiscoSwitchVlan[]>([{ vlanId: 1, name: "default" }]);
   const [form, setForm] = useState<PortForm | null>(null);
@@ -531,8 +545,9 @@ export default function CiscoSwitchDetailPage() {
               <label className="flex items-center gap-1.5 text-xs text-slate-600 dark:text-slate-300">
                 Stack member
                 <select
-                  value={memberPick ?? stackMembers(ports)[0]}
-                  onChange={(e) => setMemberPick(Number(e.target.value))}
+                  value={sw?.stackMember != null && stackMembers(ports).includes(sw.stackMember) ? sw.stackMember : stackMembers(ports)[0]}
+                  disabled={!canWrite}
+                  onChange={(e) => void setMemberPick(Number(e.target.value))}
                   className="rounded-md border border-slate-300 bg-white px-1.5 py-0.5 dark:border-slate-600 dark:bg-slate-800"
                 >
                   {stackMembers(ports).map((n) => (
@@ -547,7 +562,7 @@ export default function CiscoSwitchDetailPage() {
           </div>
           <SwitchFaceplate
             layout={layout}
-            items={ciscoFaceItems(ports, layout, memberPick ?? undefined)}
+            items={ciscoFaceItems(ports, layout, sw?.stackMember ?? undefined)}
             renderDetails={(portRowId, close) => {
               const p = ports.find((x) => x.id === portRowId);
               if (!p) return null;

@@ -48,6 +48,8 @@ export const ciscoSwitchSchema = z.object({
   switchModelId: z.string().uuid().nullable().optional(),
   /** An admin turned the switch view off for this switch: its ports are listed only. */
   switchViewOff: z.boolean().optional(),
+  /** The stack member the switch picture shows (the 2 in Gi2/0/5); null = the lowest member the switch reports. */
+  stackMember: z.number().int().nullable().optional(),
   createdAt: z.string().datetime(),
   updatedAt: z.string().datetime(),
   // Present on list rows (aggregated); optional on single-get.
@@ -100,6 +102,10 @@ export const setSwitchViewSchema = z
     path: ["modelId"],
   });
 export type SetSwitchViewInput = z.infer<typeof setSwitchViewSchema>;
+
+/** Which stack member the switch picture shows; null goes back to the lowest member. */
+export const setStackMemberSchema = z.object({ member: z.number().int().min(1).max(16).nullable() });
+export type SetStackMemberInput = z.infer<typeof setStackMemberSchema>;
 
 // ---- read-only output types (frontend typing; not validated on input) ----
 
