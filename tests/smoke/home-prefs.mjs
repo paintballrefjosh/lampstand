@@ -2,7 +2,7 @@
  * Home page look preferences (GET/PUT /api/v1/dashboard/prefs), run from run.mjs. The test user's
  * saved look is put back to "site default" (theme null) before the block ends.
  */
-const ALL_LOOKS = ["tiles", "start", "nave", "toward-sunday", "glass", "front-of-house"];
+const ALL_LOOKS = ["tiles", "start", "nave", "toward-sunday", "glass", "front-of-house", "neon", "matrix"];
 
 export async function homePrefsTests({ test, assert, fetchWithCookies, jar }) {
   const json = (method, body) => ({

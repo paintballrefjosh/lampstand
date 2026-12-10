@@ -478,3 +478,11 @@ cases run only against fixtures it creates itself, or are skipped when the integ
    Not in this plan. It would be one more setting and a resolver step.
 3. **Stream readiness:** which monitors represent "the stream"? If there is no stream encoder monitor yet,
    the check stays hidden until one is added and listed in `dashboard.stream_monitor_ids`.
+
+## Neon and Matrix (added 2026-12-09)
+
+Two more looks on one shared layout (`apps/web/src/app/home/looks/signal/`): a greeting hero with the summary sentence, search and create chips, a
+"Needs you" panel, and Service, Systems and Recently changed panels. Neon: dark is glowing tubes on a dark wall (Tilt Neon headings), light is painted
+tubes by daylight. Matrix: dark is green phosphor with falling characters, light is ink on printout paper (JetBrains Mono / Share Tech Mono). Motion
+(neon strike and hum, cursor blink, the rain) runs only when reduced motion is not requested. Contrast pairs are in `scripts/check-look-contrast.mjs`.
+Not built, still unchosen: departure board, Sunday bulletin, blueprint floor plan, church-year colors (see TODO.md).

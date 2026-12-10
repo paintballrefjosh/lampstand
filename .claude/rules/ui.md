@@ -58,9 +58,9 @@ wait for it); the dialog wrapper itself has no size, so assert on the search box
 
 ## Home page looks
 
-The home page (`/`) can be shown in six looks that each person picks (plan and decisions: [docs/dashboard-themes.md](../../docs/dashboard-themes.md);
+The home page (`/`) can be shown in eight looks that each person picks (plan and decisions: [docs/dashboard-themes.md](../../docs/dashboard-themes.md);
 the original concepts: `docs/dashboard-concepts/`): `tiles` (the original draggable grid, `app/dashboard-tiles/`), `start`, `nave`,
-`toward-sunday`, `glass` and `front-of-house` (`apps/web/src/app/home/looks/<id>/`). Rules for changing them:
+`toward-sunday`, `glass`, `front-of-house`, `neon` and `matrix` (`apps/web/src/app/home/looks/<id>/`). Rules for changing them:
 
 - **One snapshot, many renderers.** `GET /api/v1/dashboard/home?include=` (`apps/api/src/dashboard/home/`) returns a `HomeSnapshot`
   (`packages/shared/src/dashboard/home.ts`). Every section is `{state:"ok",data}` or `unconfigured|unavailable|forbidden`, is
@@ -100,6 +100,13 @@ the original concepts: `docs/dashboard-concepts/`): `tiles` (the original dragga
   checked by `scripts/check-look-contrast.mjs` (list new text/background pairs there), fonts via `next/font/google` inside the
   look's folder (only that look's chunk loads them), motion only inside `prefers-reduced-motion: no-preference`, and no
   horizontal scroll at 390 px. Check a change in both schemes.
+- **Neon and Matrix share one layout** (`looks/signal/`: `signal-look.tsx` and `signal.module.css` pick no colors). Each look's own module holds
+  its tokens (`--bg --panel --input --ink --ink-2 --ink-3 --accent --accent-2 --hot --warn --good --edge --ring --btn-bg --btn-ink`, plus the
+  decoration tokens `--glow-text`, `--glow-box`) and is what the contrast check reads. Content sits on opaque panels, so contrast never depends on a glow or
+  on Matrix's falling characters (`matrix/rain.tsx`, a canvas that draws only while `prefers-reduced-motion` is not `reduce`, follows a change of that
+  setting, and pauses in a hidden tab). Light versions: Neon is painted tubes by daylight (deep magenta and teal on white, soft colored shadows),
+  Matrix is ink on printout paper (dark green on pale green, rain in faint dark glyphs). Neon's flicker and hum and Matrix's cursor blink are in the
+  no-preference media query. Both hide the same sections (`SIGNAL_SECTIONS` in `themes.ts`). Picker thumbnails for them are not shot yet (the picker shows a neutral card).
 - **Time** is shown in `site.timezone` (IANA name; `zoned.ts` helpers are DST-safe). Format dates from `zonedParts` by hand, not
   with `Intl` presets in rendered text: Node and the browser ship different ICU data, and a differing comma caused a React
   hydration error (#418).

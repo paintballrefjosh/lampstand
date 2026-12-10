@@ -1,0 +1,58 @@
+/* Matrix look: green phosphor with falling characters (dark), ink on printout paper (light). Layout is in ../signal. */
+.root {
+  --bg: #e7f2e4;
+  --panel: #f6fbf4;
+  --input: #e9f4e6;
+  --ink: #0b2e12;
+  --ink-2: #2f5a38;
+  --ink-3: #44704c;
+  --accent: #00601f;
+  --accent-2: #004d18;
+  --hot: #a8141c;
+  --warn: #7a4e00;
+  --good: #00702a;
+  --edge: #3a7a47;
+  --ring: #00601f;
+  --btn-bg: #0b4d1c;
+  --btn-ink: #e7ffe9;
+  --radius: 2px;
+  --glow-text: none;
+  --glow-box: 0 0 0 1px rgba(0, 96, 31, 0.12);
+  --glow-dot: none;
+  --rain: rgba(0, 96, 31, 0.22);
+  --rain-head: rgba(0, 60, 20, 0.45);
+  --font-head: var(--matrix-head), "Courier New", monospace;
+}
+
+:global(.dark) .root {
+  color-scheme: dark;
+  --bg: #000600;
+  --panel: #031203;
+  --input: #061a06;
+  --ink: #8dffa0;
+  --ink-2: #52da6b;
+  --ink-3: #43bb58;
+  --accent: #19ff70;
+  --accent-2: #b5ffc2;
+  --hot: #ff6b6b;
+  --warn: #ffd24a;
+  --good: #19ff70;
+  --edge: #22a044;
+  --ring: #19ff70;
+  --btn-bg: #19ff70;
+  --btn-ink: #001a05;
+  --glow-text: 0 0 8px rgba(25, 255, 112, 0.55);
+  --glow-box: 0 0 0 1px rgba(25, 255, 112, 0.12), 0 0 16px -6px rgba(25, 255, 112, 0.5);
+  --glow-dot: 0 0 8px 1px rgba(25, 255, 112, 0.7);
+  --rain: rgba(25, 255, 112, 0.28);
+  --rain-head: rgba(210, 255, 220, 0.8);
+}
+
+.rain {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 0;
+  pointer-events: none;
+}

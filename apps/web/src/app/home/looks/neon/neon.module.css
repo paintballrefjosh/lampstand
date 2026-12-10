@@ -1,0 +1,45 @@
+/* Neon look: sign tubes on a dark wall (dark) and painted tubes by daylight (light). Layout is in ../signal. */
+.root {
+  --bg: #f3eefb;
+  --panel: #ffffff;
+  --input: #f6f1fd;
+  --ink: #24123a;
+  --ink-2: #51406b;
+  --ink-3: #675680;
+  --accent: #00657a;
+  --accent-2: #b3007f;
+  --hot: #c0183a;
+  --warn: #8a5200;
+  --good: #00734a;
+  --edge: #b3007f;
+  --ring: #00657a;
+  --btn-bg: #b3007f;
+  --btn-ink: #ffffff;
+  --radius: 14px;
+  --glow-text: none;
+  --glow-box: 0 0 0 1px rgba(179, 0, 127, 0.12), 0 8px 24px -10px rgba(179, 0, 127, 0.45);
+  --glow-dot: 0 0 0 3px rgba(0, 115, 74, 0.18);
+  --font-head: var(--neon-head), "Trebuchet MS", sans-serif;
+}
+
+:global(.dark) .root {
+  color-scheme: dark;
+  --bg: #0b0613;
+  --panel: #150c24;
+  --input: #1d1132;
+  --ink: #f4eaff;
+  --ink-2: #c8b6e2;
+  --ink-3: #a894c8;
+  --accent: #4df0ff;
+  --accent-2: #ff6fd8;
+  --hot: #ff7188;
+  --warn: #ffc247;
+  --good: #3dffa0;
+  --edge: #a24bff;
+  --ring: #4df0ff;
+  --btn-bg: #ff6fd8;
+  --btn-ink: #1a0630;
+  --glow-text: 0 0 6px rgba(255, 111, 216, 0.85), 0 0 20px rgba(255, 111, 216, 0.45);
+  --glow-box: 0 0 0 1px rgba(162, 75, 255, 0.3), 0 0 22px -4px rgba(162, 75, 255, 0.65);
+  --glow-dot: 0 0 8px 1px rgba(61, 255, 160, 0.8);
+}

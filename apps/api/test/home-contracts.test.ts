@@ -88,9 +88,9 @@ describe("look catalog and settings", () => {
     expect(validateSettingValue("site.timezone", "Europe/London")).toBeNull();
     expect(validateSettingValue("site.timezone", "Mars/Olympus")).not.toBeNull();
     expect(validateSettingValue("dashboard.default_theme", "glass")).toBeNull();
-    expect(validateSettingValue("dashboard.default_theme", "neon")).not.toBeNull();
+    expect(validateSettingValue("dashboard.default_theme", "bogus")).not.toBeNull();
     expect(validateSettingValue("dashboard.enabled_themes", ["tiles", "start"])).toBeNull();
-    expect(validateSettingValue("dashboard.enabled_themes", ["tiles", "neon"])).not.toBeNull();
+    expect(validateSettingValue("dashboard.enabled_themes", ["tiles", "bogus"])).not.toBeNull();
     expect(validateSettingValue("dashboard.stream_monitor_ids", [])).toBeNull();
     expect(validateSettingValue("site.name", 5)).toBeNull();
   });
@@ -113,8 +113,8 @@ describe("dashboard prefs schemas", () => {
     expect(dashboardPrefsSchema.safeParse({ theme: "nave", sections: { nave: ["a", "b"] } }).success).toBe(true);
   });
   it("rejects unknown looks and oversized section lists", () => {
-    expect(dashboardPrefsSchema.safeParse({ theme: "neon", sections: {} }).success).toBe(false);
-    expect(dashboardPrefsSchema.safeParse({ theme: null, sections: { neon: [] } }).success).toBe(false);
+    expect(dashboardPrefsSchema.safeParse({ theme: "bogus", sections: {} }).success).toBe(false);
+    expect(dashboardPrefsSchema.safeParse({ theme: null, sections: { bogus: [] } }).success).toBe(false);
     expect(dashboardPrefsSchema.safeParse({ theme: null, sections: { nave: ["x".repeat(65)] } }).success).toBe(false);
     const many = Array.from({ length: 51 }, (_, i) => `s${i}`);
     expect(dashboardPrefsSchema.safeParse({ theme: null, sections: { nave: many } }).success).toBe(false);

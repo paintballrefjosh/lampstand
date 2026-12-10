@@ -12,9 +12,9 @@ The upgrade is on `master` (PR #40, merged 2026-12-03).
 Added 2026-12-03. Six looks exist (`apps/web/src/app/home/looks/`); rules under "Home page looks" in
 `.claude/rules/ui.md`.
 
-- [ ] A neon look
-- [ ] A Matrix-style look
-- [ ] Each needs light and dark versions that pass the contrast check, including these two (decide what a light
+- [x] A neon look (built 2026-12-09)
+- [x] A Matrix-style look (built 2026-12-09)
+- [x] Each needs light and dark versions that pass the contrast check, including these two (decide what a light
       neon or Matrix look is), with motion only when the person has not asked for reduced motion
 
 Other ideas, suggested and not yet chosen:

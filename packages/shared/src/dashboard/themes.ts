@@ -2,7 +2,7 @@ import { z } from "zod";
 import { PERMISSIONS, type PermissionString } from "../permissions";
 import type { HomeInclude } from "./home";
 
-export const LOOK_IDS = ["tiles", "start", "nave", "toward-sunday", "glass", "front-of-house"] as const;
+export const LOOK_IDS = ["tiles", "start", "nave", "toward-sunday", "glass", "front-of-house", "neon", "matrix"] as const;
 export type LookId = (typeof LOOK_IDS)[number];
 
 /** The site default when `dashboard.default_theme` is unset or not a look id. */
@@ -28,6 +28,15 @@ const thumbs = (id: LookId) => ({
   light: `/home-looks/${id}-light.png`,
   dark: `/home-looks/${id}-dark.png`,
 });
+
+/** Neon and Matrix share one layout, so they hide the same blocks. */
+const SIGNAL_SECTIONS: OptionalSection[] = [
+  { id: "needs", label: "Needs you" },
+  { id: "service", label: "Next service" },
+  { id: "systems", label: "Systems" },
+  { id: "recent", label: "Recently changed" },
+  { id: "create", label: "Create shortcuts" },
+];
 
 export const DASHBOARD_LOOKS: readonly LookDefinition[] = [
   {
@@ -83,6 +92,24 @@ export const DASHBOARD_LOOKS: readonly LookDefinition[] = [
     includes: ["meters"],
     optionalSections: [{ id: "team", label: "Team" }, { id: "checklist", label: "Checklist" }, { id: "helpdesk", label: "Help desk" }],
     thumbnails: thumbs("front-of-house"),
+  },
+  {
+    id: "neon",
+    name: "Neon",
+    description: "Glowing sign tubes on a dark wall, or painted tubes by daylight.",
+    requires: [],
+    includes: [],
+    optionalSections: SIGNAL_SECTIONS,
+    thumbnails: thumbs("neon"),
+  },
+  {
+    id: "matrix",
+    name: "Matrix",
+    description: "A green terminal with falling characters, or ink on printout paper.",
+    requires: [],
+    includes: [],
+    optionalSections: SIGNAL_SECTIONS,
+    thumbnails: thumbs("matrix"),
   },
 ];
 
