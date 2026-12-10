@@ -38,10 +38,19 @@ interface UnifiConfig {
 // UniFi rows are deeply nested and vary between firmware versions; we read only
 // the handful of fields we aggregate over and ignore the rest.
 interface UDevice {
+  /** False for a device the controller has discovered but not adopted (a neighbor's, say). */
+  adopted?: boolean;
   state?: number;
   mac?: string;
   name?: string;
   model?: string;
+}
+/**
+ * Drops devices the controller has discovered but not adopted: they are not ours (often a neighbor's), so they must not
+ * show up, count as offline or raise alerts. A record with no `adopted` field is kept.
+ */
+export function adoptedDevices<T>(raw: readonly T[]): T[] {
+  return raw.filter((d) => (d as UDevice | null)?.adopted !== false);
 }
 interface UClient {
   is_wired?: boolean;
@@ -379,7 +388,7 @@ export class UnifiService {
     const cfg = await this.config();
     if (!cfg) return [];
     const data = await this.apiGet(`s/${encodeURIComponent(cfg.siteId)}/stat/device`);
-    const raw = Array.isArray(data) ? data : [];
+    const raw = adoptedDevices(Array.isArray(data) ? data : []);
     const ackedMacs = await this.reconcileAcks(raw as UDevice[]);
     return await this.annotate(raw, ackedMacs);
   }
@@ -475,7 +484,7 @@ export class UnifiService {
         this.fetchWith(cfg, `s/${site}/stat/device`),
         this.fetchWith(cfg, `s/${site}/stat/sta`),
       ]);
-      const devices = Array.isArray(rawDevices) ? rawDevices : [];
+      const devices = adoptedDevices(Array.isArray(rawDevices) ? rawDevices : []);
       const ackedMacs = await this.reconcileAcks(devices as UDevice[]);
       return {
         health: { configured: true, reachable: true, error: null },
@@ -509,7 +518,7 @@ export class UnifiService {
         this.fetchWith(cfg, `s/${site}/stat/device`),
         this.fetchWith(cfg, `s/${site}/stat/sta`),
       ]);
-      const devices = (Array.isArray(rawDevices) ? rawDevices : []) as UDevice[];
+      const devices = adoptedDevices((Array.isArray(rawDevices) ? rawDevices : []) as UDevice[]);
       const clients = (Array.isArray(rawClients) ? rawClients : []) as UClient[];
       const ackedMacs = await this.reconcileAcks(devices);
       const online = devices.filter((d) => d.state === 1).length;
