@@ -29,6 +29,9 @@ export interface BackdropRenderer {
   frame(f: BackdropFrame): void;
 }
 
+/** Minimum time between backdrop frames (about 30 fps; the 1 ms slack absorbs rAF jitter). */
+const FRAME_MS = 1000 / 30 - 1;
+
 export function CanvasBackdrop({
   glow,
   createRenderer,
@@ -80,7 +83,9 @@ export function CanvasBackdrop({
     });
 
     function resize() {
-      dpr = Math.min(window.devicePixelRatio || 1, 2);
+      // 1x is plenty: the motifs are faint, soft shapes behind 90%-opaque cards, and a 2x canvas
+      // quadruples the pixels the GPU fills and then composites every frame.
+      dpr = 1;
       width = window.innerWidth;
       height = window.innerHeight;
       canvas!.width = Math.floor(width * dpr);
@@ -94,10 +99,15 @@ export function CanvasBackdrop({
 
     let raf = 0;
     let running = true;
-    function loop() {
+    let last = 0;
+    function loop(now: number = performance.now()) {
       if (!running) return;
-      renderer.frame(frameArg(performance.now() - start));
       raf = requestAnimationFrame(loop);
+      // Capped at ~30 fps: the drift is slow, and running at the display's refresh rate (144 Hz+)
+      // made the GPU repaint and recomposite the whole window that often.
+      if (now - last < FRAME_MS) return;
+      last = now;
+      renderer.frame(frameArg(performance.now() - start));
     }
 
     function onVisibility() {
