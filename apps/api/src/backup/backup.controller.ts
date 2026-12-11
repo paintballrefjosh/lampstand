@@ -38,7 +38,7 @@ function parseId(id: string): string {
   return id;
 }
 
-function parse<T>(schema: z.ZodType<T, z.ZodTypeDef, unknown>, body: unknown): T {
+function parse<T>(schema: z.ZodType<T>, body: unknown): T {
   const parsed = schema.safeParse(body ?? {});
   if (!parsed.success) throw new BadRequestException(parsed.error.flatten());
   return parsed.data;

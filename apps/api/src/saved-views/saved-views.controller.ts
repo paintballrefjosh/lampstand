@@ -5,7 +5,7 @@ import { Audited } from "../audit/audit.decorator";
 import { SavedViewsService, isSavedViewResource } from "./saved-views.service";
 
 const resourceSchema = z.enum(["ticket", "wiki_page", "note"]);
-const querySchema = z.record(z.string().max(256));
+const querySchema = z.record(z.string(), z.string().max(256));
 
 const createBody = z.object({
   resourceType: resourceSchema,

@@ -11,13 +11,13 @@ export function newTotpSecret(): string {
 }
 
 export function totpUri(email: string, issuer: string, secret: string): string {
-  return generateURI({ issuer, label: email, secret, guardrails });
+  return generateURI({ issuer, label: email, secret });
 }
 
 /** The time step a code matches (current step only, no window), or null if it does not match. */
 export function totpMatchStep(code: string, secret: string): number | null {
   const result = verifySync({ secret, token: code, epochTolerance: 0, guardrails });
-  return result.valid ? result.timeStep : null;
+  return result.valid && "timeStep" in result ? result.timeStep : null;
 }
 
 export function totpNow(secret: string): string {

@@ -196,7 +196,7 @@ export const OPERATIONAL_TOOLS = [
     method: "PATCH",
     path: "/dns/zones/:zone/records",
     permissions: [WRITE],
-    input: z.object({ zone: z.string().min(1).max(253), ...dnsRecordUpdateSchema.innerType().shape }),
+    input: z.object({ zone: z.string().min(1).max(253), ...dnsRecordUpdateSchema.shape }),
     destructive: true,
   }),
   defineTool({

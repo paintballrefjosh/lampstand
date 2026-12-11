@@ -176,7 +176,7 @@ export function cleanLookSections(look: string, ids: readonly string[]): string[
 
 const lookIdSchema = z.enum(LOOK_IDS);
 const sectionIdsSchema = z.array(z.string().min(1).max(64)).max(50);
-const sectionsSchema = z.record(lookIdSchema, sectionIdsSchema);
+const sectionsSchema = z.partialRecord(lookIdSchema, sectionIdsSchema);
 
 export const dashboardPrefsSchema = z.object({
   theme: lookIdSchema.nullable(),

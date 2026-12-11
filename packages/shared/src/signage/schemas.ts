@@ -191,7 +191,7 @@ export const createSignageScreenSchema = z
     locationId: uuid.nullable().default(null),
     orientation: z.enum(SIGNAGE_ORIENTATIONS).default("landscape"),
     tvControl: z.enum(SIGNAGE_TV_CONTROLS).default("none"),
-    rokuIp: z.string().ip({ version: "v4" }).nullable().default(null),
+    rokuIp: z.string().ipv4().nullable().default(null),
     hdmiInput: z.enum(SIGNAGE_TV_INPUTS).nullable().default(null),
     /** The TV input carrying the live feed (null = no live feed), and the ProPresenter timer that switches to it. */
     liveInput: z.enum(SIGNAGE_TV_INPUTS).nullable().optional(),
@@ -214,7 +214,7 @@ export const updateSignageScreenSchema = z
     locationId: uuid.nullable().optional(),
     orientation: z.enum(SIGNAGE_ORIENTATIONS).optional(),
     tvControl: z.enum(SIGNAGE_TV_CONTROLS).optional(),
-    rokuIp: z.string().ip({ version: "v4" }).nullable().optional(),
+    rokuIp: z.string().ipv4().nullable().optional(),
     hdmiInput: z.enum(SIGNAGE_TV_INPUTS).nullable().optional(),
     liveInput: z.enum(SIGNAGE_TV_INPUTS).nullable().optional(),
     liveTimerUuid: z.string().max(100).nullable().optional(),
@@ -301,7 +301,8 @@ const target = {
 };
 const targetRefine = <T extends { targetType?: SignageTargetType; targetId?: string | null }>(v: T) =>
   v.targetType === undefined || (v.targetType === "all") === (v.targetId === null || v.targetId === undefined);
-const targetMessage = { message: "Pick a screen or a screen group (or 'all screens' with no target)" };
+/** A plain string: zod 4 consumes the params object given to refine (it moves `message` out of it), so a shared object loses it. */
+const TARGET_MESSAGE = "Pick a screen or a screen group (or 'all screens' with no target)";
 
 /** One-time (two instants), weekly (days of the week) or monthly (e.g. the first and last Saturday). */
 export const SIGNAGE_SCHEDULE_KINDS = ["once", "weekly", "monthly"] as const;
@@ -407,7 +408,7 @@ export const SIGNAGE_ONCE_MAX_DAYS = 366;
 
 /** What is wrong with an entry, in words, or null. */
 export function signageScheduleProblem(v: SignageScheduleRule): string | null {
-  if ((v.targetType === "all") !== (v.targetId === null || v.targetId === undefined)) return targetMessage.message;
+  if ((v.targetType === "all") !== (v.targetId === null || v.targetId === undefined)) return TARGET_MESSAGE;
   if (v.kind === "once") {
     if (!v.startsAt || !v.endsAt) return "A one-time entry needs a start and an end date and time";
     const a = Date.parse(v.startsAt);
@@ -458,7 +459,7 @@ export const createSignagePowerScheduleSchema = z
     enabled: z.boolean().default(true),
   })
   .strict()
-  .refine(targetRefine, targetMessage)
+  .refine(targetRefine, { message: TARGET_MESSAGE })
   .refine((s) => s.onTime !== s.offTime, { message: "The on and off times are the same" });
 export type CreateSignagePowerScheduleInput = z.infer<typeof createSignagePowerScheduleSchema>;
 
@@ -497,7 +498,7 @@ export function signageRangeProblem(v: { startTime?: string; endTime?: string; s
   if (v.onTime !== undefined && v.onTime === v.offTime) return "The on and off times are the same";
   if (v.startDate && v.endDate && v.startDate > v.endDate) return "The last day is before the first day";
   if (v.startsAt && v.endsAt && Date.parse(v.endsAt) <= Date.parse(v.startsAt)) return "The event ends before it starts";
-  if (v.targetType !== undefined && (v.targetType === "all") !== (v.targetId === null || v.targetId === undefined)) return targetMessage.message;
+  if (v.targetType !== undefined && (v.targetType === "all") !== (v.targetId === null || v.targetId === undefined)) return TARGET_MESSAGE;
   return null;
 }
 
@@ -616,7 +617,7 @@ export interface SignageDevice {
 }
 
 export const addSignageIpsSchema = z
-  .object({ ips: z.array(z.string().ip({ version: "v4" })).min(1).max(64) })
+  .object({ ips: z.array(z.string().ipv4()).min(1).max(64) })
   .strict();
 
 export const signageDiscoverySubnetSchema = z

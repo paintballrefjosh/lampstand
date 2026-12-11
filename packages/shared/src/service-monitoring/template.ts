@@ -44,7 +44,7 @@ export const parserSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("text") }),
 ]);
 
-const headers = z.record(text(2000)).optional();
+const headers = z.record(z.string(), text(2000)).optional();
 const auth = z.object({ user: text(200), password: text(200) }).optional();
 const timeoutSec = z.number().int().min(1).max(120).optional();
 const optional = z.boolean().optional();
@@ -117,7 +117,7 @@ export const collectorSchema = z.discriminatedUnion("transport", [
     host: text(300).optional(),
     community: text(200),
     version: z.enum(["1", "2c"]).optional(),
-    oids: z.record(text(200)),
+    oids: z.record(z.string(), text(200)),
     timeoutSec,
     optional,
   }),
@@ -155,7 +155,7 @@ export const serviceMembersSchema = z.object({
   name: text(300).optional(),
   /** True = this member is fine. Shown, and counted by the `members_down` metric. */
   ok: text(1000).optional(),
-  columns: z.record(text(1000)).optional(),
+  columns: z.record(z.string(), text(1000)).optional(),
   limit: z.number().int().min(1).max(500).optional(),
   /**
    * A member listed at the last good poll and not listed now stays on the list, marked missing, and counts in the
@@ -177,7 +177,7 @@ export const serviceMembersSchema = z.object({
    * Per column, when the value is shown in warning (yellow) or critical (red) text: an expression over the member's row. Critical
    * wins when both hold. This is only color; what raises an incident is `checks`.
    */
-  tone: z.record(z.object({ warning: text(1000).optional(), critical: text(1000).optional() })).optional(),
+  tone: z.record(z.string(), z.object({ warning: text(1000).optional(), critical: text(1000).optional() })).optional(),
 });
 export type ServiceMembers = z.infer<typeof serviceMembersSchema>;
 
@@ -203,8 +203,8 @@ export const serviceTemplateBodySchema = z.object({
     })
     .optional(),
   inputs: z.array(serviceInputSchema).max(40),
-  collect: z.record(collectorSchema),
-  metrics: z.record(serviceMetricSchema),
+  collect: z.record(z.string(), collectorSchema),
+  metrics: z.record(z.string(), serviceMetricSchema),
   members: serviceMembersSchema.optional(),
   checks: z.array(serviceCheckSchema).max(50),
   display: z

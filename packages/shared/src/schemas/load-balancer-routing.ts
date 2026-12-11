@@ -74,13 +74,13 @@ export const lbBackendInputSchema = z.object({
       expectStatus: z.number().int().min(100).max(599).nullable().default(null),
       intervalSec: z.number().int().min(1).max(3600).default(5),
     })
-    .default({}),
+    .prefault({}),
   tls: z
     .object({
       enabled: z.boolean().default(false),
       verify: z.boolean().default(true),
     })
-    .default({}),
+    .prefault({}),
   servers: z
     .array(lbServerSchema)
     .min(1)

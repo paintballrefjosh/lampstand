@@ -85,8 +85,8 @@ const u16 = z.number().int().min(0).max(65535);
 
 /** Structured rData per editable type — mirrors Technitium's API field names. */
 export const dnsRecordDataSchema = z.discriminatedUnion("type", [
-  z.object({ type: z.literal("A"), ipAddress: z.string().trim().ip({ version: "v4", message: "Invalid IPv4 address" }) }),
-  z.object({ type: z.literal("AAAA"), ipAddress: z.string().trim().ip({ version: "v6", message: "Invalid IPv6 address" }) }),
+  z.object({ type: z.literal("A"), ipAddress: z.string().trim().ipv4("Invalid IPv4 address") }),
+  z.object({ type: z.literal("AAAA"), ipAddress: z.string().trim().ipv6("Invalid IPv6 address") }),
   z.object({ type: z.literal("CNAME"), cname: domainName }),
   z.object({ type: z.literal("PTR"), ptrName: domainName }),
   z.object({ type: z.literal("MX"), preference: u16, exchange: domainName }),
@@ -225,7 +225,7 @@ export type DnsPtrRefusal =
   | { code: "dns_ptr_zone_missing"; message: string; name: string; reverseZone: string };
 
 export const dnsPtrQuerySchema = z.object({
-  ip: z.string().trim().ip({ version: "v4", message: "Invalid IPv4 address" }),
+  ip: z.string().trim().ipv4("Invalid IPv4 address"),
 });
 
 /** The reverse record of one address, as it is now. */
@@ -423,7 +423,7 @@ export const dnsHealthMonitorsSchema = z.object({
   /** Zone to hold the canary; defaults to dns.sync_zone, then the first primary forward zone. */
   zone: z.string().trim().toLowerCase().max(253).optional(),
   /** Node IPs to monitor; defaults to the cluster's node list. */
-  nodes: z.array(z.string().trim().ip({ version: "v4" })).max(16).optional(),
+  nodes: z.array(z.string().trim().ipv4()).max(16).optional(),
 });
 export type DnsHealthMonitorsInput = z.infer<typeof dnsHealthMonitorsSchema>;
 

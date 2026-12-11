@@ -13,7 +13,7 @@ const memberBody = z.object({ userId: z.string().uuid() });
  * just send the entire intended map on every save.
  */
 const setModuleAccessBody = z.object({
-  access: z.record(z.union([z.enum(MODULE_TIERS), z.null()])),
+  access: z.record(z.string(), z.union([z.enum(MODULE_TIERS), z.null()])),
 });
 
 @Controller("groups")

@@ -71,7 +71,7 @@ export const createAlertChannelSchema = z
   .object({
     ...base,
     type: z.enum(ALERT_CHANNEL_TYPES),
-    config: z.record(z.unknown()).default({}),
+    config: z.record(z.string(), z.unknown()).default({}),
     secret: z.string().max(2000).optional(),
   })
   .strict()
@@ -92,7 +92,7 @@ export const updateAlertChannelSchema = z
     name: base.name.optional(),
     enabled: z.boolean().optional(),
     events: z.enum(ALERT_CHANNEL_EVENTS).optional(),
-    config: z.record(z.unknown()).optional(),
+    config: z.record(z.string(), z.unknown()).optional(),
     secret: z.string().max(2000).optional(),
   })
   .strict();

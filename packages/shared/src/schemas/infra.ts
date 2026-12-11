@@ -321,12 +321,12 @@ export const infraTargetSchema = z.object({
   host: z.string().min(1).max(255),
   enabled: z.boolean(),
   intervalSec: z.number().int().min(10).max(86_400),
-  options: z.record(z.unknown()),
+  options: z.record(z.string(), z.unknown()),
   thresholds: z.array(infraThresholdRuleSchema),
   status: z.enum(INFRA_STATUSES),
   lastPolledAt: z.string().datetime().nullable(),
   lastError: z.string().nullable(),
-  lastSample: z.record(z.unknown()).nullable(),
+  lastSample: z.record(z.string(), z.unknown()).nullable(),
   /** Open incidents of this host by severity (host rules and service checks); only the list answers it. */
   openAlerts: z.object({ critical: z.number().int(), warning: z.number().int() }).optional(),
   /** Whether a credential row exists (so the UI can show "configured" without leaking it). */
@@ -368,7 +368,7 @@ export const createInfraTargetSchema = z.object({
   host: z.string().min(1).max(255),
   enabled: z.boolean().default(true),
   intervalSec: z.number().int().min(10).max(86_400).default(30),
-  options: z.record(z.unknown()).default({}),
+  options: z.record(z.string(), z.unknown()).default({}),
   thresholds: z.array(infraThresholdRuleSchema).default([]),
   credential: infraCredentialInputSchema.optional(),
   /** A wiki page with what to do when it misbehaves; null removes the link. */
@@ -393,7 +393,7 @@ export const infraEntitySchema = z.object({
   groupKey: z.string().nullable(),
   status: z.string(),
   health: z.string().nullable(),
-  state: z.record(z.unknown()),
+  state: z.record(z.string(), z.unknown()),
   present: z.boolean(),
   firstSeenAt: z.string().datetime(),
   lastSeenAt: z.string().datetime(),
@@ -406,7 +406,7 @@ export const infraMetricPointSchema = z.object({
   cpuPct: z.number().nullable(),
   memPct: z.number().nullable(),
   diskPctMax: z.number().nullable(),
-  metrics: z.record(z.unknown()),
+  metrics: z.record(z.string(), z.unknown()),
 });
 export type InfraMetricPoint = z.infer<typeof infraMetricPointSchema>;
 

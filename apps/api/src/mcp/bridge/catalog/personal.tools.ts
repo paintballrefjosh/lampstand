@@ -149,7 +149,7 @@ export const PERSONAL_TOOLS = [
     input: z.object({
       resourceType: z.enum(SAVED_VIEW_RESOURCES),
       name: z.string().min(1).max(120),
-      query: z.record(z.string().max(256)),
+      query: z.record(z.string(), z.string().max(256)),
     }),
   }),
   defineTool({
@@ -164,7 +164,7 @@ export const PERSONAL_TOOLS = [
     input: z.object({
       id,
       name: z.string().min(1).max(120).optional(),
-      query: z.record(z.string().max(256)).optional(),
+      query: z.record(z.string(), z.string().max(256)).optional(),
     }),
   }),
 
@@ -256,7 +256,7 @@ export const PERSONAL_TOOLS = [
     idempotent: true,
     input: z.object({
       muted: z.array(z.enum(NOTIFICATION_KINDS)).max(64).optional().describe("Kinds to mute entirely (replaces the list)"),
-      channels: z.record(z.array(z.enum(["in_app", "email", "push"])).max(3)).optional(),
+      channels: z.record(z.string(), z.array(z.enum(["in_app", "email", "push"])).max(3)).optional(),
     }),
   }),
 

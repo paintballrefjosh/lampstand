@@ -173,7 +173,7 @@ export const tilePlacementSchema = z.object({
    * whatever the client sends (within size limits) so a new tile config
    * doesn't need a migration.
    */
-  config: z.record(z.union([z.number(), z.boolean(), z.string()])).optional(),
+  config: z.record(z.string(), z.union([z.number(), z.boolean(), z.string()])).optional(),
 });
 export type TilePlacement = z.infer<typeof tilePlacementSchema>;
 

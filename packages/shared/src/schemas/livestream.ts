@@ -235,7 +235,7 @@ export const livestreamDestinationSchema = z.object({
 });
 export type LivestreamDestinationInput = z.infer<typeof livestreamDestinationSchema>;
 
-function refine<T extends z.ZodTypeAny>(schema: T): z.ZodEffects<T, z.output<T>, z.input<T>> {
+function refine<T extends z.ZodTypeAny>(schema: T): T {
   return schema.superRefine((value: unknown, ctx) => {
     const v = value as { schedule?: string; destinations?: LivestreamDestinationInput[] };
     const sched = monitorScheduleProblem(v.schedule);

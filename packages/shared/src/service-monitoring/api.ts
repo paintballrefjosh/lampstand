@@ -13,8 +13,8 @@ import type { ServiceTemplateBody } from "./template";
 export const serviceInputValueSchema = z.union([z.string().max(10_000), z.number(), z.boolean(), z.object({ loginId: z.string().uuid() })]);
 export type ServiceInputValue = z.infer<typeof serviceInputValueSchema>;
 
-const inputs = z.record(serviceInputValueSchema).default({});
-const secrets = z.record(z.string().max(4000)).default({});
+const inputs = z.record(z.string(), serviceInputValueSchema).default({});
+const secrets = z.record(z.string(), z.string().max(4000)).default({});
 
 export const SERVICE_INTERVAL = { min: 30, max: 3600 } as const;
 
@@ -33,8 +33,8 @@ export type ServiceInstanceCreate = z.infer<typeof serviceInstanceCreateSchema>;
 
 export const serviceInstanceUpdateSchema = z.object({
   name: z.string().trim().min(1).max(120).optional(),
-  inputs: z.record(serviceInputValueSchema).optional(),
-  secrets: z.record(z.string().max(4000)).optional(),
+  inputs: z.record(z.string(), serviceInputValueSchema).optional(),
+  secrets: z.record(z.string(), z.string().max(4000)).optional(),
   intervalSec: z.number().int().min(SERVICE_INTERVAL.min).max(SERVICE_INTERVAL.max).optional(),
   enabled: z.boolean().optional(),
   confirmCommands: z.array(z.string()).optional(),

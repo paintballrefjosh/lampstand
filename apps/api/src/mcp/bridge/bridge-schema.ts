@@ -1,4 +1,4 @@
-import { zodToJsonSchema } from "zod-to-json-schema";
+import { z } from "zod";
 import type { Tool } from "@modelcontextprotocol/sdk/types.js";
 import type { BridgeTool } from "./bridge.types";
 
@@ -13,12 +13,13 @@ export function strictInput(tool: BridgeTool) {
  * without the `$schema` marker, which is what MCP clients expect.
  */
 export function toInputSchema(tool: BridgeTool): Tool["inputSchema"] {
-  // TypeScript 5.9 gives up comparing the strict object with zod-to-json-schema's parameter type (TS2589), so it is not compared:
-  // `never` skips the check. It is the same Zod object the arguments are validated with; the unit tests read the generated schemas.
-  const schema = zodToJsonSchema(strictInput(tool) as never, { target: "jsonSchema7", $refStrategy: "none" }) as Record<
-    string,
-    unknown
-  >;
+  // io: "input" describes what a client sends (defaults optional); "unrepresentable: any" keeps odd types from throwing.
+  const schema = z.toJSONSchema(strictInput(tool), {
+    target: "draft-7",
+    io: "input",
+    reused: "inline",
+    unrepresentable: "any",
+  }) as Record<string, unknown>;
   delete schema.$schema;
   return schema as Tool["inputSchema"];
 }

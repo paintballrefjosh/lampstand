@@ -13,7 +13,7 @@ const chatBody = z.object({ conversationId: z.string().uuid().optional(), questi
 const feedbackBody = z.object({ rating: z.union([z.literal(1), z.literal(-1)]), comment: z.string().trim().max(1000).default("") }).strict();
 const decideBody = z.object({ status: z.enum(["done", "dismissed"]), resultUrl: z.string().max(500).nullable().default(null) }).strict();
 
-function parse<T>(schema: z.ZodType<T, z.ZodTypeDef, unknown>, body: unknown): T {
+function parse<T>(schema: z.ZodType<T>, body: unknown): T {
   const parsed = schema.safeParse(body ?? {});
   if (!parsed.success) throw new BadRequestException(parsed.error.flatten());
   return parsed.data;
