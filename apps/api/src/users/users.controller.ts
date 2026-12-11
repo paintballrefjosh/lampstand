@@ -7,6 +7,13 @@ import { assertInternalCaller } from "../auth/internal-token";
 import { Audited, recordAuditEntry, startDynamicAudit } from "../audit/audit.decorator";
 import { UsersService } from "./users.service";
 import { SessionsService } from "../auth/sessions.service";
+import { CurrentUser, type AuthenticatedUser } from "../auth/current-user.decorator";
+
+/** When someone signed in and was last active is for user admins; other readers of the list do not get it. */
+function withoutActivity<T extends { lastLoginAt?: unknown; lastActiveAt?: unknown }>(row: T, viewer: AuthenticatedUser | null): T {
+  if (viewer?.permissions.includes(PERMISSIONS.USER_ADMIN)) return row;
+  return { ...row, lastLoginAt: null, lastActiveAt: null };
+}
 
 const createBody = createLocalUserSchema.extend({
   groupNames: z.array(z.string().min(1).max(120)).max(20).optional(),
@@ -41,8 +48,8 @@ export class UsersController {
 
   @Get()
   @RequirePermissions(PERMISSIONS.USERS_READ_ANY)
-  list() {
-    return this.users.list();
+  async list(@CurrentUser() viewer: AuthenticatedUser | null) {
+    return (await this.users.list()).map((r) => withoutActivity(r, viewer));
   }
 
   /** Which external providers are on, and the limits that decide whether one can take a new account. No secrets. */
@@ -54,8 +61,8 @@ export class UsersController {
 
   @Get(":id")
   @RequirePermissions(PERMISSIONS.USERS_READ_ANY)
-  byId(@Param("id") id: string) {
-    return this.users.getById(id);
+  async byId(@Param("id") id: string, @CurrentUser() viewer: AuthenticatedUser | null) {
+    return withoutActivity(await this.users.getById(id), viewer);
   }
 
   @Post()

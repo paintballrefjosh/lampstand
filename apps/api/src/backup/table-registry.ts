@@ -58,7 +58,7 @@ const rebuilt = (title: string): TableInfo => ({ policy: "skip", group: MONITORI
 
 export const TABLE_REGISTRY: Record<string, TableInfo> = {
   // ---- people and access ----
-  users: { policy: "data", group: PEOPLE, title: "Users", label: ["name", "email"], volatile: ["session_version"] },
+  users: { policy: "data", group: PEOPLE, title: "Users", label: ["name", "email"], volatile: ["session_version", "last_login_at", "last_active_at"] },
   accounts: { policy: "data", group: PEOPLE, title: "Linked sign-in accounts", label: ["provider"], sensitive: ["refresh_token", "access_token", "id_token", "session_state"] },
   credentials: { policy: "data", group: PEOPLE, title: "Local passwords", sensitive: ["password_hash"] },
   totp_secrets: { policy: "data", group: PEOPLE, title: "Two-factor secrets", sensitive: ["secret", "recovery_codes"], volatile: ["last_step"] },

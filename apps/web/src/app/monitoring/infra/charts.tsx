@@ -160,6 +160,11 @@ export function MultiSeriesChart({
   const hasData = data.some((d) => series.some((s) => d[s.name] !== null && d[s.name] !== undefined));
   // Legend and tooltip list the series in the order given (Recharts would otherwise sort them by name).
   const seriesOrder = (name: string) => series.findIndex((s) => s.name === name);
+  // The axis must be as wide as its longest label ("128.5 MB/s"): a fixed 46 px cut the labels off at the left edge.
+  // Ticks never exceed the largest value (or the fixed maximum), so measure that one, plus a little for a longer tick.
+  let top = domainMax ?? 0;
+  for (const d of data) for (const s of series) top = Math.max(top, d[s.name] ?? 0);
+  const axisWidth = Math.max(46, format(top).length * 6 + 14);
 
   return (
     <div className="rounded-md border border-slate-300 p-3 dark:border-slate-800">
@@ -169,7 +174,7 @@ export function MultiSeriesChart({
       <div style={{ height }}>
         {mounted && hasData ? (
           <ResponsiveContainer width="100%" height="100%">
-            <LineChart data={data} margin={{ top: 4, right: 8, bottom: 0, left: -10 }} accessibilityLayer={false}>
+            <LineChart data={data} margin={{ top: 4, right: 8, bottom: 0, left: 0 }} accessibilityLayer={false}>
               <CartesianGrid stroke="#64748b" strokeOpacity={0.15} vertical={false} />
               <XAxis
                 dataKey="t"
@@ -184,7 +189,7 @@ export function MultiSeriesChart({
               <YAxis
                 domain={[0, domainMax ?? "auto"]}
                 tick={{ fontSize: 10, fill: "#94a3b8" }}
-                width={46}
+                width={axisWidth}
                 stroke="#94a3b8"
                 tickFormatter={(v: number) => format(v)}
               />

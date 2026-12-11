@@ -2,7 +2,7 @@ import { Inject, Injectable, Logger, type OnModuleInit } from "@nestjs/common";
 import { and, desc, eq, gt, inArray, isNotNull, isNull, lt, ne, or } from "drizzle-orm";
 import { describeUserAgent, type UserAgentInfo } from "@lampstand/shared";
 import { DB, type Db } from "../db/db.module";
-import { userSessions } from "../db/schema";
+import { userSessions, users } from "../db/schema";
 import { ClusterJobs } from "../cluster/cluster-jobs.service";
 import { deleteInBatches } from "../retention/batched-delete";
 import { AuthService } from "./auth.service";
@@ -65,6 +65,14 @@ export class SessionsService implements OnModuleInit {
         target: userSessions.id,
         set: { lastSeenAt: at, ip, userAgent: userAgent?.slice(0, 300) ?? null },
         setWhere: and(eq(userSessions.userId, userId), isNull(userSessions.revokedAt)),
+      })
+      .returning({ createdAt: userSessions.createdAt, lastSeenAt: userSessions.lastSeenAt })
+      .then(async ([row]) => {
+        // A row made just now (created and last seen are the same instant) is a sign-in: the first request
+        // of a new browser session. An update leaves `created_at` behind.
+        if (row && row.createdAt.getTime() === row.lastSeenAt.getTime()) {
+          await this.db.update(users).set({ lastLoginAt: at, lastActiveAt: at }).where(eq(users.id, userId));
+        }
       })
       .catch((err: Error) => {
         this.touched.delete(sid);

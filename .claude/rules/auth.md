@@ -1,6 +1,8 @@
 ---
 paths:
   - "apps/api/src/{auth,auth-tokens,api-tokens,users,groups,security-posture}/**"
+  - "apps/web/src/components/presence-beat.tsx"
+  - "apps/web/src/app/api/presence/**"
   - "apps/web/src/lib/{auth,db,db-schema,signin-failure,signin-failure.test}.ts"
   - "apps/web/src/middleware.ts"
   - "apps/web/src/app/{signin,change-password,forgot-password,set-password,pending,me}/**"
@@ -116,6 +118,16 @@ audit snapshot.
   never delete a revoked row sooner. Cookies from before the table have no `sid`: not listed, ended by "sign out
   everywhere". `apiFetch` forwards the browser's User-Agent (the audit log's `user_agent` used to say "node").
   `describeUserAgent` (`packages/shared/src/user-agent.ts`) turns it into "Firefox on Windows".
+- **Last login, last active and "N users online"** (migration 0112, `users.last_login_at/last_active_at`, `volatile` in the backup registry).
+  *Last login* is stamped by `SessionsService.touch` when its upsert INSERTS (created and last-seen are the same instant): the first
+  request of a new browser session. *Last active* comes from the page's heartbeat, `POST /presence` (`PresenceController`, session
+  only, `@SkipAudit`, MCP-excluded): `components/presence-beat.tsx` in the footer beats every 60 s while the tab is visible and says
+  `active` only if there was a press, key, touch or scroll since the last beat, so an open, untouched tab (or API-token traffic, or
+  background polling) is not "active". `PresenceService.markActive` writes at most once a minute per person per node; **never write
+  `last_active_at` from `SessionGuard`**: every poll would count. Online = signed-in-capable accounts (not deleted, not disabled) active
+  in the last 15 minutes (`ONLINE_WINDOW_MS`). **Admin-only:** the beat answers `online` only for `user:admin` (others get `null`, the footer
+  shows nothing) and `GET /users` and `/users/:id` blank the two timestamps for readers who lack it. Shown on `/admin/users` under each
+  name. Test: `presence.integration.test.ts`.
 - **`POST /me/change-password` needs `currentPassword`**, except for a forced change (`mustChangePassword`) and for an
   account with no local password yet. The web profile form signs the person out after it.
 - **The person's address** (`req.ip`: rate limits, failed sign-in counts, audit, sessions) is decided by the API, per request, from

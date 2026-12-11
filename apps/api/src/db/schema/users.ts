@@ -46,6 +46,10 @@ export const users = pgTable(
     mutedNotificationKinds: text("muted_notification_kinds").array().notNull().default([]),
     createdAt: timestamp("created_at").notNull().defaultNow(),
     updatedAt: timestamp("updated_at").notNull().defaultNow(),
+    // Last sign-in (a browser session first seen: SessionsService.touch) and last use of the site (the page
+    // heartbeat: PresenceService). Both are written at most about once a minute. Null = never seen.
+    lastLoginAt: timestamp("last_login_at"),
+    lastActiveAt: timestamp("last_active_at"),
     // Soft-delete tombstone. NULL = live account. When set, the row is kept for
     // audit (notes/tickets/audit_log attribution survive) but the account is
     // locked out of sign-in and hidden from member/mention/assignee surfaces.

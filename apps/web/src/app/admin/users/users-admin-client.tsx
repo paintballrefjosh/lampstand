@@ -30,6 +30,15 @@ interface UserRow {
   isExternal: boolean;
   deletedAt: string | null;
   createdAt: string;
+  /** Null until the person has signed in / been active since this was recorded (or when the viewer may not see it). */
+  lastLoginAt?: string | null;
+  lastActiveAt?: string | null;
+}
+
+/** "Dec 11, 2026, 9:04 AM" in the viewer's own time zone, month first. */
+function whenText(iso: string | null | undefined): string {
+  if (!iso) return "never";
+  return new Date(iso).toLocaleString("en-US", { month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" });
 }
 interface GroupRow {
   id: string;
@@ -222,6 +231,11 @@ export function UsersAdminClient({
                 {u.name ? (
                   <div className="truncate text-xs text-slate-500 dark:text-slate-400">
                     {u.email}
+                  </div>
+                ) : null}
+                {!u.deletedAt ? (
+                  <div className="truncate text-xs text-slate-500 dark:text-slate-400" suppressHydrationWarning>
+                    Last login {whenText(u.lastLoginAt)} · Last active {whenText(u.lastActiveAt)}
                   </div>
                 ) : null}
               </div>

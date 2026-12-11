@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { createPortal } from "react-dom";
 import Link from "next/link";
-import { Fragment, useCallback, useEffect, useState, type FormEvent } from "react";
+import { Fragment, useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { Pencil, Power, Trash2, AlertTriangle, CircleCheck, Download, KeyRound, Loader2, RefreshCw, X } from "lucide-react";
 import {
   DEFAULT_INFRA_UPDATE_RUN_OPTIONS,
@@ -55,6 +55,13 @@ const num = (o: Rec | null | undefined, k: string): number | null => {
 // resolution: raw samples carry nested facets (metrics.load.one,
 // metrics.temperatureC, metrics.interfaces[]); rollups carry only aggregated
 // scalars (metrics.loadOne.avg, metrics.temperatureC.avg, metrics.netRxBytesPerSec.avg).
+/** How many software updates the host's last sample says are waiting (null when it does not say). */
+function pendingUpdates(t: InfraTarget): number | null {
+  const metrics = ((t.lastSample as Rec | null)?.metrics ?? null) as Rec | null;
+  const n = (metrics?.updates as Rec | undefined)?.count;
+  return typeof n === "number" ? n : null;
+}
+
 const metricsOf = (p: InfraMetricPoint): Rec => (p.metrics ?? {}) as Rec;
 
 // Text for the memory and disk figures: "3.1 GB of 8.0 GB", with the mount for disk. Points from rollups are
@@ -298,13 +305,28 @@ export function InfraDetailClient({
   }, [loadSeries]);
 
   const tid = initialTarget.id;
+  /** Pending updates as of the last read of this host; undefined until the first one. */
+  const lastUpdateCount = useRef<number | null | undefined>(undefined);
+  if (lastUpdateCount.current === undefined) lastUpdateCount.current = pendingUpdates(initialTarget);
   const refreshState = useCallback(async () => {
     try {
       const [t, e] = await Promise.all([
         fetch(`/api/infra/targets/${tid}`, { credentials: "same-origin", cache: "no-store" }),
         fetch(`/api/infra/targets/${tid}/entities`, { credentials: "same-origin", cache: "no-store" }),
       ]);
-      if (t.ok) setTarget((await t.json()) as InfraTarget);
+      if (t.ok) {
+        const next = (await t.json()) as InfraTarget;
+        setTarget(next);
+        // The top-bar menu's "software updates waiting" notice reads this same figure. Tell it when it changes (an update
+        // run finished, a check found some) instead of leaving it up to 30 s behind this page. The server reuses its
+        // menu answer for 5 s, so ask once more after that.
+        const waiting = pendingUpdates(next);
+        if (lastUpdateCount.current !== undefined && lastUpdateCount.current !== waiting) {
+          window.dispatchEvent(new Event(MONITORING_HEALTH_REFRESH));
+          setTimeout(() => window.dispatchEvent(new Event(MONITORING_HEALTH_REFRESH)), 6_000);
+        }
+        lastUpdateCount.current = waiting;
+      }
       if (e.ok) setEntities((await e.json()) as InfraEntity[]);
     } catch {
       /* transient */
