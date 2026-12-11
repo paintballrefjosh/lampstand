@@ -1,7 +1,7 @@
 import { Controller, Post, Get, Delete, Body, BadRequestException, ForbiddenException, Inject } from "@nestjs/common";
 import { eq } from "drizzle-orm";
 import { z } from "zod";
-import { authenticator } from "otplib";
+import { newTotpSecret, totpMatchStep, totpUri } from "./otp";
 import QRCode from "qrcode";
 import { randomBytes } from "node:crypto";
 import { CurrentUser, type AuthenticatedUser } from "./current-user.decorator";
@@ -40,8 +40,8 @@ export class TotpController {
   @Post("enroll")
   async enroll(@CurrentUser() user: AuthenticatedUser) {
     if (user.totpEnabled) throw new ForbiddenException("TOTP already enrolled");
-    const secret = authenticator.generateSecret();
-    const otpauth = authenticator.keyuri(user.email, "Lampstand", secret);
+    const secret = newTotpSecret();
+    const otpauth = totpUri(user.email, "Lampstand", secret);
     const qrSvg = await QRCode.toString(otpauth, { type: "svg", margin: 1 });
 
     // Generate one-shot recovery codes alongside the secret. Plain values
@@ -67,7 +67,7 @@ export class TotpController {
     const { code } = verifyBody.parse(body);
     const secret = await this.auth.getTotpSecret(user.id);
     if (!secret) throw new BadRequestException("Run enroll first");
-    if (!authenticator.check(code, secret)) throw new BadRequestException("Invalid code");
+    if (totpMatchStep(code, secret) === null) throw new BadRequestException("Invalid code");
     await this.db.update(users).set({ totpEnabled: true }).where(eq(users.id, user.id));
     this.auth.invalidateUser(user.id);
     return { ok: true };

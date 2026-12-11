@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { Pool } from "pg";
 import { drizzle } from "drizzle-orm/node-postgres";
-import { authenticator } from "otplib";
+import { newTotpSecret, totpNow } from "../src/auth/otp";
 import { AuthService, hashRecoveryCode } from "../src/auth/auth.service";
 import { AuthTokensService } from "../src/auth-tokens/auth-tokens.service";
 import { RateLimitService } from "../src/cluster/rate-limit.service";
@@ -42,7 +42,7 @@ describe.skipIf(!url)("sign-in hardening against a real database", () => {
   });
 
   describe("two-factor", () => {
-    const secret = authenticator.generateSecret();
+    const secret = newTotpSecret();
     const recovery = ["AAAAA-BBBBB-CCCCC-DDDDD", "EEEEE-FFFFF-GGGGG-HHHHH"];
 
     beforeAll(async () => {
@@ -57,7 +57,7 @@ describe.skipIf(!url)("sign-in hardening against a real database", () => {
     });
 
     it("accepts a code once and refuses it again within its window", async () => {
-      const code = authenticator.generate(secret);
+      const code = totpNow(secret);
       expect(await auth.verifyTotpCode(userId, code)).toBe(true);
       expect(await auth.verifyTotpCode(userId, code)).toBe(false);
       expect(await auth.verifyTotpCode(userId, "000000")).toBe(false);
@@ -65,7 +65,7 @@ describe.skipIf(!url)("sign-in hardening against a real database", () => {
 
     it("lets exactly one of many simultaneous uses of a code through", async () => {
       await q(`UPDATE totp_secrets SET last_step = NULL WHERE user_id = $1`, [userId]);
-      const code = authenticator.generate(secret);
+      const code = totpNow(secret);
       const results = await Promise.all(Array.from({ length: 8 }, () => auth.verifyTotpCode(userId, code)));
       expect(results.filter(Boolean)).toHaveLength(1);
     });

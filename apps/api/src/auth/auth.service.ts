@@ -1,6 +1,6 @@
 import { Injectable, Inject, type OnModuleInit } from "@nestjs/common";
 import { and, eq, inArray, isNull, lt, or, sql } from "drizzle-orm";
-import { authenticator } from "otplib";
+import { totpMatchStep } from "./otp";
 import { createHash, randomBytes } from "node:crypto";
 import argon2 from "argon2";
 import { DB, type Db } from "../db/db.module";
@@ -260,9 +260,8 @@ export class AuthService implements OnModuleInit {
   async verifyTotpCode(userId: string, code: string): Promise<boolean> {
     const secret = await this.getTotpSecret(userId);
     if (!secret) return false;
-    const delta = authenticator.checkDelta(code, secret);
-    if (delta === null) return false;
-    const step = Math.floor(Date.now() / (authenticator.allOptions().step * 1000)) + delta;
+    const step = totpMatchStep(code, secret);
+    if (step === null) return false;
     const claimed = await this.db
       .update(totpSecrets)
       .set({ lastStep: step })
