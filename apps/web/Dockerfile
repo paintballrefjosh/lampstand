@@ -3,7 +3,7 @@
 # across builds. Without it, every lockfile change re-downloads + re-extracts
 # every dependency from scratch.
 
-FROM node:22-alpine AS base
+FROM node:22-alpine@sha256:2dcba0c1231f6aeb65339ab6c76a46f4c1e5f697de5a48243abdcbf50edbc498 AS base
 RUN corepack enable
 WORKDIR /app
 ENV PNPM_HOME=/root/.local/share/pnpm

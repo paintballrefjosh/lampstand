@@ -74,7 +74,7 @@ updates:
       codeql-action:
         patterns: ["github/codeql-action*"]
   - package-ecosystem: docker
-    directories: [/apps/api, /apps/web, /services/monitor, /infra/garage]
+    directories: [/apps/api, /apps/web, /services/monitor, /services/vision, /infra/garage]
     schedule:
       interval: weekly
     cooldown:
