@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -14,8 +14,13 @@ const t = BUILTIN_TEMPLATES["mdadm-detail"]!;
 const plain = BUILTIN_TEMPLATES.mdadm!;
 const awkFile = join(mkdtempSync(join(tmpdir(), "mdadm-awk-")), "detail.awk");
 writeFileSync(awkFile, MDADM_DETAIL_AWK);
+// The script asks udevadm for each member's serial. A stub that knows no disk keeps the result the same on any machine: a CI
+// runner has a real /dev/sda, and its serial would end up in the output.
+const stubDir = mkdtempSync(join(tmpdir(), "mdadm-udevadm-"));
+writeFileSync(join(stubDir, "udevadm"), "#!/bin/sh\nexit 0\n");
+chmodSync(join(stubDir, "udevadm"), 0o755);
 
-const runAwk = (fixture: string, mismatch = "0") => execFileSync("awk", ["-v", "a=md0", "-v", `mm=${mismatch}`, "-f", awkFile, join(FIX, fixture)], { encoding: "utf8" });
+const runAwk = (fixture: string, mismatch = "0") => execFileSync("awk", ["-v", "a=md0", "-v", `mm=${mismatch}`, "-f", awkFile, join(FIX, fixture)], { encoding: "utf8", env: { ...process.env, PATH: `${stubDir}:${process.env.PATH}` } });
 const parse = (name: string, text: string): Row[] => {
   const c = t.collect[name]!;
   if (c.transport !== "ssh" || !c.parse) throw new Error("no parser");
