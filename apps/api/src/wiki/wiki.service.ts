@@ -187,7 +187,7 @@ export class WikiService {
     if (aclPredicate) conds.push(aclPredicate);
     if (!query.q) conds.push(isNull(wikiPages.archivedAt));
     if (query.q) {
-      const like = `%${query.q.replace(/[%_]/g, "\\$&")}%`;
+      const like = `%${query.q.replace(/[\\%_]/g, "\\$&")}%`;
       conds.push(or(ilike(wikiPages.title, like), ilike(wikiPages.body, like))!);
     }
     if (query.tagId) {

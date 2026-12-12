@@ -88,7 +88,7 @@ export class TicketsService {
       conds.push(isNull(tickets.assignedUserId));
     }
     if (query.q) {
-      const like = `%${query.q.replace(/[%_]/g, "\\$&")}%`;
+      const like = `%${query.q.replace(/[\\%_]/g, "\\$&")}%`;
       conds.push(or(ilike(tickets.title, like), ilike(tickets.description, like))!);
     }
     if (query.tagId) {

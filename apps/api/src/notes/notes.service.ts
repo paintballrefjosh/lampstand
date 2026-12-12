@@ -20,7 +20,7 @@ export class NotesService {
     const conditions: SQL[] = [eq(notes.ownerUserId, ownerUserId)];
     conditions.push(eq(notes.archived, query.archived ?? false));
     if (query.q) {
-      const like = `%${query.q.replace(/[%_]/g, "\\$&")}%`;
+      const like = `%${query.q.replace(/[\\%_]/g, "\\$&")}%`;
       conditions.push(or(ilike(notes.title, like), ilike(notes.body, like))!);
     }
     if (query.tagId) {
