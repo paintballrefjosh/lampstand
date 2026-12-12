@@ -393,7 +393,7 @@ change to `APP_VERSION` changes the pill in the same commit.
 - **Outbound connections to an admin-typed address use the one guard** (see "Rules every change must follow").
 
 - **No emoji in code.** Per repo conventions.
-- **American English and imperial units** (decided 2026-12-06): write and spell everything American (color, canceled, center, catalog, normalize, license), show lengths in feet and inches and temperatures in Fahrenheit (the site setting defaults to it), and display dates month-first (`en-US`). Stored keys that are already in use keep their spelling (a renewal category `licence`, the raspi-config `do_boot_behaviour` command); applied migrations are not edited. The Cisco faceplate layouts keep millimeter drawing units that are never shown.
+- **American English and imperial units** (decided 2026-12-06): write and spell everything American (color, canceled, center, catalog, normalize, license), show lengths in feet and inches and temperatures in Fahrenheit (the site setting defaults to it), and display dates month-first (`en-US`). Stored keys that are already in use keep their spelling (a renewal category `licence`, the raspi-config `do_boot_behaviour` command, the GitHub Actions function `cancelled()`: `canceled()` made CI a workflow-file error with no jobs from 2026-12-07 to 2026-12-11; and any other name an outside tool defines); applied migrations are not edited. The Cisco faceplate layouts keep millimeter drawing units that are never shown.
 
 ## Common commands
 

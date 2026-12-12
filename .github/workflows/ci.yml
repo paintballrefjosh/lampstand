@@ -43,7 +43,7 @@ jobs:
       - name: No source file hidden by .gitignore
         run: scripts/check-ignored.sh
       - name: Upload coverage
-        if: ${{ !canceled() }}
+        if: ${{ !cancelled() }}
         uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
         with:
           token: ${{ secrets.CODECOV_TOKEN }}
@@ -88,7 +88,7 @@ jobs:
           export TEST_DATABASE_URL="$DATABASE_URL"
           pnpm --filter @lampstand/api exec vitest run integration --no-file-parallelism --coverage --coverage.reporter=lcov --coverage.reporter=text-summary
       - name: Upload coverage
-        if: ${{ !canceled() }}
+        if: ${{ !cancelled() }}
         uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
         with:
           token: ${{ secrets.CODECOV_TOKEN }}
@@ -112,7 +112,7 @@ jobs:
         working-directory: services/signage-agent
         run: python -m pytest -q -p no:cacheprovider --cov=signage_agent --cov-report=xml tests
       - name: Upload coverage
-        if: ${{ !canceled() }}
+        if: ${{ !cancelled() }}
         uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
         with:
           token: ${{ secrets.CODECOV_TOKEN }}
