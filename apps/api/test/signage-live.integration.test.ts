@@ -58,7 +58,7 @@ describe.skipIf(!url)("signage live feed against a real database", () => {
     onSend = null;
   });
 
-  const base = { name: "Lobby", locationId: null, orientation: "landscape" as const, tvControl: "cec" as const, rokuIp: null, hdmiInput: "InputHDMI1" as const, liveInput: "InputHDMI2" as const, liveTimerUuid: "t1", liveTimerName: "Lobby TV Live Feed", fallbackPlaylistId: null, groupIds: [], notes: "", enabled: true };
+  const base = { name: "Lobby", locationId: null, orientation: "landscape", resolution: "1080p" as const, tvControl: "cec" as const, rokuIp: null, hdmiInput: "InputHDMI1" as const, liveInput: "InputHDMI2" as const, liveTimerUuid: "t1", liveTimerName: "Lobby TV Live Feed", fallbackPlaylistId: null, groupIds: [], notes: "", enabled: true };
 
   async function cycle(now = new Date()) {
     for (const id of await live.watch(now)) await live.apply(id, () => now);

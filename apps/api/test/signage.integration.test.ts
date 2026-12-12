@@ -77,7 +77,7 @@ describe.skipIf(!url)("signage against a real database", () => {
     const media = await readyImage();
     const fallback = await content.createPlaylist({ name: "Fallback", description: "", defaultImageDurationS: 8, isAdhoc: false, items: [{ mediaId: media, folderId: null, durationS: 10, enabled: true, validFrom: null, validUntil: null }] }, null);
     const group = await content.createGroup({ name: "Lobby", description: "" });
-    const screen = await content.createScreen({ name: "Foyer", locationId: null, orientation: "landscape", tvControl: "none", rokuIp: null, hdmiInput: null, fallbackPlaylistId: fallback.id, groupIds: [group.id], notes: "", enabled: true });
+    const screen = await content.createScreen({ name: "Foyer", locationId: null, orientation: "landscape", resolution: "1080p", tvControl: "none", rokuIp: null, hdmiInput: null, fallbackPlaylistId: fallback.id, groupIds: [group.id], notes: "", enabled: true });
     expect((await content.groupIdsByScreen()).get(screen.id)).toEqual([group.id]);
 
     const now = new Date("2026-11-08T12:00:00Z");
@@ -113,7 +113,7 @@ describe.skipIf(!url)("signage against a real database", () => {
   it("compiles again when the site's time zone changes, with nothing marked", async () => {
     const media = await readyImage();
     const list = await content.createPlaylist({ name: "Morning", description: "", defaultImageDurationS: 8, isAdhoc: false, items: [{ mediaId: media, folderId: null, durationS: 10, enabled: true, validFrom: null, validUntil: null }] }, null);
-    const screen = await content.createScreen({ name: "Foyer", locationId: null, orientation: "landscape", tvControl: "none", rokuIp: null, hdmiInput: null, fallbackPlaylistId: null, groupIds: [], notes: "", enabled: true });
+    const screen = await content.createScreen({ name: "Foyer", locationId: null, orientation: "landscape", resolution: "1080p", tvControl: "none", rokuIp: null, hdmiInput: null, fallbackPlaylistId: null, groupIds: [], notes: "", enabled: true });
     await content.createSchedule(createSignageScheduleSchema.parse({ name: "Daily", kind: "weekly", targetType: "screen", targetId: screen.id, playlistId: list.id, daysOfWeek: [1, 2, 3, 4, 5, 6, 7], startTime: "09:00", endTime: "10:00" }), null);
 
     const now = new Date("2026-11-08T12:00:00Z");
@@ -133,7 +133,7 @@ describe.skipIf(!url)("signage against a real database", () => {
   it("leaves the dirty flag set when the screen was marked again during a compile", async () => {
     const media = await readyImage();
     const pl = await content.createPlaylist({ name: "P", description: "", defaultImageDurationS: 8, isAdhoc: false, items: [{ mediaId: media, folderId: null, durationS: null, enabled: true, validFrom: null, validUntil: null }] }, null);
-    const screen = await content.createScreen({ name: "S", locationId: null, orientation: "landscape", tvControl: "none", rokuIp: null, hdmiInput: null, fallbackPlaylistId: pl.id, groupIds: [], notes: "", enabled: true });
+    const screen = await content.createScreen({ name: "S", locationId: null, orientation: "landscape", resolution: "1080p", tvControl: "none", rokuIp: null, hdmiInput: null, fallbackPlaylistId: pl.id, groupIds: [], notes: "", enabled: true });
     const before = await content.screenRow(screen.id);
     // Somebody marks it again after the compile read the row.
     await new Promise((r) => setTimeout(r, 5));
@@ -149,7 +149,7 @@ describe.skipIf(!url)("signage against a real database", () => {
     const sched = await content.createPlaylist({ name: "Sunday", description: "", defaultImageDurationS: 8, isAdhoc: false, items: [item] }, null);
     const ev = await content.createPlaylist({ name: "Notice", description: "", defaultImageDurationS: 8, isAdhoc: false, items: [item] }, null);
     const group = await content.createGroup({ name: "All TVs", description: "" });
-    const screen = await content.createScreen({ name: "Hall", locationId: null, orientation: "landscape", tvControl: "none", rokuIp: null, hdmiInput: null, fallbackPlaylistId: fb.id, groupIds: [group.id], notes: "", enabled: true });
+    const screen = await content.createScreen({ name: "Hall", locationId: null, orientation: "landscape", resolution: "1080p", tvControl: "none", rokuIp: null, hdmiInput: null, fallbackPlaylistId: fb.id, groupIds: [group.id], notes: "", enabled: true });
     await content.createSchedule(createSignageScheduleSchema.parse({ name: "Every day", kind: "weekly", targetType: "group", targetId: group.id, playlistId: sched.id, daysOfWeek: [1, 2, 3, 4, 5, 6, 7], startTime: "00:00", endTime: "23:59" }), null);
     const at = new Date(Date.now() + 2 * 3600_000);
     at.setUTCMinutes(0, 0, 0);
@@ -175,7 +175,7 @@ describe.skipIf(!url)("signage against a real database", () => {
   it("converts rows from before the merge: old weekly rules get a kind and a 1-5 priority, old events become one-time entries", async () => {
     const media = await readyImage();
     const pl = await content.createPlaylist({ name: "P", description: "", defaultImageDurationS: 8, isAdhoc: false, items: [{ mediaId: media, folderId: null, durationS: null, enabled: true, validFrom: null, validUntil: null }] }, null);
-    const screen = await content.createScreen({ name: "S", locationId: null, orientation: "landscape", tvControl: "none", rokuIp: null, hdmiInput: null, fallbackPlaylistId: null, groupIds: [], notes: "", enabled: true });
+    const screen = await content.createScreen({ name: "S", locationId: null, orientation: "landscape", resolution: "1080p", tvControl: "none", rokuIp: null, hdmiInput: null, fallbackPlaylistId: null, groupIds: [], notes: "", enabled: true });
     await q(`INSERT INTO signage_schedules (name, target_type, target_id, playlist_id, priority, days_of_week, start_time, end_time) VALUES ('Old', 'screen', $1, $2, 500, '[7]', '08:00', '12:00')`, [screen.id, pl.id]);
     const ov = await q(
       `INSERT INTO signage_overrides (name, target_type, target_id, playlist_id, starts_at, ends_at, priority, force_power_on) VALUES ('Old event', 'all', NULL, $1, now(), now() + INTERVAL '1 hour', 1000, true) RETURNING id`,
@@ -240,7 +240,7 @@ describe.skipIf(!url)("signage against a real database", () => {
     const pl = await content.createPlaylist({ name: "Season", description: "", defaultImageDurationS: 8, isAdhoc: false, items: [{ mediaId: null, folderId: top.id, durationS: 10, enabled: true, validFrom: null, validUntil: null }] }, null);
     expect(pl.items[0]).toMatchObject({ mediaId: null, folderId: top.id, folderCount: 1, mediaName: "Christmas" });
     expect(pl.loopSeconds).toBe(10);
-    const screen = await content.createScreen({ name: "Foyer", locationId: null, orientation: "landscape", tvControl: "none", rokuIp: null, hdmiInput: null, fallbackPlaylistId: pl.id, groupIds: [], notes: "", enabled: true });
+    const screen = await content.createScreen({ name: "Foyer", locationId: null, orientation: "landscape", resolution: "1080p", tvControl: "none", rokuIp: null, hdmiInput: null, fallbackPlaylistId: pl.id, groupIds: [], notes: "", enabled: true });
     await compiler.tick();
     expect((await compiler.latestManifest(screen.id))?.manifest.version).toBe(1);
 
@@ -266,7 +266,7 @@ describe.skipIf(!url)("signage against a real database", () => {
     const pl = await content.createPlaylist({ name: "Foyer loop", description: "Weekday welcome", defaultImageDurationS: 8, isAdhoc: false, items: [{ mediaId: media, folderId: null, durationS: null, enabled: true, validFrom: null, validUntil: null }] }, null);
     await content.createPlaylist({ name: "One-off", description: "", defaultImageDurationS: 8, isAdhoc: true, items: [] }, null);
     const group = await content.createGroup({ name: "Lobby TVs", description: "" });
-    const screen = await content.createScreen({ name: "Foyer", locationId: null, orientation: "landscape", tvControl: "none", rokuIp: null, hdmiInput: null, fallbackPlaylistId: pl.id, groupIds: [group.id], notes: "Above the coat rack", enabled: true });
+    const screen = await content.createScreen({ name: "Foyer", locationId: null, orientation: "landscape", resolution: "1080p", tvControl: "none", rokuIp: null, hdmiInput: null, fallbackPlaylistId: pl.id, groupIds: [group.id], notes: "Above the coat rack", enabled: true });
     await q(`INSERT INTO signage_devices (name, ip, status, screen_id) VALUES ('Pi', '10.9.9.7', 'active', $1)`, [screen.id]);
     const docs = await new DbSearchSources(db as never).loadSignageDocs();
     const byKind = (k: string) => docs.filter((d) => d.kind === k);

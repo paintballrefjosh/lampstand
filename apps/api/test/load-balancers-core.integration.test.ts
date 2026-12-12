@@ -169,39 +169,39 @@ describe.skipIf(!url)("load balancer core against a database", () => {
 
   it("reads and writes the module's settings, keeping a stored token on [saved] and encrypting it", async () => {
     const empty = await settingsSvc.read();
-    expect(empty).toEqual({ acmeEmail: "", acmeDirectory: "production", acmeCustomUrl: "", cloudflareToken: "" });
+    expect(empty).toEqual({ acmeEmail: "", acmeDirectory: "production", acmeCustomUrl: "", dnsResolvers: "1.1.1.1, 8.8.8.8, 9.9.9.9", cloudflareToken: "" });
 
-    const saved = await settingsSvc.write({ acmeEmail: "ops@example.org", acmeDirectory: "staging", acmeCustomUrl: "", cloudflareToken: "cf-token-1" }, null);
+    const saved = await settingsSvc.write({ acmeEmail: "ops@example.org", acmeDirectory: "staging", acmeCustomUrl: "", dnsResolvers: "", cloudflareToken: "cf-token-1" }, null);
     expect(saved.cloudflareToken).toBe("[saved]");
     expect(JSON.stringify(saved)).not.toContain("cf-token-1");
     expect((await rawSettings("loadbalancers.cloudflare_token"))?.startsWith("enc:v1:")).toBe(true);
 
     // [saved] keeps the token; the other values change.
-    const kept = await settingsSvc.write({ acmeEmail: "", acmeDirectory: "production", acmeCustomUrl: "", cloudflareToken: "[saved]" }, null);
+    const kept = await settingsSvc.write({ acmeEmail: "", acmeDirectory: "production", acmeCustomUrl: "", dnsResolvers: "", cloudflareToken: "[saved]" }, null);
     expect(kept.cloudflareToken).toBe("[saved]");
     expect(kept.acmeDirectory).toBe("production");
 
     // An empty token removes it.
-    const removed = await settingsSvc.write({ acmeEmail: "", acmeDirectory: "production", acmeCustomUrl: "", cloudflareToken: "" }, null);
+    const removed = await settingsSvc.write({ acmeEmail: "", acmeDirectory: "production", acmeCustomUrl: "", dnsResolvers: "", cloudflareToken: "" }, null);
     expect(removed.cloudflareToken).toBe("");
   });
 
   it("refuses a custom directory without an address, and a custom address that is not https or is on this machine", async () => {
     await expectStatus(
-      settingsSvc.write({ acmeEmail: "", acmeDirectory: "custom", acmeCustomUrl: "", cloudflareToken: "[saved]" }, null),
+      settingsSvc.write({ acmeEmail: "", acmeDirectory: "custom", acmeCustomUrl: "", dnsResolvers: "", cloudflareToken: "[saved]" }, null),
       BadRequestException,
     );
     await expectStatus(
-      settingsSvc.write({ acmeEmail: "", acmeDirectory: "custom", acmeCustomUrl: "http://acme.example.org/dir", cloudflareToken: "[saved]" }, null),
+      settingsSvc.write({ acmeEmail: "", acmeDirectory: "custom", acmeCustomUrl: "http://acme.example.org/dir", dnsResolvers: "", cloudflareToken: "[saved]" }, null),
       BadRequestException,
     );
     await expectStatus(
-      settingsSvc.write({ acmeEmail: "", acmeDirectory: "custom", acmeCustomUrl: "https://127.0.0.1:14000/dir", cloudflareToken: "[saved]" }, null),
+      settingsSvc.write({ acmeEmail: "", acmeDirectory: "custom", acmeCustomUrl: "https://127.0.0.1:14000/dir", dnsResolvers: "", cloudflareToken: "[saved]" }, null),
       BadRequestException,
     );
     // Nothing was written by the refused attempts.
     expect(await rawSettings("loadbalancers.acme_directory")).toBeUndefined();
-    const ok = await settingsSvc.write({ acmeEmail: "", acmeDirectory: "custom", acmeCustomUrl: "https://pebble.lan:14000/dir", cloudflareToken: "[saved]" }, null);
+    const ok = await settingsSvc.write({ acmeEmail: "", acmeDirectory: "custom", acmeCustomUrl: "https://pebble.lan:14000/dir", dnsResolvers: "", cloudflareToken: "[saved]" }, null);
     expect(ok.acmeCustomUrl).toBe("https://pebble.lan:14000/dir");
   });
 });
