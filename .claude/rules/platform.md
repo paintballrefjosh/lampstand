@@ -74,9 +74,12 @@ A reference such as "see ## Search" means the section of that name in CLAUDE.md 
   `validateSettingValue`; never `fetch(`${host}...`)`, and never build a URL by pasting a typed host into a string (`propresenterUrl` allows
   letters, digits, dots and dashes only). `allowShortNames` keeps `pp7-mac`-style one-word LAN names working for the connectors that always
   accepted them; the stack's container names stay refused by name. A fake device in a test must listen on `lanAddress()` (`test/lan-address.ts`),
-  not 127.0.0.1. **Known gap:** yt-dlp and ffmpeg (livestreams) resolve and follow redirects themselves, so they get the pre-check
-  (`assertFetchableHost`) but not the pinned connection; a Livestreams moderator could still reach a host through a redirect (blind, no
-  response). Tests: `outbound.test.ts`, `contact-host.test.ts`, `alert-channels.test.ts`, smoke `alert-channels.mjs`.
+  not 127.0.0.1. **A program the API runs that connects for itself** (yt-dlp, ffmpeg for livestreams) is given the guarded proxy
+  (`net/guarded-proxy.ts`, `livestreamProxyUrl`: loopback only, every CONNECT and request judged by the same rules and `guardedLookup`,
+  redirects handed back, never followed), so redirects, playlist entries and DNS rebinding are covered; the pre-check (`assertFetchableHost`)
+  only gives the early, plain error. If the proxy cannot start, the program is not run. Until 2026-12-13 they had only the pre-check.
+  **Still open:** attendance cameras (`cameras.service.ts`) run ffmpeg on RTSP, which no HTTP proxy carries, so they keep the pre-check
+  alone. Tests: `outbound.test.ts`, `contact-host.test.ts`, `guarded-proxy.test.ts`, `alert-channels.test.ts`, smoke `alert-channels.mjs`.
 
 ## New version notice
 

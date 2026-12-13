@@ -13,13 +13,15 @@ import {
   type PickedStreams,
   type YtdlpInfo,
 } from "@lampstand/shared";
+import { livestreamProxyUrl } from "../net/guarded-proxy";
 import { OutboundBlockedError, assertOutboundHost, outboundBlockedMessage, outboundFetch } from "../net/outbound";
 
 /**
  * Everything that reaches outside the API for a livestream (docs/livestreams.md): yt-dlp for a platform's page, a plain
  * fetch for a stream link, ffmpeg for a sample, and the platforms' own APIs. The decisions are pure functions in
  * `schemas/livestream.ts`; this file only runs things. The two programs get an argument array (never a shell), an
- * empty environment, a clock and a cap on what they may print.
+ * empty environment, a clock and a cap on what they may print, and connect only through the API's guarded proxy
+ * (`net/guarded-proxy.ts`), which judges every connection they make: redirects, playlist entries and names alike.
  */
 
 const YTDLP = process.env.YTDLP_PATH || "/opt/ytdlp/bin/yt-dlp";
@@ -68,6 +70,17 @@ export function runProgram(cmd: string, args: string[], opts: { timeoutMs: numbe
 }
 
 export class StreamReadError extends Error {}
+
+const PROXY_DOWN = "The dashboard's guard for stream connections is not running, so the stream was not read.";
+
+/** The guarded proxy's address, or null when it cannot start: then nothing is run (never unguarded). */
+async function proxyOrNull(): Promise<string | null> {
+  try {
+    return await livestreamProxyUrl();
+  } catch {
+    return null;
+  }
+}
 
 /**
  * Refuse a link whose host is this machine, link-local (cloud metadata), one of the stack's containers, or a name that
@@ -151,12 +164,14 @@ export async function resolveResiPlayer(id: string): Promise<string> {
 /** yt-dlp on a page: is it live, and which streams carry it. "Not live yet" is an answer, not a failure. */
 export async function readPage(url: string): Promise<StatusReading> {
   await assertFetchableHost(url);
+  const base = { viewers: null, title: null, startedAt: null, source: "page" as const, picked: null, videoId: null };
+  const proxy = await proxyOrNull();
+  if (!proxy) return { ...base, live: null, error: PROXY_DOWN };
   const r = await runProgram(
     YTDLP,
-    ["--ignore-config", "--no-cache-dir", "--no-playlist", "--js-runtimes", "node", "--no-warnings", "--socket-timeout", "15", "-J", "--", url],
+    ["--ignore-config", "--no-cache-dir", "--no-playlist", "--js-runtimes", "node", "--no-warnings", "--socket-timeout", "15", "--proxy", proxy, "-J", "--", url],
     { timeoutMs: 90_000, maxStdout: 32 * 1024 * 1024 },
   );
-  const base = { viewers: null, title: null, startedAt: null, source: "page" as const, picked: null, videoId: null };
   if (r.timedOut) return { ...base, live: null, error: "Reading the page took too long." };
   if (r.code !== 0) {
     const off = ytdlpOffline(r.stderr);
@@ -253,17 +268,19 @@ export async function sampleStream(picked: PickedStreams, seconds: number, silen
       return { sample: null, jpeg: null, error: (err as Error).message };
     }
   }
+  const proxy = await proxyOrNull();
+  if (!proxy) return { sample: null, jpeg: null, error: PROXY_DOWN };
   const timeoutMs = seconds * 4_000 + 45_000;
   const opts = { timeoutMs, maxStdout: 2 * 1024 * 1024 };
-  let r = await runProgram(FFMPEG, livestreamFfmpegArgs({ ...picked, seconds, silenceDb }), opts);
+  let r = await runProgram(FFMPEG, livestreamFfmpegArgs({ ...picked, seconds, silenceDb, proxy }), opts);
   if (r.code !== 0 && ffmpegMissingStream(r.stderr) === "audio") {
-    r = await runProgram(FFMPEG, livestreamFfmpegArgs({ ...picked, seconds, silenceDb, withAudio: false }), opts);
+    r = await runProgram(FFMPEG, livestreamFfmpegArgs({ ...picked, seconds, silenceDb, withAudio: false, proxy }), opts);
   }
   if (r.timedOut) return { sample: null, jpeg: null, error: "Reading the stream took too long." };
   if (r.code !== 0) {
     if (ffmpegMissingStream(r.stderr) === "video") {
       // Sound only (a radio-style stream): measure the sound, and the sample says "no picture".
-      const a = await runProgram(FFMPEG, livestreamFfmpegAudioArgs({ url: picked.audioUrl ?? picked.videoUrl, headers: picked.headers, seconds, silenceDb }), opts);
+      const a = await runProgram(FFMPEG, livestreamFfmpegAudioArgs({ url: picked.audioUrl ?? picked.videoUrl, headers: picked.headers, seconds, silenceDb, proxy }), opts);
       if (a.code === 0) return { sample: { ...parseFfmpegAnalysis(a.stderr, seconds), bitrate: picked.bitrate }, jpeg: null, error: null };
     }
     const last = r.stderr.split(/\r?\n/).map((l) => l.trim()).filter(Boolean).pop() ?? "";

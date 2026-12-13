@@ -91,9 +91,16 @@ read, update the pin (two-week rule).
 **Addresses** (`streamUrlProblem`, `assertFetchableHost`): http(s) only, no user name or password, never loopback, link-local
 (cloud metadata) or "any", after DNS too and on every redirect (at most 3), and never a one-word host name (`api`,
 `meilisearch`: the stack's own containers). Private LAN ranges ARE allowed, because an encoder's own HLS output lives there.
+**yt-dlp and ffmpeg connect only through the API's guarded proxy** (`apps/api/src/net/guarded-proxy.ts`, 127.0.0.1, a free port,
+started on first use; yt-dlp `--proxy`, ffmpeg `-http_proxy`, which the HLS and DASH readers pass on to every segment and key). The
+proxy judges every connection the programs make, the same way `outboundFetch` does (the host rules, then the address the socket really
+uses), and never follows a redirect itself: so a redirect, an address listed inside a playlist and a name that changes its DNS answer are
+all refused, not only the link's first host. https goes through CONNECT (ffmpeg's `httpproxy` protocol, added to its whitelist). If
+the proxy cannot start, nothing is read. Checked 2026-12-13 with the real ffmpeg and yt-dlp of the api image against a fake server:
+redirects, segments, AES key addresses and `crypto+` entries to loopback, link-local and container names never arrived (the same runs
+without the proxy reached them); `tcp://` entries are refused by ffmpeg's HLS reader itself.
 What remains: a moderator can make the server GET an address on the LAN and learn whether it answers like a playlist (no body is
-ever shown), and segment URLs inside a playlist are fetched by ffmpeg without the DNS check. Both need the Livestreams moderator
-tier.
+ever shown). That needs the Livestreams moderator tier and is the point of allowing the LAN (encoders).
 
 ## The ATEM switcher (a monitor kind)
 

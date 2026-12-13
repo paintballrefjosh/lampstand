@@ -454,6 +454,16 @@ export function ffmpegMissingStream(stderr: string): "audio" | "video" | null {
 }
 
 /**
+ * Network protocols only (never `file:`), whatever a playlist names. With a proxy, every http(s) connection goes through
+ * it, the HLS/DASH readers pass it on to each segment, and `httpproxy` is ffmpeg's CONNECT tunnel for https.
+ */
+function ffmpegNetArgs(proxy: string | null | undefined): string[] {
+  return proxy
+    ? ["-protocol_whitelist", "http,https,tls,tcp,crypto,httpproxy", "-http_proxy", proxy, "-rw_timeout", "15000000"]
+    : ["-protocol_whitelist", "http,https,tls,tcp,crypto", "-rw_timeout", "15000000"];
+}
+
+/**
  * The ffmpeg command for one sample: read `seconds` of the video (and a separate audio stream when the platform splits
  * them), measure freeze/black/loudness/silence/per-channel level into a null output, and write one still from the middle to
  * stdout as a JPEG. Only network protocols are allowed (never `file:`), whatever the playlist names.
@@ -466,13 +476,14 @@ export function livestreamFfmpegArgs(input: {
   silenceDb: number;
   /** False after a first try found no sound track: ffmpeg refuses a filter whose input stream does not exist. */
   withAudio?: boolean;
+  /** The API's guarded proxy (`net/guarded-proxy.ts`): every connection ffmpeg makes, segments included, is judged there. */
+  proxy?: string | null;
 }): string[] {
   const withAudio = input.withAudio !== false;
   const s = input.seconds;
   const freezeFor = Math.max(2, Math.min(4, s - 1));
   const inputArgs = (url: string) => [
-    "-protocol_whitelist", "http,https,tls,tcp,crypto",
-    "-rw_timeout", "15000000",
+    ...ffmpegNetArgs(input.proxy),
     ...(input.headers ? ["-headers", input.headers] : []),
     "-t", String(s),
     "-i", url,
@@ -495,10 +506,10 @@ export function livestreamFfmpegArgs(input: {
 }
 
 /** The same for a stream without a picture (radio-style) or when a sample's video failed: sound only. */
-export function livestreamFfmpegAudioArgs(input: { url: string; headers: string | null; seconds: number; silenceDb: number }): string[] {
+export function livestreamFfmpegAudioArgs(input: { url: string; headers: string | null; seconds: number; silenceDb: number; proxy?: string | null }): string[] {
   return [
     "-hide_banner", "-nostdin", "-loglevel", "info", "-stats_period", "1",
-    "-protocol_whitelist", "http,https,tls,tcp,crypto", "-rw_timeout", "15000000",
+    ...ffmpegNetArgs(input.proxy),
     ...(input.headers ? ["-headers", input.headers] : []),
     "-t", String(input.seconds), "-i", input.url,
     "-af", AUDIO_FILTERS(input.silenceDb),

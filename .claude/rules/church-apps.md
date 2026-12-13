@@ -62,8 +62,9 @@ freeze/black/loudness/silence/per-channel level plus one JPEG still) on another.
 failures (`confirmedProblems`); outside its hours nothing is read and an open alert closes silently. (3) Alerts (`livestream.problem`,
 urgent, an outage kind) go to the stream's group, else Monitoring's recipients, CLAIMED through `alerted_problem` (`alertMarker`).
 (4) **yt-dlp and ffmpeg run with an argument array, an empty environment, a time limit and an output cap**; ffmpeg only on network
-protocols; addresses go through `streamUrlProblem` + `assertFetchableHost` (no loopback, link-local, one-word container names, also after
-DNS and on each redirect; LAN allowed for encoders). yt-dlp is pinned by hash in `apps/api/livestream-tools.txt` (venv `/opt/ytdlp`); YouTube
+protocols; addresses go through `streamUrlProblem` + `assertFetchableHost` (no loopback, link-local, one-word container names; LAN allowed for
+encoders), and **both programs connect only through the guarded proxy** (`net/guarded-proxy.ts`: yt-dlp `--proxy`, ffmpeg `-http_proxy`
+plus `httpproxy` in its whitelist), which judges every redirect, segment and DNS answer; no proxy, no reading. yt-dlp is pinned by hash in `apps/api/livestream-tools.txt` (venv `/opt/ytdlp`); YouTube
 breaks old versions, so update the pin when pages stop reading. (5) The private link is `stream_url_enc` (encrypted, never returned,
 `[saved]` keeps it). (6) Nothing is ever sent that starts, stops or changes a stream (Resi's Go Live routes are never called).
 Tests: `livestreams.integration.test.ts` (CockroachDB and YugabyteDB), smoke `tests/smoke/livestreams.mjs` (never reads a stream), e2e

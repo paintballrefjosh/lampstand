@@ -55,8 +55,9 @@ export function outboundAgent(verifyTls = true): Agent {
 
 /**
  * Throws when `host` (a name or address literal, no port) may not be contacted, judged now: the shared rules, then DNS.
- * For callers that hand the address to something else (yt-dlp, ffmpeg) and so cannot use `outboundFetch`; that route has
- * a residual gap for a name that changes its answer between this check and the program's own lookup.
+ * For callers that hand the address to something else and so cannot use `outboundFetch`. On its own it leaves a gap for a
+ * redirect or a name that changes its answer before the program's own lookup: give such a program the guarded proxy
+ * (`guarded-proxy.ts`) as well, as the livestream checks do.
  */
 export async function assertOutboundHost(host: string, options: ContactHostOptions = {}): Promise<void> {
   const problem = contactHostProblem(host, options);

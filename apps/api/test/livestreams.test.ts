@@ -9,6 +9,7 @@ import {
   createLivestreamSchema,
   ffmpegMissingStream,
   livestreamFfmpegArgs,
+  livestreamFfmpegAudioArgs,
   livestreamSetupProblem,
   manifestLiveState,
   monitorScheduleMinutesIn,
@@ -76,6 +77,14 @@ describe("reading ffmpeg's report", () => {
   it("builds a command that only speaks network protocols and writes one still to stdout", () => {
     const a = livestreamFfmpegArgs({ videoUrl: "https://v.example/x.m3u8", audioUrl: "https://a.example/y.m3u8", headers: "User-Agent: x\r\n", seconds: 10, silenceDb: -50 });
     expect(a[a.indexOf("-protocol_whitelist") + 1]).toBe("http,https,tls,tcp,crypto");
+    // Through the guarded proxy: every input gets it, https tunnels through ffmpeg's httpproxy, still no file:.
+    const p = livestreamFfmpegArgs({ videoUrl: "https://v.example/x.m3u8", audioUrl: "https://a.example/y.m3u8", headers: null, seconds: 10, silenceDb: -50, proxy: "http://127.0.0.1:4000" });
+    expect(p.filter((x) => x === "-http_proxy")).toHaveLength(2);
+    expect(p[p.indexOf("-http_proxy") + 1]).toBe("http://127.0.0.1:4000");
+    expect(p[p.indexOf("-protocol_whitelist") + 1]).toBe("http,https,tls,tcp,crypto,httpproxy");
+    expect(p.indexOf("-http_proxy")).toBeLessThan(p.indexOf("-i"));
+    const au = livestreamFfmpegAudioArgs({ url: "https://a.example/y.m3u8", headers: null, seconds: 10, silenceDb: -50, proxy: "http://127.0.0.1:4000" });
+    expect(au[au.indexOf("-http_proxy") + 1]).toBe("http://127.0.0.1:4000");
     expect(a.filter((x) => x === "-i")).toHaveLength(2);
     expect(a.join(" ")).toContain("[1:a:0]ebur128");
     expect(a.at(-1)).toBe("pipe:1");
