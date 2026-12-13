@@ -85,7 +85,6 @@ export default function SignageDevicePage({ params }: { params: Promise<{ id: st
   const [watchRun, setWatchRun] = useState<string | null>(null);
   const [editing, setEditing] = useState(false);
   const [again, setAgain] = useState(false);
-  const [shotAt, setShotAt] = useState<number>(0);
   const [logs, setLogs] = useState<string[] | null>(null);
   const [input, setInput] = useState<string>(SIGNAGE_TV_INPUTS[0]);
   // What the TV itself said last (asked of the Pi live; "standby" is what the TV calls off). The button for the state it is already in is disabled.
@@ -306,22 +305,19 @@ export default function SignageDevicePage({ params }: { params: Promise<{ id: st
             <h2 id="dev-shot" className="text-base font-semibold text-slate-900 dark:text-slate-100">
               What the screen shows
             </h2>
-            <button type="button" className={btnCls} disabled={!usable || busy !== null} onClick={() => void post<{ takenAt: string }>("screenshot", "shot", () => { setShotAt(Date.now()); return "Picture taken."; })}>
+            <button type="button" className={btnCls} disabled={!usable || busy !== null} onClick={() => void post<{ takenAt: string }>("screenshot", "shot", () => "Picture taken.")}>
               <Camera className="h-4 w-4" aria-hidden /> {busy === "shot" ? "Taking…" : "Take a picture"}
             </button>
           </div>
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
-            src={`/api/signage/devices/${id}/screenshot?t=${shotAt}`}
-            alt={`Last picture of ${device.name}'s screen`}
-            className="aspect-video w-full rounded-md bg-slate-950 object-contain"
-            onError={(e) => {
-              (e.currentTarget as HTMLImageElement).style.visibility = "hidden";
-            }}
-            onLoad={(e) => {
-              (e.currentTarget as HTMLImageElement).style.visibility = "visible";
-            }}
-          />
+          {device.shotAt ? (
+            <>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={`/api/signage/devices/${id}/screenshot?t=${Date.parse(device.shotAt)}`} alt={`Last picture of ${device.name}'s screen`} className="aspect-video w-full rounded-md bg-slate-950 object-contain" />
+              <p className="text-xs text-slate-500 dark:text-slate-400">Picture taken {ago(device.shotAt)}</p>
+            </>
+          ) : (
+            <p className="text-sm text-slate-600 dark:text-slate-300">No picture of what is on the screen now.</p>
+          )}
           <ExpectedNow key={device.screenId ?? "none"} screenId={device.screenId} />
         </section>
       </div>

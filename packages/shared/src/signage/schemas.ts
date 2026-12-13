@@ -606,6 +606,8 @@ export interface SignageDevice {
   latest: SignagePiStatus | null;
   /** What the Pi is showing now, named; null while it has reported nothing or its player is not running. */
   playing: SignageDevicePlaying | null;
+  /** When the stored picture of the screen was taken; null when there is none. */
+  shotAt: string | null;
   problems: SignageDeviceProblem[];
   /** A schedule entry is running or the TV should be on, so the screen check applies (docs/signage.md "Screen checks"). */
   checking: boolean;
