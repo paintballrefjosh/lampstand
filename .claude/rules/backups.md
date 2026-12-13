@@ -115,7 +115,7 @@ comparison report. Operator docs: INSTALL.md "Backups and restores in the app". 
   file that fails the check AFTER the 202 stays as a failed row, because the UI shows it. The scheduler tick (`pruneFailed`) removes every failed backup, of any
   kind or schedule, after `FAILED_BACKUP_KEEP_DAYS` (7), taking the operation lease only when there is something to remove. Test:
   `backup-failed-rows.integration.test.ts` (one integration file at a time), smoke "a damaged or foreign upload is rejected".
-- **Object store**: use `removeObject` per key. minio's `removeObjects` is refused by Garage ("Invalid
+- **Object store**: use `removeObject` per key. A multi-object delete (the old minio client's `removeObjects`) is refused by Garage ("Invalid
   delete XML query"), and swallowing delete errors had leaked archives; `removeBackup` keeps the row when
   the delete fails and `sweepOrphans` cleans up archives with no row.
 - **Downloads are two steps** (an audited POST makes an HMAC-signed link, then a GET): the token is a

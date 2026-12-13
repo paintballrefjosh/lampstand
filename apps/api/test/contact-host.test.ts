@@ -122,8 +122,9 @@ describe("the mailbox host", () => {
   it("is refused again at connect time, including a name that resolves to loopback", async () => {
     await expect(assertMailboxHost("169.254.169.254")).rejects.toThrow(/may contact/);
     await expect(assertMailboxHost("api")).rejects.toThrow(/not allowed/);
-    // localhost.localdomain-style names resolve to loopback on most systems; a name that cannot be found is also refused.
-    await expect(assertMailboxHost("no-such-host.invalid")).rejects.toThrow(/Could not find/);
+    // A name that cannot be found is also refused. The trailing dot makes it absolute, so a search domain with wildcard
+    // DNS on the machine running the test cannot answer for it.
+    await expect(assertMailboxHost("no-such-host.invalid.")).rejects.toThrow(/Could not find/);
   });
 });
 

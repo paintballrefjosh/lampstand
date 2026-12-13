@@ -39,8 +39,10 @@
 	#     origin (not the path) when navigating to external links.
 	#   Permissions-Policy — disable browser features we never use.
 	#   Content-Security-Policy — a baseline for every response (scripts and
-	#     styles from self, no eval). img-src is wider to allow OAuth-provided
-	#     avatars (Google/Microsoft) and data: URIs. The web app's middleware
+	#     styles from self, no eval). img-src allows data: and blob: URIs but
+	#     no other site: a picture from elsewhere would tell that site who
+	#     opened the page (user Markdown shows such an image as a link;
+	#     apps/web/src/lib/outside-media.ts). The web app's middleware
 	#     adds a stricter per-request policy to its pages (script nonce, no
 	#     inline scripts); the browser enforces both, so the stricter one
 	#     decides for pages. 'unsafe-inline' here is only the fallback for
@@ -50,7 +52,7 @@
 		X-Frame-Options "DENY"
 		Referrer-Policy "strict-origin-when-cross-origin"
 		Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=()"
-		Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' ws: wss:; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
+		Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' ws: wss:; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
 		# HSTS deliberately omitted — HTTPS termination is upstream of Caddy
 		# (per CLAUDE.md), so it's the LB's job to set HSTS.
 	}

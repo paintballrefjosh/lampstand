@@ -224,7 +224,7 @@ function extOf(name: string): string {
   return /^\.[a-z0-9]{1,8}$/.test(ext) ? ext : "";
 }
 
-async function ensureBucket(client: import("minio").Client, bucket: string): Promise<void> {
+async function ensureBucket(client: import("./s3.client").S3Store, bucket: string): Promise<void> {
   const exists = await client.bucketExists(bucket).catch(() => false);
   if (!exists) await client.makeBucket(bucket);
 }

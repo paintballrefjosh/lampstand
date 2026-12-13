@@ -1,5 +1,5 @@
 import type { Readable } from "node:stream";
-import type { Client } from "minio";
+import type { S3Store } from "../attachments/s3.client";
 import { getS3 } from "../attachments/s3.client";
 
 /**
@@ -41,7 +41,7 @@ function isNotFound(err: unknown): boolean {
 
 export class S3ObjectStore implements ObjectStore {
   /** The app's own bucket by default; the offsite copy passes its own client and bucket. */
-  constructor(private readonly target: () => { client: Client; bucket: string } = getS3) {}
+  constructor(private readonly target: () => { client: S3Store; bucket: string } = getS3) {}
 
   async stat(key: string): Promise<{ size: number } | null> {
     const { client, bucket } = this.target();

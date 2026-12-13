@@ -147,7 +147,12 @@ must keep a second node working:
 - **Object storage is configured through `resolveS3Config`** (`attachments/s3.config.ts`) and
   `getS3()`; never read `MINIO_*` / `S3_*` directly. `S3_*` names win, `MINIO_*` are the
   fallback. `S3_MODE=bundled|external` (decided in `scripts/compose.sh`) controls the bundled
-  Garage profile (`bundled-s3`). Only path-style addressing is tested. **Never use `mc` with the
+  Garage profile (`bundled-s3`). Only path-style addressing is tested. The client is `S3Store`
+  (`attachments/s3.client.ts`) over `@aws-sdk/client-s3` (the `minio` client until 2026-12-13; same method names). It sends
+  checksums only when S3 requires them (`WHEN_REQUIRED`: the SDK's default trailing checksums are refused by many
+  S3-compatible stores), and a body of unknown length goes up in 16 MiB parts. Tests: `s3-client.test.ts` (a fake SDK) and
+  `s3-store.integration.test.ts` (a real store, with `S3_TEST_ENDPOINT`/`_ACCESS_KEY`/`_SECRET_KEY`/`_BUCKET`; run it from a
+  container on the stack's network against the dev Garage, which it writes to only under a throwaway prefix). **Never use `mc` with the
   keys in a URL** (`MC_HOST_*`): it does not decode percent-encoding and keys contain `/+=`;
   `mc` also compares only name and size, so verify content by hash (`scripts/s3-copy.cjs`).
 - **The bundled store is Garage** (`infra/garage/`: a small image that adds a shell to the

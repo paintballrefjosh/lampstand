@@ -40,7 +40,9 @@ describe("assertOutboundHost", () => {
     for (const host of ["127.0.0.1", "localhost", "api", "169.254.169.254", "[::1]", "2130706433"]) {
       await expect(assertOutboundHost(host), host).rejects.toThrow();
     }
-    await expect(assertOutboundHost("no-such-host.invalid")).rejects.toThrow();
+    // The trailing dot makes the name absolute: a resolver with a search domain that has wildcard DNS would otherwise
+    // answer for `no-such-host.invalid.<search domain>` and the test would depend on the machine it runs on.
+    await expect(assertOutboundHost("no-such-host.invalid.")).rejects.toMatchObject({ code: "ENOTFOUND" });
   });
 
   it("allows a private address literal", async () => {

@@ -5,6 +5,7 @@ import { remarkTableMeta } from "@/lib/wiki-table-markdown";
 import { MermaidDiagram } from "@/components/mermaid-diagram";
 import { TableHover } from "@/components/table-hover";
 import { ZoomableImage, ZoomableVideo } from "@/components/zoomable-media";
+import { outsideMediaHost } from "@/lib/outside-media";
 
 /**
  * Renders user-authored markdown. Server component (no "use client") so the
@@ -73,6 +74,15 @@ export function Markdown({ children }: { children: string }) {
           img(props) {
             const src = typeof props.src === "string" ? props.src : "";
             const alt = typeof props.alt === "string" ? props.alt : "";
+            // The page policy loads no pictures or media from other sites, so say where it is instead of a broken image.
+            const outside = outsideMediaHost(src);
+            if (outside) {
+              return (
+                <a href={src} target="_blank" rel="noopener noreferrer nofollow" className="text-brand-600 underline hover:no-underline dark:text-brand-400">
+                  {alt || "Picture"} <span className="text-slate-500 dark:text-slate-400">(on {outside})</span>
+                </a>
+              );
+            }
             const { kind, width } = parseMediaParams(src);
             const style: CSSProperties | undefined = width
               ? { maxWidth: `${width}px`, width: "100%" }
