@@ -195,6 +195,7 @@ export class SignageDevices {
     ]);
     const byScreen = new Map(screens.map((s) => [s.id, s]));
     const playing = await this.playingFor(rows);
+    const shots = new Map((await this.db.select({ id: signageScreenshots.deviceId, at: signageScreenshots.takenAt }).from(signageScreenshots).where(inArray(signageScreenshots.deviceId, rows.map((r) => r.id)))).map((r) => [r.id, r.at]));
     const current = bundledAgent()?.version ?? null;
     const now = new Date();
     const temperatureUnit = parseTemperatureUnit(await this.settings.get(TEMPERATURE_UNIT_KEY));
@@ -263,6 +264,7 @@ export class SignageDevices {
         settingsApplied,
         latest: d.latest,
         playing: playing.get(d.id) ?? null,
+        shotAt: shots.get(d.id)?.toISOString() ?? null,
         problems,
         checking: !!check,
         settlesAt: check?.since && now.getTime() - check.since.getTime() < check.graceMin * 60_000 ? new Date(check.since.getTime() + check.graceMin * 60_000).toISOString() : null,
@@ -599,6 +601,12 @@ export class SignageDevices {
         updatedAt: now,
       })
       .where(eq(signageDevices.id, d.id));
+    // A picture of what the Pi showed before is worse than none: with none, the Screens page shows what is due and
+    // `signage-thumbs` takes a new one on its next tick. The playlist key carries a hash of the content, so this also
+    // covers an edited playlist. The file playing is left out: it changes with every item.
+    const was = d.latest?.nowPlaying;
+    const is = s.nowPlaying;
+    if (was && is && (was.playlist !== is.playlist || was.source !== is.source)) await this.db.delete(signageScreenshots).where(eq(signageScreenshots.deviceId, d.id));
     await this.db.insert(signageStatusSamples).values({ deviceId: d.id, ts: now, cpuTempC: s.cpuTempC ?? null, cpuPct: s.cpuPct ?? null, wifiRssiDbm: s.wifiRssiDbm ?? null, diskFreeMb: s.diskFreeMb ?? null, memFreeMb: s.memFreeMb ?? null });
     return s;
   }

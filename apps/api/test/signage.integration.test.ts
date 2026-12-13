@@ -1,9 +1,11 @@
+import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { Pool } from "pg";
 import { drizzle } from "drizzle-orm/node-postgres";
 import * as schema from "../src/db/schema";
 import { createSignageScheduleSchema } from "@lampstand/shared";
 import { SignageService } from "../src/signage/signage.service";
+import { SignageDevices } from "../src/signage/devices.service";
 import { SignageCompiler } from "../src/signage/compiler.service";
 import { SignageSetup } from "../src/signage/setup.service";
 import { SignageMediaService } from "../src/signage/media.service";
@@ -72,6 +74,27 @@ describe.skipIf(!url)("signage against a real database", () => {
     );
     return r.rows[0].id as string;
   }
+
+  it("drops the stored picture when the Pi reports another playlist, not when only the file changes", async () => {
+    await q(`DELETE FROM signage_devices`);
+    const made = await q(`INSERT INTO signage_devices (name, ip) VALUES ('Pi', '192.168.1.50') RETURNING id`);
+    const id = made.rows[0].id as string;
+    const row = async () => (await db.select().from(schema.signageDevices).where(eq(schema.signageDevices.id, id)))[0]!;
+    const report = async (playlist: string, source: string, media: string) => SignageDevices.prototype.recordStatus.call({ db } as never, await row(), { nowPlaying: { playlist, source, media } });
+    const pictures = async () => Number((await q(`SELECT count(*) AS n FROM signage_screenshots WHERE device_id = $1`, [id])).rows[0].n);
+    const take = () => q(`INSERT INTO signage_screenshots (device_id, jpeg_b64) VALUES ($1, 'x')`, [id]);
+
+    await report("a~1", "fallback", "aaa");
+    await take();
+    await report("a~1", "fallback", "bbb");
+    expect(await pictures()).toBe(1);
+    await report("b~1", "schedule:s", "ccc");
+    expect(await pictures()).toBe(0);
+    await take();
+    await report("b~2", "schedule:s", "ccc");
+    expect(await pictures()).toBe(0);
+    await q(`DELETE FROM signage_devices`);
+  });
 
   it("compiles a screen, stores a new version only when its content changes, keeps five", async () => {
     const media = await readyImage();

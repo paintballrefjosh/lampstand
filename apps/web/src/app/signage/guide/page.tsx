@@ -176,7 +176,7 @@ export default async function SignageGuidePage() {
         </p>
         <Bullets>
           <li>
-            <strong>Pictures on the Screens page</strong> are a screenshot from the Pi, refreshed every few minutes (Settings sets how often, or off). A Pi whose TV is off is not asked.
+            <strong>Pictures on the Screens page</strong> are a screenshot from the Pi, refreshed every few minutes (Settings sets how often, or off). A Pi whose TV is off is not asked. When a Pi moves to another playlist, or the one playing is changed, the old picture is dropped; until a new one arrives the Screens page shows the first item of what is scheduled.
           </li>
           <li>
             <strong>Sound</strong>: a video that has sound can be set to &quot;Play sound&quot; in the playlist; a screen has its own volume and a mute. Videos uploaded before sound was kept have none until they are uploaded again.
