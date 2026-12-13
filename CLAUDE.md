@@ -373,6 +373,10 @@ change to `APP_VERSION` changes the pill in the same commit.
 
 - **Type-safe everywhere.** No `any` in committed code. Use Zod schemas from
   `packages/shared` for request/response validation on both sides.
+- **An update (PATCH) schema is `partialUpdate(createSchema)`, never `.partial()`**, and a hand-written one writes
+  `field.unwrap().optional()` for a field with a default: since Zod 4 a default applies inside `.optional()`, so a partial
+  edit stored the default of every field it left out (2026-12-09 to 12-13: pausing a monitor emptied its options).
+  `update-schemas.test.ts` checks every exported `update*Schema`.
 - **Portable SQL only: it must run on CockroachDB *and* YugabyteDB.** See
   ## Database for the specific traps (no LISTEN/NOTIFY, no row-level TTL, no
   `DELETE … LIMIT`, no DO blocks). Prefer Drizzle helpers.

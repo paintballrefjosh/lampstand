@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { partialUpdate } from "../schemas/partial-update";
 
 /** The signage floor plan: buildings with floors, a picture under each floor and the screens placed on it (docs/signage.md "Floor plan"). */
 export const FLOOR_IMAGE_MAX_BYTES = 8 * 1024 * 1024;
@@ -9,7 +10,7 @@ export type SignageFloorPlacement = z.infer<typeof floorPlacementSchema>;
 
 export const saveFloorPlacementsSchema = z.object({ placements: z.array(floorPlacementSchema).max(500) });
 export const createFloorBuildingSchema = z.object({ name: z.string().trim().min(1).max(120) });
-export const updateFloorBuildingSchema = createFloorBuildingSchema.partial();
+export const updateFloorBuildingSchema = partialUpdate(createFloorBuildingSchema);
 export const createFloorSchema = z.object({ buildingId: z.string().uuid(), name: z.string().trim().min(1).max(120) });
 export const updateFloorSchema = z.object({ name: z.string().trim().min(1).max(120).optional(), position: z.number().int().min(0).max(1000).optional() });
 

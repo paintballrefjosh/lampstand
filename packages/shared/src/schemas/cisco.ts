@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { partialUpdate } from "./partial-update";
 
 /**
  * Cisco switch management — request/response contracts shared by the API and
@@ -83,7 +84,8 @@ export const updateCiscoSwitchSchema = z.object({
   checkPortState: z.boolean().optional(),
   checkPortChannels: z.boolean().optional(),
   enabled: z.boolean().optional(),
-  alertPrefs: ciscoAlertPrefsSchema.partial().optional(),
+  // Only the preferences sent change (the service merges them over the stored ones).
+  alertPrefs: partialUpdate(ciscoAlertPrefsSchema).optional(),
 });
 export type UpdateCiscoSwitchInput = z.infer<typeof updateCiscoSwitchSchema>;
 
@@ -348,7 +350,7 @@ export const ciscoPortInputSchema = z.object({
 });
 export type CiscoPortInput = z.infer<typeof ciscoPortInputSchema>;
 
-export const updateCiscoPortSchema = ciscoPortInputSchema.partial();
+export const updateCiscoPortSchema = partialUpdate(ciscoPortInputSchema);
 export type UpdateCiscoPortInput = z.infer<typeof updateCiscoPortSchema>;
 
 /** What a PoE port is doing, as the switch last reported it. */

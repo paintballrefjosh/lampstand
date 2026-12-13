@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { partialUpdate } from "./partial-update";
 
 /**
  * Backups of the dashboard's own data (admin > Backups). A backup is one `.tar.gz`
@@ -75,7 +76,7 @@ export const backupScheduleInputSchema = z
   .strict();
 export type BackupScheduleInput = z.infer<typeof backupScheduleInputSchema>;
 
-export const backupScheduleUpdateSchema = backupScheduleInputSchema.partial().strict();
+export const backupScheduleUpdateSchema = partialUpdate(backupScheduleInputSchema);
 export type BackupScheduleUpdate = z.infer<typeof backupScheduleUpdateSchema>;
 
 export interface BackupSchedule {

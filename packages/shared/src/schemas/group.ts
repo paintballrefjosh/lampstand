@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { partialUpdate } from "./partial-update";
 
 export const groupIdSchema = z.string().uuid();
 
@@ -24,5 +25,5 @@ export const createGroupSchema = z.object({
 
 export type CreateGroupInput = z.infer<typeof createGroupSchema>;
 
-export const updateGroupSchema = createGroupSchema.partial();
+export const updateGroupSchema = partialUpdate(createGroupSchema);
 export type UpdateGroupInput = z.infer<typeof updateGroupSchema>;

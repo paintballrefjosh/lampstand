@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { partialUpdate } from "./partial-update";
 
 /**
  * `hls` (a livestream playlist), `hyperdeck` (Blackmagic recorder), `pjlink` (projector / display), `shure` (wireless
@@ -162,7 +163,7 @@ export const createMonitorSchema = z.object({
 });
 export type CreateMonitorInput = z.infer<typeof createMonitorSchema>;
 
-export const updateMonitorSchema = createMonitorSchema.partial();
+export const updateMonitorSchema = partialUpdate(createMonitorSchema);
 export type UpdateMonitorInput = z.infer<typeof updateMonitorSchema>;
 
 export const monitorCheckSchema = z.object({

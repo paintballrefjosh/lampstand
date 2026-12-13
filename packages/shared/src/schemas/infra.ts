@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { partialUpdate } from "./partial-update";
 
 /**
  * Infrastructure monitoring — richer than the up/down `monitors` module.
@@ -380,7 +381,7 @@ export const createInfraTargetSchema = z.object({
 });
 export type CreateInfraTargetInput = z.infer<typeof createInfraTargetSchema>;
 
-export const updateInfraTargetSchema = createInfraTargetSchema.partial();
+export const updateInfraTargetSchema = partialUpdate(createInfraTargetSchema);
 export type UpdateInfraTargetInput = z.infer<typeof updateInfraTargetSchema>;
 
 /** A discovered sub-entity (container / VM / CT / node / storage pool). */

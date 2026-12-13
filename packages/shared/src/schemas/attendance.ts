@@ -800,8 +800,9 @@ export const updateCameraSchema = z
     locationId: z.string().uuid().optional(),
     sourceUrl: z.string().max(2000).optional(),
     unifiCameraId: z.string().trim().max(100).nullable().optional(),
-    intervalSec: cameraFields.intervalSec.optional(),
-    confidence: cameraFields.confidence.optional(),
+    // unwrap(): a default inside .optional() still applies in Zod 4 and would reset the stored value (partial-update.ts).
+    intervalSec: cameraFields.intervalSec.unwrap().optional(),
+    confidence: cameraFields.confidence.unwrap().optional(),
     zone: cameraZoneSchema.nullable().optional(),
     fisheye: fisheyeSchema.nullable().optional(),
     enabled: z.boolean().optional(),

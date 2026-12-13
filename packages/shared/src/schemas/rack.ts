@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { partialUpdate } from "./partial-update";
 
 /**
  * Cabinets (racks) and what sits in them. A cabinet is a name and a height in U; an item is a place in it (the lowest U it
@@ -78,7 +79,7 @@ export const createRackSchema = z.object({
 });
 export type CreateRackInput = z.infer<typeof createRackSchema>;
 
-export const updateRackSchema = createRackSchema.partial();
+export const updateRackSchema = partialUpdate(createRackSchema);
 export type UpdateRackInput = z.infer<typeof updateRackSchema>;
 
 /** An item as stored. `startU` is the lowest U it occupies (U1 is the bottom, as on the rack's own rails). */

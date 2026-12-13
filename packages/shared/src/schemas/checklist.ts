@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { partialUpdate } from "./partial-update";
 
 // ---- Stations (first-class, admin-managed) ----
 
@@ -20,7 +21,7 @@ export const createStationSchema = z.object({
 });
 export type CreateChecklistStationInput = z.infer<typeof createStationSchema>;
 
-export const updateStationSchema = createStationSchema.partial();
+export const updateStationSchema = partialUpdate(createStationSchema);
 export type UpdateChecklistStationInput = z.infer<typeof updateStationSchema>;
 
 // ---- Templates ----
@@ -44,7 +45,7 @@ export const createTemplateSchema = z.object({
 });
 export type CreateChecklistTemplateInput = z.infer<typeof createTemplateSchema>;
 
-export const updateTemplateSchema = createTemplateSchema.partial();
+export const updateTemplateSchema = partialUpdate(createTemplateSchema);
 export type UpdateChecklistTemplateInput = z.infer<typeof updateTemplateSchema>;
 
 export const checklistTemplateTaskSchema = z.object({
@@ -66,7 +67,7 @@ export const createTemplateTaskSchema = z.object({
 });
 export type CreateChecklistTemplateTaskInput = z.infer<typeof createTemplateTaskSchema>;
 
-export const updateTemplateTaskSchema = createTemplateTaskSchema.partial();
+export const updateTemplateTaskSchema = partialUpdate(createTemplateTaskSchema);
 export type UpdateChecklistTemplateTaskInput = z.infer<typeof updateTemplateTaskSchema>;
 
 // ---- Events ----
@@ -187,7 +188,7 @@ export const createServiceSchema = z.object({
 });
 export type CreateServiceInput = z.infer<typeof createServiceSchema>;
 
-export const updateServiceSchema = createServiceSchema.partial();
+export const updateServiceSchema = partialUpdate(createServiceSchema);
 export type UpdateServiceInput = z.infer<typeof updateServiceSchema>;
 
 /** A service as returned to the admin UI, with its positions + defaults resolved. */

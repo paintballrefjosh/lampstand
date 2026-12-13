@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { partialUpdate } from "./partial-update";
 
 /**
  * `waiting` = waiting on the requester: staff asked a question and nothing can move until the answer comes. The SLA
@@ -173,5 +174,5 @@ export const createCannedReplySchema = z.object({
 });
 export type CreateCannedReplyInput = z.infer<typeof createCannedReplySchema>;
 
-export const updateCannedReplySchema = createCannedReplySchema.partial();
+export const updateCannedReplySchema = partialUpdate(createCannedReplySchema);
 export type UpdateCannedReplyInput = z.infer<typeof updateCannedReplySchema>;
