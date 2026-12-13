@@ -1,34 +1,158 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { ImageUp, Map as MapIcon, Plus, Trash2 } from "lucide-react";
+import { ChevronDown, ImageUp, Map as MapIcon, Pencil, Plus, Trash2 } from "lucide-react";
 import { nudgePlacement, type SignageFloor, type SignageFloorPlan, type SignageFloorPlacement, type SignageScreen } from "@lampstand/shared";
 import { PageTitle } from "@/components/page-title";
 import { sendJson } from "@/components/assets-ui";
 import { usePoll } from "@/lib/use-poll";
-import { ErrorLine, Forbidden, btnCls, dangerCls, inputCls, primaryCls, useSignagePerms } from "../signage-ui";
+import { CalendarContextMenu, type CalendarMenu } from "../schedules/schedule-calendar";
+import { ErrorLine, Forbidden, btnCls, useSignagePerms } from "../signage-ui";
 
-type Status = "ok" | "warning" | "problem" | "offline" | "none";
+type Status = "ok" | "idle" | "warning" | "offschedule" | "problem" | "offline" | "none";
 
-/** How one screen looks on the plan: red when it is not doing what is scheduled (or has a critical problem), amber for a warning. */
+/**
+ * How one screen looks on the plan: red for a critical problem or a Pi that does not answer, orange stripes when it plays something other than what is
+ * scheduled, yellow for a warning, green when it is playing and all is well, and plain when
+ * all is well but nothing is playing right now.
+ */
 function statusOf(s: SignageScreen): Status {
   if (!s.device) return "none";
   const issues = s.check?.issues ?? [];
+  if (issues.some((i) => i.severity === "critical" && i.code === "check_wrong_content")) return "offschedule";
   if (issues.some((i) => i.severity === "critical")) return "problem";
   if (!s.device.online) return "offline";
   if (issues.length) return "warning";
-  return "ok";
+  return s.now ? "ok" : "idle";
 }
 
 const STATUS_CLS: Record<Status, string> = {
   ok: "border-emerald-700 bg-emerald-100 text-emerald-900 dark:border-emerald-500 dark:bg-emerald-950 dark:text-emerald-200",
-  warning: "border-amber-700 bg-amber-100 text-amber-900 dark:border-amber-500 dark:bg-amber-950 dark:text-amber-200",
+  idle: "border-slate-500 bg-white text-slate-800 dark:border-slate-400 dark:bg-slate-900 dark:text-slate-100",
+  warning: "border-yellow-700 bg-yellow-100 text-yellow-900 dark:border-yellow-500 dark:bg-yellow-950 dark:text-yellow-200",
+  offschedule:
+    "border-orange-700 text-orange-950 bg-[repeating-linear-gradient(45deg,#fed7aa,#fed7aa_6px,#fdba74_6px,#fdba74_12px)] dark:border-orange-400 dark:text-orange-50 dark:bg-[repeating-linear-gradient(45deg,#431407,#431407_6px,#7c2d12_6px,#7c2d12_12px)]",
   problem: "border-rose-700 bg-rose-100 text-rose-900 ring-2 ring-rose-600 dark:border-rose-400 dark:bg-rose-950 dark:text-rose-200",
-  offline: "border-slate-600 bg-slate-200 text-slate-800 dark:border-slate-400 dark:bg-slate-800 dark:text-slate-100",
+  offline: "border-rose-700 bg-rose-100 text-rose-900 ring-2 ring-rose-600 dark:border-rose-400 dark:bg-rose-950 dark:text-rose-200",
   none: "border-slate-500 border-dashed bg-white text-slate-700 dark:bg-slate-900 dark:text-slate-200",
 };
-const STATUS_TEXT: Record<Status, string> = { ok: "all well", warning: "has a warning", problem: "NOT doing what is scheduled", offline: "its Pi is not answering", none: "no Pi yet" };
+const STATUS_TEXT: Record<Status, string> = {
+  ok: "playing, all well",
+  idle: "nothing playing, all well",
+  warning: "has a warning",
+  offschedule: "playing something other than what is scheduled",
+  problem: "has a problem",
+  offline: "its Pi is not answering",
+  none: "no Pi yet",
+};
+
+interface PlaceItem {
+  id: string;
+  name: string;
+}
+
+/**
+ * One part of the breadcrumb ("Main building" or "Main floor"). Click it (or hover, with a mouse) to open a list of what there is,
+ * with the selected one marked; the header has the name of the kind on the left and "+ Add" on the right, and each row has an
+ * edit and a delete button. Escape closes it and returns focus; a click elsewhere closes it.
+ */
+function PlaceMenu({ kind, noun, current, emptyText, items, selectedId, canWrite, onSelect, onAdd, onRename, onDelete }: {
+  kind: string;
+  noun: string;
+  current: string | null;
+  emptyText: string;
+  items: PlaceItem[];
+  selectedId: string | null;
+  canWrite: boolean;
+  onSelect: (id: string) => void;
+  onAdd: () => void;
+  onRename: (id: string, name: string) => void;
+  onDelete: (id: string, name: string) => void;
+}) {
+  const [pinned, setPinned] = useState(false);
+  const [hover, setHover] = useState(false);
+  const box = useRef<HTMLDivElement>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const leave = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const open = pinned || hover;
+  const id = useId();
+
+  useEffect(() => {
+    if (!open) return;
+    const away = (e: MouseEvent) => {
+      if (e.target instanceof Node && box.current?.contains(e.target)) return;
+      setPinned(false);
+      setHover(false);
+    };
+    document.addEventListener("mousedown", away, true);
+    return () => document.removeEventListener("mousedown", away, true);
+  }, [open]);
+
+  const close = () => { setPinned(false); setHover(false); };
+  const itemBtn = "inline-flex h-7 w-7 items-center justify-center rounded text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800";
+
+  return (
+    <div
+      ref={box}
+      className="relative"
+      onMouseEnter={(e) => { if (leave.current) clearTimeout(leave.current); if ((e.nativeEvent as PointerEvent).pointerType !== "touch") setHover(true); }}
+      onMouseLeave={() => { if (leave.current) clearTimeout(leave.current); leave.current = setTimeout(() => setHover(false), 250); }}
+      onKeyDown={(e) => { if (e.key === "Escape" && open) { e.stopPropagation(); close(); trigger.current?.focus(); } }}
+    >
+      <button
+        ref={trigger}
+        type="button"
+        aria-expanded={open}
+        aria-controls={id}
+        aria-label={`${kind}: ${current ?? emptyText}. ${open ? "Close" : "Open"} the list`}
+        className={`${btnCls} text-base font-semibold ${open ? "border-brand-600" : ""}`}
+        onClick={() => setPinned((v) => !v)}
+      >
+        <span className="max-w-[16rem] truncate">{current ?? emptyText}</span>
+        <ChevronDown className="h-4 w-4 shrink-0" aria-hidden />
+      </button>
+      {open ? (
+        <div id={id} role="group" aria-label={`${kind}s`} className="absolute left-0 top-full z-30 mt-1 w-72 max-w-[85vw] rounded-md border border-slate-300 bg-white shadow-lg dark:border-slate-700 dark:bg-slate-900">
+          <div className="flex items-center justify-between gap-2 border-b border-slate-200 px-3 py-2 dark:border-slate-800">
+            <h2 className="text-sm font-semibold text-slate-800 dark:text-slate-100">{kind}s</h2>
+            {canWrite ? (
+              <button type="button" className={`${btnCls} whitespace-nowrap`} onClick={() => { close(); onAdd(); }}>
+                <Plus className="h-4 w-4" aria-hidden /> Add {noun}
+              </button>
+            ) : null}
+          </div>
+          {items.length === 0 ? <p className="px-3 py-3 text-sm text-slate-600 dark:text-slate-300">No {noun}s yet.</p> : null}
+          <ul className="max-h-72 overflow-y-auto py-1">
+            {items.map((it) => (
+              <li key={it.id} className="flex items-center gap-1 px-1.5">
+                <button
+                  type="button"
+                  aria-current={it.id === selectedId ? "true" : undefined}
+                  className={`min-h-[32px] flex-1 truncate rounded px-2 py-1 text-left text-sm hover:bg-slate-100 dark:hover:bg-slate-800 ${it.id === selectedId ? "font-semibold text-brand-700 dark:text-brand-300" : "text-slate-800 dark:text-slate-100"}`}
+                  onClick={() => { close(); onSelect(it.id); }}
+                >
+                  {it.name}
+                  {it.id === selectedId ? <span className="sr-only"> (selected)</span> : null}
+                </button>
+                {canWrite ? (
+                  <>
+                    <button type="button" className={itemBtn} aria-label={`Rename ${noun} ${it.name}`} title="Rename" onClick={() => { close(); onRename(it.id, it.name); }}>
+                      <Pencil className="h-4 w-4" aria-hidden />
+                    </button>
+                    <button type="button" className={`${itemBtn} text-rose-700 dark:text-rose-300`} aria-label={`Delete ${noun} ${it.name}`} title="Delete" onClick={() => { close(); onDelete(it.id, it.name); }}>
+                      <Trash2 className="h-4 w-4" aria-hidden />
+                    </button>
+                  </>
+                ) : null}
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
+    </div>
+  );
+}
 
 /** Where every screen is, building by building and floor by floor. Drag a screen onto the picture, or select it and use the arrow keys. */
 export default function SignageFloorPlanPage() {
@@ -41,7 +165,7 @@ export default function SignageFloorPlanPage() {
   const [selected, setSelected] = useState<string | null>(null);
   const [local, setLocal] = useState<SignageFloorPlacement[] | null>(null);
   const [err, setErr] = useState<string | null>(null);
-  const [newName, setNewName] = useState("");
+  const [menu, setMenu] = useState<CalendarMenu | null>(null);
   const canvas = useRef<HTMLDivElement>(null);
   const dragging = useRef<string | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -74,7 +198,7 @@ export default function SignageFloorPlanPage() {
   const byId = useMemo(() => new Map(screens.map((s) => [s.id, s])), [screens]);
   const placedAnywhere = useMemo(() => new Set((plan?.buildings ?? []).flatMap((b) => b.floors.flatMap((f) => f.placements.map((p) => p.screenId)))), [plan]);
   const unplaced = screens.filter((s) => !placedAnywhere.has(s.id) && !placements.some((p) => p.screenId === s.id));
-  const problems = placements.filter((p) => { const s = byId.get(p.screenId); return s && statusOf(s) === "problem"; }).length;
+  const problems = placements.filter((p) => { const s = byId.get(p.screenId); return s && (statusOf(s) === "problem" || statusOf(s) === "offschedule"); }).length;
 
   async function run(fn: () => Promise<unknown>) {
     setErr(null);
@@ -142,62 +266,60 @@ export default function SignageFloorPlanPage() {
       </div>
       <ErrorLine text={err} />
 
-      {plan && plan.buildings.length === 0 ? <p className="text-sm text-slate-600 dark:text-slate-300">No buildings yet.{perms.write ? " Add one below to start." : ""}</p> : null}
+      {plan && plan.buildings.length === 0 ? <p className="text-sm text-slate-600 dark:text-slate-300">No buildings yet.{perms.write ? " Use the building menu above to add one." : ""}</p> : null}
 
-      <div className="flex flex-wrap items-center gap-2">
-        {plan?.buildings.map((b) => (
-          <button key={b.id} type="button" aria-pressed={b.id === building?.id} className={`${btnCls} ${b.id === building?.id ? "border-brand-600 text-brand-700 dark:text-brand-300" : ""}`} onClick={() => { setBuildingId(b.id); setFloorId(null); }}>
-            {b.name}
-          </button>
-        ))}
-        {perms.write ? (
-          <form className="flex items-center gap-2" onSubmit={(e) => { e.preventDefault(); const n = newName.trim(); if (n) void run(async () => { const b = (await sendJson<{ id: string }>("/api/signage/floorplan/buildings", "POST", { name: n })); setBuildingId(b.id); setFloorId(null); setNewName(""); }); }}>
-            <label className="sr-only" htmlFor="fp-new">Name for a new building</label>
-            <input id="fp-new" className={`${inputCls} w-44`} value={newName} maxLength={120} placeholder="New building" onChange={(e) => setNewName(e.target.value)} />
-            <button type="submit" className={btnCls} disabled={!newName.trim()}><Plus className="h-4 w-4" aria-hidden /> Add building</button>
-          </form>
-        ) : null}
-      </div>
-
-      {building ? (
-        <div className="flex flex-wrap items-center gap-2">
-          {building.floors.map((f) => (
-            <button key={f.id} type="button" aria-pressed={f.id === floor?.id} className={`${btnCls} ${f.id === floor?.id ? "border-brand-600 text-brand-700 dark:text-brand-300" : ""}`} onClick={() => setFloorId(f.id)}>
-              {f.name}
-            </button>
-          ))}
-          {perms.write ? (
+      <nav aria-label="Building and floor" className="flex flex-wrap items-center justify-between gap-2">
+        <ol className="flex flex-wrap items-center gap-2">
+          <li>
+            <PlaceMenu
+              kind="Building"
+              noun="building"
+              current={building?.name ?? null}
+              emptyText="No building"
+              items={(plan?.buildings ?? []).map((x) => ({ id: x.id, name: x.name }))}
+              selectedId={building?.id ?? null}
+              canWrite={perms.write}
+              onSelect={(id) => { setBuildingId(id); setFloorId(null); }}
+              onAdd={() => { const n = window.prompt("Name of the new building")?.trim(); if (n) void run(async () => { const x = await sendJson<{ id: string }>("/api/signage/floorplan/buildings", "POST", { name: n }); setBuildingId(x.id); setFloorId(null); }); }}
+              onRename={(id, name) => { const n = window.prompt("New name for the building", name)?.trim(); if (n) void run(() => sendJson(`/api/signage/floorplan/buildings/${id}`, "PATCH", { name: n })); }}
+              onDelete={(id, name) => { if (window.confirm(`Delete ${name}, its floors and their pictures? The screens stay.`)) void run(() => sendJson(`/api/signage/floorplan/buildings/${id}`, "DELETE")); }}
+            />
+          </li>
+          {building ? (
             <>
-              <button type="button" className={btnCls} onClick={() => { const n = window.prompt(`Name of the new floor in ${building.name}`, building.floors.length ? "" : "Main floor")?.trim(); if (n) void run(async () => { const f = await sendJson<{ id: string }>("/api/signage/floorplan/floors", "POST", { buildingId: building.id, name: n }); setFloorId(f.id); }); }}>
-                <Plus className="h-4 w-4" aria-hidden /> Add floor
-              </button>
-              <button type="button" className={btnCls} onClick={() => { const n = window.prompt("New name for the building", building.name)?.trim(); if (n) void run(() => sendJson(`/api/signage/floorplan/buildings/${building.id}`, "PATCH", { name: n })); }}>
-                Rename building
-              </button>
-              <button type="button" className={dangerCls} aria-label={`Delete building ${building.name}`} onClick={() => { if (window.confirm(`Delete ${building.name}, its floors and their pictures? The screens stay.`)) void run(() => sendJson(`/api/signage/floorplan/buildings/${building.id}`, "DELETE")); }}>
-                <Trash2 className="h-4 w-4" aria-hidden />
-              </button>
+              <li aria-hidden className="text-slate-400 dark:text-slate-500">/</li>
+              <li>
+                <PlaceMenu
+                  kind="Floor"
+                  noun="floor"
+                  current={floor?.name ?? null}
+                  emptyText="No floors yet"
+                  items={building.floors.map((x) => ({ id: x.id, name: x.name }))}
+                  selectedId={floor?.id ?? null}
+                  canWrite={perms.write}
+                  onSelect={(id) => setFloorId(id)}
+                  onAdd={() => { const n = window.prompt(`Name of the new floor in ${building.name}`, building.floors.length ? "" : "Main floor")?.trim(); if (n) void run(async () => { const x = await sendJson<{ id: string }>("/api/signage/floorplan/floors", "POST", { buildingId: building.id, name: n }); setFloorId(x.id); }); }}
+                  onRename={(id, name) => { const n = window.prompt("New name for the floor", name)?.trim(); if (n) void run(() => sendJson(`/api/signage/floorplan/floors/${id}`, "PATCH", { name: n })); }}
+                  onDelete={(id, name) => { if (window.confirm(`Delete ${name} and its picture? The screens stay.`)) void run(() => sendJson(`/api/signage/floorplan/floors/${id}`, "DELETE")); }}
+                />
+              </li>
             </>
           ) : null}
-        </div>
-      ) : null}
+        </ol>
+        {floor && perms.write ? (
+          <div className="ml-auto flex flex-wrap items-center gap-2">
+            <label className={`${btnCls} cursor-pointer`}>
+              <ImageUp className="h-4 w-4" aria-hidden /> {floor.hasImage ? "Replace picture" : "Upload a picture of the floor"}
+              <input type="file" accept="image/png,image/jpeg,image/webp" className="sr-only" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) void upload(f); }} />
+            </label>
+            {floor.hasImage ? <button type="button" className={btnCls} onClick={() => void run(() => sendJson(`/api/signage/floorplan/floors/${floor.id}/image`, "DELETE"))}>Remove picture</button> : null}
+          </div>
+        ) : null}
+      </nav>
 
       {floor ? (
-        <div className="grid gap-4 lg:grid-cols-[1fr_16rem]">
+        <div className="space-y-4">
           <div className="space-y-2">
-            {perms.write ? (
-              <div className="flex flex-wrap items-center gap-2">
-                <label className={`${btnCls} cursor-pointer`}>
-                  <ImageUp className="h-4 w-4" aria-hidden /> {floor.hasImage ? "Replace picture" : "Upload a picture of the floor"}
-                  <input type="file" accept="image/png,image/jpeg,image/webp" className="sr-only" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) void upload(f); }} />
-                </label>
-                {floor.hasImage ? <button type="button" className={btnCls} onClick={() => void run(() => sendJson(`/api/signage/floorplan/floors/${floor.id}/image`, "DELETE"))}>Remove picture</button> : null}
-                <button type="button" className={btnCls} onClick={() => { const n = window.prompt("New name for the floor", floor.name)?.trim(); if (n) void run(() => sendJson(`/api/signage/floorplan/floors/${floor.id}`, "PATCH", { name: n })); }}>Rename floor</button>
-                <button type="button" className={dangerCls} aria-label={`Delete floor ${floor.name}`} onClick={() => { if (window.confirm(`Delete ${floor.name} and its picture? The screens stay.`)) void run(() => sendJson(`/api/signage/floorplan/floors/${floor.id}`, "DELETE")); }}>
-                  <Trash2 className="h-4 w-4" aria-hidden />
-                </button>
-              </div>
-            ) : null}
             <div
               ref={canvas}
               className="relative w-full overflow-hidden rounded-md border border-slate-300 bg-slate-100 dark:border-slate-700 dark:bg-slate-900"
@@ -226,7 +348,21 @@ export default function SignageFloorPlanPage() {
                     style={{ left: `${p.x * 100}%`, top: `${p.y * 100}%` }}
                     onClick={() => setSelected(p.screenId)}
                     onKeyDown={(e) => onKey(e, p)}
-                    onPointerDown={(e) => { setSelected(p.screenId); if (perms.write) { dragging.current = p.screenId; (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId); } }}
+                    onContextMenu={
+                      perms.write
+                        ? (e) => {
+                            e.preventDefault();
+                            setSelected(p.screenId);
+                            setMenu({
+                              x: e.clientX,
+                              y: e.clientY,
+                              title: s.name,
+                              items: [{ label: "Remove from this floor", run: () => change(placements.filter((x) => x.screenId !== p.screenId), 0) }, { label: "Cancel", run: () => undefined }],
+                            });
+                          }
+                        : undefined
+                    }
+                    onPointerDown={(e) => { setSelected(p.screenId); if (perms.write && e.button === 0) { dragging.current = p.screenId; (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId); } }}
                   >
                     <span className="truncate">{s.name}</span>
                   </button>
@@ -234,15 +370,15 @@ export default function SignageFloorPlanPage() {
               })}
             </div>
             <p className="text-xs text-slate-500 dark:text-slate-400">
-              Red: not doing what is scheduled. Amber: a warning. Gray: its Pi is not answering. Green: all well.
-              {perms.write ? " Drag a screen, or focus it and use the arrow keys (Shift for bigger steps)." : ""}
+              Green: playing and all well. Orange stripes: playing something other than what is scheduled. Red: a problem, or its Pi is not answering. Yellow: a warning. White: all well, nothing playing right now.
+              {perms.write ? " Drag a screen, or focus it and use the arrow keys (Shift for bigger steps). Right-click a screen, or press Delete, to take it off this floor." : ""}
             </p>
           </div>
 
-          <div className="space-y-2">
-            <h2 className="text-sm font-semibold text-slate-800 dark:text-slate-100">Screens not on a floor</h2>
+          <section aria-labelledby="unplaced-title" className="space-y-2 rounded-lg border border-slate-300 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
+            <h2 id="unplaced-title" className="text-sm font-semibold text-slate-800 dark:text-slate-100">Screens not on a floor</h2>
             {unplaced.length === 0 ? <p className="text-sm text-slate-500 dark:text-slate-400">Every screen is placed.</p> : null}
-            <ul className="space-y-1">
+            <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
               {unplaced.map((s) => (
                 <li key={s.id} className="flex items-center justify-between gap-2 rounded border border-slate-300 px-2 py-1 text-sm dark:border-slate-800">
                   <span className="truncate">{s.name}</span>
@@ -254,11 +390,10 @@ export default function SignageFloorPlanPage() {
                 </li>
               ))}
             </ul>
-          </div>
+          </section>
         </div>
-      ) : building ? (
-        <p className="text-sm text-slate-600 dark:text-slate-300">{building.name} has no floors yet.</p>
       ) : null}
+      {menu ? <CalendarContextMenu menu={menu} onClose={() => setMenu(null)} /> : null}
       {!perms.write ? <p className="text-xs text-slate-500 dark:text-slate-400">Moderators arrange the plan; you can see how each screen is doing. <Link href="/signage" className="underline hover:no-underline">Back to the screens</Link></p> : null}
     </div>
   );

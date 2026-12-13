@@ -171,7 +171,7 @@ export default async function SignageGuidePage() {
 
       <GuideSection id="checks" title="Screens that are not doing what is scheduled">
         <p>
-          While a screen should be showing something, the dashboard checks that the TV is on, that the Pi reports in, that it plays what the schedule says and that its content is up to date. A screen that is not gets a red border on the Screens page and the Floor plan,
+          While a screen should be showing something, the dashboard checks that the TV is on, that the Pi reports in, that it plays what the schedule says and that its content is up to date. A screen that is not gets a red border on the Screens page and the Floor plan (on the Floor plan, a screen playing something other than what is scheduled is drawn with orange stripes instead; one that is playing with all well is green, a warning is yellow and a Pi that does not answer is red),
           a red number on the Signage menu and a notification. A screen gets a grace period after a start or a change (5 minutes unless a Signage admin changes it in Settings) before it counts. Content that is still copying to the Pi is only a warning. Nothing is raised during maintenance mode, and a Pi that is offline is the offline alert&apos;s business.
         </p>
         <Bullets>
@@ -193,7 +193,7 @@ export default async function SignageGuidePage() {
                 Floor plan
               </Link>
             </strong>
-            : buildings and floors with a picture each. A moderator drags screens onto the picture, or focuses one and uses the arrow keys (Shift for bigger steps, Delete takes it off).
+            : buildings and floors with a picture each. Pick the building and floor from the path at the top ("Main building / Main floor"): each opens a list with Add, and Rename and Delete beside every entry. A moderator drags screens onto the picture, or focuses one and uses the arrow keys (Shift for bigger steps). To take a screen off a floor (put on the wrong one, say), right-click it and choose Remove from this floor, or focus it and press Delete; it goes back to the "Screens not on a floor" card below the plan.
           </li>
         </Bullets>
       </GuideSection>
