@@ -37,6 +37,12 @@ copy of a procedure. Operator docs: INSTALL.md "Guided installer". Rules for cha
   translates the URL for psql so it behaves like the app (`test_url_for_psql`: a test that passes where the app fails is
   worse than none), and an untrusted certificate offers `no-verify` (never applied silently). An old saved `DB_SSL=require`
   becomes verify-full. `tests/installer/db-tls.sh` runs it against a PostgreSQL container with a self-signed certificate.
+- **Strict mode for client addresses is asked before the load balancer's address** (`PROXY_STRICT`, default yes, `ask_network`). Yes
+  makes the address list required behind a load balancer (`v_cidrs_required`; blank would mean "trust any") and writes
+  `SEED_TRUSTED_PROXIES_STRICT=true`, which the seed turns into the `auth.trusted_proxies_strict` setting only when there is no row yet
+  (`scripts/seed-settings.ts`, `onConflictDoNothing`), so a re-run never undoes an admin's later choice. One server with nothing in
+  front needs no list: strict with an empty list takes the address that connected. A setting the installer chooses goes to the
+  database this way, never as runtime config in `.env`. Tests: `dry-run.sh` "strict mode for client addresses", `seed-settings.test.ts`.
 - **Values go into `.env` unquoted**, so `v_envsafe` rejects whitespace, quotes, backslashes, backticks, `#`
   and `$`; the database URL's user and password are percent-encoded (`urlenc`), because compose interpolates
   `$` in env files.

@@ -45,6 +45,7 @@ step(r"Choose a number", b"1\r")  # bundled database
 step(r"Choose a number", b"1\r")  # bundled file storage
 # the port: "8x", ^H, "12", "9", DEL, "5"  ->  8125
 step(r"Port to serve", b"8x\x08" b"12" b"9\x7f" b"5\r")
+step(r"strict mode", b"\r")  # strict mode: the default (yes)
 step(r"load balancer or reverse proxy", b"\r")
 step(r"Choose a number", b"2\r")
 step(r"restoring a backup", b"\r")

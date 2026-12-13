@@ -71,7 +71,7 @@ case "${1:-}" in
     ensure_net wiz1 101
     {
       node_answers 1
-      echo SETUP=single; echo DB_MODE=bundled; echo S3_MODE=bundled; echo BEHIND_LB=no; echo STACK=standard
+      echo SETUP=single; echo DB_MODE=bundled; echo S3_MODE=bundled; echo PROXY_STRICT=yes; echo BEHIND_LB=no; echo STACK=standard
       echo ENV_COCKROACH_UI_PORT=8191
     } >"$d/answers"
     (cd "$d" && NO_COLOR=1 ./install.sh --answers answers)
@@ -92,7 +92,7 @@ case "${1:-}" in
       node_answers 1
       echo SETUP=single; echo DB_MODE=external; echo DB_INPUT=parts; echo DB_ENGINE=cockroach
       echo "DB_HOST=$WIZ_HOST"; echo DB_PORT=26599; echo DB_NAME=lampstand; echo DB_USER=root; echo DB_PASSWORD=unused
-      echo DB_SSL=disable; echo DB_TEST=yes; echo S3_MODE=bundled; echo BEHIND_LB=no; echo STACK=production
+      echo DB_SSL=disable; echo DB_TEST=yes; echo S3_MODE=bundled; echo PROXY_STRICT=no; echo BEHIND_LB=no; echo STACK=production
     } >"$d/answers"
     (cd "$d" && NO_COLOR=1 ./install.sh --answers answers)
     echo "e2e: installed against an external database; running the smoke suite"
@@ -122,7 +122,7 @@ case "${1:-}" in
       echo SETUP=single; echo DB_MODE=external; echo DB_INPUT=parts; echo DB_ENGINE=yugabyte
       echo "DB_HOST=$WIZ_HOST:15433,$WIZ_HOST:15434,$WIZ_HOST:15435"; echo DB_PORT=5433; echo DB_NAME=lampstand
       echo DB_USER=yugabyte; echo DB_PASSWORD=yugabyte; echo DB_SSL=disable; echo DB_TEST=yes
-      echo S3_MODE=bundled; echo BEHIND_LB=no; echo STACK=production
+      echo S3_MODE=bundled; echo PROXY_STRICT=no; echo BEHIND_LB=no; echo STACK=production
     } >"$d/answers"
     (cd "$d" && NO_COLOR=1 ./install.sh --answers answers)
     smoke() { (cd "$d" && docker run --rm --network=host -v "$PWD":/w -w /w -u "$(id -u):$(id -g)" -e HOME=/tmp \
@@ -161,7 +161,7 @@ CFG
     (cd "$d" && git init -q && git add -A && git -c user.email=t@t -c user.name=t commit -qm test)
     {
       node_answers 1
-      echo SETUP=cluster; echo CLUSTER_ROLE=first; echo DB_MODE=bundled; echo S3_MODE=bundled; echo TRUSTED_PROXIES=
+      echo SETUP=cluster; echo CLUSTER_ROLE=first; echo DB_MODE=bundled; echo S3_MODE=bundled; echo PROXY_STRICT=no; echo TRUSTED_PROXIES=
       echo NODES=3; echo CLUSTER_S3_CAPACITY=10G
       for i in 1 2 3; do echo "NODE_${i}_ID=wiz-$i"; echo "NODE_${i}_ADDR=$WIZ_HOST:$(db_port "$i"):$(rpc_port "$i")"; done
       echo REMOTE_MODE=ssh; echo "REMOTE_DIR=lampstand-wiz/node2"; echo "SSH_KEY=$ssh_dir/id_test"; echo "SSH_USER=$(id -un)"; echo SSH_PORT=2222; echo SSH_SAME=yes
@@ -191,7 +191,7 @@ CFG
     # Node 1: everything up to the point where it needs the others (the wizard's own steps, in order).
     {
       node_answers 1
-      echo SETUP=cluster; echo CLUSTER_ROLE=first; echo DB_MODE=bundled; echo S3_MODE=bundled; echo TRUSTED_PROXIES=
+      echo SETUP=cluster; echo CLUSTER_ROLE=first; echo DB_MODE=bundled; echo S3_MODE=bundled; echo PROXY_STRICT=no; echo TRUSTED_PROXIES=
       echo NODES=3; echo CLUSTER_S3_CAPACITY=10G
       for i in 1 2 3; do echo "NODE_${i}_ID=wiz-$i"; echo "NODE_${i}_ADDR=$WIZ_HOST:$(db_port "$i"):$(rpc_port "$i")"; done
     } >"$(ndir 1)/answers"

@@ -912,19 +912,31 @@ ask_objectstore() {
   info "The installer cannot test the bucket without the app. After it starts, upload a file in a note or wiki page to confirm."
 }
 
+# A load balancer's address list, required in strict mode (blank would mean "trust any").
+v_cidrs_required() { [[ -n ${1// /} ]] || { fail "Strict mode needs the load balancer's address (for example 10.0.0.5/32)."; return 1; }; v_cidrs "$1"; }
+
 ask_network() {
   heading "Network"
   ask_text EXTERNAL_PORT "Port to serve the dashboard on" 8100 v_port "This is the only port users or your load balancer need."
+  # Strict mode: read X-Forwarded-For from the right and believe only the proxies named here. Without it the site takes
+  # the leftmost entry, which anyone can write, so a person can choose the address that sign-in limits count against.
+  have PROXY_STRICT || hint "Strict mode makes the sign-in limits and the audit log use each person's real address. Without it anyone can send a made-up address and step around the per-address limits. Admins can change it later in Admin > Settings > Authentication."
+  ask_yn PROXY_STRICT "Use strict mode for client addresses (recommended)?" yes
+  local lb_q lb_v=v_cidrs
+  if [[ $(ans PROXY_STRICT) == yes ]]; then lb_q="address(es), space separated CIDRs"; lb_v=v_cidrs_required
+  else lb_q="address(es), space separated CIDRs (blank = trust any)"; fi
   if [[ $(ans SETUP) == cluster ]]; then
-    ask_text TRUSTED_PROXIES "Your load balancer's address(es), space separated CIDRs (blank = trust any)" "" v_cidrs \
+    ask_text TRUSTED_PROXIES "Your load balancer's $lb_q" "" "$lb_v" \
       "Set this so audit logs and rate limits see real client addresses. Example: 10.0.0.0/24"
   else
     ask_yn BEHIND_LB "Will a load balancer or reverse proxy sit in front of this server?" no
     if [[ $(ans BEHIND_LB) == yes ]]; then
-      ask_text TRUSTED_PROXIES "Its address(es), space separated CIDRs (blank = trust any)" "" v_cidrs \
+      ask_text TRUSTED_PROXIES "Its $lb_q" "" "$lb_v" \
         "Example: 10.0.0.5/32. HTTPS is expected to end at the load balancer."
     fi
   fi
+  [[ $(ans PROXY_STRICT) == no ]] && warn "Strict mode is off: anyone can choose the address the site records for them. The Security overview will flag it."
+  return 0
 }
 
 node_letter() { local s=abcdefghi; printf '%s' "${s:$(( $1 - 1 )):1}"; }
@@ -1047,6 +1059,7 @@ summary() {
   info "Files:         $(ans S3_MODE)$( [[ $(ans S3_MODE) == external ]] && echo " ($(ans S3_ENDPOINT), bucket $(ans S3_BUCKET))" )"
   info "Port:          $(ans EXTERNAL_PORT)"
   [[ -n $(ans TRUSTED_PROXIES) ]] && info "Load balancer: $(ans TRUSTED_PROXIES)"
+  info "Client addresses: $( [[ $(ans PROXY_STRICT) == yes ]] && echo "strict mode" || echo "not strict (any proxy believed)" )"
   if [[ $(ans SETUP) == cluster ]]; then
     if [[ $(ans REMOTE_MODE) == ssh ]]; then
       info "Other nodes:   installed over SSH from here (folder ~/$(ans REMOTE_DIR))"
@@ -1078,6 +1091,8 @@ write_env() {
   env_set "$f" MEILI_MASTER_KEY "$(ans MEILI_MASTER_KEY)"
   env_set "$f" EXTERNAL_PORT "$(ans EXTERNAL_PORT)"
   [[ -n $(ans TRUSTED_PROXIES) ]] && env_set "$f" TRUSTED_PROXIES "$(ans TRUSTED_PROXIES)"
+  # Read once by the seed, which stores the Strict proxy mode setting only if it has none (an admin's later choice stands).
+  [[ $(ans PROXY_STRICT) == yes ]] && env_set "$f" SEED_TRUSTED_PROXIES_STRICT true
   if [[ $(ans STACK) == production || $(ans SETUP) == cluster ]]; then env_set "$f" NODE_ENV production; fi
   env_set "$f" DB_MODE "$(ans DB_MODE)"
   [[ $(ans DB_MODE) == external ]] && env_set "$f" DATABASE_URL "$(ans DATABASE_URL)"

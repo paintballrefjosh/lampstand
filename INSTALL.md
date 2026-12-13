@@ -65,7 +65,7 @@ What it asks, in order:
 | How | One server, or several behind a load balancer. For several: is this the first machine, or are you adding one (`--join`)? |
 | Database | Bundled CockroachDB, or your own YugabyteDB/CockroachDB: host(s), port, name, user, password, encryption (verified, not verified, or none; or paste a URL). For a database cluster you list **every node** (comma separated); the app then connects to whichever answers and fails over by itself, with no load balancer in between. It offers to test the login on each host with a small `postgres` container and tells you which engine answered. |
 | File storage | Bundled Garage, or your own S3-compatible store: endpoint, bucket, keys, region, addressing style. On a network file system (NFS/SMB) it asks for a local folder for Garage's metadata, which must be on local disk. |
-| Network | The port to serve on, and (several servers, or behind a proxy) your load balancer's addresses for `TRUSTED_PROXIES`. |
+| Network | The port to serve on; whether to use strict mode for client addresses (recommended, the default: only proxies you name are believed, so a made-up `X-Forwarded-For` cannot step around the sign-in limits); and (several servers, or behind a proxy) your load balancer's addresses for `TRUSTED_PROXIES`, which strict mode requires. With nothing in front of the server, strict mode needs no list. |
 | Stack (one server) | The production stack (three database containers when the database is bundled) or the standard one (one). It suggests the standard one below 6 GB of memory. |
 | Nodes (several servers) | How many, each node's name and address, a witness if there are two, how much disk each offers for uploads. |
 | Secrets | Generated for you (`AUTH_SECRET`, the search key). If you are restoring a backup or moving servers it asks for the `AUTH_SECRET` you already have. An existing `.env`'s secrets are kept. |
@@ -127,7 +127,7 @@ is logged to `.install.log`). `--fresh` forgets the progress.
 `SETUP` (`single`|`cluster`), `CLUSTER_ROLE` (`first`|`join`), `DB_MODE` (`bundled`|`external`),
 `DB_INPUT` (`parts`|`url`), `DB_ENGINE`, `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASSWORD`,
 `DB_SSL` (`verify-full`|`no-verify`|`disable`), `DB_SSL_FALLBACK`, `DATABASE_URL`, `DB_TEST`, `S3_MODE`, `GARAGE_META_DIR`, `S3_ENDPOINT`,
-`S3_BUCKET`, `S3_ACCESS_KEY`, `S3_SECRET_KEY`, `S3_REGION`, `S3_PATH_STYLE`, `EXTERNAL_PORT`, `BEHIND_LB`,
+`S3_BUCKET`, `S3_ACCESS_KEY`, `S3_SECRET_KEY`, `S3_REGION`, `S3_PATH_STYLE`, `EXTERNAL_PORT`, `PROXY_STRICT`, `BEHIND_LB`,
 `TRUSTED_PROXIES`, `STACK` (`production`|`standard`), `NODES`, `WITNESS`, `NODE_<n>_ID`, `NODE_<n>_ADDR`
 (`host`, or `host:dbport:rpcport` when several nodes share one machine), `NODE_<n>_ROLE`
 (`full`|`data`), `CLUSTER_S3_CAPACITY`, `REUSE_SECRET`, `AUTH_SECRET`, `MEILI_MASTER_KEY`, `PEERID_<n>`
@@ -477,7 +477,9 @@ working as it is; it cannot be converted in place, see
   switch strict mode on. Left as it is (empty, strict off), the first entry wins, which a
   client can forge; Admin > Security says so and shows the addresses your own request came
   through. `TRUSTED_PROXIES` in `.env` (the older way to set this) still works while the
-  setting is blank.
+  setting is blank. The guided installer asks about strict mode and, when you choose it, the
+  first seed switches the setting on (`SEED_TRUSTED_PROXIES_STRICT` in `.env`; it never
+  overrides a value already set).
 - **The same build on every node.** Give every node the same `AUTH_SECRET` and the same
   build: the web app's page scripts and Server Actions are named by the build, so a page
   served by one node and a request answered by another must come from the same one. Either
@@ -862,6 +864,7 @@ touch:
 | `CLUSTER_S3_CAPACITY` / `GARAGE_REPLICATION_FACTOR` / `CLUSTER_S3_API_PORT` | no | What each node offers the object store (default `100G`, a ceiling), the number of copies (set when the cluster is created; default 3 with three or more nodes, else 2), and an optional published S3 port for copying files in or out. |
 | `NODE_ROLE` | no | `full` (default) or `data`: a [witness](#a-witness-node) runs only the database and object store. |
 | `TRUSTED_PROXIES` | no | Load balancer CIDRs the proxy believes `X-Forwarded-For` from (space-separated). See [multi node requirements](#requirements). |
+| `SEED_TRUSTED_PROXIES_STRICT` | no | `true` (written by the installer when strict mode is chosen): the seed switches on "Strict proxy mode" if the site has no value for it yet. Read only by the seed; change the mode later in Admin > Settings > Authentication. |
 | `BUILD_ID` / `API_IMAGE` / `WEB_IMAGE` / `MONITOR_IMAGE` | no | The build's name (default: from git) and pre-built images to run instead of building, for a cluster; `scripts/release.sh` prints them. |
 | `IMAGE_REGISTRY` | no | A registry prefix (`registry.example.org/lampstand`): `scripts/upgrade.sh` pulls the target's images from it instead of building, see [Upgrading](#upgrading-from-a-registry-build-once-pull-everywhere). Not together with the `*_IMAGE` lines. |
 | `BACKUP_MAX_UPLOAD_BYTES` | no | Largest backup file accepted by Admin > Backups > Restore > Upload (default 5 GiB). |

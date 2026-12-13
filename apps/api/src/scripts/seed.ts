@@ -12,6 +12,7 @@ import {
 } from "@lampstand/shared";
 import * as schema from "../db/schema";
 import { databaseUrl } from "../db/connection";
+import { installSettingsFromEnv } from "./seed-settings";
 
 /**
  * Idempotent seed. Safe to re-run.
@@ -118,6 +119,12 @@ async function main() {
       .insert(schema.groupMemberships)
       .values({ userId: adminUser.id, groupId: adminGroupId })
       .onConflictDoNothing();
+  }
+
+  // What the installer chose (strict proxy mode), only where the site has no value yet.
+  for (const { key, value } of installSettingsFromEnv(process.env)) {
+    const added = await db.insert(schema.settings).values({ key, value }).onConflictDoNothing().returning({ key: schema.settings.key });
+    console.log(added.length ? `[seed] setting ${key} = ${JSON.stringify(value)} (chosen at install)` : `[seed] setting ${key} already set: left alone`);
   }
 
   await pool.end();

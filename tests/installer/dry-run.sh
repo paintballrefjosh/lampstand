@@ -35,7 +35,7 @@ answers() { local f="$WORK/$1.ans"; shift; printf '%s\n' REUSE_SECRET=no "$@" >"
 
 echo "== single server, bundled everything, standard stack"
 d=$(fresh a)
-a=$(answers a SETUP=single DB_MODE=bundled S3_MODE=bundled EXTERNAL_PORT=8123 BEHIND_LB=no STACK=standard CONFIRM=yes)
+a=$(answers a SETUP=single DB_MODE=bundled S3_MODE=bundled EXTERNAL_PORT=8123 PROXY_STRICT=no BEHIND_LB=no STACK=standard CONFIRM=yes)
 run "$d" "$a" >/dev/null; rc=$?
 check "exits 0" test $rc -eq 0
 check "AUTH_SECRET is 64 hex" grep -Eq '^AUTH_SECRET=[0-9a-f]{64}$' "$d/.env"
@@ -53,7 +53,7 @@ rm -f "$d/.install-answers"
 run "$d" "$a" >/dev/null; rc=$?
 check "AUTH_SECRET unchanged" test "$(val "$d/.env" AUTH_SECRET)" = "$s1"
 check "identical answers: no backup, .env untouched" bash -c "! ls '$d'/.env.bak-* >/dev/null 2>&1"
-a2=$(answers a2 SETUP=single DB_MODE=bundled S3_MODE=bundled EXTERNAL_PORT=8124 BEHIND_LB=no STACK=standard CONFIRM=yes)
+a2=$(answers a2 SETUP=single DB_MODE=bundled S3_MODE=bundled EXTERNAL_PORT=8124 PROXY_STRICT=no BEHIND_LB=no STACK=standard CONFIRM=yes)
 rm -f "$d/.install-answers"
 run "$d" "$a2" >/dev/null; rc=$?
 check "a changed answer is written" has "$d/.env" EXTERNAL_PORT=8124
@@ -65,7 +65,7 @@ d=$(fresh b)
 a=$(answers b SETUP=single DB_MODE=external DB_INPUT=parts DB_ENGINE=yugabyte DB_HOST=db.example.org DB_PORT=5433 \
   DB_NAME=lampstand DB_USER=lampstand 'DB_PASSWORD=p@ss#w/rd$1 x' DB_SSL=verify-full \
   S3_MODE=external S3_ENDPOINT=https://s3.example.org S3_BUCKET=lampstand-files S3_ACCESS_KEY=AKIAEXAMPLE S3_SECRET_KEY=abc/def+ghi= S3_REGION=garage S3_PATH_STYLE=yes \
-  EXTERNAL_PORT=8100 BEHIND_LB=yes 'TRUSTED_PROXIES=10.0.0.0/24 192.168.1.5/32' STACK=production CONFIRM=yes)
+  EXTERNAL_PORT=8100 PROXY_STRICT=no BEHIND_LB=yes 'TRUSTED_PROXIES=10.0.0.0/24 192.168.1.5/32' STACK=production CONFIRM=yes)
 run "$d" "$a" >"$WORK/b.out"; rc=$?
 check "exits 0" test $rc -eq 0
 url=$(val "$d/.env" DATABASE_URL)
@@ -79,7 +79,7 @@ check "the password is not in the summary encoded either" bash -c "! grep -q 'p%
 
 echo "== several servers installed over SSH from the first machine"
 d=$(fresh ssh)
-a=$(answers ssh SETUP=cluster CLUSTER_ROLE=first DB_MODE=bundled S3_MODE=bundled EXTERNAL_PORT=8100 TRUSTED_PROXIES= \
+a=$(answers ssh SETUP=cluster CLUSTER_ROLE=first DB_MODE=bundled S3_MODE=bundled EXTERNAL_PORT=8100 PROXY_STRICT=no TRUSTED_PROXIES= \
   NODES=3 NODE_1_ID=node-a NODE_1_ADDR=10.0.0.11 NODE_2_ID=node-b NODE_2_ADDR=10.0.0.12 NODE_3_ID=node-c NODE_3_ADDR=10.0.0.13 \
   CLUSTER_S3_CAPACITY=100G REMOTE_MODE=ssh REMOTE_DIR=lampstand SSH_KEY= SSH_USER=deploy SSH_PORT=2222 SSH_SAME=yes \
   NODE_2_SSH_HOST=b.example.org NODE_3_SSH_HOST=10.0.0.13 REMOTE_GARAGE_META_DIR=/var/lib/lampstand-garage-meta CONFIRM=yes)
@@ -89,7 +89,7 @@ check "the summary names the ssh target of each other machine" bash -c "grep -q 
 check "the same user and port are filled in for every machine" has "$d/.install-answers" NODE_3_SSH_PORT=2222
 check "nothing is contacted on a dry run" bash -c "! grep -q 'connecting' '$WORK/ssh.out'"
 d=$(fresh ssh2)
-a=$(answers ssh2 SETUP=cluster CLUSTER_ROLE=first DB_MODE=bundled S3_MODE=bundled EXTERNAL_PORT=8100 TRUSTED_PROXIES= \
+a=$(answers ssh2 SETUP=cluster CLUSTER_ROLE=first DB_MODE=bundled S3_MODE=bundled EXTERNAL_PORT=8100 PROXY_STRICT=no TRUSTED_PROXIES= \
   NODES=2 WITNESS=no NODE_1_ID=a NODE_1_ADDR=10.0.0.11 NODE_2_ID=b NODE_2_ADDR=10.0.0.12 CLUSTER_S3_CAPACITY=100G \
   REMOTE_MODE=ssh REMOTE_DIR=lampstand SSH_KEY= SSH_USER=deploy SSH_PORT=22 SSH_SAME=no NODE_2_SSH_HOST=10.0.0.12 NODE_2_SSH_USER=ops NODE_2_SSH_PORT=2200 REMOTE_GARAGE_META_DIR= CONFIRM=yes)
 run "$d" "$a" >"$WORK/ssh2.out"; rc=$?
@@ -98,27 +98,27 @@ check "a different user and port per machine" bash -c "[ $rc -eq 0 ] && grep -q 
 echo "== own database as a three node cluster: every host in one URL"
 d=$(fresh m)
 a=$(answers m SETUP=single DB_MODE=external DB_INPUT=parts DB_ENGINE=yugabyte 'DB_HOST=db1.example.org, db2.example.org:5434,10.0.0.3' DB_PORT=5433 \
-  DB_NAME=lampstand DB_USER=lampstand DB_PASSWORD=pw DB_SSL=verify-full S3_MODE=bundled EXTERNAL_PORT=8100 BEHIND_LB=no STACK=production CONFIRM=yes)
+  DB_NAME=lampstand DB_USER=lampstand DB_PASSWORD=pw DB_SSL=verify-full S3_MODE=bundled EXTERNAL_PORT=8100 PROXY_STRICT=no BEHIND_LB=no STACK=production CONFIRM=yes)
 run "$d" "$a" >/dev/null; rc=$?
 check "exits 0" test $rc -eq 0
 check "every host is in the URL, with the default port where none was given" has "$d/.env" 'DATABASE_URL=postgresql://lampstand:pw@db1.example.org:5433,db2.example.org:5434,10.0.0.3:5433/lampstand?sslmode=verify-full'
 d=$(fresh m2)
 a=$(answers m2 SETUP=single DB_MODE=external DB_INPUT=url 'DATABASE_URL=postgresql://u:p@a.example.org:5433,b.example.org:5433,c.example.org:5433/lampstand?sslmode=require' DB_TEST=no \
-  S3_MODE=bundled EXTERNAL_PORT=8100 BEHIND_LB=no STACK=production CONFIRM=yes)
+  S3_MODE=bundled EXTERNAL_PORT=8100 PROXY_STRICT=no BEHIND_LB=no STACK=production CONFIRM=yes)
 run "$d" "$a" >/dev/null; rc=$?
 check "a pasted multi-host URL is kept as it is" has "$d/.env" 'DATABASE_URL=postgresql://u:p@a.example.org:5433,b.example.org:5433,c.example.org:5433/lampstand?sslmode=require'
 
 echo "== database encryption choices"
 d=$(fresh tls)
-a=$(answers tls SETUP=single DB_MODE=external DB_INPUT=parts DB_ENGINE=yugabyte DB_HOST=db.example.org DB_PORT=5433 DB_NAME=lampstand DB_USER=c DB_PASSWORD=pw DB_SSL=no-verify S3_MODE=bundled EXTERNAL_PORT=8100 BEHIND_LB=no STACK=production CONFIRM=yes)
+a=$(answers tls SETUP=single DB_MODE=external DB_INPUT=parts DB_ENGINE=yugabyte DB_HOST=db.example.org DB_PORT=5433 DB_NAME=lampstand DB_USER=c DB_PASSWORD=pw DB_SSL=no-verify S3_MODE=bundled EXTERNAL_PORT=8100 PROXY_STRICT=no BEHIND_LB=no STACK=production CONFIRM=yes)
 run "$d" "$a" >/dev/null
 check "no-verify (encrypt, do not check the certificate) is written as such" bash -c "grep -q '^DATABASE_URL=.*sslmode=no-verify' '$d/.env'"
 d=$(fresh tls2)
-a=$(answers tls2 SETUP=single DB_MODE=external DB_INPUT=parts DB_ENGINE=yugabyte DB_HOST=db.example.org DB_PORT=5433 DB_NAME=lampstand DB_USER=c DB_PASSWORD=pw DB_SSL=require S3_MODE=bundled EXTERNAL_PORT=8100 BEHIND_LB=no STACK=production CONFIRM=yes)
+a=$(answers tls2 SETUP=single DB_MODE=external DB_INPUT=parts DB_ENGINE=yugabyte DB_HOST=db.example.org DB_PORT=5433 DB_NAME=lampstand DB_USER=c DB_PASSWORD=pw DB_SSL=require S3_MODE=bundled EXTERNAL_PORT=8100 PROXY_STRICT=no BEHIND_LB=no STACK=production CONFIRM=yes)
 run "$d" "$a" >"$WORK/tls2.out"
 check "an old answer of 'require' becomes verify-full, with a warning (that is what the app always did with it)" bash -c "grep -q '^DATABASE_URL=.*sslmode=verify-full' '$d/.env' && grep -q 'DB_SSL=require is now verify-full' '$WORK/tls2.out'"
 d=$(fresh tls3)
-a=$(answers tls3 SETUP=single DB_MODE=external DB_INPUT=url 'DATABASE_URL=postgresql://u:p@db.example.org:5433/lampstand?sslmode=require' DB_TEST=no S3_MODE=bundled EXTERNAL_PORT=8100 BEHIND_LB=no STACK=production CONFIRM=yes)
+a=$(answers tls3 SETUP=single DB_MODE=external DB_INPUT=url 'DATABASE_URL=postgresql://u:p@db.example.org:5433/lampstand?sslmode=require' DB_TEST=no S3_MODE=bundled EXTERNAL_PORT=8100 PROXY_STRICT=no BEHIND_LB=no STACK=production CONFIRM=yes)
 run "$d" "$a" >"$WORK/tls3.out"
 check "a pasted sslmode=require is flagged: it verifies in this app" grep -q 'means VERIFY the certificate' "$WORK/tls3.out"
 
@@ -132,7 +132,7 @@ check "a host list and an encoded password survive" test "$(rw 'postgresql://u:p
 
 echo "== several servers, bundled database and store (shape C), three nodes"
 d=$(fresh c)
-a=$(answers c REMOTE_MODE=manual SETUP=cluster CLUSTER_ROLE=first DB_MODE=bundled S3_MODE=bundled EXTERNAL_PORT=8100 TRUSTED_PROXIES=10.0.0.0/24 \
+a=$(answers c REMOTE_MODE=manual SETUP=cluster CLUSTER_ROLE=first DB_MODE=bundled S3_MODE=bundled EXTERNAL_PORT=8100 PROXY_STRICT=no TRUSTED_PROXIES=10.0.0.0/24 \
   NODES=3 NODE_1_ID=node-a NODE_1_ADDR=10.0.0.11 NODE_2_ID=node-b NODE_2_ADDR=10.0.0.12 NODE_3_ID=node-c NODE_3_ADDR=10.0.0.13 \
   CLUSTER_S3_CAPACITY=200G CONFIRM=yes)
 run "$d" "$a" >/dev/null; rc=$?
@@ -147,7 +147,7 @@ check "no node is a witness" bash -c "! grep -q '^NODE_ROLE=' '$d/.env' '$p'/pre
 
 echo "== two nodes plus a witness"
 d=$(fresh w)
-a=$(answers w REMOTE_MODE=manual SETUP=cluster CLUSTER_ROLE=first DB_MODE=bundled S3_MODE=bundled EXTERNAL_PORT=8100 TRUSTED_PROXIES= \
+a=$(answers w REMOTE_MODE=manual SETUP=cluster CLUSTER_ROLE=first DB_MODE=bundled S3_MODE=bundled EXTERNAL_PORT=8100 PROXY_STRICT=no TRUSTED_PROXIES= \
   NODES=2 WITNESS=yes NODE_1_ID=a NODE_1_ADDR=10.0.0.11 NODE_2_ID=b NODE_2_ADDR=10.0.0.12 NODE_3_ID=w NODE_3_ADDR=10.0.0.13 CLUSTER_S3_CAPACITY=100G CONFIRM=yes)
 run "$d" "$a" >/dev/null; rc=$?
 check "exits 0" test $rc -eq 0
@@ -159,7 +159,7 @@ echo "== several servers, own database and own store (shape D)"
 d=$(fresh d)
 a=$(answers d REMOTE_MODE=manual SETUP=cluster CLUSTER_ROLE=first DB_MODE=external DB_INPUT=url 'DATABASE_URL=postgresql://lampstand:pw@db.example.org:5433/lampstand?sslmode=require' DB_TEST=no \
   S3_MODE=external S3_ENDPOINT=s3.example.org S3_BUCKET=lampstand-files S3_ACCESS_KEY=k S3_SECRET_KEY=s S3_REGION=garage S3_PATH_STYLE=yes \
-  EXTERNAL_PORT=8100 TRUSTED_PROXIES=10.1.0.0/16 NODES=2 NODE_1_ID=web-1 NODE_2_ID=web-2 CONFIRM=yes)
+  EXTERNAL_PORT=8100 PROXY_STRICT=no TRUSTED_PROXIES=10.1.0.0/16 NODES=2 NODE_1_ID=web-1 NODE_2_ID=web-2 CONFIRM=yes)
 run "$d" "$a" >/dev/null; rc=$?
 check "exits 0" test $rc -eq 0
 check "cluster mode and node id only" bash -c "grep -qx DEPLOY_MODE=cluster '$d/.env' && grep -qx NODE_ID=web-1 '$d/.env' && ! grep -q '^NODE_ADDR=' '$d/.env' && ! grep -q '^CLUSTER_PEERS=' '$d/.env'"
@@ -170,7 +170,7 @@ echo "== bundled object store on a network file system (only when this checkout 
 if stat -f -c %T "$REPO" | grep -Eq '^(nfs|cifs|smb|fuse\.sshfs)'; then
   nd="$REPO/tests/installer/.nfs-scratch"; rm -rf "$nd"; mkdir -p "$nd"
   cp "$REPO/install.sh" "$REPO/.env.example" "$nd/"; cp -r "$REPO/scripts" "$nd/scripts"
-  printf '%s\n' REUSE_SECRET=no SETUP=single DB_MODE=bundled S3_MODE=bundled EXTERNAL_PORT=8100 BEHIND_LB=no STACK=standard CONFIRM=yes >"$WORK/nfs.ans"
+  printf '%s\n' REUSE_SECRET=no SETUP=single DB_MODE=bundled S3_MODE=bundled EXTERNAL_PORT=8100 PROXY_STRICT=no BEHIND_LB=no STACK=standard CONFIRM=yes >"$WORK/nfs.ans"
   (cd "$nd" && NO_COLOR=1 ./install.sh --dry-run --answers "$WORK/nfs.ans" >"$WORK/nfs.out" 2>&1 </dev/null)
   check "asks for a local metadata folder instead of using the network share" grep -q 'Local folder for the object store' "$WORK/nfs.out"
   printf '%s\n' GARAGE_META_DIR=/var/lib/x >>"$WORK/nfs.ans"
@@ -181,11 +181,40 @@ else
   echo "  (skipped: this checkout is on local disk)"
 fi
 
+echo "== strict mode for client addresses"
+d=$(fresh strict1)
+a=$(answers strict1 SETUP=single DB_MODE=bundled S3_MODE=bundled EXTERNAL_PORT=8100 PROXY_STRICT=yes BEHIND_LB=no STACK=standard CONFIRM=yes)
+run "$d" "$a" >"$WORK/strict1.out"; rc=$?
+check "one server, nothing in front: exits 0" test $rc -eq 0
+check "the seed is told to store strict mode" has "$d/.env" SEED_TRUSTED_PROXIES_STRICT=true
+check "and no proxy list is needed" bash -c "! grep -q '^TRUSTED_PROXIES=' '$d/.env'"
+check "the review says strict mode" grep -q 'Client addresses: strict mode' "$WORK/strict1.out"
+d=$(fresh strict2)
+a=$(answers strict2 SETUP=single DB_MODE=bundled S3_MODE=bundled EXTERNAL_PORT=8100 PROXY_STRICT=yes BEHIND_LB=yes 'TRUSTED_PROXIES=10.0.0.5/32' STACK=standard CONFIRM=yes)
+run "$d" "$a" >/dev/null; rc=$?
+check "behind a load balancer: its address and strict mode both written" bash -c "test $rc -eq 0 && grep -qx TRUSTED_PROXIES=10.0.0.5/32 '$d/.env' && grep -qx SEED_TRUSTED_PROXIES_STRICT=true '$d/.env'"
+d=$(fresh strict3)
+a=$(answers strict3 SETUP=single DB_MODE=bundled S3_MODE=bundled EXTERNAL_PORT=8100 PROXY_STRICT=yes BEHIND_LB=yes TRUSTED_PROXIES= STACK=standard CONFIRM=yes)
+run "$d" "$a" >"$WORK/strict3.out"; rc=$?
+check "strict mode refuses a blank load balancer address" bash -c "test $rc -ne 0 && grep -q 'TRUSTED_PROXIES' '$WORK/strict3.out' && ! test -f '$d/.env'"
+d=$(fresh strict4)
+a=$(answers strict4 REMOTE_MODE=manual SETUP=cluster CLUSTER_ROLE=first DB_MODE=bundled S3_MODE=bundled EXTERNAL_PORT=8100 PROXY_STRICT=yes TRUSTED_PROXIES= NODES=2 WITNESS=no NODE_1_ID=a NODE_1_ADDR=10.0.0.1 NODE_2_ID=b NODE_2_ADDR=10.0.0.2 CLUSTER_S3_CAPACITY=1G CONFIRM=yes)
+run "$d" "$a" >"$WORK/strict4.out"; rc=$?
+check "several servers in strict mode need the load balancer's address" bash -c "test $rc -ne 0 && grep -q 'TRUSTED_PROXIES' '$WORK/strict4.out'"
+d=$(fresh strict5)
+a=$(answers strict5 SETUP=single DB_MODE=bundled S3_MODE=bundled EXTERNAL_PORT=8100 PROXY_STRICT=no BEHIND_LB=no STACK=standard CONFIRM=yes)
+run "$d" "$a" >"$WORK/strict5.out"; rc=$?
+check "strict mode off: nothing for the seed, and a warning" bash -c "test $rc -eq 0 && ! grep -q '^SEED_TRUSTED_PROXIES_STRICT=' '$d/.env' && grep -q 'Strict mode is off' '$WORK/strict5.out'"
+d=$(fresh strict6)
+printf '1\n1\n1\n\n\n\n2\n\n\n' >"$WORK/strict6.keys"
+(cd "$d" && NO_COLOR=1 ./install.sh --dry-run <"$WORK/strict6.keys" >"$WORK/strict6.out" 2>&1); rc=$?
+check "at the prompt, strict mode is asked before the load balancer and defaults to yes" bash -c "test $rc -eq 0 && grep -qx SEED_TRUSTED_PROXIES_STRICT=true '$d/.env' && awk '/strict mode/ && !s {s=NR} /load balancer or reverse proxy/ && !l {l=NR} END{exit !(s && l && s<l)}' '$WORK/strict6.out'"
+
 echo "== things it must refuse"
 refuse() { # name key=value ... (applied on top of the shape A answers)
   local name=$1; shift
   local d; d=$(fresh "r-$name")
-  local f; f=$(answers "r-$name" SETUP=single DB_MODE=bundled S3_MODE=bundled EXTERNAL_PORT=8100 BEHIND_LB=no STACK=standard CONFIRM=yes "$@")
+  local f; f=$(answers "r-$name" SETUP=single DB_MODE=bundled S3_MODE=bundled EXTERNAL_PORT=8100 PROXY_STRICT=no BEHIND_LB=no STACK=standard CONFIRM=yes "$@")
   run "$d" "$f" >/dev/null; local rc=$?
   check "refuses $name" test $rc -ne 0
 }
@@ -200,11 +229,11 @@ refuse "an ssh user with a space" SETUP=cluster CLUSTER_ROLE=first NODES=2 WITNE
 refuse "an S3 secret with a space" S3_MODE=external S3_ENDPOINT=s3.example.org S3_BUCKET=lampstand-files S3_ACCESS_KEY=k 'S3_SECRET_KEY=a b' S3_REGION=r S3_PATH_STYLE=yes
 refuse "an unknown choice" STACK=turbo
 d=$(fresh dup)
-a=$(answers dup REMOTE_MODE=manual SETUP=cluster CLUSTER_ROLE=first DB_MODE=bundled S3_MODE=bundled EXTERNAL_PORT=8100 TRUSTED_PROXIES= NODES=2 WITNESS=no NODE_1_ID=same NODE_1_ADDR=10.0.0.1 NODE_2_ID=same NODE_2_ADDR=10.0.0.2 CLUSTER_S3_CAPACITY=1G CONFIRM=yes)
+a=$(answers dup REMOTE_MODE=manual SETUP=cluster CLUSTER_ROLE=first DB_MODE=bundled S3_MODE=bundled EXTERNAL_PORT=8100 PROXY_STRICT=no TRUSTED_PROXIES= NODES=2 WITNESS=no NODE_1_ID=same NODE_1_ADDR=10.0.0.1 NODE_2_ID=same NODE_2_ADDR=10.0.0.2 CLUSTER_S3_CAPACITY=1G CONFIRM=yes)
 run "$d" "$a" >/dev/null; rc=$?
 check "refuses two nodes with one name" test $rc -ne 0
 d=$(fresh no)
-a=$(answers no SETUP=single DB_MODE=bundled S3_MODE=bundled EXTERNAL_PORT=8100 BEHIND_LB=no STACK=standard CONFIRM=no)
+a=$(answers no SETUP=single DB_MODE=bundled S3_MODE=bundled EXTERNAL_PORT=8100 PROXY_STRICT=no BEHIND_LB=no STACK=standard CONFIRM=no)
 run "$d" "$a" >/dev/null; rc=$?
 check "declining the review exits non-zero" test $rc -ne 0
 check "and writes nothing" bash -c "! test -f '$d/.env'"
@@ -213,14 +242,14 @@ echo "== the real prompts, driven by keystrokes"
 d=$(fresh k)
 # SETUP 1 (one server), DB 1 (bundled), S3 1 (bundled), port: Enter, behind a load balancer: Enter (no),
 # stack: 2 (standard), existing-secret question: Enter (no), review: Enter (yes)
-(cd "$d" && printf '1\n1\n1\n\n\n2\n\n\n' | NO_COLOR=1 ./install.sh --dry-run >/dev/null 2>&1); rc=$?
+(cd "$d" && printf '1\n1\n1\n\n\n\n2\n\n\n' | NO_COLOR=1 ./install.sh --dry-run >/dev/null 2>&1); rc=$?
 check "exits 0" test $rc -eq 0
 check "defaults used: port 8100, bundled" bash -c "grep -qx EXTERNAL_PORT=8100 '$d/.env' && grep -qx DB_MODE=bundled '$d/.env' && grep -qx S3_MODE=bundled '$d/.env'"
 check "chose the standard stack" has "$d/.install-answers" STACK=standard
 (cd "$d" && printf "" | NO_COLOR=1 ./install.sh --dry-run --fresh >/dev/null 2>&1); rc=$?
 check "no input at all is an error, not a loop" test $rc -ne 0
 d=$(fresh k2)
-(cd "$d" && printf '9\n1\n1\n1\n\n\n2\n\n\n' | NO_COLOR=1 ./install.sh --dry-run --fresh >"$WORK/oor.out" 2>&1)
+(cd "$d" && printf '9\n1\n1\n1\n\n\n\n2\n\n\n' | NO_COLOR=1 ./install.sh --dry-run --fresh >"$WORK/oor.out" 2>&1)
 check "a menu number out of range is asked again" grep -q 'Please enter a number' "$WORK/oor.out"
 
 echo "== editing an answer on a real terminal"
@@ -234,29 +263,29 @@ fi
 
 echo "== saying no at the review asks the questions again"
 d=$(fresh again)
-# first pass: one server, bundled, bundled, port 8111, no proxy, standard stack, no old secret, review: no
+# first pass: one server, bundled, bundled, port 8111, strict mode (default yes), no proxy, standard stack, no old secret, review: no
 # second pass: the same menus, port 8222, review: yes
-(cd "$d" && printf '1\n1\n1\n8111\n\n2\n\nn\n1\n1\n1\n8222\n\n2\n\n\n' | NO_COLOR=1 ./install.sh --dry-run >"$WORK/again.out" 2>&1); rc=$?
+(cd "$d" && printf '1\n1\n1\n8111\n\n\n2\n\nn\n1\n1\n1\n8222\n\n\n2\n\n\n' | NO_COLOR=1 ./install.sh --dry-run >"$WORK/again.out" 2>&1); rc=$?
 check "exits 0 after the second pass" test $rc -eq 0
 check "says it is starting again" grep -q 'Starting the questions again' "$WORK/again.out"
 check "only the second pass's answers are used" bash -c "grep -qx EXTERNAL_PORT=8222 '$d/.env' && ! grep -q 8111 '$d/.env'"
 
 echo "== answering the questions again offers the earlier answers as defaults"
 d=$(fresh prev)
-# first run: one server, bundled, bundled, port 8123, no proxy, standard stack, (no old secret), review yes
-(cd "$d" && printf '1\n1\n1\n8123\n\n2\n\n\n' | NO_COLOR=1 ./install.sh --dry-run >/dev/null 2>&1)
+# first run: one server, bundled, bundled, port 8123, strict (default), no proxy, standard stack, (no old secret), review yes
+(cd "$d" && printf '1\n1\n1\n8123\n\n\n2\n\n\n' | NO_COLOR=1 ./install.sh --dry-run >/dev/null 2>&1)
 # second run: "answer again" (2), then just Enter at every question
-(cd "$d" && printf '2\n\n\n\n\n\n\n\n' | NO_COLOR=1 ./install.sh --dry-run >"$WORK/prev.out" 2>&1); rc=$?
+(cd "$d" && printf '2\n\n\n\n\n\n\n\n\n' | NO_COLOR=1 ./install.sh --dry-run >"$WORK/prev.out" 2>&1); rc=$?
 check "exits 0 with nothing but Enter" test $rc -eq 0
 check "the earlier port is the default, and kept" bash -c "grep -qx EXTERNAL_PORT=8123 '$d/.env' && grep -q '\[8123\]' '$WORK/prev.out'"
 check "the earlier stack choice (standard) is the default, not the installer's own" has "$d/.install-answers" STACK=standard
 # a secret keeps the saved one on Enter
 d=$(fresh prev2)
-printf '%s\n' SETUP=single DB_MODE=external DB_INPUT=parts DB_ENGINE=yugabyte DB_HOST=db.example.org DB_PORT=5433 DB_NAME=lampstand DB_USER=lampstand DB_PASSWORD=sekrit DB_SSL=no-verify DB_TEST=no S3_MODE=bundled EXTERNAL_PORT=8100 BEHIND_LB=no STACK=production REUSE_SECRET=no CONFIRM=yes >"$WORK/prev2.ans"
+printf '%s\n' SETUP=single DB_MODE=external DB_INPUT=parts DB_ENGINE=yugabyte DB_HOST=db.example.org DB_PORT=5433 DB_NAME=lampstand DB_USER=lampstand DB_PASSWORD=sekrit DB_SSL=no-verify DB_TEST=no S3_MODE=bundled EXTERNAL_PORT=8100 PROXY_STRICT=no BEHIND_LB=no STACK=production REUSE_SECRET=no CONFIRM=yes >"$WORK/prev2.ans"
 (cd "$d" && NO_COLOR=1 ./install.sh --dry-run --answers "$WORK/prev2.ans" >/dev/null 2>&1)
 # again: choose "again" (2), SETUP 1, DB 2 (external), input 1 (parts), engine 1, host Enter, port Enter, name Enter, user Enter,
-# password: Enter keeps it, ssl Enter (no-verify was chosen: 2nd... default is the saved one), test: n, files 1, port Enter, lb Enter, stack Enter, confirm Enter
-(cd "$d" && printf '2\n\n\n\n\n\n\n\n\n\n\nn\n\n\n\n\n\n' | NO_COLOR=1 ./install.sh --dry-run >"$WORK/prev2.out" 2>&1)
+# password: Enter keeps it, ssl Enter (no-verify was chosen: 2nd... default is the saved one), test: n, files 1, port Enter, strict Enter, lb Enter, stack Enter, confirm Enter
+(cd "$d" && printf '2\n\n\n\n\n\n\n\n\n\n\nn\n\n\n\n\n\n\n' | NO_COLOR=1 ./install.sh --dry-run >"$WORK/prev2.out" 2>&1)
 check "a saved password is kept when you just press Enter" bash -c "grep -q 'sekrit' '$d/.env' && grep -q 'Enter keeps the one you gave before' '$WORK/prev2.out'"
 check "and the saved encryption choice is the default" bash -c "grep -q 'sslmode=no-verify' '$d/.env'"
 
@@ -269,9 +298,9 @@ fi
 
 echo "== colors"
 d=$(fresh col)
-(cd "$d" && printf '1\n1\n1\n\n\n2\n\n\n' | INSTALL_COLOR=1 ./install.sh --dry-run >"$WORK/col.out" 2>&1)
+(cd "$d" && printf '1\n1\n1\n\n\n\n2\n\n\n' | INSTALL_COLOR=1 ./install.sh --dry-run >"$WORK/col.out" 2>&1)
 check "questions are cyan, typed answers green" bash -c "grep -q \$'\\e\\[1;36m? How do you want' '$WORK/col.out' && grep -q \$'\\e\\[1;32m>' '$WORK/col.out'"
-(cd "$d" && printf '1\n1\n1\n\n\n2\n\n\n' | NO_COLOR=1 INSTALL_COLOR=1 ./install.sh --dry-run --fresh >"$WORK/nocol.out" 2>&1)
+(cd "$d" && printf '1\n1\n1\n\n\n\n2\n\n\n' | NO_COLOR=1 INSTALL_COLOR=1 ./install.sh --dry-run --fresh >"$WORK/nocol.out" 2>&1)
 check "NO_COLOR removes every escape" bash -c "! grep -q \$'\\e' '$WORK/nocol.out'"
 
 echo
