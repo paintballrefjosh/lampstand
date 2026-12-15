@@ -385,14 +385,14 @@ export function parseFfmpegAnalysis(stderr: string, askedSec: number, now: Date 
     if (/^Input #\d+/.test(line)) inInputs = true;
     else if (/^(Output #\d+|Stream mapping:)/.test(line)) inInputs = false;
     if (!inInputs) continue;
-    const v = /Stream #\d+:\d+.*?: Video: (\w+)/.exec(line);
+    const v = /Stream #\d+:\d+(?!\d).*?: Video: (\w+)/.exec(line);
     if (v && !video) {
       const size = /, (\d{2,5})x(\d{2,5})/.exec(line);
       const fps = /, ([\d.]+) fps/.exec(line);
       video = { codec: v[1]!, width: size ? Number(size[1]) : null, height: size ? Number(size[2]) : null, fps: fps ? Number(fps[1]) : null };
       continue;
     }
-    const a = /Stream #\d+:\d+.*?: Audio: (\w+)/.exec(line);
+    const a = /Stream #\d+:\d+(?!\d).*?: Audio: (\w+)/.exec(line);
     if (a && !audio) {
       const rate = /, (\d+) Hz/.exec(line);
       const layout = /, \d+ Hz, ([^,]+)/.exec(line);
@@ -449,8 +449,14 @@ const AUDIO_FILTERS = (silenceDb: number) =>
 
 /** What ffmpeg says when a filter names a stream the input does not have ("Stream specifier ':a:0' ... matches no streams"). */
 export function ffmpegMissingStream(stderr: string): "audio" | "video" | null {
-  const m = /Stream specifier '[^']*:(a|v):\d*' in filtergraph[\s\S]*?matches no streams/.exec(stderr);
-  return m ? (m[1] === "a" ? "audio" : "video") : null;
+  // Line by line: one pattern over the whole output (`[\s\S]*?matches no streams`) rescanned the rest of it from every
+  // "Stream specifier", quadratic in the output's length.
+  for (const line of stderr.split("\n")) {
+    if (!line.includes("matches no streams")) continue;
+    const m = /Stream specifier '[^']*:(a|v):\d*' in filtergraph/.exec(line);
+    if (m) return m[1] === "a" ? "audio" : "video";
+  }
+  return null;
 }
 
 /**
@@ -604,7 +610,8 @@ export function ytdlpLiveInfo(info: YtdlpInfo): { live: boolean; entry: YtdlpInf
  */
 export function ytdlpOffline(stderr: string): { offline: boolean; message: string } {
   const line = stderr.split(/\r?\n/).filter((l) => /ERROR:/.test(l)).pop() ?? stderr.trim().split(/\r?\n/).pop() ?? "";
-  const message = line.replace(/^.*?ERROR:\s*(\[[^\]]+\]\s*)?([\w-]+:\s*)?/, "").trim().slice(0, 300) || "yt-dlp could not read the page";
+  const at = line.indexOf("ERROR:");
+  const message = (at < 0 ? line : line.slice(at + "ERROR:".length)).replace(/^\s*(\[[^\]]*\]\s*)?([\w-]+:\s*)?/, "").trim().slice(0, 300) || "yt-dlp could not read the page";
   const offline = /(not currently live|will begin|is offline|premieres in|has ended|no live|not live|does not have a live|offline)/i.test(stderr);
   return { offline, message };
 }

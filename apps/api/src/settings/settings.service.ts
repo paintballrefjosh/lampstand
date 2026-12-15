@@ -1,6 +1,6 @@
 import { Injectable, Inject, BadRequestException, type OnModuleInit } from "@nestjs/common";
 import { eq, asc } from "drizzle-orm";
-import { ALERT_KEYS, ASSISTANT_KEYS, REPORT_KEYS, findKnownSetting, findTogglePrerequisite, validateSettingValue } from "@lampstand/shared";
+import { ALERT_KEYS, ASSISTANT_KEYS, REPORT_KEYS, findKnownSetting, findTogglePrerequisite, validateSettingValue, trimTrailingSlashes } from "@lampstand/shared";
 import { DB, type Db } from "../db/db.module";
 import { gatherAssistantReadiness } from "../assistant/readiness";
 import { CACHE_ROOM, ClusterBus } from "../cluster/cluster-bus.service";
@@ -103,7 +103,7 @@ export class SettingsService implements OnModuleInit {
     const fromEnv = process.env.APP_URL?.split(",")[0]?.trim() ?? "";
     const fromOrigin =
       fallbackOrigin && /^https?:\/\//i.test(fallbackOrigin) ? fallbackOrigin.trim() : "";
-    return (fromSetting || fromEnv || fromOrigin || "").replace(/\/+$/, "");
+    return trimTrailingSlashes(fromSetting || fromEnv || fromOrigin || "");
   }
 
   async set(key: string, value: unknown, byUserId: string | null): Promise<void> {

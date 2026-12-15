@@ -38,7 +38,7 @@ export function parseMonitorSchedule(text: string): ScheduleWindow[] {
   for (const raw of text.split(/[;\n]/)) {
     const part = raw.trim();
     if (!part) continue;
-    const m = /^(\S+)\s+(\S+)\s*-\s*(\S+)$/.exec(part);
+    const m = /^(\S+)\s+([^\s-]+)\s*-\s*(\S+)$/.exec(part);
     if (!m) throw new Error(`"${part}" should look like "Sun 08:00-13:00"`);
     const days = new Set<number>();
     for (const d of m[1]!.split(",")) {

@@ -1,7 +1,7 @@
 import { Injectable, type CanActivate, type ExecutionContext, UnauthorizedException, ForbiddenException } from "@nestjs/common";
 import { Reflector } from "@nestjs/core";
 import { decode } from "@auth/core/jwt";
-import { crossOriginWriteRefused, parseOriginList } from "@lampstand/shared";
+import { crossOriginWriteRefused, parseOriginList, trimTrailingSlashes } from "@lampstand/shared";
 import { IS_PUBLIC_KEY } from "./public.decorator";
 import { SESSION_ONLY_KEY, READ_ONLY_PER_OPERATION_KEY } from "./session-only.decorator";
 import { OPERATIONAL_ONLY_KEY } from "./operational-only.decorator";
@@ -36,7 +36,7 @@ function pathWithoutApiPrefix(url: string): string {
 export function enforceMustChangePassword(user: AuthenticatedUser, req: { method?: string; url?: string }): void {
   if (!user.mustChangePassword) return;
   const method = (req.method || "GET").toUpperCase();
-  const path = pathWithoutApiPrefix(req.url || "/").replace(/\/+$/, "") || "/";
+  const path = trimTrailingSlashes(pathWithoutApiPrefix(req.url || "/")) || "/";
   for (const allow of MUST_CHANGE_PASSWORD_ALLOW) {
     if (allow.method === method && allow.path === path) return;
   }

@@ -3,6 +3,8 @@
  * repository (GitHub, GitLab, or Gitea/Forgejo) and lists the commits the running build does not have. Pure rules and the shape the admin Updates page shows.
  */
 
+import { trimTrailingSlashes } from "./text";
+
 export const UPDATE_KEYS = {
   enabled: "updates.check_enabled",
   repository: "updates.repository",
@@ -61,7 +63,7 @@ export function parseUpdateRepository(value: string): UpdateRepository | null {
     return null;
   }
   if ((u.protocol !== "https:" && u.protocol !== "http:") || u.username || u.password || u.search || u.hash) return null;
-  const path = u.pathname.replace(/^\/+|\/+$/g, "").replace(/\.git$/, "");
+  const path = trimTrailingSlashes(u.pathname).replace(/^\/+/, "").replace(/\.git$/, "");
   const parts = path.split("/");
   if (parts.length < 2 || !parts.every((p) => /^[A-Za-z0-9._-]{1,100}$/.test(p) && p !== "." && p !== "..")) return null;
   if (u.hostname === "github.com" && parts.length !== 2) return null;

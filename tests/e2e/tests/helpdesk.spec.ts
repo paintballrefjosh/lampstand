@@ -91,7 +91,7 @@ test.describe("Helpdesk: waiting on the requester, saved replies, mailbox settin
     await newTicket(page, `${PREFIX} printer jam`);
     await page.getByTestId("canned-pick").selectOption({ label: `${PREFIX} restart it` });
     const box = page.getByPlaceholder("Add a comment…");
-    await expect(box).toHaveValue(new RegExp(`\\(${PREFIX.replace(/[[\]]/g, "\\$&")} printer jam\\): please restart it`));
+    await expect(box).toHaveValue(new RegExp(`\\(${PREFIX.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")} printer jam\\): please restart it`));
     await expect(box).not.toHaveValue(/\{\{ticket_number\}\}/);
     await expect(box).not.toHaveValue(/\{\{agent\}\}/);
     // The requester is the signed-in user here, but the people list is read-only for them in some set-ups, so it may stay a placeholder.

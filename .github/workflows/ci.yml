@@ -107,7 +107,7 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.13" # Debian 13 (trixie), what the Pis run
-      - run: pip install -r services/signage-agent/requirements-test.txt
+      - run: pip install --require-hashes -r services/signage-agent/requirements-test.txt
       - name: pytest
         working-directory: services/signage-agent
         run: python -m pytest -q -p no:cacheprovider --cov=signage_agent --cov-report=xml tests

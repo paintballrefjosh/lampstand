@@ -1,3 +1,4 @@
+import { trimTrailingSlashes } from "@lampstand/shared";
 import { Agent } from "undici";
 import { LlmError, type LlmClient, type LlmSession, type LlmTurn } from "./llm-client";
 
@@ -33,7 +34,7 @@ export class OpenAiCompatLlm implements LlmClient {
     const tools = opts.tools.map((t) => ({ type: "function" as const, function: { name: t.name, description: t.description, parameters: t.inputSchema } }));
     const cfg = this.cfg;
     const dispatcher = this.dispatcher;
-    const url = `${cfg.baseUrl.replace(/\/+$/, "")}/chat/completions`;
+    const url = `${trimTrailingSlashes(cfg.baseUrl)}/chat/completions`;
 
     return {
       async turn(onText, signal): Promise<LlmTurn> {

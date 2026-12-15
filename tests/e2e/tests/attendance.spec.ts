@@ -134,7 +134,7 @@ test("attendance: plan, event, counting, dashboard and the plan editor", async (
 
     // The plan editor: draw a rectangle by dragging, then save, and it is in the plan.
     await page.goto(`/attendance/plans/${roomId}`);
-    await expect(page.getByRole("heading", { name: new RegExp(ROOM.replace(/[[\]]/g, "\\$&")) })).toBeVisible();
+    await expect(page.getByRole("heading", { name: new RegExp(ROOM.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")) })).toBeVisible();
     await expect(page.getByText("On this plan (3 boxes, 3 objects)")).toBeVisible();
     await page.getByRole("button", { name: "Rectangle" }).click();
     const canvas = page.getByRole("application", { name: /Floor plan canvas/ }).locator("svg").first();

@@ -60,15 +60,25 @@ export interface ParsedDbUrl {
  * Returns null when it is not a postgres URL.
  */
 export function parseDbUrl(url: string): ParsedDbUrl | null {
-  const m = /^(postgres(?:ql)?:\/\/)([^/?#]*@)?([^/?#]+)([/?#].*)?$/.exec(url);
-  if (!m) return null;
+  // Split by hand: the one regular expression this was (`([^/?#]*@)?([^/?#]+)`) took quadratic time on a long
+  // authority full of "@", since both groups could take every character but the last "@".
+  const scheme = /^postgres(?:ql)?:\/\//.exec(url)?.[0];
+  if (!scheme) return null;
+  const afterScheme = url.slice(scheme.length);
+  const restAt = afterScheme.search(/[/?#]/);
+  const authority = restAt < 0 ? afterScheme : afterScheme.slice(0, restAt);
+  const rest = restAt < 0 ? "" : afterScheme.slice(restAt);
+  const at = authority.lastIndexOf("@");
+  const userinfo = at < 0 ? "" : authority.slice(0, at + 1);
+  const hosts = authority.slice(at + 1);
+  if (!hosts) return null;
   const seeds: DbSeed[] = [];
-  for (const entry of m[3]!.split(",")) {
+  for (const entry of hosts.split(",")) {
     const h = /^(\[[^\]]+\]|[^:]+)(?::(\d*))?$/.exec(entry.trim());
     if (!h) return null;
     seeds.push({ host: h[1]!, port: h[2] ?? "" });
   }
-  return { scheme: m[1]!, userinfo: m[2] ?? "", seeds, rest: m[4] ?? "" };
+  return { scheme, userinfo, seeds, rest };
 }
 
 /** The URL with just one of its hosts. */

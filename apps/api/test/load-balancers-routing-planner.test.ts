@@ -238,7 +238,7 @@ describe("planner: HTTPS and redirects", () => {
     expect(routes[0]!.https && routes[0]!.redirect).toBe(true);
     const plan = planCluster(input(brownfield(), routes));
     const target = plan.targets[0]!;
-    const redirect = target.httpRules.find((r) => r.frontend === "http-in")!.rules.find((r) => r.type === "redirect" && String(r.cond_test).includes("app.example.org"))!;
+    const redirect = target.httpRules.find((r) => r.frontend === "http-in")!.rules.find((r) => r.type === "redirect" && / -m str app\.example\.org /.test(String(r.cond_test)))!;
     expect(redirect.cond_test).toBe("{ hdr(host),field(1,:),lower -m str app.example.org } !{ path_beg /.well-known/acme-challenge/ }");
     const httpsRoutes = target.switchRules.find((r) => r.frontend === "lampstand_https");
     expect(httpsRoutes?.rules[0]?.name).toBe("app");

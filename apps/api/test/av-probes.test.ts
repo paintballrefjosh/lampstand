@@ -245,6 +245,16 @@ describe("vMix", () => {
 });
 
 describe("Sennheiser EW-DX", () => {
+  it("SSCv1: a reply cannot reach Object.prototype", () => {
+    const tree: Record<string, unknown> = {};
+    // JSON.parse makes "__proto__" an own key, as a reply off the network would.
+    sscMerge(tree, JSON.parse('{"__proto__": {"polluted": true}, "constructor": {"prototype": {"polluted": true}}, "rx1": {"name": "A"}}'));
+    sscMerge(tree, JSON.parse('{"rx1": {"__proto__": {"polluted": true}}}'));
+    expect(({} as Record<string, unknown>).polluted).toBeUndefined();
+    expect(Object.prototype).not.toHaveProperty("polluted");
+    expect(tree).toEqual({ rx1: { name: "A" } });
+  });
+
   it("SSCv1: merges answers, ignores error replies, and judges batteries", () => {
     const tree: Record<string, unknown> = {};
     sscMerge(tree, { device: { identity: { product: "EWDX2CHS" } } });

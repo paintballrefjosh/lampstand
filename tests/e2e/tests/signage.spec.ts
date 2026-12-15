@@ -105,7 +105,7 @@ test("signage: every page of the module, its forms and its own settings pages", 
     await page.getByRole("button", { name: /add to the schedule/i }).click();
     const dialog = page.getByRole("dialog");
     await expect(dialog).toBeVisible();
-    await expect(dialog.getByRole("option", { name: new RegExp(GROUP.replace(/[[\]]/g, "\\$&")) })).toHaveCount(1);
+    await expect(dialog.getByRole("option", { name: new RegExp(GROUP.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")) })).toHaveCount(1);
     await expect(dialog.getByLabel("Priority")).toHaveValue("3");
     await dialog.getByText("Repeats", { exact: true }).click();
     await dialog.getByLabel("Repeat", { exact: true }).selectOption("monthly");

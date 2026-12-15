@@ -284,12 +284,38 @@ function collectorSlots(c: ServiceCollector): Array<{ slot: Slot; value: string;
  * commits DDL implicitly, outside any transaction, so a CREATE or DROP must never get that far.
  */
 export function sqlReadProblem(query: string): string | null {
-  const first = query.replace(/^(?:\s|--[^\n]*\n|\/\*[\s\S]*?\*\/|\()*/, "").split(/[\s(;]/)[0]?.toUpperCase() ?? "";
+  const first = skipSqlPreamble(query).split(/[\s(;]/)[0]?.toUpperCase() ?? "";
   if (!["SELECT", "WITH", "SHOW", "EXPLAIN", "VALUES", "TABLE", "DESCRIBE", "DESC"].includes(first)) {
     return `only a query that reads may run (SELECT, WITH, SHOW ...), not ${first || "an empty one"}`;
   }
   if (/\binto\s+(?:out|dump)file\b/i.test(query)) return "a query may not write a file";
   return null;
+}
+
+/**
+ * The query without what may come before its first keyword: whitespace, `-- line` and `/* block *\/` comments, and
+ * opening parentheses. An unclosed comment is left in place, so it is refused. Walked by hand: the regular expression this replaced took
+ * quadratic time on a long run of "*\/--".
+ */
+function skipSqlPreamble(query: string): string {
+  let i = 0;
+  while (i < query.length) {
+    const c = query[i]!;
+    if (c === "(" || /\s/.test(c)) {
+      i++;
+    } else if (query.startsWith("--", i)) {
+      const end = query.indexOf("\n", i + 2);
+      if (end < 0) return query.slice(i);
+      i = end + 1;
+    } else if (query.startsWith("/*", i)) {
+      const end = query.indexOf("*/", i + 2);
+      if (end < 0) return query.slice(i);
+      i = end + 2;
+    } else {
+      break;
+    }
+  }
+  return query.slice(i);
 }
 
 /** True when a template runs commands on the host (an ssh collector): saving or attaching it needs a confirmation. */

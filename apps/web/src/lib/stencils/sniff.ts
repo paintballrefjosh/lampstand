@@ -16,8 +16,26 @@ export function sniffPicture(b: Uint8Array): PictureKind | null {
   if ((b[0] === 0x49 && b[1] === 0x49 && b[2] === 0x2a && b[3] === 0) || (b[0] === 0x4d && b[1] === 0x4d && b[2] === 0 && b[3] === 0x2a)) return "tiff";
   // SVG is text: look for an <svg element near the start (after an XML declaration, comments, a BOM)
   const head = new TextDecoder("utf-8").decode(b.subarray(0, Math.min(b.length, 2048)));
-  if (/^﻿?\s*(<\?xml[^>]*\?>\s*)?(<!--[\s\S]*?-->\s*)*(<!DOCTYPE[^>]*>\s*)?<svg[\s>]/i.test(head)) return "svg";
-  return null;
+  return looksLikeSvg(head) ? "svg" : null;
+}
+
+/**
+ * True when the text opens with an <svg element, after an optional BOM, XML declaration, comments and DOCTYPE.
+ * Walked by hand: the single regular expression this replaced (`(<!--[\s\S]*?-->\s*)*`) backtracked exponentially
+ * on "<!--" followed by many "--><!--".
+ */
+function looksLikeSvg(text: string): boolean {
+  let s = text.replace(/^﻿/, "").trimStart();
+  const decl = /^<\?xml[^>]*\?>/i.exec(s);
+  if (decl) s = s.slice(decl[0].length).trimStart();
+  while (s.startsWith("<!--")) {
+    const end = s.indexOf("-->", 4);
+    if (end < 0) return false;
+    s = s.slice(end + 3).trimStart();
+  }
+  const doctype = /^<!DOCTYPE[^>]*>/i.exec(s);
+  if (doctype) s = s.slice(doctype[0].length).trimStart();
+  return /^<svg[\s>]/i.test(s);
 }
 
 /** Extensions of files that can hold pictures, by what to do with them. */

@@ -5,6 +5,8 @@
  * shape change) we return `{ queueDepth: null, error }` and the caller leaves
  * the SNMP-derived status alone.
  */
+import { trimTrailingSlashes } from "@lampstand/shared";
+
 export interface FieryProbeOptions {
   apiUrl: string;
   apiKey: string;
@@ -19,7 +21,7 @@ export interface FieryProbeResult {
 export async function probeFieryQueue(opts: FieryProbeOptions): Promise<FieryProbeResult> {
   if (!opts.apiUrl) return { queueDepth: null, error: "no fiery api url" };
   // Trim a trailing slash so we don't end up with `//live`.
-  const base = opts.apiUrl.replace(/\/+$/, "");
+  const base = trimTrailingSlashes(opts.apiUrl);
   const url = `${base}/live/api/v5/jobs?status=printing,spooling`;
   try {
     const res = await fetch(url, {

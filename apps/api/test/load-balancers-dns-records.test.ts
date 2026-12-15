@@ -47,7 +47,7 @@ class FakeCloudflare implements CloudflareApi {
   deleteFails = new Set<string>();
   private seq = 0;
   async zoneFor(name: string): Promise<CloudflareZone> {
-    if (!name.endsWith("example.org")) throw new CloudflareError("no zone", "not-found");
+    if (name !== "example.org" && !name.endsWith(".example.org")) throw new CloudflareError("no zone", "not-found");
     return { id: "zone-org", name: "example.org" };
   }
   async listRecords(_zone: string, filter: { name?: string; type?: string } = {}): Promise<CloudflareRecord[]> {

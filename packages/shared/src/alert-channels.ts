@@ -1,3 +1,4 @@
+import { trimTrailingSlashes } from "./text";
 import type { AlertChannelEvents, AlertChannelType } from "./schemas/alert-channel";
 import { contactHostProblem } from "./contact-host";
 import { blockedAddress } from "./schemas/livestream";
@@ -114,7 +115,7 @@ export function buildAlertRequests(channel: AlertChannelForSend, event: AlertEve
   switch (channel.type) {
     case "ntfy": {
       // JSON publishing to the server root: titles in any language survive (a `Title` header must be ASCII).
-      const server = str(channel.config.server, "https://ntfy.sh").replace(/\/+$/, "");
+      const server = trimTrailingSlashes(str(channel.config.server, "https://ntfy.sh"));
       return [
         json(
           `${server}/`,
@@ -229,7 +230,8 @@ export function alertDestinationProblem(type: AlertChannelType, raw: string): st
   if (u.username || u.password) return "Put the credentials in the secret field, not in the address.";
   const hostProblem = contactHostProblem(u.hostname);
   if (hostProblem) return `That address is not allowed: ${hostProblem}`;
-  const allow = ALLOWED_HOSTS[type];
+  // Own keys only: `type` comes from a request, and "constructor" or "toString" would otherwise be found on the prototype.
+  const allow = Object.hasOwn(ALLOWED_HOSTS, type) ? ALLOWED_HOSTS[type] : undefined;
   if (allow) {
     if (u.protocol !== "https:") return "This service's webhook addresses start with https://.";
     if (!allow(u.hostname.toLowerCase())) return `That does not look like a ${type === "teams" ? "Microsoft Teams workflow" : type} webhook address.`;

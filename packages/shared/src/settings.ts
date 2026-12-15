@@ -1857,7 +1857,7 @@ export function validateSettingValue(key: string, value: unknown): string | null
     case INBOUND_KEYS.mailbox:
       return typeof value === "string" && value.trim() !== "" && value.length <= 100 && !/[\u0000-\u001f]/.test(value) ? null : "Enter a folder name, for example INBOX.";
     case INBOUND_KEYS.address:
-      return typeof value === "string" && (value === "" || /^[^\s@<>"]+@[^\s@<>"]+\.[^\s@<>"]+$/.test(value)) ? null : "Enter an email address, for example help@church.org.";
+      return typeof value === "string" && (value === "" || /^[^\s@<>"]+@[^\s@<>".]+(?:\.[^\s@<>".]+)+$/.test(value)) ? null : "Enter an email address, for example help@church.org.";
     case CLIENT_IP_KEYS.trustedProxies:
       return trustedProxiesProblem(value);
     case INBOUND_KEYS.authServer:

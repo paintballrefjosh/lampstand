@@ -1,5 +1,6 @@
 "use client";
 
+import { trimTrailingSlashes } from "@lampstand/shared";
 import { useCallback, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -39,7 +40,7 @@ export function ClusterChrome({ clusterId, children }: { clusterId: string; chil
   }
 
   const active = (href: string) => {
-    const here = pathname.replace(/\/+$/, "");
+    const here = trimTrailingSlashes(pathname);
     if (href === "") return here === base;
     return here === `${base}${href}` || here.startsWith(`${base}${href}/`);
   };

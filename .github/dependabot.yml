@@ -74,7 +74,11 @@ updates:
       codeql-action:
         patterns: ["github/codeql-action*"]
   - package-ecosystem: docker
-    directories: [/apps/api, /apps/web, /services/monitor, /services/vision, /infra/garage]
+    directories:
+      [/apps/api, /apps/web, /services/monitor, /services/vision, /infra/garage,
+       /tests/signage/fake-pi, /tests/loadbalancers/images/acme-challenge, /tests/loadbalancers/images/client,
+       /tests/loadbalancers/images/cloudflare, /tests/loadbalancers/images/node, /tests/loadbalancers/images/pebble,
+       /tests/loadbalancers/images/web]
     schedule:
       interval: weekly
     cooldown:
@@ -85,7 +89,7 @@ updates:
       - dependency-name: "node"
         update-types: ["version-update:semver-major"]
   - package-ecosystem: pip
-    directory: /services/signage-agent
+    directories: [/services/signage-agent, /services/vision]
     schedule:
       interval: weekly
     cooldown:

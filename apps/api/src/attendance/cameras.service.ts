@@ -1,3 +1,4 @@
+import { trimTrailingSlashes } from "@lampstand/shared";
 import { BadRequestException, Inject, Injectable, Logger, NotFoundException, OnModuleInit, ServiceUnavailableException } from "@nestjs/common";
 import { and, asc, eq, isNull, lt, or, sql } from "drizzle-orm";
 import {
@@ -218,7 +219,7 @@ export class CamerasService implements OnModuleInit {
     }
     let res: Response;
     try {
-      res = await fetch(`${base.replace(/\/+$/, "")}/compose`, {
+      res = await fetch(`${trimTrailingSlashes(base)}/compose`, {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ planW: room.widthFt, planD: room.depthFt, ppf, format, cameras }),
@@ -272,7 +273,7 @@ export class CamerasService implements OnModuleInit {
     if (cameras.length < 2) throw new BadRequestException("Lining up needs at least two cameras.");
     let res: Response;
     try {
-      res = await fetch(`${base.replace(/\/+$/, "")}/align`, {
+      res = await fetch(`${trimTrailingSlashes(base)}/align`, {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ planW: room.widthFt, planD: room.depthFt, cameras }),
@@ -423,7 +424,7 @@ export class CamerasService implements OnModuleInit {
       .slice(0, 3000);
     let res: Response;
     try {
-      res = await fetch(`${base.replace(/\/+$/, "")}/fisheye/read`, {
+      res = await fetch(`${trimTrailingSlashes(base)}/fisheye/read`, {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ jpegB64: jpeg.toString("base64"), referenceB64: pic?.ref ?? undefined, camera: fisheye, seats, minScore: 0.1 }),
@@ -499,7 +500,7 @@ export class CamerasService implements OnModuleInit {
     if (!base) throw new ServiceUnavailableException("Camera counting is not set up on this install (no vision service).");
     let res: Response;
     try {
-      res = await fetch(`${base.replace(/\/+$/, "")}/detect?min_score=0.1`, { method: "POST", headers: { "content-type": "image/jpeg" }, body: new Uint8Array(jpeg), signal: AbortSignal.timeout(30_000) });
+      res = await fetch(`${trimTrailingSlashes(base)}/detect?min_score=0.1`, { method: "POST", headers: { "content-type": "image/jpeg" }, body: new Uint8Array(jpeg), signal: AbortSignal.timeout(30_000) });
     } catch (err) {
       throw new Error(`The vision service did not answer (${(err as Error).message}).`);
     }
@@ -517,7 +518,7 @@ export class CamerasService implements OnModuleInit {
     const base = process.env.VISION_URL;
     if (!base) return { configured: false, ok: false, error: null, model: null };
     try {
-      const res = await fetch(`${base.replace(/\/+$/, "")}/health`, { signal: AbortSignal.timeout(5000) });
+      const res = await fetch(`${trimTrailingSlashes(base)}/health`, { signal: AbortSignal.timeout(5000) });
       if (!res.ok) return { configured: true, ok: false, error: `It answered ${res.status}.`, model: null };
       const body = (await res.json().catch(() => ({}))) as { model?: string };
       return { configured: true, ok: true, error: null, model: body.model ?? null };

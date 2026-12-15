@@ -1,3 +1,4 @@
+import { trimTrailingSlashes } from "@lampstand/shared";
 import type { DpBackend, DpBind, DpHttpRule, DpSwitchingRule } from "../dataplane/types";
 import { LB_CERT_DIR, compareRoutes, routeCondition } from "../shared/node-layout";
 import type { LbChange } from "@lampstand/shared";
@@ -178,7 +179,7 @@ function planNode(node: PlanNodeInput, snap: NodeSnapshot, input: PlanInput, rou
 }
 
 function sameFolder(a: unknown, b: string): boolean {
-  return typeof a === "string" && a.replace(/\/+$/, "") === b.replace(/\/+$/, "");
+  return typeof a === "string" && trimTrailingSlashes(a) === trimTrailingSlashes(b);
 }
 
 /** The frontend that binds the port: an existing one (its rules are added to it), else the one Lampstand creates. */
@@ -315,7 +316,7 @@ function planSwitchList(
   }
   for (const [key, r] of managedByKey) {
     if (desiredKeys.has(key)) continue;
-    changes.push(change("remove", `route ${key.replace("|", "")} on ${frontend}`, String(r.name), null));
+    changes.push(change("remove", `route ${key.replaceAll("|", "")} on ${frontend}`, String(r.name), null));
     edits++;
   }
   if (edits === 0) changes.push(change("change", `routing order on ${frontend}`, null, null));
