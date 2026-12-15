@@ -26,8 +26,9 @@
   "devDependencies": {
     "@types/node": "20.19.43",
     "@types/pg": "8.23.1",
-    "@vitest/coverage-v8": "2.1.9",
+    "@vitest/coverage-v8": "5.1.2",
     "typescript": "5.9.3",
-    "vitest": "2.1.9"
+    "vite": "8.4.0",
+    "vitest": "5.1.2"
   }
 }

@@ -74,7 +74,11 @@
       "@smithy/core@^3": "3.41.1",
       "@smithy/credential-provider-imds@^4": "4.5.2",
       "@smithy/signature-v4@^5": "5.7.5",
-      "@smithy/types@^4": "4.20.0"
+      "@smithy/types@^4": "4.20.0",
+      "postcss-selector-parser@^6": "6.1.6",
+      "terser@^5": "5.51.4",
+      "minimatch@^11": "11.0.10",
+      "@esbuild-kit/core-utils>esbuild": "0.25.12"
     },
     "patchedDependencies": {
       "@fastify/busboy@3.2.3": "patches/@fastify__busboy@3.2.3.patch",
