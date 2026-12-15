@@ -20,7 +20,6 @@ import {
   streamUrlProblem,
   describeMonitorSchedule,
   formatMonitorSchedule,
-  parseMonitorSchedule,
   summariseDestinations,
   twitchLogin,
   updateLivestreamSchema,

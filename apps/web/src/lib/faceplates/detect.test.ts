@@ -71,7 +71,7 @@ describe("detectPorts", () => {
     for (const t of cages) expect(found[0]!.boxes.some((b) => near(b, t, 6)), `cage at ${t.x},${t.y}`).toBe(true);
     // the vents may come out as a group of their own, but a much smaller one than the cages
     for (const g of found.slice(1)) expect(g.w).toBeLessThan(found[0]!.w * 0.5);
-  });
+  }, 30_000); // a full-size picture, run several times: about 6 s alone, more with coverage on
 
   it("finds nothing on a plain panel", () => {
     expect(detectPorts(panel(400, 100, []))).toEqual([]);
