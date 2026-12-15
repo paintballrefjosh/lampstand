@@ -3,7 +3,7 @@
 # /etc/lampstand-signage-simulated makes the agent skip the hardware steps (model check, raspi-config, systemd units) and say so.
 # The host keys are removed here and made when a container starts: like a real Pi's first boot, each fake Pi has its own
 # (shared keys make the dashboard take a second Pi for the first one at a new address). Never used outside tests/signage/.
-FROM debian:trixie-slim
+FROM debian:trixie-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0
 RUN apt-get update \
  && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
       openssh-server sudo python3 nftables iw v4l-utils mpv tini sshpass ca-certificates \

@@ -67,6 +67,7 @@ export async function convertDocx(buffer: Buffer, uploadImage: UploadImage): Pro
   const turndown = new TurndownService({ headingStyle: "atx", codeBlockStyle: "fenced" });
   turndown.use(gfm);
   // Text that merely LOOKS like markup in the document ("<b>", "<img onerror=...>") must stay text in the page.
+  // turndown's own escape runs first and already doubles every backslash, so a "\<" in the text cannot undo this.
   const escapeMarkdown = turndown.escape.bind(turndown);
   turndown.escape = (text: string) => escapeMarkdown(text).replace(/</g, "\\<");
   return turndown.turndown(dropUnsafeLinks(result.value)).trim();

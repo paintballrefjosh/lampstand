@@ -58,6 +58,7 @@ export * from "./rack-layout";
 export * from "./port-sheet";
 export * from "./request-origin";
 export * from "./alert-channels";
+export * from "./text";
 export * from "./monitor-schedule";
 export * from "./disk-forecast";
 export * from "./monthly-report";

@@ -1,5 +1,5 @@
 import { Injectable } from "@nestjs/common";
-import { LOADBALANCER_KEYS } from "@lampstand/shared";
+import { LOADBALANCER_KEYS, trimTrailingSlashes } from "@lampstand/shared";
 import { outboundBlockedMessage, outboundFetch } from "../../net/outbound";
 import { SettingsService } from "../../settings/settings.service";
 
@@ -85,7 +85,7 @@ export class CloudflareClient implements CloudflareApi {
    */
   constructor(token: string, baseUrl: string = CLOUDFLARE_API_URL) {
     this.#token = token;
-    this.#baseUrl = baseUrl.replace(/\/+$/, "");
+    this.#baseUrl = trimTrailingSlashes(baseUrl);
   }
 
   /** The zone that holds a name: the longest suffix of it that is a zone of this account. A "*." prefix is ignored. */

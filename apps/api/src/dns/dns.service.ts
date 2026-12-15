@@ -1,3 +1,4 @@
+import { trimTrailingSlashes } from "@lampstand/shared";
 import {
   Injectable,
   BadRequestException,
@@ -96,7 +97,7 @@ export class DnsService {
     const apiToken = (await this.settings.get("dns.api_token")) as string | undefined;
     const verifyTls = ((await this.settings.get("dns.verify_tls")) as boolean | undefined) ?? false;
     if (!baseUrl?.trim() || !apiToken) return null;
-    return { baseUrl: baseUrl.trim().replace(/\/+$/, ""), apiToken, verifyTls };
+    return { baseUrl: trimTrailingSlashes(baseUrl.trim()), apiToken, verifyTls };
   }
 
   /** The Technitium connection, or 503 when unconfigured. Shared with the IPAM sync. */
@@ -608,7 +609,7 @@ export class DnsService {
    */
   async testConnection(overrides: DnsTestInput): Promise<{ ok: boolean; message: string }> {
     const stored = await this.config();
-    const baseUrl = (overrides.baseUrl?.trim() || stored?.baseUrl || "").replace(/\/+$/, "");
+    const baseUrl = trimTrailingSlashes(overrides.baseUrl?.trim() || stored?.baseUrl || "");
     // Empty token = the masked secret input was left as "(unchanged)".
     const apiToken = overrides.apiToken || stored?.apiToken || "";
     const verifyTls =

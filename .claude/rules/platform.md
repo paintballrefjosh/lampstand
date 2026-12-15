@@ -31,6 +31,11 @@ A reference such as "see ## Search" means the section of that name in CLAUDE.md 
   except the web's `.next/cache`. The IPAM/monitor ping works unprivileged through Docker's default
   `net.ipv4.ping_group_range`; `NET_RAW` stays in compose for runtimes that restrict that. A new feature that
   writes to the container filesystem must use `/tmp`, an S3 key or the database.
+- **Every `FROM` is `tag@sha256:digest` and every `pip install` is `--require-hashes`** (test images and CI too; Scorecard's
+  Pinned-Dependencies check). Never a fallback without hashes: until 2026-12-14 the vision image ran
+  `pip install --require-hashes ... 2>/dev/null || pip install -r ...` over an unpinned file, so every build took whatever was newest.
+  Hashed requirement files are made with `uv pip compile --generate-hashes --exclude-newer <two weeks back>` (the command is at the top
+  of `services/vision/requirements.txt`); a new Dockerfile folder goes into the `docker` list in `.github/dependabot.yml`.
 - **Image layers are ordered by how often they change** (reworked 2026-10-24; a one-line api edit used to write a 166 MB layer, web 82 MB,
   and the monitor reinstalled its dependencies on every build). Rules: (1) production dependencies come from a stage that sees only
   manifests and the lockfile (api: `proddeps`, `pnpm deploy` of the manifests; monitor: `pnpm install --prod` before any code is copied),

@@ -707,12 +707,18 @@ export interface SennheiserChannel {
 type Tree = Record<string, unknown>;
 const isTree = (v: unknown): v is Tree => typeof v === "object" && v !== null && !Array.isArray(v);
 
-/** Deep-merges one SSCv1 reply into what was gathered. Error replies (`{"osc":{"error":...}}`) are left out. */
+/** Keys a device's reply may not set: merging `{"__proto__": {...}}` would write into Object.prototype for the whole worker. */
+const UNSAFE_KEYS = new Set(["__proto__", "constructor", "prototype"]);
+
+/**
+ * Deep-merges one SSCv1 reply into what was gathered. Error replies (`{"osc":{"error":...}}`) are left out, and so are
+ * keys that would reach an object's prototype (the reply comes off the network, from whatever answers on UDP 45).
+ */
 export function sscMerge(into: Tree, reply: unknown): void {
   if (!isTree(reply)) return;
   for (const [k, v] of Object.entries(reply)) {
-    if (k === "osc") continue;
-    if (isTree(v) && isTree(into[k])) sscMerge(into[k] as Tree, v);
+    if (k === "osc" || UNSAFE_KEYS.has(k)) continue;
+    if (isTree(v) && Object.hasOwn(into, k) && isTree(into[k])) sscMerge(into[k] as Tree, v);
     else if (isTree(v)) {
       const t: Tree = {};
       sscMerge(t, v);

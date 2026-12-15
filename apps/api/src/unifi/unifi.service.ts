@@ -1,3 +1,4 @@
+import { trimTrailingSlashes } from "@lampstand/shared";
 import {
   Injectable,
   Inject,
@@ -210,7 +211,7 @@ export class UnifiService {
     const siteId = ((await this.settings.get("unifi.site_id")) as string | undefined) ?? "default";
     const verifyTls = ((await this.settings.get("unifi.verify_tls")) as boolean | undefined) ?? false;
     if (!baseUrl || !apiKey) return null;
-    return { baseUrl: baseUrl.replace(/\/+$/, ""), apiKey, siteId, verifyTls };
+    return { baseUrl: trimTrailingSlashes(baseUrl), apiKey, siteId, verifyTls };
   }
 
   /**
@@ -553,7 +554,7 @@ export class UnifiService {
     verifyTls?: boolean;
   }): Promise<{ ok: boolean; message: string }> {
     const stored = await this.config();
-    const baseUrl = (overrides.baseUrl?.trim() || stored?.baseUrl || "").replace(/\/+$/, "");
+    const baseUrl = trimTrailingSlashes(overrides.baseUrl?.trim() || stored?.baseUrl || "");
     // Empty string means the masked API-key input was left blank — fall back to
     // whatever's saved (the form shows "(unchanged)" for this).
     const apiKey = overrides.apiKey || stored?.apiKey || "";

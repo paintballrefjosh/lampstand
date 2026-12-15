@@ -1,6 +1,6 @@
 import { connect as tlsConnect, type TLSSocket } from "node:tls";
 import { Agent, buildConnector } from "undici";
-import { contactHostProblem } from "@lampstand/shared";
+import { contactHostProblem, trimTrailingSlashes } from "@lampstand/shared";
 import type { LbCertificateInfo } from "@lampstand/shared";
 import { guardedLookup, OutboundBlockedError, assertOutboundHost } from "../../net/outbound";
 
@@ -212,7 +212,7 @@ export async function nodeRequest(
   options: NodeRequestOptions = {},
 ): Promise<NodeResponse> {
   if (!/^\/(?!\/)[^\s#]*$/.test(path)) throw new Error("A node request takes a path, such as /v3/info");
-  const url = node.apiUrl.replace(/\/+$/, "") + path;
+  const url = trimTrailingSlashes(node.apiUrl) + path;
   const auth = `Basic ${Buffer.from(`${node.username}:${node.password}`, "utf8").toString("base64")}`;
   const headers: Record<string, string> = { accept: "application/json", ...(options.headers ?? {}) };
   const kinds = [options.body !== undefined, options.text !== undefined, options.multipart !== undefined].filter(Boolean).length;

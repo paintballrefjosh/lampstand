@@ -1,6 +1,6 @@
 # One HAProxy node: Ubuntu 26.04, HAProxy from apt (3.2 LTS), HAProxy Data Plane API 3.2.x from the
 # GitHub .deb, verified against the pinned SHA-256 (from the release's checksums.txt) before dpkg.
-FROM ubuntu:26.04
+FROM ubuntu:26.04@sha256:a8417def3fc37c2d8cf513fe69ef871d415a45a27847779fae461c5047710edd
 
 ARG DPAPI_VERSION=3.2.21
 ARG DPAPI_DEB_SHA256=bc53be970565567d195444f0d118d1d906a622b4890ada3a57148e6338690c25
