@@ -92,7 +92,7 @@ else
   [ "$web_changed" = 1 ] && services+=(web)
   [ "$monitor_changed" = 1 ] && services+=(monitor)
   needs_rebuild services/vision && services+=(vision)
-  needs_rebuild services/updater && services+=(updater)
+  { needs_rebuild services/updater || needs_rebuild packages/shared; } && services+=(updater)
 fi
 # The updater exists only with UPGRADE_FROM_UI=yes.
 if ! "${COMPOSE[@]}" config --services 2>/dev/null | grep -qx updater; then

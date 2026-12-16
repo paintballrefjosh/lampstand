@@ -1,11 +1,17 @@
 # Upgrading from the web interface
 
-Status: **phase 1 of 4** (2026-12-15): the script changes, the updater image and the runner. No supervisor, API or page yet.
-Proved on a throwaway single-server production install (`tests/updater/e2e.sh`, 26 checks): from inside the runner a code
-change, an `infra/` change, a failed build, a version that does not start and a rollback all behaved, and the database and
-object store containers were never recreated. **Not tried:** a cluster, pulling published images from the runner, a checkout
-on a network file system, and a host other than Ubuntu. Where this differs from the TODO.md entry "Upgrade the cluster from the
-web GUI", this note is the newer one.
+Status: **phases 1 and 2 of 4** (2026-12-16): one server can be upgraded from Admin > Updates. Clusters (phase 3) and
+hardening (phase 4) are not built. **Not tried:** pulling published images from the runner, a checkout on a network file
+system, a host other than Ubuntu, a YugabyteDB installation.
+
+How phase 2 differs from the text below:
+
+- The supervisor does the looking. It fetches, asks GitHub for the newest commit with a successful CI run (sections 7.1 and
+  7.2), works out what would change and reports it with its heartbeat; the API presents that and accepts only that commit.
+- A step's log is a capped column on `upgrade_steps`; there is no `upgrade_log_chunks` table.
+- The routes are `GET /admin/updates/upgrade` and `POST /admin/updates/{start,rollback,cancel}`.
+- A cluster is refused with a pointer to `scripts/upgrade-cluster.sh`.
+- The Security overview check is built.
 
 ## 1. Goal
 

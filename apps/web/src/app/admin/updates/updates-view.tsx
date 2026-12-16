@@ -5,6 +5,7 @@ import { useState } from "react";
 import { ArrowUpCircle, CheckCircle2, RefreshCw } from "lucide-react";
 import { describeUpdateInterval, type UpdateStatus } from "@lampstand/shared";
 import { LocalDateTime } from "@/components/local-date-time";
+import { UpgradePanel } from "./upgrade-panel";
 
 const WHEN: Intl.DateTimeFormatOptions = { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" };
 const BOX = "rounded-md border p-3 text-sm";
@@ -42,8 +43,8 @@ export function UpdatesView({ initial }: { initial: UpdateStatus }) {
       ) : status.available ? (
         <p className={`${BOX} flex gap-2 border-amber-300 bg-amber-50 text-amber-900 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200`}>
           <ArrowUpCircle aria-hidden className="mt-0.5 h-4 w-4 shrink-0" />
-          Version {check?.latestVersion} is available. This server runs {status.runningVersion}. Upgrade the way you installed it
-          (see the installation guide).
+          Version {check?.latestVersion} is available. This server runs {status.runningVersion}. Upgrade below, or the way you
+          installed it (see the installation guide).
         </p>
       ) : check && !check.error ? (
         <p className={`${BOX} flex gap-2 border-emerald-300 bg-emerald-50 text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-200`}>
@@ -76,6 +77,8 @@ export function UpdatesView({ initial }: { initial: UpdateStatus }) {
           . Checked {describeUpdateInterval(status.interval)}.
         </p>
       </div>
+
+      <UpgradePanel />
 
       {status.available && check && check.commits.length > 0 ? (
         <section aria-labelledby="changes">

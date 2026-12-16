@@ -27,7 +27,7 @@ export default async function UpdatesPage() {
       <main className="mx-auto max-w-6xl px-4 py-10">
         <PageTitle icon={ArrowUpCircle}>Updates</PageTitle>
         <p className="mt-1 max-w-3xl text-sm text-slate-600 dark:text-slate-400">
-          Whether a newer version has been published, and what it changes. Nothing is installed from here.
+          Whether a newer version has been published, what it changes, and, where the server allows it, installing it.
         </p>
         {error || !status ? (
           <p className="mt-6 rounded-md border border-rose-300 bg-rose-50 px-3 py-2 text-sm text-rose-700 dark:border-rose-800 dark:bg-rose-950 dark:text-rose-300">

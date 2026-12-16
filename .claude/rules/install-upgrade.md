@@ -4,6 +4,9 @@ paths:
   - ".env.example"
   - "scripts/{upgrade,upgrade-cluster,release}.sh"
   - "services/updater/**"
+  - "apps/api/src/updates/upgrade*"
+  - "apps/web/src/app/admin/updates/upgrade-panel.tsx"
+  - "packages/shared/src/upgrade.ts"
   - "tests/{installer,upgrade,updater}/**"
 ---
 
@@ -160,11 +163,15 @@ roll back by itself. A failed build or migration puts the code back before anyth
   **Never a plain `up -d` in `upgrade.sh`:** another Compose version (the runner's) hashes unchanged services differently and would
   recreate the database. `swap` lists the services; changed ones are found by comparing `config --hash` before and after the
   checkout moves, with one binary.
-- **Upgrades from the web (`docs/upgrade-gui.md`, phase 1 built):** `services/updater` holds the image, `runner.sh` (runs
-  `upgrade.sh` inside a container, forward only, commits on `origin/master` only) and `launch.sh`. Off unless `.env` has
+- **Upgrades from the web (`docs/upgrade-gui.md`, phases 1-2 built: one server):** `services/updater` is the supervisor (looks
+  at the checkout, claims the request, follows the runner) and the image the runner uses (`runner.sh`: `upgrade.sh` inside a
+  container, forward only, commits on `origin/master` only). The API (`updates/upgrade.service.ts`) only records requests: it
+  has no socket and no checkout, so keep it that way. Nothing from the database reaches a command line but a step id and a
+  commit. Starting needs `site:admin`, a session and the password or 2FA code again. Off unless `.env` has
   `UPGRADE_FROM_UI=yes`. The image must never set `BUILD_ID`. A new image built from the repository goes in `image_services`
   (`upgrade.sh`), `release.sh` and `upgrade-cluster.sh`'s published check. `upgrade.sh` reports through
   `UPGRADE_STATUS_FILE` and its exit status (0 done, 1 unchanged, 3 rolled back, 4 needs a person). Test:
-  `tests/updater/e2e.sh install|run|down` (a real throwaway production install; nothing is pruned).
+  `tests/updater/e2e.sh install|run|down` (a real throwaway production install, API to rollback; nothing is pruned) and
+  `services/updater/test/`.
 - It cannot run on the dev host's prod stack for the same reason nothing else can (shared `./data`): test with the fake
   harness, and `--dev` on the dev stack.

@@ -78,7 +78,10 @@ async function bootstrap() {
       path.includes("/auth/totp/") ||
       path.includes("/auth/tokens/request-reset") ||
       path.includes("/auth/tokens/consume") ||
-      path.includes("/me/change-password")
+      path.includes("/me/change-password") ||
+      // These two check a password or a two-factor code before replacing the running software.
+      path.includes("/admin/updates/start") ||
+      path.includes("/admin/updates/rollback")
     ) {
       (route.config as { rateLimit?: { max: number; timeWindow: string; shared: boolean; skipOnError: boolean } }).rateLimit = {
         // Sign-in is judged mostly on FAILURES (per account and per address, in AuthController); this only caps a

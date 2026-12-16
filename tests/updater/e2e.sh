@@ -15,6 +15,7 @@ D="$UP_DIR/node"                       # the installation's checkout
 ORIGIN="$D/data/test-origin.git"       # inside it, so the runner (which sees only the checkout) can fetch
 DEV="$UP_DIR/dev"                      # where new "releases" are committed
 IMG=lampstand-wizup-updater
+REPOSITORY=https://git.example.test/t/lampstand
 export GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@t GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@t
 die() { echo "e2e: $*" >&2; exit 1; }
 dc() { (cd "$D" && bash scripts/compose.sh --prod "$@"); }
@@ -53,6 +54,8 @@ BEHIND_LB=no
 STACK=production
 ANS
   (cd "$D" && NO_COLOR=1 ./install.sh --answers "$UP_DIR/answers")
+  # A repository address for the settings and the updater to agree on; git itself reads the local copy.
+  (cd "$D" && git config url."$ORIGIN".insteadOf "$REPOSITORY" && git remote set-url origin "$REPOSITORY")
   dc up -d updater
   git clone -q "$ORIGIN" "$DEV"
   echo "e2e: installed in $D (http://localhost:8297)"
@@ -136,6 +139,13 @@ run() {
   upgrade t9 "$c" --prod --no-prune
   check "upgrades again" test "$(result t9)" = 0
   check "back on the branch" test "$(git -C "$D" symbolic-ref --short HEAD)" = master
+
+  echo "== through the API, with the supervisor"
+  echo "// release 7" >>"$DEV/apps/api/src/main.ts"; c="$(release "release 7")"
+  dc exec -T api node dist/scripts/reset-test-user.js >/dev/null
+  if docker run --rm --network host -v "$REPO/tests/updater:/t:ro" -e BASE=http://localhost:8297 -e REPOSITORY="$REPOSITORY" -e TARGET="$c" \
+      node:22-alpine node /t/api.mjs; then pass=$((pass + 1)); else failn=$((failn + 1)); fi
+  check "database and object store containers untouched" test "$(ids)" = "$db"
 
   echo "== afterwards, on the host"
   check "no file outside data/ changed owner" bash -c "[[ -z \$(find '$D' -path '$D/data' -prune -o ! -user $(id -un) -print | head -n 1) ]]"

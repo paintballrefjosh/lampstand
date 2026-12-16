@@ -1209,6 +1209,22 @@ carries on. Nodes that only hold the database and object store (`NODE_ROLE=data`
 `--drain-wait`, `--no-prune`, `--settle <sec>` (pause between nodes, default 10) and `--to <ref>` work as described
 above.
 
+### Upgrading from the web interface
+
+A single server can be upgraded from **Admin > Updates**. It is off until you turn it on, because the service that does it
+(`updater`) holds the Docker socket, which is full control of the server.
+
+1. Upgrade once by hand, so the server has this feature.
+2. Add `UPGRADE_FROM_UI=yes` to `.env`.
+3. Run `scripts/compose.sh --prod up -d --build`.
+
+The page offers the newest commit of `master` whose tests passed, shows what it changes, and asks for your password (or
+two-factor code) before starting. It runs `scripts/upgrade.sh`, so the backup, health check and automatic rollback are the
+ones described above, and the log appears on the page (and stays in `data/upgrade/`). Upgrades come from the checkout's git
+`origin`; to use a fork, `git remote set-url origin <url>` on the server and set the same address as the update repository.
+
+Not supported yet: clusters (use `scripts/upgrade-cluster.sh`), private repositories, and private image registries.
+
 ## Where settings live
 
 Settings are rows in the database, edited in the browser. A **site administrator** (the `admin` group) can change all of them.

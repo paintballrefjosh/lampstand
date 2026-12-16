@@ -88,6 +88,8 @@ A reference such as "see ## Search" means the section of that name in CLAUDE.md 
 
 ## New version notice
 
+Starting the upgrade from that page is separate: `.claude/rules/install-upgrade.md` and `docs/upgrade-gui.md`.
+
 `apps/api/src/updates/`: the `update-check` cluster job (ticks every minute, checks when `updates.check_interval` has passed; 15 min to 30 d, default 6 h) reads `APP_VERSION` from `packages/shared/src/version.ts` on the
 `master` branch of `updates.repository` (a full web address; public GitHub, GitLab or Gitea/Forgejo, `updates/source.ts`; no token, through `outboundFetch`, so one-word host names are refused) and, when it is newer, lists the commits
 since this build's `BUILD_ID`. **The commit messages are the changelog an admin reads**, so write the title and body for them.

@@ -36,10 +36,13 @@ jobs:
           pnpm --filter @lampstand/shared typecheck
           pnpm --filter @lampstand/api exec tsc --noEmit -p tsconfig.json --tsBuildInfoFile /tmp/tsbi-api
           pnpm --filter @lampstand/web typecheck
+          pnpm --filter @lampstand/updater typecheck
       - name: Unit tests with coverage
         run: |
           pnpm --filter @lampstand/api exec vitest run --coverage --coverage.reporter=lcov --coverage.reporter=text-summary
           pnpm --filter @lampstand/web exec vitest run --coverage --coverage.reporter=lcov --coverage.reporter=text-summary
+      - name: Updater unit tests
+        run: pnpm --filter @lampstand/updater test
       - name: No source file hidden by .gitignore
         run: scripts/check-ignored.sh
       - name: Upload coverage
