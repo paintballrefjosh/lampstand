@@ -63,11 +63,13 @@ services:
       - cockroach-2
       - cockroach-3
     entrypoint: ["/bin/sh", "-c"]
-    command: |
-      sleep 10 && \
-      cockroach init --insecure --host=cockroach-1 || true && \
-      sleep 5 && \
-      cockroach sql --insecure --host=cockroach-1 -e "CREATE DATABASE IF NOT EXISTS lampstand"
+    # One list item: a plain string is split into words, and `sh -c` would then run only `sleep`.
+    command:
+      - |
+        sleep 10 && \
+        cockroach init --insecure --host=cockroach-1 || true && \
+        sleep 5 && \
+        cockroach sql --insecure --host=cockroach-1 -e "CREATE DATABASE IF NOT EXISTS lampstand"
     restart: "no"
     networks: [internal]
 
@@ -156,6 +158,19 @@ services:
       VISION_THREADS: ${VISION_THREADS:-2}
     restart: always
     networks: [internal]
+
+  # Upgrades from the web interface (docs/upgrade-gui.md): only with UPGRADE_FROM_UI=yes in .env (profile updater).
+  # The image the upgrade runner is started from; the supervisor that will watch for requests is not built yet.
+  updater:
+    image: ${UPDATER_IMAGE:-lampstand-prod-updater}
+    build:
+      context: ../services/updater
+      args:
+        BUILD_ID: ${BUILD_ID:-dev}
+    profiles: [updater]
+    init: true
+    restart: always
+    network_mode: none
 
   api:
     # The image name can be set (`API_IMAGE`) to run an image built once elsewhere instead

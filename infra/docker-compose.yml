@@ -149,6 +149,19 @@ services:
     restart: always
     networks: [internal]
 
+  # Upgrades from the web interface (docs/upgrade-gui.md): only with UPGRADE_FROM_UI=yes in .env (profile updater).
+  # The image the upgrade runner is started from; the supervisor that will watch for requests is not built yet.
+  updater:
+    image: ${UPDATER_IMAGE:-lampstand-updater}
+    build:
+      context: ../services/updater
+      args:
+        BUILD_ID: ${BUILD_ID:-dev}
+    profiles: [updater]
+    init: true
+    restart: always
+    network_mode: none
+
   api:
     # The image name can be set (`API_IMAGE`) to run an image built once elsewhere instead
     # of building on this node: every node must run the same build (docs/multi-node.md).

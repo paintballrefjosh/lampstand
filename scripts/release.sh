@@ -63,15 +63,23 @@ MON="${PREFIX}-monitor:${ID}"
 VIS="${PREFIX}-vision:${ID}"
 # `registry/lampstand` -> registry/lampstand-api:<id>; plain `lampstand` -> lampstand-api:<id>.
 
+UPD="${PREFIX}-updater:${ID}"
+NAMES=(api web monitor vision)
+IMAGES=("$API" "$WEB" "$MON" "$VIS")
+# The updater is built only where upgrades from the web are on (UPGRADE_FROM_UI).
+if scripts/compose.sh "${PROD[@]}" config --services 2>/dev/null | grep -qx updater; then
+  NAMES+=(updater); IMAGES+=("$UPD")
+fi
+
 echo "building $ID ..."
-API_IMAGE="$API" WEB_IMAGE="$WEB" MONITOR_IMAGE="$MON" VISION_IMAGE="$VIS" BUILD_ID="$ID" \
-  scripts/compose.sh "${PROD[@]}" build api web monitor vision
+API_IMAGE="$API" WEB_IMAGE="$WEB" MONITOR_IMAGE="$MON" VISION_IMAGE="$VIS" UPDATER_IMAGE="$UPD" BUILD_ID="$ID" \
+  scripts/compose.sh "${PROD[@]}" build "${NAMES[@]}"
 
 if [[ -n "$PUSH" ]]; then
-  for img in "$API" "$WEB" "$MON" "$VIS"; do docker push "$img"; done
+  for img in "${IMAGES[@]}"; do docker push "$img"; done
 fi
 if [[ -n "$SAVE" ]]; then
-  docker save -o "$SAVE" "$API" "$WEB" "$MON" "$VIS"
+  docker save -o "$SAVE" "${IMAGES[@]}"
   echo "saved to $SAVE (on each node: docker load -i $SAVE)"
 fi
 
@@ -87,3 +95,4 @@ echo "API_IMAGE=$API"
 echo "WEB_IMAGE=$WEB"
 echo "MONITOR_IMAGE=$MON"
 echo "VISION_IMAGE=$VIS"
+[[ " ${NAMES[*]} " != *" updater "* ]] || echo "UPDATER_IMAGE=$UPD"

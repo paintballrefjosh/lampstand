@@ -92,6 +92,15 @@ else
   [ "$web_changed" = 1 ] && services+=(web)
   [ "$monitor_changed" = 1 ] && services+=(monitor)
   needs_rebuild services/vision && services+=(vision)
+  needs_rebuild services/updater && services+=(updater)
+fi
+# The updater exists only with UPGRADE_FROM_UI=yes.
+if ! "${COMPOSE[@]}" config --services 2>/dev/null | grep -qx updater; then
+  kept=()
+  for s in "${services[@]}"; do [ "$s" = updater ] || kept+=("$s"); done
+  services=("${kept[@]}")
+elif [ "$FORCE_ALL" = 1 ]; then
+  services+=(updater)
 fi
 
 migrations_pending() {

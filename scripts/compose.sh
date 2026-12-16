@@ -297,6 +297,10 @@ fi
 if [[ -n "$S3_PROFILE" ]]; then
   profiles="${profiles:+$profiles,}$S3_PROFILE"
 fi
+# Upgrades from the web interface (docs/upgrade-gui.md): off unless the server's .env says so.
+if [[ "$(conf UPGRADE_FROM_UI)" == yes && "$NODE_ROLE" == full ]]; then
+  profiles="${profiles:+$profiles,}updater"
+fi
 export COMPOSE_PROFILES="$profiles"
 
 # An install that used the old bundled MinIO has its files in data/minio. Starting the stack

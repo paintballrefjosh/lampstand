@@ -75,7 +75,7 @@ updates:
         patterns: ["github/codeql-action*"]
   - package-ecosystem: docker
     directories:
-      [/apps/api, /apps/web, /services/monitor, /services/vision, /infra/garage,
+      [/apps/api, /apps/web, /services/monitor, /services/vision, /services/updater, /infra/garage,
        /tests/signage/fake-pi, /tests/loadbalancers/images/acme-challenge, /tests/loadbalancers/images/client,
        /tests/loadbalancers/images/cloudflare, /tests/loadbalancers/images/node, /tests/loadbalancers/images/pebble,
        /tests/loadbalancers/images/web]

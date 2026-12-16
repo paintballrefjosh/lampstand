@@ -59,7 +59,7 @@ RELEASE_STUB='#!/usr/bin/env bash
 echo "release $*" >>"${FAKE_RUN:?}/release.calls"
 [[ "${FAKE_RELEASE_FAIL:-}" == 1 ]] && exit 1
 id="$(git rev-parse --short=12 HEAD)"; mkdir -p "$FAKE_RUN/published"
-for s in api web monitor; do : >"$FAKE_RUN/published/$(printf "%s" "${2%/}-$s:$id" | tr "/:" "__")"; done'
+for s in api web monitor vision; do : >"$FAKE_RUN/published/$(printf "%s" "${2%/}-$s:$id" | tr "/:" "__")"; done'
 
 # fresh <name>... : an origin with two commits; the local checkout and one clone per named remote node, all on the
 # first commit. The remote node names: alpha beta gamma (app nodes), witness (NODE_ROLE=data).
@@ -224,12 +224,12 @@ echo "== images from a registry (IMAGE_REGISTRY)"
 REG=ghcr.io/o/lampstand
 publish() { # a build id: the three images are in the registry
   mkdir -p "$W/run/published"; local s
-  for s in api web monitor; do : >"$W/run/published/$(printf '%s' "$REG-$s:$1" | tr '/:' '__')"; done
+  for s in api web monitor vision; do : >"$W/run/published/$(printf '%s' "$REG-$s:$1" | tr '/:' '__')"; done
 }
 newid() { git -C "$W/dev" rev-parse --short=12 "$NEW"; }
 fresh alpha beta; nodes_file local u@alpha u@beta
 IMAGE_REGISTRY=$REG up_ --yes
-check "images not published: stops before any node is touched, and says how to publish" bash -c "[[ \$(rc) != 0 ]] && grep -q 'missing: api web monitor' '$W/out' && grep -q -- '--publish' '$W/out' && [[ -z \$(calls) ]] && [[ \$(head_of alpha) == $OLD ]]"
+check "images not published: stops before any node is touched, and says how to publish" bash -c "[[ \$(rc) != 0 ]] && grep -q 'missing: api web monitor vision' '$W/out' && grep -q -- '--publish' '$W/out' && [[ -z \$(calls) ]] && [[ \$(head_of alpha) == $OLD ]]"
 check "it looked for the target's build id" bash -c "grep -q 'docker manifest inspect $REG-api:$(newid)' '$W/run/dockercalls'"
 fresh alpha beta; nodes_file local u@alpha u@beta; publish "$(newid)"
 IMAGE_REGISTRY=$REG up_ --yes
