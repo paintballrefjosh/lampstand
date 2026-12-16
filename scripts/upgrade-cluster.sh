@@ -260,7 +260,8 @@ MISSING=()
 if [[ -n "$REG" && $FORCE_BUILD -eq 0 && $ROLLBACK -eq 0 ]]; then
   command -v docker >/dev/null 2>&1 || die "docker is needed to look in the registry ($REG); or use --build."
   IMG_ID="$(git rev-parse --short=12 "$TARGET")"
-  for svc in api web monitor vision; do
+  SVCS=(api web monitor vision); [[ "$(conf_env UPGRADE_FROM_UI)" != yes ]] || SVCS+=(updater)
+  for svc in "${SVCS[@]}"; do
     docker manifest inspect "$REG-$svc:$IMG_ID" >/dev/null 2>&1 || MISSING+=("$svc")
   done
   if (( ${#MISSING[@]} == 0 )); then note "  images: $REG-{api,web,monitor,vision}:$IMG_ID are published; each node pulls them"

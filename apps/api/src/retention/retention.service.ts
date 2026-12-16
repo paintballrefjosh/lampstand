@@ -11,6 +11,7 @@ import {
   infraUpdateRuns,
   monitorIncidents,
   notifications,
+  upgradeRollouts,
 } from "../db/schema";
 import { SettingsService } from "../settings/settings.service";
 import { ClusterJobs } from "../cluster/cluster-jobs.service";
@@ -22,6 +23,8 @@ const DAY_MS = 86_400_000;
 export const AUTH_TOKEN_KEEP_DAYS = 30;
 /** Finished backup operations (the progress rows behind Admin > Backups) are kept this long. */
 export const BACKUP_OPERATION_KEEP_DAYS = 180;
+/** Finished upgrades and their logs (the history on Admin > Updates). */
+export const UPGRADE_KEEP_DAYS = 180;
 /** Returned equipment check-outs are kept this long ("who had the wireless pack last spring?"), then removed. */
 export const ASSET_CHECKOUT_KEEP_DAYS = 3 * 365;
 
@@ -34,6 +37,7 @@ export interface RetentionResult {
   authTokens: number;
   backupOperations: number;
   assetCheckouts: number;
+  upgrades: number;
 }
 
 /**
@@ -74,7 +78,7 @@ export class RetentionService implements OnModuleInit {
   }
 
   async pruneOnce(now: Date = new Date()): Promise<RetentionResult> {
-    const out: RetentionResult = { notifications: 0, activity: 0, incidents: 0, drift: 0, updateRuns: 0, authTokens: 0, backupOperations: 0, assetCheckouts: 0 };
+    const out: RetentionResult = { notifications: 0, activity: 0, incidents: 0, drift: 0, updateRuns: 0, authTokens: 0, backupOperations: 0, assetCheckouts: 0, upgrades: 0 };
     const before = (days: number) => new Date(now.getTime() - days * DAY_MS);
     try {
       const nDays = await this.days("notifications.retention_days");
@@ -119,6 +123,9 @@ export class RetentionService implements OnModuleInit {
         assetCheckouts.id,
         and(isNotNull(assetCheckouts.returnedAt), lt(assetCheckouts.returnedAt, before(ASSET_CHECKOUT_KEEP_DAYS)))!,
       );
+
+      // Steps go with their rollout.
+      out.upgrades = await this.prune(upgradeRollouts, upgradeRollouts.id, and(isNotNull(upgradeRollouts.finishedAt), lt(upgradeRollouts.finishedAt, before(UPGRADE_KEEP_DAYS)))!);
 
       const removed = Object.entries(out).filter(([, n]) => n > 0);
       if (removed.length > 0) this.logger.log(`retention: removed ${removed.map(([k, n]) => `${n} ${k}`).join(", ")}`);

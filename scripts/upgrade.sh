@@ -21,7 +21,7 @@
 #   --yes                do not ask for confirmation
 #
 # Images: with IMAGE_REGISTRY set (.env or the environment, the same prefix scripts/release.sh --push uses) the node
-# PULLS the four images for the target's build id instead of building them, so only the layers it does not have
+# PULLS the images for the target's build id instead of building them, so only the layers it does not have
 # are transferred and no node needs build tooling or time; an image that is not there (not published yet, no
 # access) falls back to building here, with a warning. Without IMAGE_REGISTRY it always builds, as before.
 #
@@ -40,6 +40,11 @@
 #      version by itself (the migrations are not undone, which is safe because they are additive).
 #
 # State and logs are in data/upgrade/ (git-ignored). --rollback uses the commit recorded there.
+#
+# Exit status: 0 done (or nothing to do); 1 refused or failed before anything was swapped (the site is as it was);
+# 2 bad arguments; 3 the new version did not work and the previous one is running again; 4 needs a person.
+# With UPGRADE_STATUS_FILE set, "phase=<name>" lines and a last "outcome=<done|unchanged|rolled_back|broken>" line are
+# appended to that file (docs/upgrade-gui.md).
 set -euo pipefail
 # UPGRADE_ROOT lets upgrade-cluster.sh run THIS file (the target version's copy) from outside the checkout, so a node
 # never upgrades itself with the script it already had on disk.
@@ -81,7 +86,24 @@ kv()   { printf '%s%s%s %s\n' "$B" "$1" "$Z" "$2"; }       # "label: value" with
 head1() { printf '\n%s%s==>%s %s%s%s\n' "$B" "$C" "$Z" "$B" "$*" "$Z"; }
 ok()   { printf '%s  ok%s  %s\n' "$G" "$Z" "$*"; }
 warn() { printf '%s  !!%s  %s%s%s\n' "$Y" "$Z" "$Y" "$*" "$Z" >&2; }
-die()  { printf '%s%supgrade.sh:%s %s%s%s\n' "$B" "$R" "$Z" "$R" "$*" "$Z" >&2; exit 1; }
+die()  { printf '%s%supgrade.sh:%s %s%s%s\n' "$B" "$R" "$Z" "$R" "$1" "$Z" >&2; exit "${2:-1}"; }
+
+# For a program following the run (the updater): where it is, and how it ended.
+STATUS_FILE="${UPGRADE_STATUS_FILE:-}"
+record() { [[ -z "$STATUS_FILE" ]] || printf '%s\n' "$*" >>"$STATUS_FILE" 2>/dev/null || true; }
+SWAPPING=0 OUTCOME=""
+on_exit() {
+  local rc=$?
+  trap - EXIT
+  if [[ -z "$OUTCOME" ]]; then
+    if (( SWAPPING )); then OUTCOME=broken; (( rc != 0 )) && rc=4    # stopped with containers possibly half swapped
+    elif (( rc == 0 )); then OUTCOME="done"
+    else OUTCOME=unchanged; fi
+  fi
+  record "outcome=$OUTCOME"
+  exit "$rc"
+}
+trap on_exit EXIT
 
 command -v git >/dev/null 2>&1 || die "git is needed."
 command -v docker >/dev/null 2>&1 || die "docker is needed."
@@ -126,7 +148,7 @@ REGISTRY="${IMAGE_REGISTRY:-$(conf_env IMAGE_REGISTRY)}"
 REGISTRY="${REGISTRY%/}"
 if [[ -n "$REGISTRY" ]]; then
   [[ "$REGISTRY" =~ ^[A-Za-z0-9._:/-]+$ ]] || die "IMAGE_REGISTRY='$REGISTRY' is not a registry prefix (for example ghcr.io/owner/lampstand)."
-  for v in API_IMAGE WEB_IMAGE MONITOR_IMAGE VISION_IMAGE; do
+  for v in API_IMAGE WEB_IMAGE MONITOR_IMAGE VISION_IMAGE UPDATER_IMAGE; do
     [[ -z "${!v:-$(conf_env "$v")}" ]] || die "$v is set, and so is IMAGE_REGISTRY: they are two ways of choosing the images. Remove $v (IMAGE_REGISTRY follows the build id by itself)."
   done
 fi
@@ -267,12 +289,17 @@ wait_healthy() { # build id, seconds
 }
 # Docker's image store can lose a layer when images build in parallel (see install.sh build_images): one at a time.
 STORE_ERR='failed to prepare extraction snapshot|parent snapshot .*does not exist|snapshot [^ ]+ does not exist|content digest .*not found|failed to get digest .*not found'
+# The services of the checked-out version that are active here, one per line.
+services() { dc config --services 2>/dev/null || true; }
+# Those built from this repository: the four app images, and the updater where upgrades from the web are on.
+image_services() { echo api web monitor vision; services | grep -qx updater && echo updater || true; }
 build_images() {
   local out; out="$(mktemp)"
-  if dc build api web monitor vision 2>&1 | tee "$out"; then rm -f "$out"; return 0; fi
+  local -a list; read -ra list <<<"$(image_services | tr '\n' ' ')"
+  if dc build "${list[@]}" 2>&1 | tee "$out"; then rm -f "$out"; return 0; fi
   if grep -qE "$STORE_ERR" "$out"; then
     warn "Docker's image store reports a missing layer; building one image at a time."
-    local s; for s in api web monitor vision; do dc build "$s" || { rm -f "$out"; return 1; }; done
+    local s; for s in "${list[@]}"; do dc build "$s" || { rm -f "$out"; return 1; }; done
     rm -f "$out"; return 0
   fi
   rm -f "$out"; return 1
@@ -283,14 +310,15 @@ COMPOSE_CONFIG=""
 image_of() { # service (reads COMPOSE_CONFIG, filled by pull_images)
   awk -v s="$1" '/^[^ ]/ {top=$1} top=="services:" && /^  [A-Za-z0-9_-]+:[ ]*$/ {cur=$1; sub(/:$/,"",cur)} top=="services:" && cur==s && /^    image:/ {print $2; exit}' <<<"$COMPOSE_CONFIG"
 }
-# Pull the four images for a build id and make them the ones compose runs. All or nothing: nothing is tagged until
+# Pull the images for a build id and make them the ones compose runs. All or nothing: nothing is tagged until
 # every image is here AND says it is that build (a tag is only a name; BUILD_ID is baked into the image).
 pull_images() { # build id
   local id=$1 s ref got name
+  local -a list; read -ra list <<<"$(image_services | tr '\n' ' ')"
   if [[ "$id" == dev || "$id" == *-* ]]; then
     warn "build id '$id' is not a committed version (uncommitted or untracked files), so no registry has it."; return 1
   fi
-  for s in api web monitor vision; do
+  for s in "${list[@]}"; do
     ref="$REGISTRY-$s:$id"
     if docker image inspect "$ref" >/dev/null 2>&1; then note "  $ref is already here"
     else
@@ -301,7 +329,7 @@ pull_images() { # build id
     [[ "$got" == "$id" ]] || { warn "$ref says it is build '${got:-unknown}', not '$id'; not using it."; return 1; }
   done
   COMPOSE_CONFIG="$(dc config 2>/dev/null || true)"   # once, here: image_of runs in a subshell and could not keep it
-  for s in api web monitor vision; do
+  for s in "${list[@]}"; do
     name="$(image_of "$s")"
     [[ -n "$name" ]] || { warn "cannot tell which image name compose uses for $s."; return 1; }
     docker tag "$REGISTRY-$s:$id" "$name" || return 1
@@ -322,18 +350,37 @@ write_state() {
   mv "$STATE.new" "$STATE"
 }
 goto_commit() { # sync the working tree to a commit
+  # A rollback leaves HEAD detached; moving forward again goes back onto the branch, so a plain run keeps working.
+  local b; b="$(state_get BRANCH)"
+  if [[ -z "$BRANCH" && -n "$b" ]] && git merge-base --is-ancestor "$b" "$1" 2>/dev/null; then
+    git checkout --quiet "$b" && BRANCH=$b
+  fi
   if [[ -n "$BRANCH" ]] && git merge-base --is-ancestor "$(git rev-parse HEAD)" "$1" 2>/dev/null; then
     git merge --ff-only --quiet "$1"
   else
     git checkout --quiet --detach "$1"
   fi
 }
-swap() { # recreate what changed; the databases and the object store are left alone
+# A failed build or migration leaves the checkout exactly as it was found, branch included.
+ORIG_BRANCH="$BRANCH" ORIG_TIP="$([[ -z "$BRANCH" ]] || git rev-parse "$BRANCH")"
+restore_code() {
+  if [[ -n "$ORIG_BRANCH" ]]; then git checkout --quiet "$ORIG_BRANCH" && git reset --quiet --keep "$ORIG_TIP"
+  else git checkout --quiet --detach "$OLD"; fi
+}
+# Which services' definitions this upgrade changes: both sides are read with the SAME compose binary, so the answer
+# does not depend on which version created the containers (another version hashes an unchanged service differently,
+# and a plain `up -d` would then recreate the database).
+service_hashes() { dc config --hash '*' 2>/dev/null | sort; }
+CHANGED=""
+swap() { # recreate the app and whatever else this upgrade changed; an unchanged database or object store is left alone
+  local -a list=(api web monitor vision)
+  local s have; have="$(services)"
+  for s in updater $CHANGED; do
+    [[ " ${list[*]} " == *" $s "* ]] || { grep -qx "$s" <<<"$have" && list+=("$s"); } || true
+  done
+  dc up -d --no-build --no-deps "${list[@]}" || return 1
   if (( INFRA_CHANGED )); then
-    dc up -d --no-build
-    dc restart proxy >/dev/null 2>&1 || true
-  else
-    dc up -d --no-build --no-deps api web monitor vision
+    dc up -d --no-build --no-deps proxy && dc restart proxy >/dev/null 2>&1 || true
   fi
 }
 drained=0
@@ -342,6 +389,7 @@ undrain() { (( drained )) && bash scripts/cluster.sh undrain && drained=0; retur
 # ---- 0. a backup first --------------------------------------------------------------------------------
 if [[ "$BACKUP" == yes ]]; then
   head1 "Backing up the database"
+  record phase=backup
   if [[ "$STACK" == prod ]]; then bash scripts/db-s3.sh --prod backup; else bash scripts/db-s3.sh backup; fi \
     || die "the backup failed, so nothing was changed. Fix that, or run again with --no-backup if you accept the risk."
   phase "backup done"
@@ -349,13 +397,18 @@ fi
 
 # ---- 1. the new code, and the new images while the old version keeps serving ---------------------------
 head1 "Fetching the new version and $( ((USE_REGISTRY)) && echo 'its images' || echo 'building it') (the site keeps running the old one)"
+record phase=images
 write_state
+(( ! INFRA_CHANGED )) || HASHES_BEFORE="$(service_hashes)"
 goto_commit "$TARGET"
+if (( INFRA_CHANGED )); then
+  CHANGED="$(comm -13 <(printf '%s\n' "$HASHES_BEFORE") <(service_hashes) | awk '{print $1}' | tr '\n' ' ')"
+fi
 NEWID="$(bash scripts/build-id.sh)"
 kv "build id:" "$NEWID"
 if ! get_images "$NEWID"; then
   warn "getting the images failed. Putting the code back; the running site was not touched."
-  goto_commit "$OLD"
+  restore_code
   exit 1
 fi
 phase "images ready"
@@ -363,10 +416,11 @@ phase "images ready"
 # ---- 2. migrate with the new image, before the swap ----------------------------------------------------
 if (( BACK == 0 )); then
   head1 "Applying migrations (the old version keeps running: they are additive)"
+  record phase=migrate
   if ! dc run -T --rm --no-deps api node dist/scripts/migrate.js; then
     warn "the migration failed. Putting the code back; the running site was not touched."
     warn "(A migration that stopped halfway can be run again; on YugabyteDB it resumes. Read the error above first.)"
-    goto_commit "$OLD"
+    restore_code
     exit 1
   fi
   phase "migrations done"
@@ -374,16 +428,19 @@ fi
 
 # ---- 3. swap ------------------------------------------------------------------------------------------------
 head1 "Swapping the containers"
+record phase=swap
 if [[ "$DEPLOY_MODE" == cluster ]]; then
   bash scripts/cluster.sh drain
   drained=1
   (( DRAIN_WAIT > 0 )) && { note "waiting ${DRAIN_WAIT}s for open requests to finish"; sleep "$DRAIN_WAIT"; }
 fi
 SWAP_AT=$SECONDS
+SWAPPING=1
 swap || true   # judged by the health check below, which also catches a half-started swap
 
 # ---- 4. verify, and go back by itself if it is not right ------------------------------------------------------------------
 head1 "Checking the new version"
+record phase=verify
 if wait_healthy "$NEWID" "$HEALTH_WAIT"; then
   ok "api and web are healthy and run build $NEWID (interruption: about $((SECONDS - SWAP_AT))s)"
 else
@@ -395,10 +452,14 @@ else
     undrain
     # The failed target must not be what --rollback goes back to.
     { echo "PREV_COMMIT=$TARGET"; echo "BRANCH=${BRANCH:-$(state_get BRANCH)}"; echo "TARGET=$OLD"; echo "STACK=$STACK"; echo "WHEN=$(date -u +%FT%TZ)"; } >"$STATE"
-    die "the upgrade to $(named "$TARGET") failed and the previous version, $(named "$OLD"), is running again. Look at the log above (and $LOG)."
+    OUTCOME=rolled_back
+    warn "the upgrade to $(named "$TARGET") failed and the previous version, $(named "$OLD"), is running again. Look at the log above (and $LOG)."
+    exit 3
   fi
-  die "the upgrade failed AND going back did not come up cleanly. This node$([[ $drained -eq 1 ]] && echo ' is still drained') needs a look: scripts/compose.sh$([[ $STACK == prod ]] && echo ' --prod') ps / logs. The previous commit is $OLD."
+  OUTCOME=broken
+  die "the upgrade failed AND going back did not come up cleanly. This node$([[ $drained -eq 1 ]] && echo ' is still drained') needs a look: scripts/compose.sh$([[ $STACK == prod ]] && echo ' --prod') ps / logs. The previous commit is $OLD." 4
 fi
+SWAPPING=0
 if [[ "$DEPLOY_MODE" == cluster ]]; then
   undrain
   sleep 2
@@ -411,6 +472,7 @@ fi
 # could need to go back; volumes, running images and tagged images are never touched, and a failure here is not one
 # of the upgrade.
 if (( PRUNE )); then
+  record phase=tidy
   head1 "Tidying Docker's disk use"
   docker image prune -f 2>&1 | tail -n 1 || true
   docker builder prune -f --keep-storage "${UPGRADE_CACHE_KEEP:-10GB}" 2>&1 | tail -n 1 || true

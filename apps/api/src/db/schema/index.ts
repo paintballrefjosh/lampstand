@@ -40,3 +40,4 @@ export * from "./attendance";
 export * from "./service-monitoring";
 export * from "./signage";
 export * from "./load-balancers";
+export * from "./upgrade";

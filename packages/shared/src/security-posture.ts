@@ -14,6 +14,8 @@ export interface PostureFacts {
   now: number; // epoch ms
   siteUrlSet: boolean;
   smtpConfigured: boolean;
+  /** A live updater can replace the running software from Admin > Updates. */
+  upgradesFromWeb?: boolean;
   /** The built-in admin account still has the password it was installed with (its change is still forced). */
   defaultAdminPassword: boolean;
   admins: { total: number; withoutTotp: number };
@@ -96,6 +98,16 @@ function ageText(ms: number): string {
 export function evaluatePosture(f: PostureFacts): PostureReport {
   const checks: PostureCheck[] = [];
   const add = (c: PostureCheck) => checks.push(c);
+
+  if (f.upgradesFromWeb) {
+    add({
+      id: "upgrades-from-web",
+      title: "Upgrades can be started from the web interface",
+      severity: "info",
+      detail: "The updater service holds the Docker socket, which is full control of the server. An administrator with their password or code can start an upgrade. Turn it off by removing UPGRADE_FROM_UI from the server's .env.",
+      fix: { label: "Open Updates", href: "/admin/updates" },
+    });
+  }
 
   // ---- who can get in ----
   if (f.defaultAdminPassword) {

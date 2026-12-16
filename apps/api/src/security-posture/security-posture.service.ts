@@ -2,7 +2,7 @@ import { Inject, Injectable } from "@nestjs/common";
 import { and, desc, eq, gt, isNull, or, sql } from "drizzle-orm";
 import { SIGNAGE_KEYS, evaluatePosture, readSignageSecurity, type PostureFacts, type PostureReport } from "@lampstand/shared";
 import { DB, type Db } from "../db/db.module";
-import { apiTokens, backupSchedules, backups, ciscoSwitches, groupMemberships, groups, signageDevices, signageFound, users } from "../db/schema";
+import { apiTokens, backupSchedules, backups, ciscoSwitches, groupMemberships, groups, signageDevices, signageFound, users, upgradeAgents } from "../db/schema";
 import { SettingsService } from "../settings/settings.service";
 import { readMaintenance } from "../monitors/maintenance";
 import { currentClientIpPolicy } from "../auth/client-ip";
@@ -31,6 +31,12 @@ export class SecurityPostureService {
       yourAddress: request?.yourAddress ?? null,
       yourChain: request?.yourChain ?? [],
     };
+    const agents = await this.db
+      .select({ id: upgradeAgents.nodeId })
+      .from(upgradeAgents)
+      .where(sql`${upgradeAgents.updatedAt} > now() - interval '1 hour'`)
+      .limit(1);
+    facts.upgradesFromWeb = agents.length > 0;
     return evaluatePosture(facts);
   }
 

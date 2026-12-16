@@ -41,10 +41,20 @@ case "$1" in
   --deploy-mode) echo "${DEPLOY_MODE:-single}"; exit 0 ;;
   ps) [[ -f "$RUN/running" ]] && echo abc123; exit 0 ;;
   build) [[ "${FAKE_BUILD:-}" == fail ]] && { echo "ERROR: web: Module not found" >&2; exit 1; }; exit 0 ;;
-  config) printf "name: t\nservices:\n  api:\n    image: lampstand-prod-api\n    build:\n      context: /x\n  monitor:\n    image: lampstand-prod-monitor\n  web:\n    image: lampstand-prod-web\nvolumes: {}\n"; exit 0 ;;
+  config)
+    # A compose file line "service: sidecar" adds a service; FAKE_UPDATER adds the updater, as UPGRADE_FROM_UI does.
+    extra=""; grep -qx "service: sidecar" infra/docker-compose.prod.yml 2>/dev/null && extra=sidecar
+    [[ -z "${FAKE_UPDATER:-}" ]] || extra="$extra updater"
+    if [[ "${2:-}" == --services ]]; then printf "%s\n" api web monitor vision proxy cockroach-1 $extra; exit 0; fi
+    if [[ "${2:-}" == --hash ]]; then
+      for s in api web monitor vision; do echo "$s $(bash scripts/build-id.sh)"; done
+      for s in proxy cockroach-1 $extra; do echo "$s same"; done; exit 0; fi
+    printf "name: t\nservices:\n"
+    for s in api web monitor vision updater; do printf "  %s:\n    image: lampstand-prod-%s\n" $s $s; done
+    printf "volumes: {}\n"; exit 0 ;;
   run) [[ "${FAKE_MIGRATE:-}" == fail ]] && { echo "migration 0002 failed" >&2; exit 1; }; exit 0 ;;
   up) id="$(bash scripts/build-id.sh)"
-      if [[ -n "${FAKE_BAD_ID:-}" && "$id" == "$FAKE_BAD_ID"* ]]; then echo broken >"$RUN/running"; else echo "$id" >"$RUN/running"; fi
+      if [[ -n "${FAKE_ALL_BAD:-}" || ( -n "${FAKE_BAD_ID:-}" && "$id" == "$FAKE_BAD_ID"* ) ]]; then echo broken >"$RUN/running"; else echo "$id" >"$RUN/running"; fi
       exit 0 ;;
   exec) shift; shift   # -T
         svc="$1"; shift
@@ -75,6 +85,7 @@ fresh() {
   ( cd "$W/dev" || exit
     echo "select 2;" >apps/api/migrations/0002.sql
     [[ "${1:-}" == infra ]] && echo z >>infra/caddy/Caddyfile
+    [[ "${1:-}" == service ]] && echo "service: sidecar" >>infra/docker-compose.prod.yml
     [[ "${1:-}" == env ]] && echo "NEW_SETTING=1" >>.env.example
     git add -A && git commit -q -m "add a thing" && git push -q origin master 2>/dev/null )
   OLD=$(git -C "$W/work" rev-parse HEAD); NEW=$(git -C "$W/dev" rev-parse HEAD)
@@ -119,7 +130,7 @@ check "now runs the new build id" test "$(running_id)" = "$(git -C "$W/work" rev
 check "backed up first" bash -c "grep -q 'db-s3 --prod backup' <<<\"$(calls)\""
 seq=$(calls | grep -nE 'db-s3|compose build|compose run|compose up' | cut -d: -f2 | awk '{print $1" "$2}' | tr '\n' '|')
 check "order: backup, build, migrate, up" bash -c "[[ '$seq' == db-s3*compose*build*compose*run*compose*up* ]]"
-check "swaps only api web monitor (no database, no proxy)" bash -c "grep -q 'compose up -d --no-build --no-deps api web monitor' <<<\"$(calls)\" && ! grep -q 'restart proxy' <<<\"$(calls)\""
+check "swaps only api web monitor (no database, no proxy)" bash -c "grep -q 'compose up -d --no-build --no-deps api web monitor vision' <<<\"$(calls)\" && ! grep -q 'restart proxy' <<<\"$(calls)\""
 check "migrates with the new image in a one-off container" bash -c "grep -q 'compose run -T --rm --no-deps api node dist/scripts/migrate.js' <<<\"$(calls)\""
 check "records the previous commit" test "$(state PREV_COMMIT)" = "$OLD"
 check "does not drain a single node" bash -c "! grep -q cluster <<<\"$(calls)\""
@@ -218,7 +229,42 @@ check "a cluster node refuses --dev" grep -q "always the prod stack" "$W/out"
 echo "== infrastructure changed"
 fresh infra
 up_ --prod --yes
-check "recreates what changed and restarts the proxy" bash -c "grep -q 'compose up -d --no-build$' <<<\"$(calls)\" && grep -q 'restart proxy' <<<\"$(calls)\""
+check "recreates the proxy and restarts it" bash -c "grep -q 'compose up -d --no-build --no-deps proxy' <<<\"$(calls)\" && grep -q 'restart proxy' <<<\"$(calls)\""
+check "leaves an unchanged database alone (no plain up)" bash -c "! grep -qE 'compose up -d --no-build$|compose up .*cockroach' <<<\"$(calls)\""
+fresh service
+up_ --prod --yes
+check "a service added by the upgrade is started" bash -c "[[ $(rc) == 0 ]] && grep -q 'compose up -d --no-build --no-deps api web monitor vision sidecar' <<<\"$(calls)\""
+fresh service
+FAKE_BAD_ID="$(git -C "$W/dev" rev-parse --short=12 HEAD)" up_ --prod --yes
+check "going back does not ask for a service the old version lacks" bash -c "[[ $(rc) == 3 ]] && [[ \$(grep -c 'compose up .* vision sidecar' '$W/run/calls') == 1 ]]"
+
+echo "== status file and exit status (the updater reads these)"
+status_() { cat "$W/run/status" 2>/dev/null; }
+fresh none
+UPGRADE_STATUS_FILE="$W/run/status" up_ --prod --yes
+check "phases in order, then done" test "$(status_ | tr '\n' ' ')" = "phase=backup phase=images phase=migrate phase=swap phase=verify phase=tidy outcome=done "
+fresh none
+UPGRADE_STATUS_FILE="$W/run/status" FAKE_BUILD=fail up_ --prod --yes
+check "a failed build: 1, unchanged" bash -c "[[ $(rc) == 1 ]] && [[ \$(tail -n 1 '$W/run/status') == outcome=unchanged ]]"
+check "... and the checkout is still on its branch, at the old commit" bash -c "[[ \$(git -C '$W/work' symbolic-ref --short HEAD) == master && \$(git -C '$W/work' rev-parse HEAD) == $OLD ]]"
+fresh none
+UPGRADE_STATUS_FILE="$W/run/status" FAKE_BAD_ID="$(git -C "$W/dev" rev-parse --short=12 HEAD)" up_ --prod --yes
+check "unhealthy: 3, rolled back" bash -c "[[ $(rc) == 3 ]] && [[ \$(tail -n 1 '$W/run/status') == outcome=rolled_back ]]"
+fresh none
+UPGRADE_STATUS_FILE="$W/run/status" FAKE_ALL_BAD=1 up_ --prod --yes
+check "neither version healthy: 4, broken" bash -c "[[ $(rc) == 4 ]] && [[ \$(tail -n 1 '$W/run/status') == outcome=broken ]]"
+fresh none
+up_ --prod --yes
+up_ --prod --yes --rollback
+up_ --prod --yes --to "$NEW"
+check "upgrading again after a rollback returns to the branch" bash -c "[[ $(rc) == 0 ]] && [[ \$(git -C '$W/work' symbolic-ref --short HEAD) == master ]]"
+up_ --prod --yes
+check "... so a plain run works again" test "$(rc)" = 0
+
+echo "== the updater (UPGRADE_FROM_UI)"
+fresh none
+FAKE_UPDATER=1 up_ --prod --yes
+check "it is built and swapped with the app" bash -c "grep -q 'compose build api web monitor vision updater' <<<\"$(calls)\" && grep -q 'compose up -d --no-build --no-deps api web monitor vision updater' <<<\"$(calls)\""
 
 echo "== refusals"
 fresh none
@@ -242,7 +288,7 @@ echo "== images from a registry (IMAGE_REGISTRY)"
 REG=ghcr.io/o/lampstand
 publish() { # build id [the id the image claims, if it should be wrong]
   mkdir -p "$W/run/published"
-  local s; for s in api web monitor; do printf '%s' "${2:-$1}" >"$W/run/published/$(printf '%s' "$REG-$s:$1" | tr '/:' '__')"; done
+  local s; for s in api web monitor vision updater; do printf '%s' "${2:-$1}" >"$W/run/published/$(printf '%s' "$REG-$s:$1" | tr '/:' '__')"; done
 }
 newid() { git -C "$W/dev" rev-parse --short=12 HEAD; }
 oldid() { git -C "$W/dev" rev-parse --short=12 "$OLD"; }
@@ -250,7 +296,7 @@ dcl() { cat "$W/run/dockercalls" 2>/dev/null; }
 fresh none; publish "$(newid)"
 IMAGE_REGISTRY=$REG up_ --prod --yes
 check "exits 0" test "$(rc)" = 0
-check "pulls all three images for the new build id" bash -c "[[ \$(grep -c '^docker pull $REG-.*:$(newid)\$' '$W/run/dockercalls') == 3 ]]"
+check "pulls all four images for the new build id" bash -c "[[ \$(grep -c '^docker pull $REG-.*:$(newid)\$' '$W/run/dockercalls') == 4 ]]"
 check "builds nothing" bash -c "! grep -q 'compose build' '$W/run/calls'"
 check "tags each pulled image with the name compose uses" bash -c "grep -q 'docker tag $REG-api:$(newid) lampstand-prod-api' '$W/run/dockercalls' && grep -q 'docker tag $REG-web:$(newid) lampstand-prod-web' '$W/run/dockercalls' && grep -q 'docker tag $REG-monitor:$(newid) lampstand-prod-monitor' '$W/run/dockercalls'"
 check "migrates and swaps as before" bash -c "grep -q 'compose run -T --rm --no-deps api node dist/scripts/migrate.js' '$W/run/calls' && grep -q 'compose up -d --no-build --no-deps api web monitor' '$W/run/calls'"

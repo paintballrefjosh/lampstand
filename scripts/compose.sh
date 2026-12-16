@@ -297,6 +297,15 @@ fi
 if [[ -n "$S3_PROFILE" ]]; then
   profiles="${profiles:+$profiles,}$S3_PROFILE"
 fi
+# Upgrades from the web interface (docs/upgrade-gui.md): off unless the server's .env says so.
+if [[ "$(conf UPGRADE_FROM_UI)" == yes && "$NODE_ROLE" == full ]]; then
+  profiles="${profiles:+$profiles,}updater"
+  # The updater sees the checkout at its real path and writes to it as its owner; the socket's group lets it use Docker.
+  LAMPSTAND_DIR="$PWD"
+  UPDATER_USER="$(stat -c '%u:%g' .)"
+  UPDATER_DOCKER_GID="$(stat -c '%g' /var/run/docker.sock)"
+  export LAMPSTAND_DIR UPDATER_USER UPDATER_DOCKER_GID
+fi
 export COMPOSE_PROFILES="$profiles"
 
 # An install that used the old bundled MinIO has its files in data/minio. Starting the stack

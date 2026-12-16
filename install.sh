@@ -1203,7 +1203,15 @@ st_db_single() {
   local svcs; svcs=$("${COMPOSE[@]}" config --services 2>>"$LOG" | grep -E '^cockroach' | tr '\n' ' ')
   [[ -n $svcs ]] || { fail "Could not work out which database services to start."; return 1; }
   # shellcheck disable=SC2086
-  logrun "Starting the database ($svcs)" "${COMPOSE[@]}" up -d $svcs
+  logrun "Starting the database ($svcs)" "${COMPOSE[@]}" up -d $svcs || return 1
+  # `up -d` returns before the one-off that creates the database has finished, and migrating then fails.
+  [[ " $svcs " != *" cockroach-init "* ]] || logrun "Waiting for the database to be created" wait_db_init
+}
+# `docker wait` answers at once for a container that has already exited.
+wait_db_init() {
+  local id rc
+  id=$("${COMPOSE[@]}" ps -a -q cockroach-init) && [[ -n $id ]] || return 1
+  rc=$(docker wait "$id") && [[ $rc == 0 ]]
 }
 
 # Output that means "the database is not there yet" (worth waiting for), as opposed to an error in what ran.

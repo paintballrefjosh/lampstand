@@ -149,6 +149,37 @@ services:
     restart: always
     networks: [internal]
 
+  # Upgrades from the web interface (docs/upgrade-gui.md): only with UPGRADE_FROM_UI=yes in .env (profile updater).
+  # It holds the Docker socket and the checkout, which is control of this server. No ports.
+  updater:
+    image: ${UPDATER_IMAGE:-lampstand-updater}
+    build:
+      context: ..
+      dockerfile: services/updater/Dockerfile
+      args:
+        BUILD_ID: ${BUILD_ID:-dev}
+    profiles: [updater]
+    init: true
+    restart: always
+    # As the checkout's owner, with the socket's group (scripts/compose.sh reads both from the files).
+    user: "${UPDATER_USER:-1000:1000}"
+    group_add: ["${UPDATER_DOCKER_GID:-999}"]
+    environment:
+      HOME: /tmp
+      NODE_ID: ${NODE_ID:-main}
+      DATABASE_URL: ${DATABASE_URL:?run compose via scripts/compose.sh, or export DATABASE_URL}
+      LAMPSTAND_DIR: ${LAMPSTAND_DIR:-/var/empty}
+      UPDATER_IMAGE: ${UPDATER_IMAGE:-lampstand-updater}
+      UPDATER_STACK: dev
+    volumes:
+      # The same path inside as on the host: compose's relative bind mounts must resolve to the host's files.
+      - ${LAMPSTAND_DIR:-/var/empty}:${LAMPSTAND_DIR:-/var/empty}
+      - /var/run/docker.sock:/var/run/docker.sock
+    depends_on:
+      api:
+        condition: service_healthy
+    networks: [internal]
+
   api:
     # The image name can be set (`API_IMAGE`) to run an image built once elsewhere instead
     # of building on this node: every node must run the same build (docs/multi-node.md).

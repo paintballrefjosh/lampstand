@@ -3,7 +3,11 @@ paths:
   - "install.sh"
   - ".env.example"
   - "scripts/{upgrade,upgrade-cluster,release}.sh"
-  - "tests/{installer,upgrade}/**"
+  - "services/updater/**"
+  - "apps/api/src/updates/upgrade*"
+  - "apps/web/src/app/admin/updates/upgrade-panel.tsx"
+  - "packages/shared/src/upgrade.ts"
+  - "tests/{installer,upgrade,updater}/**"
 ---
 
 # Guided installer and upgrades
@@ -113,8 +117,8 @@ copy of a procedure. Operator docs: INSTALL.md "Guided installer". Rules for cha
 `scripts/upgrade.sh` (operator docs: INSTALL.md "Upgrading"; test: `tests/upgrade/upgrade.sh`, a fake compose in throwaway
 git repos) upgrades the node it runs on. The order is the contract: look (fetch, plan, refuse a dirty tree) -> backup
 (single node, bundled database) -> build the new images while the old containers keep serving -> migrate with the NEW
-image in a one-off container -> swap only `api web monitor` (`up -d --no-build --no-deps`; everything, plus a proxy restart,
-only when `infra/` changed; in a cluster `cluster.sh drain` before and `undrain` after the node is healthy) -> verify
+image in a one-off container -> swap only `api web monitor` (`up -d --no-build --no-deps`; when `infra/`
+changed, also the services whose definition changed, and a proxy restart; in a cluster `cluster.sh drain` before and `undrain` after the node is healthy) -> verify
 inside the containers (`/readyz`, web answering, `BUILD_ID` of api and web equals `scripts/build-id.sh`) -> otherwise
 roll back by itself. A failed build or migration puts the code back before anything was swapped. Rules:
 - **Do not skip rebuilding a service because its sources did not change.** `BUILD_ID` is baked into every image and every
@@ -156,5 +160,18 @@ roll back by itself. A failed build or migration puts the code back before anyth
   skipped the build cache, so prod nodes grew 25-32 GB of unused cache each. Never use `image prune -a` or `system prune` here: they delete images of stopped or
   profile services (Garage, Cockroach) that the registries may no longer serve (MinIO was withdrawn).
 - **Never swap the database or object store from here** (a cluster node's database restarting is not an upgrade step).
+  **Never a plain `up -d` in `upgrade.sh`:** another Compose version (the runner's) hashes unchanged services differently and would
+  recreate the database. `swap` lists the services; changed ones are found by comparing `config --hash` before and after the
+  checkout moves, with one binary.
+- **Upgrades from the web (`docs/upgrade-gui.md`, phases 1-2 built: one server):** `services/updater` is the supervisor (looks
+  at the checkout, claims the request, follows the runner) and the image the runner uses (`runner.sh`: `upgrade.sh` inside a
+  container, forward only, commits on `origin/master` only). The API (`updates/upgrade.service.ts`) only records requests: it
+  has no socket and no checkout, so keep it that way. Nothing from the database reaches a command line but a step id and a
+  commit. Starting needs `site:admin`, a session and the password or 2FA code again. Off unless `.env` has
+  `UPGRADE_FROM_UI=yes`. The image must never set `BUILD_ID`. A new image built from the repository goes in `image_services`
+  (`upgrade.sh`), `release.sh` and `upgrade-cluster.sh`'s published check. `upgrade.sh` reports through
+  `UPGRADE_STATUS_FILE` and its exit status (0 done, 1 unchanged, 3 rolled back, 4 needs a person). Test:
+  `tests/updater/e2e.sh install|run|down` (a real throwaway production install, API to rollback; nothing is pruned) and
+  `services/updater/test/`.
 - It cannot run on the dev host's prod stack for the same reason nothing else can (shared `./data`): test with the fake
   harness, and `--dev` on the dev stack.
