@@ -161,7 +161,7 @@ up_ --prod --status
 check "--status says stale and names the running build" bash -c "[[ \$(tail -n 1 '$W/out') == \"stale $(running_id)\" ]]"
 check "--status builds nothing" bash -c "! grep -qE 'compose (build|up|run)' <<<\"$(calls)\""
 up_ --prod --yes
-check "it is not called up to date: exits 0 and builds" bash -c "[[ $(rc) == 0 ]] && grep -q 'compose build' <<<\"$(calls)\" && grep -q 'containers run build' '$W/out'"
+check "it is not called up to date: exits 0 and builds" bash -c "[[ $(rc) == 0 ]] && grep -q 'compose build' <<<\"$(calls)\" && grep -q 'finishing from there' '$W/out'"
 check "now runs the checkout's build" test "$(running_id)" = "$(git -C "$W/work" rev-parse --short=12 HEAD)"
 up_ --prod --status
 check "--status now says current" bash -c "[[ \$(tail -n 1 '$W/out') == current ]]"
@@ -171,7 +171,30 @@ echo oldbuild >"$W/run/running"
 up_ --prod --yes
 check "a rebuild of the same commit keeps the real rollback target" test "$(state PREV_COMMIT)" = "$OLD"
 
+echo "== an upgrade that stopped half way: the checkout moved, what runs did not"
+fresh none
+git -C "$W/work" pull -q origin master 2>/dev/null
+up_ --prod --yes
+check "finishes it, from the version that runs" bash -c "[[ $(rc) == 0 ]] && grep -q 'finishing from there' '$W/out'"
+check "that version is the way back" test "$(state PREV_COMMIT)" = "$OLD"
+fresh none
+git -C "$W/work" pull -q origin master 2>/dev/null
+FAKE_BAD_ID="$(git -C "$W/dev" rev-parse --short=12 HEAD)" up_ --prod --yes
+check "an unhealthy finish goes back to what ran, not to the same build" bash -c "[[ $(rc) == 3 && \$(git -C '$W/work' rev-parse HEAD) == $OLD ]]"
+check "which runs again" test "$(running_id)" = "${OLD:0:12}"
+fresh none
+git -C "$W/work" pull -q origin master 2>/dev/null
+FAKE_BUILD=fail up_ --prod --yes
+check "a failed build leaves the checkout where it was found" test "$(head_)" = "$NEW"
+fresh none
+up_ --prod --yes
+: >"$W/work/data/upgrade/drained"
+DEPLOY_MODE=cluster up_ --yes
+check "a node left drained is put back, though there is nothing to upgrade" bash -c "grep -q 'cluster undrain' <<<\"$(calls)\" && [[ ! -e '$W/work/data/upgrade/drained' ]]"
+
 echo "== rollback"
+fresh none
+up_ --prod --yes
 up_ --prod --yes --rollback
 check "exits 0" test "$(rc)" = 0
 check "goes back to the previous commit" test "$(head_)" = "$OLD"

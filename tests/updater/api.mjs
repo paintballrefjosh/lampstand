@@ -59,6 +59,7 @@ await signIn(PASSWORD);
 await call("/api/v1/settings/updates.repository", { method: "PUT", body: { value: "https://git.example.test/someone/else" } });
 let s = await status((x) => x.plan?.target?.commit === TARGET, 420);
 check("the updater offers the new commit", s?.plan?.target?.commit === TARGET, JSON.stringify(s?.plan));
+if (process.env.UNFINISHED) check("says the last upgrade did not finish", s?.plan?.unfinished?.length === 1, JSON.stringify(s?.plan));
 check("a different repository setting blocks it, saying how to fix it", !!s?.blockers.find((b) => b.id === "origin" && b.fix.includes("git remote set-url")));
 let r = await call("/api/v1/admin/updates/start", { method: "POST", body: { target: TARGET, password: PASSWORD, acceptUnchecked: true } });
 check("... and a start is refused", r.status === 409, `status ${r.status}`);

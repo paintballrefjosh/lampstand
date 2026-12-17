@@ -163,7 +163,7 @@ roll back by itself. A failed build or migration puts the code back before anyth
   **Never a plain `up -d` in `upgrade.sh`:** another Compose version (the runner's) hashes unchanged services differently and would
   recreate the database. `swap` lists the services; changed ones are found by comparing `config --hash` before and after the
   checkout moves, with one binary.
-- **Upgrades from the web (`docs/upgrade-gui.md`, phases 1-3 built):** `services/updater` is the supervisor (looks
+- **Upgrades from the web (`docs/upgrade-gui.md`, all four phases built):** `services/updater` is the supervisor (looks
   at the checkout, claims the request, follows the runner) and the image the runner uses (`runner.sh`: `upgrade.sh` inside a
   container, forward only, commits on `origin/master` only). The API (`updates/upgrade.service.ts`) only records requests: it
   has no socket and no checkout, so keep it that way. Nothing from the database reaches a command line but a step id and a
@@ -173,6 +173,10 @@ roll back by itself. A failed build or migration puts the code back before anyth
   `UPGRADE_STATUS_FILE` and its exit status (0 done, 1 unchanged, 3 rolled back, 4 needs a person). Test:
   `tests/updater/e2e.sh install|run|down` (a real throwaway production install, API to rollback; nothing is pruned) and
   `services/updater/test/`.
+- **What runs, not what is checked out, is the old version.** A killed upgrade leaves the checkout ahead of the containers;
+  `upgrade.sh` starts and rolls back from the running build's commit, and the updater reports `unfinished` (that, or
+  `data/upgrade/drained`, which `upgrade.sh` holds while the node is out of the load balancer) so the page offers it again.
+  Anything new that `upgrade.sh` leaves half done on a kill must be picked up the same way.
 - **A cluster rollout** is one `upgrade_steps` row per app node (`position`), claimed only when every earlier one succeeded.
   Every rule about which nodes and which version is `planUpgrade` (`packages/shared/src/upgrade.ts`,
   `apps/api/test/upgrade-plan.test.ts`), never the page or the supervisor. An updater one release old runs beside a newer API

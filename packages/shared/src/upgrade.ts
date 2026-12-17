@@ -55,6 +55,11 @@ export interface UpgradeAgentReport {
   freeMb: number | null;
   rollbackTo: { commit: string; version: string | null } | null;
   target: UpgradeTarget | null;
+  /**
+   * An upgrade that did not finish: the checkout is ahead of what the containers run, or the node was left drained.
+   * `target` then finishes it. Absent from an older updater.
+   */
+  unfinished?: boolean;
   /** Why the last look failed. */
   error: string | null;
 }
@@ -133,6 +138,8 @@ export interface UpgradePlan {
   /** The nodes to upgrade and to take back, in order. */
   upgrade: string[];
   rollback: string[];
+  /** Nodes where an earlier upgrade did not finish; they are in `upgrade`. */
+  unfinished: string[];
   nodes: Array<{ nodeId: string; head: string | null }>;
 }
 
@@ -151,6 +158,7 @@ export function planUpgrade(all: readonly UpgradeNode[], repository: string): Up
     rollbackTo: null,
     upgrade: [],
     rollback: [],
+    unfinished: [],
     nodes: nodes.map((n) => ({ nodeId: n.nodeId, head: n.report?.head || null })),
   };
   const block = (id: string, reason: string, fix: string, link?: UpgradeBlocker["link"]) => plan.blockers.push({ id, reason, fix, ...(link ? { link } : {}) });
@@ -203,8 +211,11 @@ export function planUpgrade(all: readonly UpgradeNode[], repository: string): Up
     // Described by the node that is furthest behind: it has the most to do.
     const target = targets.reduce((a, b) => (b.commits > a.commits ? b : a));
     plan.target = { ...target, ciChecked: targets.every((t) => t.ciChecked), infraChanged: targets.some((t) => t.infraChanged) };
-    plan.upgrade = reports.filter(({ r }) => r.head !== target.commit).map(({ nodeId }) => nodeId);
+    // A node left half way has the commit checked out already and still needs it.
+    plan.upgrade = reports.filter(({ r }) => r.head !== target.commit || r.unfinished).map(({ nodeId }) => nodeId);
   }
+
+  plan.unfinished = reports.filter(({ r }) => r.unfinished).map(({ nodeId }) => nodeId);
 
   // Going back: the version the upgraded nodes ran before, only on nodes that recorded exactly that.
   const previous = reports.flatMap(({ r }) => (r.rollbackTo ? [r.rollbackTo] : []));

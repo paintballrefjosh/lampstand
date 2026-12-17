@@ -24,6 +24,8 @@ export interface Store {
   progress(step: Step, phase: string | null, log: string): Promise<void>;
   finish(step: Step, state: UpgradeStepState, exitCode: number | null, phase: string | null, log: string): Promise<void>;
   restoring(): Promise<boolean>;
+  /** The build id the app on this node reports, if it has said. */
+  runningBuild(nodeId: string): Promise<string | null>;
 }
 
 export interface Runner {
@@ -40,14 +42,14 @@ export class Supervisor {
   constructor(
     private readonly store: Store,
     private readonly runner: Runner,
-    private readonly inspect: () => Promise<UpgradeAgentReport>,
+    private readonly inspect: (running: string | null) => Promise<UpgradeAgentReport>,
     private readonly dir: string,
     private readonly nodeId: string,
     private readonly now: () => number = Date.now,
   ) {}
 
   private async refresh(): Promise<void> {
-    this.report = await this.inspect();
+    this.report = await this.inspect(await this.store.runningBuild(this.nodeId));
     this.reportAt = this.now();
   }
 

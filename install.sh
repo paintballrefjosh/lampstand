@@ -939,6 +939,21 @@ ask_network() {
   return 0
 }
 
+# Upgrades from the web pull from the checkout's git origin, so without one there is nothing to offer.
+upgrade_possible() { in_git_checkout && git config --get remote.origin.url >/dev/null 2>&1; }
+
+ask_upgrade() {
+  if ! upgrade_possible; then
+    [[ $(ans UPGRADE_FROM_UI) != yes ]] || die "UPGRADE_FROM_UI=yes needs a git clone with an 'origin' remote: new versions are fetched from it."
+    return 0
+  fi
+  # Optional, and off unless asked for: an unattended install with an answers file from before the question still runs.
+  if ! have UPGRADE_FROM_UI && [[ -n $PRESET_FILE && ! -t 0 ]]; then return 0; fi
+  heading "Upgrades"
+  have UPGRADE_FROM_UI || hint "A site admin can then install new versions from Admin > Updates. The service that does it holds the Docker socket, which is full control of this server: anyone who can push to the repository it follows, or take over an admin account and its password, can reach it. It can be turned on later in .env, never from the web."
+  ask_yn UPGRADE_FROM_UI "Allow upgrading from the web interface?" no
+}
+
 node_letter() { local s=abcdefghi; printf '%s' "${s:$(( $1 - 1 )):1}"; }
 
 ask_cluster_nodes() {
@@ -1058,6 +1073,7 @@ summary() {
   info "Database:      $(ans DB_MODE)$( [[ $(ans DB_MODE) == external ]] && echo " ($(ans DATABASE_URL | sed -E 's#(://[^:/@]*):[^@]*@#\1:***@#'))" )"
   info "Files:         $(ans S3_MODE)$( [[ $(ans S3_MODE) == external ]] && echo " ($(ans S3_ENDPOINT), bucket $(ans S3_BUCKET))" )"
   info "Port:          $(ans EXTERNAL_PORT)"
+  have UPGRADE_FROM_UI && info "Web upgrades:  $( [[ $(ans UPGRADE_FROM_UI) == yes ]] && echo "on" || echo "off" )"
   [[ -n $(ans TRUSTED_PROXIES) ]] && info "Load balancer: $(ans TRUSTED_PROXIES)"
   info "Client addresses: $( [[ $(ans PROXY_STRICT) == yes ]] && echo "strict mode" || echo "not strict (any proxy believed)" )"
   if [[ $(ans SETUP) == cluster ]]; then
@@ -1095,6 +1111,7 @@ write_env() {
   [[ $(ans PROXY_STRICT) == yes ]] && env_set "$f" SEED_TRUSTED_PROXIES_STRICT true
   if [[ $(ans STACK) == production || $(ans SETUP) == cluster ]]; then env_set "$f" NODE_ENV production; fi
   env_set "$f" DB_MODE "$(ans DB_MODE)"
+  [[ $(ans UPGRADE_FROM_UI) == yes ]] && env_set "$f" UPGRADE_FROM_UI yes
   [[ $(ans DB_MODE) == external ]] && env_set "$f" DATABASE_URL "$(ans DATABASE_URL)"
   env_set "$f" S3_MODE "$(ans S3_MODE)"
   if [[ $(ans S3_MODE) == external ]]; then
@@ -1890,6 +1907,7 @@ while :; do
   ask_network
   [[ $(ans SETUP) == cluster ]] && ask_cluster_nodes
   [[ $(ans SETUP) == single ]] && ask_stack
+  ask_upgrade
   ask_secrets
   if summary; then break; fi
   say

@@ -289,6 +289,23 @@ printf '%s\n' SETUP=single DB_MODE=external DB_INPUT=parts DB_ENGINE=yugabyte DB
 check "a saved password is kept when you just press Enter" bash -c "grep -q 'sekrit' '$d/.env' && grep -q 'Enter keeps the one you gave before' '$WORK/prev2.out'"
 check "and the saved encryption choice is the default" bash -c "grep -q 'sslmode=no-verify' '$d/.env'"
 
+echo "== upgrades from the web"
+upg="SETUP=single DB_MODE=bundled S3_MODE=bundled EXTERNAL_PORT=8123 PROXY_STRICT=no BEHIND_LB=no STACK=standard CONFIRM=yes"
+d=$(fresh upg)
+(cd "$d" && git init -q && git remote add origin https://example.org/x.git)
+run "$d" "$(answers upg-yes $upg UPGRADE_FROM_UI=yes)" >"$WORK/upg.out"; rc=$?
+check "yes is written to .env" bash -c "[[ $rc == 0 ]] && grep -qx UPGRADE_FROM_UI=yes '$d/.env'"
+check "and shown in the review" grep -q "Web upgrades:  on" "$WORK/upg.out"
+rm -f "$d/.install-answers" "$d/.env"
+run "$d" "$(answers upg-no $upg UPGRADE_FROM_UI=no)" >/dev/null
+check "no leaves it off" bash -c "! grep -q '^UPGRADE_FROM_UI=' '$d/.env'"
+rm -f "$d/.install-answers" "$d/.env"
+run "$d" "$(answers upg-unset $upg)" </dev/null >/dev/null; rc=$?
+check "an answers file without the question still installs, with it off" bash -c "[[ $rc == 0 ]] && ! grep -q '^UPGRADE_FROM_UI=' '$d/.env'"
+d=$(fresh upg-nogit)
+run "$d" "$(answers upg-nogit $upg UPGRADE_FROM_UI=yes)" >"$WORK/upg2.out"; rc=$?
+check "without a git clone it is refused, with the reason" bash -c "[[ $rc != 0 ]] && grep -q 'needs a git clone' '$WORK/upg2.out'"
+
 echo "== the repository hides no source file from git"
 if git -C "$REPO" rev-parse --git-dir >/dev/null 2>&1; then
   check "no source file is hidden by .gitignore (a fresh clone has everything)" bash "$REPO/scripts/check-ignored.sh"

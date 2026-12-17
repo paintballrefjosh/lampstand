@@ -24,7 +24,7 @@ async function main(): Promise<void> {
       );
     },
   };
-  const supervisor = new Supervisor(new PgStore(createPool({ name: "updater", max: 2 })), runner, () => inspectCheckout(DIR), DIR, NODE_ID);
+  const supervisor = new Supervisor(new PgStore(createPool({ name: "updater", max: 2 })), runner, (running) => inspectCheckout(DIR, running), DIR, NODE_ID);
   console.log(`[updater] node ${NODE_ID}, checkout ${DIR}`);
   for (;;) {
     try {

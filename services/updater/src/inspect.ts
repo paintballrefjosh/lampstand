@@ -1,6 +1,6 @@
 /** What the supervisor knows from the checkout: where it is, what an upgrade would bring, and whether one can run. */
 import { execFile } from "node:child_process";
-import { readFile } from "node:fs/promises";
+import { access, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { UPGRADE_PROTOCOL, githubRepositoryPath, type UpgradeAgentReport, type UpgradeTarget } from "@lampstand/shared";
 
@@ -46,7 +46,12 @@ export function newSettingNames(diff: string): string[] {
   return [...new Set(names)].sort();
 }
 
-export async function inspectCheckout(dir: string, exec: Run = run, passed: typeof newestPassed = newestPassed): Promise<UpgradeAgentReport> {
+/**
+ * `running`: the build id the app on this node reports. When it is an earlier commit than the one checked out, an
+ * upgrade stopped half way (or the code was pulled by hand and never built): what runs is then the version to compare
+ * with, and the checked-out one is on offer.
+ */
+export async function inspectCheckout(dir: string, running: string | null = null, exec: Run = run, passed: typeof newestPassed = newestPassed): Promise<UpgradeAgentReport> {
   const git = (...args: string[]) => exec("git", args, dir);
   const versionOf = async (commit: string): Promise<string | null> => {
     try {
@@ -68,6 +73,16 @@ export async function inspectCheckout(dir: string, exec: Run = run, passed: type
     report.freeMb = free ? Number(free) : null;
 
     const prev = envValue(await read("data/upgrade/state"), "PREV_COMMIT");
+    // A build id is the commit's first 12 characters; with anything after it the build had local changes, which says nothing.
+    let base = report.head;
+    if (running && /^[0-9a-f]{12}$/.test(running) && !report.head.startsWith(running)) {
+      const commit = await git("rev-parse", "--verify", "--quiet", `${running}^{commit}`).catch(() => "");
+      if (commit && (await git("merge-base", "--is-ancestor", commit, "HEAD").then(() => true, () => false))) base = commit;
+    }
+    // upgrade.sh leaves this while it has the node out of the load balancer.
+    const drained = await access(join(dir, "data/upgrade/drained")).then(() => true, () => false);
+    report.unfinished = base !== report.head || drained;
+
     // Only backwards: going back to something newer is an upgrade, with its own checks.
     const earlier = /^[0-9a-f]{40}$/.test(prev) && prev !== report.head && (await git("merge-base", "--is-ancestor", prev, "HEAD").then(() => true, () => false));
     if (earlier) report.rollbackTo = { commit: prev, version: await versionOf(prev) };
@@ -75,18 +90,22 @@ export async function inspectCheckout(dir: string, exec: Run = run, passed: type
     await git("fetch", "--quiet", "--tags", "origin");
     const passedSha = await passed(report.origin);
     const candidate = passedSha ?? (await git("rev-parse", "origin/master"));
-    const behind = Number(await git("rev-list", "--count", `HEAD..${candidate}`));
-    const ahead = Number(await git("rev-list", "--count", `${candidate}..HEAD`));
-    if (behind > 0 && ahead === 0) {
+    const newer = Number(await git("rev-list", "--count", `HEAD..${candidate}`)) > 0 && Number(await git("rev-list", "--count", `${candidate}..HEAD`)) === 0;
+    // Nothing newer to fetch, but the last one is not finished: offer what is checked out, if it came from master.
+    const finish = !newer && report.unfinished && (await git("merge-base", "--is-ancestor", "HEAD", "origin/master").then(() => true, () => false));
+    if (newer || finish) {
+      const commit = newer ? candidate : report.head;
+      const behind = Number(await git("rev-list", "--count", `${base}..${commit}`));
       const env = await read(".env");
       const target: UpgradeTarget = {
-        commit: candidate,
-        version: await versionOf(candidate),
-        ciChecked: passedSha !== null,
+        commit,
+        version: await versionOf(commit),
+        // Finishing installs what is here already; it was checked when it was first asked for.
+        ciChecked: passedSha !== null && (newer || (await git("merge-base", "--is-ancestor", commit, passedSha).then(() => true, () => false))),
         commits: behind,
-        migrations: (await git("diff", "--name-only", "--diff-filter=A", "HEAD", candidate, "--", "apps/api/migrations")).split("\n").filter((f) => f.endsWith(".sql")).length,
-        newSettings: newSettingNames(await git("diff", "HEAD", candidate, "--", ".env.example")),
-        infraChanged: (await git("diff", "--name-only", "HEAD", candidate, "--", ...INFRA_PATHS)) !== "",
+        migrations: (await git("diff", "--name-only", "--diff-filter=A", base, commit, "--", "apps/api/migrations")).split("\n").filter((f) => f.endsWith(".sql")).length,
+        newSettings: newSettingNames(await git("diff", base, commit, "--", ".env.example")),
+        infraChanged: (await git("diff", "--name-only", base, commit, "--", ...INFRA_PATHS)) !== "",
         images: envValue(env, "IMAGE_REGISTRY") ? "pull" : "build",
       };
       report.target = target;
