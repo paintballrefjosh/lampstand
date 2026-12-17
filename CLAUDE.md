@@ -356,6 +356,22 @@ is typed, so a mixed-case row could never be matched.
   (`scripts/check-ignored.sh`, also run by `tests/installer/dry-run.sh`) fails if any source file is ignored. Before saying a
   feature is pushed, `git status` must show it tracked; tests run on a working copy do not prove a fresh clone has it.
 
+## Parallel sessions
+
+Several Claude sessions work on this repo at once, and sessions sharing one folder share its branch, files and index.
+
+- **Each major topic of work that changes files gets its own branch and worktree**, started from the latest `origin/master`
+  (`claude --worktree`, or `git worktree add -b <branch> .claude/worktrees/<topic> origin/master`). Reading and answering
+  questions needs neither.
+- **The main checkout stays on `master`.** Do not switch its branch or commit topic work there.
+- **Only the main checkout runs the dev stack** (one set of containers, one `./data`, one port). Another session may be using
+  it: do not rebuild it from a worktree.
+- **Before merging, update from `origin/master`.** If another branch added a migration first, regenerate yours: Drizzle skips
+  a migration whose timestamp is older than the last one applied. Check the version number is above `master`'s too.
+- **Clean up when the work is done.** Once the branch is merged or abandoned, ask the user whether its worktree, local branch
+  and remote branch may be removed, naming each, and remove them only after a yes. Never remove one another session is using,
+  or one with uncommitted or unmerged work, without saying so in the question.
+
 ## Version
 
 The footer shows `APP_VERSION` (`packages/shared/src/version.ts`, `vMAJOR.MINOR`), and each node reports it to Admin > Cluster
