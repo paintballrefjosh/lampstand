@@ -203,13 +203,13 @@ export default function SignageDevicePage({ params }: { params: Promise<{ id: st
         void runs.reload();
         return;
       }
-      router.push("/signage/devices?tab=all");
+      router.push("/signage/devices");
     } catch (e) {
       const msg = (e as Error).message;
       if (managed && msg.startsWith("The Pi could not be reset") && window.confirm(`${msg}\n\nForget it anyway, without resetting it? It stays locked to the dashboard's key, and Adopt again finds it by that key.`)) {
         try {
           await sendJson(`/api/signage/devices/${id}?reset=0`, "DELETE");
-          router.push("/signage/devices?tab=all");
+          router.push("/signage/devices");
           return;
         } catch (e2) {
           setResult({ ok: false, text: (e2 as Error).message });

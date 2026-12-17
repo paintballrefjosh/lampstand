@@ -1,28 +1,21 @@
 "use client";
 
-import { Suspense, useCallback, useId, useState } from "react";
+import { Suspense, useCallback, useEffect, useId, useState } from "react";
 import Link from "next/link";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { Cpu, Radar, ScanEye, Trash2 } from "lucide-react";
 import { FORGET_FAILED_PREFIX, isLikelyPi, type SignageDevice, type SignageDiscoverySubnet, type SignageFoundPi, type SignageIdentifyResult, type SignageScreen } from "@lampstand/shared";
 import { PageTitle } from "@/components/page-title";
 import { sendJson } from "@/components/assets-ui";
 import { usePoll } from "@/lib/use-poll";
+import { DialogFrame } from "@/components/modal";
 import { Modal } from "../../monitoring/network-cisco/cisco-ui";
 import { PiTime, ErrorLine, Forbidden, Label, ProblemBadges, ago, btnCls, dangerCls, inputCls, primaryCls, useSignageJson } from "../signage-ui";
 import { SetupModal, ShowCodeModal } from "./devices-ui";
 
-const TABS = [
-  { id: "attention", label: "Needs attention" },
-  { id: "all", label: "All" },
-  { id: "found", label: "Found" },
-  { id: "disabled", label: "Disabled" },
-] as const;
-type TabId = (typeof TABS)[number]["id"];
-
-function needsAttention(d: SignageDevice): boolean {
-  return d.enabled && (d.status === "failed" || d.problems.some((p) => p.severity !== "info"));
-}
+/** How long the finder says what turned up before it closes, and how long the new rows then stay highlighted. */
+const ARRIVED_MS = 2500;
+const FLASH_MS = 6000;
 
 export default function SignageDevicesPage() {
   return (
@@ -35,7 +28,6 @@ export default function SignageDevicesPage() {
 function DevicesInner() {
   const params = useSearchParams();
   const router = useRouter();
-  const pathname = usePathname();
   const [devices, setDevices] = useState<SignageDevice[] | null>(null);
   const [found, setFound] = useState<SignageFoundPi[] | null>(null);
   const [forbidden, setForbidden] = useState(false);
@@ -47,9 +39,9 @@ function DevicesInner() {
   const [msg, setMsg] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [showDismissed, setShowDismissed] = useState(false);
-  // The "Find Pis" panel (subnets and addresses to look in). null = follow the default: open until there is a device to look after, and on the Found tab.
-  const [finderChoice, setFinderChoice] = useState<boolean | null>(null);
-
+  // The "Find Pis" window. "?find=1" opens it (the Screens page's button).
+  const [finderOpen, setFinderOpen] = useState(params.get("find") === "1");
+  const [flash, setFlash] = useState<Set<string>>(new Set());
   const load = useCallback(async () => {
     const [d, f] = await Promise.all([
       fetch("/api/signage/devices", { credentials: "same-origin", cache: "no-store" }).catch(() => null),
@@ -62,21 +54,34 @@ function DevicesInner() {
   usePoll(load, 15_000);
 
   const all = devices ?? [];
-  const attention = all.filter(needsAttention);
-  // Only hosts that look like Pis count and are listed first; other SSH hosts (a router, a VM) wait in a collapsed section.
-  const waiting = (found ?? []).filter((f) => !f.dismissed && !f.knownDeviceId && isLikelyPi(f.evidence));
-  const defaultTab: TabId = attention.length ? "attention" : "all";
-  const raw = params.get("tab");
-  const tab: TabId = TABS.some((t) => t.id === raw) ? (raw as TabId) : defaultTab;
-  const counts: Record<TabId, number> = { attention: attention.length, all: all.length, found: waiting.length, disabled: all.filter((d) => !d.enabled).length };
-  const rows = tab === "attention" ? attention : tab === "disabled" ? all.filter((d) => !d.enabled) : all;
-  const finderOpen = finderChoice ?? (devices !== null && (all.length === 0 || tab === "found"));
+  // Only hosts that look like Pis are listed with the devices; other SSH hosts (a router, a VM) wait in a collapsed section.
+  const unadopted = (found ?? []).filter((f) => !f.knownDeviceId && (showDismissed || !f.dismissed));
+  const waiting = unadopted.filter((f) => isLikelyPi(f.evidence));
+  const others = unadopted.filter((f) => !isLikelyPi(f.evidence));
+  const anyDismissed = (found ?? []).some((f) => !f.knownDeviceId && f.dismissed);
 
-  function pickTab(id: TabId) {
-    const q = new URLSearchParams(params.toString());
-    q.set("tab", id);
-    router.replace(`${pathname}?${q.toString()}`);
+  function closeFinder() {
+    setFinderOpen(false);
+    if (params.get("find")) router.replace("/signage/devices", { scroll: false });
   }
+
+  async function arrived(ids: string[]) {
+    await load();
+    closeFinder();
+    setFlash(new Set(ids));
+    setMsg(`${ids.length} new Pi${ids.length === 1 ? "" : "s"} found, highlighted in the list.`);
+  }
+
+  useEffect(() => {
+    if (!flash.size) return;
+    // After the window has closed and handed focus back to its button.
+    const scroll = setTimeout(() => document.querySelector("[data-flash]")?.scrollIntoView({ block: "center" }), 50);
+    const stop = setTimeout(() => setFlash(new Set()), FLASH_MS);
+    return () => {
+      clearTimeout(scroll);
+      clearTimeout(stop);
+    };
+  }, [flash]);
 
   async function runIdentify(allDevices: boolean) {
     setErr(null);
@@ -114,7 +119,7 @@ function DevicesInner() {
           <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">The Raspberry Pis behind the screens. The dashboard reaches each one over SSH with its own key; nothing on a Pi listens for the dashboard.</p>
         </div>
         <div className="flex flex-wrap gap-2">
-          <button type="button" className={finderOpen ? primaryCls : btnCls} aria-expanded={finderOpen} aria-controls="signage-find-pis" onClick={() => setFinderChoice(!finderOpen)}>
+          <button type="button" className={btnCls} aria-haspopup="dialog" onClick={() => setFinderOpen(true)}>
             <Radar className="h-4 w-4" aria-hidden /> Find Pis
           </button>
           <button type="button" className={btnCls} disabled={selected.size === 0} onClick={() => void runIdentify(false)}>
@@ -126,71 +131,27 @@ function DevicesInner() {
         </div>
       </div>
       <ErrorLine text={err} />
-      {msg ? <p className="text-sm text-emerald-700 dark:text-emerald-300">{msg}</p> : null}
+      {msg ? <p role="status" className="text-sm text-emerald-700 dark:text-emerald-300">{msg}</p> : null}
       {identify ? <IdentifyPanel result={identify} onHide={() => void hideCodes()} onClose={() => setIdentify(null)} /> : null}
-      {finderOpen ? (
-        <div id="signage-find-pis">
-          <Discovery onChanged={() => void load()} />
-        </div>
+      {finderOpen ? <FinderModal onClose={closeFinder} onChanged={() => void load()} onArrived={(ids) => void arrived(ids)} /> : null}
+
+      {anyDismissed ? (
+        <label className="inline-flex items-center gap-2 text-sm text-slate-700 dark:text-slate-200">
+          <input type="checkbox" checked={showDismissed} onChange={(e) => setShowDismissed(e.target.checked)} /> Show dismissed
+        </label>
       ) : null}
 
-      <div role="tablist" aria-label="Which devices" className="flex flex-wrap gap-1 border-b border-slate-300 text-sm dark:border-slate-800">
-        {TABS.map((t) => (
-          <button
-            key={t.id}
-            type="button"
-            role="tab"
-            aria-selected={tab === t.id}
-            onClick={() => pickTab(t.id)}
-            className={`mb-[-1px] min-h-[32px] border-b-2 px-3 py-1.5 ${tab === t.id ? "border-brand-600 text-brand-700 dark:text-brand-300" : "border-transparent text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200"}`}
-          >
-            {t.label} <span className="text-xs">({counts[t.id]})</span>
-          </button>
-        ))}
-      </div>
-
-      {tab === "found" ? (
-        <div className="space-y-6">
-          <section aria-labelledby="found-h" className="space-y-2">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 id="found-h" className="text-base font-semibold text-slate-900 dark:text-slate-100">
-                Pis found
-              </h2>
-              <label className="inline-flex items-center gap-2 text-sm text-slate-700 dark:text-slate-200">
-                <input type="checkbox" checked={showDismissed} onChange={(e) => setShowDismissed(e.target.checked)} /> Show dismissed
-              </label>
-            </div>
-            {found === null ? (
-              <p className="text-sm text-slate-500 dark:text-slate-400">Loading…</p>
-            ) : (
-              <FoundList rows={(found ?? []).filter((f) => !f.knownDeviceId && isLikelyPi(f.evidence) && (showDismissed || !f.dismissed))} onSetup={setSetupFor} onCode={setCodeFor} onDismiss={dismiss} />
-            )}
-          </section>
-          {(() => {
-            const others = (found ?? []).filter((f) => !f.knownDeviceId && !isLikelyPi(f.evidence) && (showDismissed || !f.dismissed));
-            if (!others.length) return null;
-            return (
-              <details className="rounded-md border border-slate-300 p-3 dark:border-slate-800">
-                <summary className="cursor-pointer text-sm font-medium text-slate-800 dark:text-slate-100">
-                  Other SSH hosts ({others.length}) <span className="font-normal text-slate-500 dark:text-slate-400">answered on port 22 but nothing says they are Raspberry Pis</span>
-                </summary>
-                <p className="my-2 text-sm text-slate-600 dark:text-slate-300">
-                  Servers, VMs and other equipment show up here. If a Pi is among them (for example one on a USB network adapter), set it up from here; the rest can be dismissed.
-                </p>
-                <FoundList rows={others} onSetup={setSetupFor} onCode={setCodeFor} onDismiss={dismiss} />
-              </details>
-            );
-          })()}
-        </div>
-      ) : devices === null ? (
+      {devices === null || found === null ? (
         <p className="text-sm text-slate-500 dark:text-slate-400">Loading…</p>
-      ) : rows.length === 0 ? (
+      ) : all.length === 0 && waiting.length === 0 ? (
         <p className="rounded-md border border-dashed border-slate-300 p-6 text-sm text-slate-600 dark:border-slate-700 dark:text-slate-300">
-          {tab === "attention" ? "Every device is fine." : tab === "disabled" ? "No device is switched off." : "No devices yet. Use Find Pis to scan a subnet or type in addresses, then adopt what turns up on the Found tab."}
+          No devices yet. Use Find Pis to scan a subnet or type in addresses, then adopt what turns up.
         </p>
       ) : (
         <DeviceTable
-          rows={rows}
+          devices={all}
+          found={waiting}
+          flash={flash}
           selected={selected}
           onToggle={(id) =>
             setSelected((s) => {
@@ -200,8 +161,23 @@ function DevicesInner() {
               return n;
             })
           }
+          onSetup={setSetupFor}
+          onCode={setCodeFor}
+          onDismiss={dismiss}
         />
       )}
+
+      {others.length ? (
+        <details className="rounded-md border border-slate-300 p-3 dark:border-slate-800">
+          <summary className="cursor-pointer text-sm font-medium text-slate-800 dark:text-slate-100">
+            Other SSH hosts ({others.length}) <span className="font-normal text-slate-500 dark:text-slate-400">answered on port 22 but nothing says they are Raspberry Pis</span>
+          </summary>
+          <p className="my-2 text-sm text-slate-600 dark:text-slate-300">
+            Servers, VMs and other equipment show up here. If a Pi is among them (for example one on a USB network adapter), set it up from here; the rest can be dismissed.
+          </p>
+          <FoundList rows={others} onSetup={setSetupFor} onCode={setCodeFor} onDismiss={dismiss} />
+        </details>
+      ) : null}
 
       {setupFor ? (
         <SetupModal
@@ -221,7 +197,16 @@ function DevicesInner() {
   );
 }
 
-function DeviceTable({ rows, selected, onToggle }: { rows: SignageDevice[]; selected: Set<string>; onToggle: (id: string) => void }) {
+interface FoundActionProps {
+  onSetup: (f: SignageFoundPi) => void;
+  onCode: (f: SignageFoundPi) => void;
+  onDismiss: (f: SignageFoundPi, on: boolean) => void;
+}
+
+const FLASH_CLS = "animate-pulse outline outline-2 -outline-offset-2 outline-brand-500";
+
+/** One list: Pis found and not yet adopted (amber) above the devices. */
+function DeviceTable({ devices, found, flash, selected, onToggle, ...actions }: { devices: SignageDevice[]; found: SignageFoundPi[]; flash: Set<string>; selected: Set<string>; onToggle: (id: string) => void } & FoundActionProps) {
   return (
     <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Devices">
       <table className="w-full text-left text-sm">
@@ -239,7 +224,30 @@ function DeviceTable({ rows, selected, onToggle }: { rows: SignageDevice[]; sele
           </tr>
         </thead>
         <tbody>
-          {rows.map((d) => (
+          {found.map((f) => (
+            <tr key={f.id} data-flash={flash.has(f.id) || undefined} className={`border-t border-amber-300 bg-amber-50 align-top dark:border-amber-800 dark:bg-amber-950/40 ${flash.has(f.id) ? FLASH_CLS : ""}`}>
+              <td className="px-2 py-2" />
+              <td className="px-2 py-2">
+                <p className="font-medium text-slate-900 dark:text-slate-100">
+                  {f.name ?? f.ip}
+                  {f.isNew ? <span className="ml-2 rounded bg-amber-200 px-1.5 py-0.5 text-xs text-amber-900 dark:bg-amber-800 dark:text-amber-100">New</span> : null}
+                  {f.dismissed ? <span className="ml-2 text-xs text-slate-600 dark:text-slate-300">(dismissed)</span> : null}
+                </p>
+                <p className="text-xs text-slate-600 dark:text-slate-300">
+                  {[f.evidenceText, f.mac, `first seen ${ago(f.firstSeenAt)}`].filter(Boolean).join(" · ")}
+                </p>
+                <div className="mt-2 flex flex-wrap gap-2">
+                  <FoundActions f={f} {...actions} />
+                </div>
+              </td>
+              <td className="px-2 py-2 text-slate-600 dark:text-slate-300">none</td>
+              <td className="px-2 py-2 font-mono text-xs">{f.ip}</td>
+              <td className="px-2 py-2 text-slate-600 dark:text-slate-300">Not adopted</td>
+              <td className="px-2 py-2 text-slate-600 dark:text-slate-300">{ago(f.lastSeenAt)}</td>
+              <td className="px-2 py-2" />
+            </tr>
+          ))}
+          {devices.map((d) => (
             <tr key={d.id} className="border-t border-slate-200 align-top dark:border-slate-800">
               <td className="px-2 py-2">
                 <input type="checkbox" className="h-4 w-4" checked={selected.has(d.id)} onChange={() => onToggle(d.id)} aria-label={`Select ${d.name}`} />
@@ -248,13 +256,14 @@ function DeviceTable({ rows, selected, onToggle }: { rows: SignageDevice[]; sele
                 <Link href={`/signage/devices/${d.id}`} className="font-medium text-brand-600 hover:underline dark:text-brand-400">
                   {d.name}
                 </Link>
+                {!d.enabled ? <span className="ml-2 rounded-full bg-slate-200 px-2 py-0.5 text-xs font-medium text-slate-700 dark:bg-slate-700 dark:text-slate-200">Disabled</span> : null}
                 <p className="text-xs text-slate-500 dark:text-slate-400">{[d.model, d.agentVersion ? `agent ${d.agentVersion}` : null].filter(Boolean).join(" · ")}</p>
               </td>
               <td className="px-2 py-2">{d.screenId ? <Link href={`/signage/screens/${d.screenId}`} className="text-brand-600 hover:underline dark:text-brand-400">{d.screenName}</Link> : <span className="text-slate-500 dark:text-slate-400">none</span>}</td>
               <td className="px-2 py-2 font-mono text-xs">{d.ip}</td>
               <td className="px-2 py-2">
-                <p className={d.online ? "text-emerald-700 dark:text-emerald-300" : "text-slate-600 dark:text-slate-300"}>
-                  {!d.enabled ? "Switched off" : d.status === "setting_up" ? "Adopting" : d.status === "resetting" ? "Being reset" : d.status === "failed" ? (d.lastError?.startsWith(FORGET_FAILED_PREFIX) ? "Reset failed" : "Adoption failed") : d.online ? "Online" : "Offline"}
+                <p className={d.enabled && d.online ? "text-emerald-700 dark:text-emerald-300" : "text-slate-600 dark:text-slate-300"}>
+                  {d.status === "setting_up" ? "Adopting" : d.status === "resetting" ? "Being reset" : d.status === "failed" ? (d.lastError?.startsWith(FORGET_FAILED_PREFIX) ? "Reset failed" : "Adoption failed") : d.online ? "Online" : "Offline"}
                 </p>
                 <ProblemBadges problems={d.problems} />
               </td>
@@ -270,17 +279,38 @@ function DeviceTable({ rows, selected, onToggle }: { rows: SignageDevice[]; sele
   );
 }
 
-function FoundList({ rows, onSetup, onCode, onDismiss }: { rows: SignageFoundPi[]; onSetup: (f: SignageFoundPi) => void; onCode: (f: SignageFoundPi) => void; onDismiss: (f: SignageFoundPi, on: boolean) => void }) {
-  if (!rows.length) return <p className="rounded-md border border-dashed border-slate-300 p-6 text-sm text-slate-600 dark:border-slate-700 dark:text-slate-300">No Pis waiting. Use Find Pis to scan a subnet or add addresses.</p>;
+function FoundActions({ f, onSetup, onCode, onDismiss }: { f: SignageFoundPi } & FoundActionProps) {
+  if (f.dismissed) {
+    return (
+      <button type="button" className={btnCls} onClick={() => onDismiss(f, false)} aria-label={`Bring back ${f.ip}`}>
+        Bring back
+      </button>
+    );
+  }
+  return (
+    <>
+      <button type="button" className={primaryCls} onClick={() => onSetup(f)} aria-label={`Adopt ${f.ip}`}>
+        Adopt
+      </button>
+      <button type="button" className={btnCls} onClick={() => onCode(f)} aria-label={`Show a code on ${f.ip}`}>
+        Show a code
+      </button>
+      <button type="button" className={btnCls} onClick={() => onDismiss(f, true)} aria-label={`Dismiss ${f.ip}`}>
+        Dismiss
+      </button>
+    </>
+  );
+}
+
+function FoundList({ rows, ...actions }: { rows: SignageFoundPi[] } & FoundActionProps) {
   return (
     <ul className="space-y-2">
       {rows.map((f) => (
-        <li key={f.id} className={`flex flex-wrap items-center justify-between gap-3 rounded-md border p-3 ${f.isNew ? "border-amber-400 bg-amber-50 dark:border-amber-700 dark:bg-amber-950/40" : "border-slate-300 dark:border-slate-800"}`}>
+        <li key={f.id} className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-slate-300 p-3 dark:border-slate-800">
           <div>
             <p className="font-medium text-slate-900 dark:text-slate-100">
               <span className="font-mono">{f.ip}</span>
               {f.name ? ` · ${f.name}` : ""}
-              {f.isNew ? <span className="ml-2 rounded bg-amber-200 px-1.5 py-0.5 text-xs text-amber-900 dark:bg-amber-800 dark:text-amber-100">New</span> : null}
               {f.dismissed ? <span className="ml-2 text-xs text-slate-500 dark:text-slate-400">(dismissed)</span> : null}
             </p>
             <p className="text-sm text-slate-600 dark:text-slate-300">
@@ -289,23 +319,7 @@ function FoundList({ rows, onSetup, onCode, onDismiss }: { rows: SignageFoundPi[
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
-            {f.dismissed ? (
-              <button type="button" className={btnCls} onClick={() => onDismiss(f, false)} aria-label={`Bring back ${f.ip}`}>
-                Bring back
-              </button>
-            ) : (
-              <>
-                <button type="button" className={btnCls} onClick={() => onCode(f)} aria-label={`Show a code on ${f.ip}`}>
-                  Show a code
-                </button>
-                <button type="button" className={btnCls} onClick={() => onDismiss(f, true)} aria-label={`Dismiss ${f.ip}`}>
-                  Dismiss
-                </button>
-                <button type="button" className={primaryCls} onClick={() => onSetup(f)} aria-label={`Adopt ${f.ip}`}>
-                  Adopt
-                </button>
-              </>
-            )}
+            <FoundActions f={f} {...actions} />
           </div>
         </li>
       ))}
@@ -313,9 +327,17 @@ function FoundList({ rows, onSetup, onCode, onDismiss }: { rows: SignageFoundPi[
   );
 }
 
+/** Pis (not other SSH hosts) waiting to be adopted, or null when the list cannot be read. */
+async function waitingPis(): Promise<SignageFoundPi[] | null> {
+  const r = await fetch("/api/signage/discovery/found", { credentials: "same-origin", cache: "no-store" }).catch(() => null);
+  if (!r?.ok) return null;
+  return ((await r.json()) as SignageFoundPi[]).filter((f) => !f.knownDeviceId && !f.dismissed && isLikelyPi(f.evidence));
+}
+
 /** Subnets to look in (once, or continuously) and addresses typed by hand. */
-function Discovery({ onChanged }: { onChanged: () => void }) {
+function FinderModal({ onClose, onChanged, onArrived }: { onClose: () => void; onChanged: () => void; onArrived: (ids: string[]) => void }) {
   const id = useId();
+  const [fresh, setFresh] = useState<SignageFoundPi[] | null>(null);
   const subnets = useSignageJson<SignageDiscoverySubnet[]>("discovery/subnets");
   const [cidr, setCidr] = useState("");
   const [label, setLabel] = useState("");
@@ -326,13 +348,29 @@ function Discovery({ onChanged }: { onChanged: () => void }) {
   const [msg, setMsg] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
 
-  async function act<T>(key: string, fn: () => Promise<T>, done: (r: T) => string) {
+  // Say what turned up, then close and highlight it in the list.
+  useEffect(() => {
+    if (!fresh) return;
+    const t = setTimeout(() => onArrived(fresh.map((f) => f.id)), ARRIVED_MS);
+    return () => clearTimeout(t);
+    // onArrived is a new function on every render of the page (it polls), which must not restart the wait.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [fresh]);
+  const close = () => (fresh ? onArrived(fresh.map((f) => f.id)) : onClose());
+
+  async function act<T>(key: string, fn: () => Promise<T>, done: (r: T) => string, scans = false) {
     setBusy(key);
     setErr(null);
     setMsg(null);
     try {
+      const before = scans ? await waitingPis() : null;
       const r = await fn();
       setMsg(done(r));
+      if (before) {
+        const known = new Set(before.map((f) => f.id));
+        const added = ((await waitingPis()) ?? []).filter((f) => !known.has(f.id));
+        if (added.length) setFresh(added);
+      }
       void subnets.reload();
       onChanged();
     } catch (e) {
@@ -345,10 +383,19 @@ function Discovery({ onChanged }: { onChanged: () => void }) {
     `Found ${r.found} Pi${r.found === 1 ? "" : "s"}, ${r.newFound} new.${r.other ? ` ${r.other} other SSH host${r.other === 1 ? "" : "s"} listed separately.` : ""}`;
 
   return (
-    <section aria-labelledby={`${id}-h`} className="space-y-4 rounded-md border border-slate-300 p-4 dark:border-slate-800">
-      <h2 id={`${id}-h`} className="flex items-center gap-2 text-base font-semibold text-slate-900 dark:text-slate-100">
-        <Radar className="h-4 w-4" aria-hidden /> Finding Pis
-      </h2>
+    <DialogFrame
+      onClose={close}
+      labelledBy={`${id}-h`}
+      className="max-h-[calc(100dvh-2rem)] w-full max-w-2xl space-y-4 overflow-y-auto rounded-lg border border-slate-300 bg-white p-5 shadow-xl dark:border-slate-700 dark:bg-slate-900"
+    >
+      <div className="flex items-center justify-between gap-3">
+        <h2 id={`${id}-h`} className="flex items-center gap-2 text-base font-semibold text-slate-900 dark:text-slate-100">
+          <Radar className="h-4 w-4" aria-hidden /> Find Pis
+        </h2>
+        <button type="button" className={btnCls} onClick={close}>
+          Close
+        </button>
+      </div>
       <p className="text-sm text-slate-600 dark:text-slate-300">
         A scan knocks on port 22 across a subnet and looks for Raspberry Pi network cards, the setup banner or a Debian SSH server. It never signs in. A continuous subnet is scanned on its own and newly seen Pis are marked New.
       </p>
@@ -370,7 +417,7 @@ function Discovery({ onChanged }: { onChanged: () => void }) {
                 >
                   {s.continuous ? "Stop scanning by itself" : "Scan by itself"}
                 </button>
-                <button type="button" className={btnCls} disabled={busy !== null || s.running} onClick={() => void act(`s${s.id}`, () => sendJson<{ found: number; newFound: number; other?: number }>(`/api/signage/discovery/subnets/${s.id}/scan`, "POST"), foundText)}>
+                <button type="button" className={btnCls} disabled={busy !== null || s.running} onClick={() => void act(`s${s.id}`, () => sendJson<{ found: number; newFound: number; other?: number }>(`/api/signage/discovery/subnets/${s.id}/scan`, "POST"), foundText, true)}>
                   {busy === `s${s.id}` ? "Scanning…" : "Scan now"}
                 </button>
                 <button
@@ -422,7 +469,7 @@ function Discovery({ onChanged }: { onChanged: () => void }) {
             type="button"
             className={btnCls}
             disabled={busy !== null || !cidr.trim()}
-            onClick={() => void act("once", () => sendJson<{ found: number; newFound: number; other?: number }>("/api/signage/discovery/scan", "POST", { cidr: cidr.trim() }), foundText)}
+            onClick={() => void act("once", () => sendJson<{ found: number; newFound: number; other?: number }>("/api/signage/discovery/scan", "POST", { cidr: cidr.trim() }), foundText, true)}
           >
             {busy === "once" ? "Scanning…" : "Scan once"}
           </button>
@@ -436,7 +483,7 @@ function Discovery({ onChanged }: { onChanged: () => void }) {
           void act("ips", () => sendJson<{ found: number; newFound: number; other?: number; unreachable: string[] }>("/api/signage/discovery/ips", "POST", { ips: list }), (r) => {
             setIps("");
             return `${foundText(r)}${r.unreachable.length ? ` No answer from ${r.unreachable.join(", ")}.` : ""}`;
-          });
+          }, true);
         }}
       >
         <Label htmlFor={`${id}-ips`} hint="Separated by spaces, commas or new lines.">
@@ -450,8 +497,13 @@ function Discovery({ onChanged }: { onChanged: () => void }) {
         </div>
       </form>
       <ErrorLine text={err} />
-      {msg ? <p className="text-sm text-emerald-700 dark:text-emerald-300">{msg}</p> : null}
-    </section>
+      {msg ? <p role="status" className="text-sm text-emerald-700 dark:text-emerald-300">{msg}</p> : null}
+      {fresh ? (
+        <p role="status" className="rounded-md border border-amber-400 bg-amber-50 p-3 text-sm font-medium text-amber-900 dark:border-amber-700 dark:bg-amber-950/40 dark:text-amber-100">
+          New: {fresh.map((f) => (f.name ? `${f.name} (${f.ip})` : f.ip)).join(", ")}. Closing to show {fresh.length === 1 ? "it" : "them"} in the list…
+        </p>
+      ) : null}
+    </DialogFrame>
   );
 }
 

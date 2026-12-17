@@ -139,21 +139,17 @@ test("signage: every page of the module, its forms and its own settings pages", 
       await axe(page);
     }
 
-    // Devices: the tabs, and the Find Pis discovery form (nothing is scanned).
-    await page.goto("/signage/devices?tab=found");
-    await expect(page.getByRole("tab", { name: /found/i })).toHaveAttribute("aria-selected", "true");
-    await expect(page.getByLabel("Subnet")).toBeVisible();
-    await axe(page);
-    await page.getByRole("tab", { name: /^all/i }).click();
-    await expect(page).toHaveURL(/tab=all/);
-    // Discovery is on the page, not only on the Found tab: a Find Pis button shows and hides it whatever tab is open.
-    const subnet = page.getByLabel("Subnet");
-    if (await subnet.isVisible()) await page.getByRole("button", { name: "Find Pis" }).click();
-    await expect(subnet).toBeHidden();
+    // Devices: one list, and the Find Pis window (nothing is scanned).
+    await page.goto("/signage/devices");
+    await expect(page.getByRole("tab")).toHaveCount(0);
+    await expect(page.getByLabel("Subnet")).toBeHidden();
     await page.getByRole("button", { name: "Find Pis" }).click();
-    await expect(subnet).toBeVisible();
-    await expect(page.getByLabel("Or add addresses")).toBeVisible();
+    const finder = page.getByRole("dialog", { name: "Find Pis" });
+    await expect(finder.getByLabel("Subnet")).toBeVisible();
+    await expect(finder.getByLabel("Or add addresses")).toBeVisible();
     await axe(page);
+    await finder.getByRole("button", { name: "Close" }).click();
+    await expect(finder).toBeHidden();
 
     // Settings live in the module, and the saved setup password never reaches the page.
     await page.goto("/signage/settings");

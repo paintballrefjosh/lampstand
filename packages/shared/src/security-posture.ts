@@ -272,10 +272,10 @@ export function evaluatePosture(f: PostureFacts): PostureReport {
       add({ id: "signage-setup-password", title: "A setup password for new Pis is saved", severity: "info", detail: "The Imager password is stored (encrypted) so new Pis can be set up without typing it. Remove it when no more Pis are coming.", fix: { label: "Open Signage settings", href: "/signage/settings" } });
     }
     if (g.staleFound > 0) {
-      add({ id: "signage-found", title: `${plural(g.staleFound, "Pi")} found over a week ago and never adopted`, severity: "info", detail: "A Raspberry Pi answered a discovery scan and nobody adopted or dismissed it. Check it is one of yours.", fix: { label: "Open Signage devices", href: "/signage/devices?tab=found" } });
+      add({ id: "signage-found", title: `${plural(g.staleFound, "Pi")} found over a week ago and never adopted`, severity: "info", detail: "A Raspberry Pi answered a discovery scan and nobody adopted or dismissed it. Check it is one of yours.", fix: { label: "Open Signage devices", href: "/signage/devices" } });
     }
     if (g.hostKeyMismatch > 0) {
-      add({ id: "signage-host-key", title: `${plural(g.hostKeyMismatch, "signage Pi")} presented a different host key`, severity: "warn", detail: "The dashboard refused to log in. A reinstalled Pi does this; so would something pretending to be it. Trust the new key only once you know which.", fix: { label: "Open Signage devices", href: "/signage/devices?tab=attention" } });
+      add({ id: "signage-host-key", title: `${plural(g.hostKeyMismatch, "signage Pi")} presented a different host key`, severity: "warn", detail: "The dashboard refused to log in. A reinstalled Pi does this; so would something pretending to be it. Trust the new key only once you know which.", fix: { label: "Open Signage devices", href: "/signage/devices" } });
     }
   }
 

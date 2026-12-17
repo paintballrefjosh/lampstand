@@ -175,7 +175,7 @@ function DeviceCard({ screen, admin }: { screen: SignageScreen; admin: boolean }
         <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">
           No Pi drives this screen yet.{" "}
           {admin ? (
-            <Link href="/signage/devices?tab=found" className="text-brand-600 underline dark:text-brand-400">
+            <Link href="/signage/devices" className="text-brand-600 underline dark:text-brand-400">
               Set one up
             </Link>
           ) : null}
