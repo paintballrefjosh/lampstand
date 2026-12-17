@@ -11,6 +11,8 @@ export interface Step {
   rolloutId: string;
   kind: string;
   targetCommit: string | null;
+  /** 0 for the first node of the rollout. */
+  position: number;
   /** Seconds since it was claimed. */
   age: number;
 }
@@ -25,7 +27,7 @@ export interface Store {
 }
 
 export interface Runner {
-  start(stepId: string, target: string): Promise<void>;
+  start(stepId: string, target: string, backup: boolean): Promise<void>;
   exists(): Promise<boolean>;
 }
 
@@ -76,7 +78,8 @@ export class Supervisor {
     try {
       // runner.sh checks the commit against the repository itself; this only keeps anything else off its command line.
       if (target !== "rollback" && !/^[0-9a-f]{40}$/.test(target)) throw new Error("The request does not name a commit.");
-      await this.runner.start(step.id, target);
+      // One backup is enough: the database is the same for every node, and the first one is about to migrate it.
+      await this.runner.start(step.id, target, step.position === 0);
     } catch (err) {
       await this.store.finish(step, "failed", null, null, `The upgrade could not be started: ${(err as Error).message}\n`);
     }

@@ -1211,7 +1211,7 @@ above.
 
 ### Upgrading from the web interface
 
-A single server can be upgraded from **Admin > Updates**. It is off until you turn it on, because the service that does it
+A server or a cluster can be upgraded from **Admin > Updates**. It is off until you turn it on, because the service that does it
 (`updater`) holds the Docker socket, which is full control of the server.
 
 1. Upgrade once by hand, so the server has this feature.
@@ -1223,7 +1223,12 @@ two-factor code) before starting. It runs `scripts/upgrade.sh`, so the backup, h
 ones described above, and the log appears on the page (and stays in `data/upgrade/`). Upgrades come from the checkout's git
 `origin`; to use a fork, `git remote set-url origin <url>` on the server and set the same address as the update repository.
 
-Not supported yet: clusters (use `scripts/upgrade-cluster.sh`), private repositories, and private image registries.
+**On a cluster**, do the three steps on every app node (upgrade with `scripts/upgrade-cluster.sh` for step 1). The page then
+does one node at a time, in order of `NODE_ID`, draining each as `upgrade.sh` does; the first takes the database backup and
+the first failure stops the rest. It refuses to start unless every app node is there and sees the same new version. A node
+you have removed blocks it for a day. Witness nodes (`NODE_ROLE=data`) are not touched.
+
+Not supported yet: private repositories and private image registries.
 
 ## Where settings live
 

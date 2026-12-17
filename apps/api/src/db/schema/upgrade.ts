@@ -38,6 +38,8 @@ export const upgradeSteps = pgTable(
     id: uuid("id").defaultRandom().primaryKey(),
     rolloutId: uuid("rollout_id").notNull().references(() => upgradeRollouts.id, { onDelete: "cascade" }),
     nodeId: text("node_id").notNull(),
+    /** The order of the nodes in the rollout: a step starts when every one before it has succeeded. */
+    position: integer("position").notNull().default(0),
     state: text("state").notNull().default("queued"),
     phase: text("phase"),
     exitCode: integer("exit_code"),

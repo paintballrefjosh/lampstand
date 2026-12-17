@@ -2,7 +2,7 @@
 import { execFile } from "node:child_process";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
-import { githubRepositoryPath, type UpgradeAgentReport, type UpgradeTarget } from "@lampstand/shared";
+import { UPGRADE_PROTOCOL, githubRepositoryPath, type UpgradeAgentReport, type UpgradeTarget } from "@lampstand/shared";
 
 export type Run = (cmd: string, args: string[], cwd: string) => Promise<string>;
 
@@ -57,7 +57,7 @@ export async function inspectCheckout(dir: string, exec: Run = run, passed: type
   };
   const read = (file: string) => readFile(join(dir, file), "utf8").catch(() => "");
 
-  const report: UpgradeAgentReport = { checkedAt: new Date().toISOString(), origin: "", head: "", dirty: null, freeMb: null, rollbackTo: null, target: null, error: null };
+  const report: UpgradeAgentReport = { protocol: UPGRADE_PROTOCOL, checkedAt: new Date().toISOString(), origin: "", head: "", dirty: null, freeMb: null, rollbackTo: null, target: null, error: null };
   try {
     // The configured address, not `remote get-url`, which applies url.insteadOf rewrites.
     report.origin = await git("config", "--get", "remote.origin.url");
@@ -68,7 +68,9 @@ export async function inspectCheckout(dir: string, exec: Run = run, passed: type
     report.freeMb = free ? Number(free) : null;
 
     const prev = envValue(await read("data/upgrade/state"), "PREV_COMMIT");
-    if (/^[0-9a-f]{40}$/.test(prev) && prev !== report.head) report.rollbackTo = { commit: prev, version: await versionOf(prev) };
+    // Only backwards: going back to something newer is an upgrade, with its own checks.
+    const earlier = /^[0-9a-f]{40}$/.test(prev) && prev !== report.head && (await git("merge-base", "--is-ancestor", prev, "HEAD").then(() => true, () => false));
+    if (earlier) report.rollbackTo = { commit: prev, version: await versionOf(prev) };
 
     await git("fetch", "--quiet", "--tags", "origin");
     const passedSha = await passed(report.origin);

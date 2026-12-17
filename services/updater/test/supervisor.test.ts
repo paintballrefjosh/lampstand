@@ -11,7 +11,7 @@ const SHA = "a".repeat(40);
 
 async function setup(o: { current?: Partial<Step>; next?: Partial<Step>; runnerExists?: boolean; files?: Record<string, string> }) {
   const dir = await mkdtemp(join(tmpdir(), "updater-"));
-  const step = (p: Partial<Step>): Step => ({ id: "s1", rolloutId: "r1", kind: "upgrade", targetCommit: SHA, age: 100, ...p });
+  const step = (p: Partial<Step>): Step => ({ id: "s1", rolloutId: "r1", kind: "upgrade", targetCommit: SHA, position: 0, age: 100, ...p });
   const out = join(dir, "data/upgrade/rollouts/s1");
   await mkdir(out, { recursive: true });
   for (const [name, text] of Object.entries(o.files ?? {})) await writeFile(join(out, name), text);
@@ -24,7 +24,7 @@ async function setup(o: { current?: Partial<Step>; next?: Partial<Step>; runnerE
     progress: async (_s, phase) => void calls.push(["progress", phase]),
     finish: async (_s, state, code) => void calls.push(["finish", state, code]),
   };
-  const runner = { start: async (id: string, target: string) => void calls.push(["start", id, target]), exists: async () => !!o.runnerExists };
+  const runner = { start: async (id: string, target: string, backup: boolean) => void calls.push(["start", id, target, ...(backup ? [] : ["no backup"])]), exists: async () => !!o.runnerExists };
   await new Supervisor(store, runner, async () => report, dir, "main").tick();
   return calls;
 }
@@ -33,6 +33,9 @@ describe("supervisor", () => {
   it("starts the runner with the commit, or with the word rollback", async () => {
     expect(await setup({ next: {} })).toEqual([["start", "s1", SHA]]);
     expect(await setup({ next: { kind: "rollback", targetCommit: null } })).toEqual([["start", "s1", "rollback"]]);
+  });
+  it("takes the backup on the first node of a rollout only", async () => {
+    expect(await setup({ next: { position: 1 } })).toEqual([["start", "s1", SHA, "no backup"]]);
   });
   it("never puts anything else on the runner's command line", async () => {
     expect(await setup({ next: { targetCommit: "master; rm -rf /" } })).toEqual([["finish", "failed", null]]);
@@ -74,6 +77,17 @@ describe("inspectCheckout", () => {
   it("never offers an older version", async () => {
     const r = await inspectCheckout("/x", fake({ ...base, [`HEAD..${SHA}`]: "0", [`${SHA}..HEAD`]: "3" }), async () => SHA);
     expect(r.target).toBeNull();
+  });
+  it("does not call a newer recorded commit something to go back to", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "updater-"));
+    await mkdir(join(dir, "data/upgrade"), { recursive: true });
+    await writeFile(join(dir, "data/upgrade/state"), `PREV_COMMIT=${SHA}\n`);
+    const exec = (ancestor: boolean): Run => async (cmd, args) => {
+      if (args[0] === "merge-base" && !ancestor) throw new Error("not an ancestor");
+      return fake({ ...base, "rev-list": "0" })(cmd, args, dir);
+    };
+    expect((await inspectCheckout(dir, exec(false), async () => null)).rollbackTo).toBeNull();
+    expect((await inspectCheckout(dir, exec(true), async () => null)).rollbackTo?.commit).toBe(SHA);
   });
   it("reads new settings from the example file's diff", () => {
     expect(newSettingNames("+#NEW_ONE=1\n+TWO=\n-OLD=1\n+# prose")).toEqual(["NEW_ONE", "TWO"]);

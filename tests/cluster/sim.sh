@@ -13,6 +13,7 @@
 #   tests/cluster/sim.sh in N cmd..  run a command inside node N's directory with its project
 #   tests/cluster/sim.sh down        stop and delete everything, including the data
 #
+# SIM_UPGRADE=yes turns upgrades from the web interface on for every node.
 # SIM_WITNESS=N makes node N a witness (NODE_ROLE=data: database and object store only).
 # Environment: SIM_DIR (default ~/lampstand-sim; must be local disk, not NFS: Garage's metadata is
 # LMDB), SIM_HOST (the host's address, default its first IP). The first node's `up` builds the
@@ -84,6 +85,8 @@ write_node() {
     echo "MONITOR_IMAGE=lampstand-sim-monitor"
       echo "VISION_IMAGE=lampstand-sim-vision"
     fi
+    # Upgrades from the web interface (tests/updater/cluster.sh).
+    if [[ "${SIM_UPGRADE:-}" == yes ]]; then printf 'UPGRADE_FROM_UI=yes\nUPDATER_IMAGE=lampstand-sim-updater\n'; fi
   } >"$d/.env"
   (cd "$d" && make -s init-data && mkdir -p garage-meta)
   ensure_net "$n"

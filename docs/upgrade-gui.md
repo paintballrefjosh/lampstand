@@ -1,8 +1,19 @@
 # Upgrading from the web interface
 
-Status: **phases 1 and 2 of 4** (2026-12-16): one server can be upgraded from Admin > Updates. Clusters (phase 3) and
-hardening (phase 4) are not built. **Not tried:** pulling published images from the runner, a checkout on a network file
-system, a host other than Ubuntu, a YugabyteDB installation.
+Status: **phases 1-3 of 4** (2026-12-16): a server or a cluster can be upgraded from Admin > Updates. Hardening (phase 4)
+is not built. **Not tried:** a cluster on separate machines, pulling published images from the runner, a checkout on a
+network file system, a host other than Ubuntu, a YugabyteDB installation.
+
+How phase 3 differs from the text below:
+
+- The plan over all nodes is one pure function, `planUpgrade`. Every app node must be live with an updater, and all must
+  offer the same commit. A node seen in the last day that has gone quiet blocks a start.
+- Nodes go in `NODE_ID` order (last first when going back); the first takes the backup. A node starts 10 seconds after the
+  one before it succeeded.
+- Going back includes only the nodes that recorded the same earlier version.
+- "Stop after this node" cancels what is queued. A running step whose updater has been silent for 10 minutes can be given
+  up on.
+- The cluster overlay mounts the database CA into the updater.
 
 How phase 2 differs from the text below:
 
@@ -10,7 +21,6 @@ How phase 2 differs from the text below:
   7.2), works out what would change and reports it with its heartbeat; the API presents that and accepts only that commit.
 - A step's log is a capped column on `upgrade_steps`; there is no `upgrade_log_chunks` table.
 - The routes are `GET /admin/updates/upgrade` and `POST /admin/updates/{start,rollback,cancel}`.
-- A cluster is refused with a pointer to `scripts/upgrade-cluster.sh`.
 - The Security overview check is built.
 
 ## 1. Goal

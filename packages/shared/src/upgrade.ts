@@ -18,6 +18,14 @@ export type UpgradeKind = "upgrade" | "rollback";
 
 export const isOpenUpgradeState = (s: string): boolean => s === "queued" || s === "running";
 
+/**
+ * What an updater can do, sent with its report. 2: it waits for its turn in a rollout of several nodes. A node whose
+ * updater is older would start at once, so a cluster is refused until every node has at least this.
+ */
+export const UPGRADE_PROTOCOL = 2;
+/** A running step whose updater has been silent this long can be given up on (its node is gone). */
+export const UPGRADE_GIVE_UP_SEC = 10 * 60;
+
 /** The state of a step from the exit status of scripts/upgrade.sh. */
 export function upgradeStateForExit(code: number): UpgradeStepState {
   if (code === 0) return "succeeded";
@@ -37,6 +45,7 @@ export interface UpgradeTarget {
 }
 
 export interface UpgradeAgentReport {
+  protocol?: number;
   checkedAt: string;
   /** The checkout's `origin`, as configured. */
   origin: string;
@@ -67,11 +76,13 @@ export interface UpgradeRollout {
   requestedBy: string | null;
   createdAt: string;
   finishedAt: string | null;
-  steps: Array<{ nodeId: string; state: UpgradeStepState; phase: string | null; log: string }>;
+  /** In the order the nodes are done. `stalled`: running, but that node's updater has stopped reporting. */
+  steps: Array<{ nodeId: string; state: UpgradeStepState; phase: string | null; log: string; stalled: boolean }>;
 }
 
 export interface UpgradeStatus {
-  agent: UpgradeAgentReport | null;
+  /** The version on offer and the one to go back to, over all app nodes; null when upgrades are off. */
+  plan: UpgradePlan | null;
   blockers: UpgradeBlocker[];
   rollout: UpgradeRollout | null;
   /** The build the node that answered runs; it changes when an upgrade has taken effect. */
@@ -103,4 +114,104 @@ export function normalizeRepositoryUrl(url: string): string {
 /** "owner/name" for a github.com address, else null (CI results are only read from GitHub). */
 export function githubRepositoryPath(url: string): string | null {
   return /^https:\/\/github\.com\/([a-z0-9._-]+\/[a-z0-9._-]+)$/.exec(normalizeRepositoryUrl(url))?.[1] ?? null;
+}
+
+/** One app node as the planner sees it: `report` is null when its updater is not there or has not looked yet. */
+export interface UpgradeNode {
+  nodeId: string;
+  /** Heartbeating as an app node. */
+  live: boolean;
+  /** Its updater is heartbeating. */
+  updater: boolean;
+  report: UpgradeAgentReport | null;
+}
+
+export interface UpgradePlan {
+  blockers: UpgradeBlocker[];
+  target: UpgradeTarget | null;
+  rollbackTo: { commit: string; version: string | null } | null;
+  /** The nodes to upgrade and to take back, in order. */
+  upgrade: string[];
+  rollback: string[];
+  nodes: Array<{ nodeId: string; head: string | null }>;
+}
+
+const ENABLE = "add UPGRADE_FROM_UI=yes to .env, then run scripts/compose.sh --prod up -d --build";
+
+/**
+ * What an upgrade over these nodes would do, and everything about them that stands in the way (docs/upgrade-gui.md,
+ * 7.1-7.3). Every app node has to take part: one that is left out would keep running the old version unnoticed.
+ */
+export function planUpgrade(all: readonly UpgradeNode[], repository: string): UpgradePlan {
+  const nodes = [...all].sort((a, b) => (a.nodeId < b.nodeId ? -1 : 1));
+  const cluster = nodes.length > 1;
+  const plan: UpgradePlan = {
+    blockers: [],
+    target: null,
+    rollbackTo: null,
+    upgrade: [],
+    rollback: [],
+    nodes: nodes.map((n) => ({ nodeId: n.nodeId, head: n.report?.head || null })),
+  };
+  const block = (id: string, reason: string, fix: string, link?: UpgradeBlocker["link"]) => plan.blockers.push({ id, reason, fix, ...(link ? { link } : {}) });
+  if (!nodes.some((n) => n.updater)) {
+    block("off", "Upgrades from this page are not turned on for this server.", `On ${cluster ? "every node" : "the server"}, ${ENABLE}.`);
+    return plan;
+  }
+
+  for (const n of nodes) {
+    // With one node "the server" needs no name.
+    const id = (kind: string) => (cluster ? `${kind}:${n.nodeId}` : kind);
+    const at = cluster ? `Node ${n.nodeId}: ` : "";
+    const where = cluster ? `on ${n.nodeId}` : "on the server";
+    if (!n.live) {
+      block(id("down"), `${at}it was here recently and is not answering now.`, "Bring it back before upgrading, or remove it from the cluster and wait a day.");
+      continue;
+    }
+    if (!n.updater) {
+      block(id("off"), `${at}upgrades from this page are not turned on there.`, `There, ${ENABLE}.`);
+      continue;
+    }
+    const r = n.report;
+    if (!r) {
+      block(id("starting"), `${at}the updater has just started and is still looking at the checkout.`, "Wait a minute.");
+      continue;
+    }
+    if (cluster && (r.protocol ?? 1) < UPGRADE_PROTOCOL) {
+      block(id("old"), `${at}it runs an older updater, which cannot take turns with the other nodes.`, "Upgrade the cluster once with scripts/upgrade-cluster.sh.");
+    }
+    if (r.error) block(id("error"), `${at}the updater could not look for a newer version: ${r.error}`, "Fix that there; it looks again within five minutes.");
+    if (r.origin && normalizeRepositoryUrl(repository) !== normalizeRepositoryUrl(r.origin)) {
+      block(
+        id("origin"),
+        `${at}the update repository setting is ${repository}, but upgrades come from the checkout ${where}, which follows ${r.origin}.`,
+        `Change the setting back to ${r.origin}, or to switch where upgrades come from, run git remote set-url origin ${repository} in the checkout ${cluster ? "on every node" : "on the server"}.`,
+        { label: "Open the setting", href: "/admin/settings/site/updates" },
+      );
+    }
+    if (r.dirty) block(id("dirty"), `${at}the checkout ${where} has local changes (${r.dirty}).`, "Commit or stash them there: an upgrade runs exactly the version it names.");
+    if (r.freeMb !== null && r.freeMb < UPGRADE_MIN_FREE_MB) {
+      block(id("disk"), `${at}only ${r.freeMb} MB is free for Docker; the new images need a few GB.`, `Free some disk space ${where} (docker image prune, docker builder prune).`);
+    }
+  }
+
+  const reports = nodes.flatMap((n) => (n.live && n.updater && n.report ? [{ nodeId: n.nodeId, r: n.report }] : []));
+  const targets = reports.flatMap(({ r }) => (r.target ? [r.target] : []));
+  if (new Set(targets.map((t) => t.commit)).size > 1) {
+    block("differ", "The nodes do not see the same newest version yet.", "Wait a few minutes: each looks again every five minutes.");
+  } else if (targets[0]) {
+    // Described by the node that is furthest behind: it has the most to do.
+    const target = targets.reduce((a, b) => (b.commits > a.commits ? b : a));
+    plan.target = { ...target, ciChecked: targets.every((t) => t.ciChecked), infraChanged: targets.some((t) => t.infraChanged) };
+    plan.upgrade = reports.filter(({ r }) => r.head !== target.commit).map(({ nodeId }) => nodeId);
+  }
+
+  // Going back: the version the upgraded nodes ran before, only on nodes that recorded exactly that.
+  const previous = reports.flatMap(({ r }) => (r.rollbackTo ? [r.rollbackTo] : []));
+  if (previous.length > 0 && new Set(previous.map((p) => p.commit)).size === 1) {
+    plan.rollbackTo = previous[0]!;
+    // Last node first, as scripts/upgrade-cluster.sh does.
+    plan.rollback = reports.filter(({ r }) => r.rollbackTo).map(({ nodeId }) => nodeId).reverse();
+  }
+  return plan;
 }

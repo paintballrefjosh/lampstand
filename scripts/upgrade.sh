@@ -343,6 +343,7 @@ get_images() { # build id
   fi
   build_images
 }
+PREV_BEFORE="$(state_get PREV_COMMIT)"   # what --rollback meant before this run, for when it undoes itself
 write_state() {
   local prev=$OLD
   [[ "$OLD" != "$TARGET" ]] || prev="$(state_get PREV_COMMIT)"; prev="${prev:-$OLD}"   # a rebuild of the same commit is not a version to roll back to
@@ -451,7 +452,7 @@ else
   if get_images "$OLDID" && swap && wait_healthy "$OLDID" "$HEALTH_WAIT"; then
     undrain
     # The failed target must not be what --rollback goes back to.
-    { echo "PREV_COMMIT=$TARGET"; echo "BRANCH=${BRANCH:-$(state_get BRANCH)}"; echo "TARGET=$OLD"; echo "STACK=$STACK"; echo "WHEN=$(date -u +%FT%TZ)"; } >"$STATE"
+    { echo "PREV_COMMIT=${PREV_BEFORE:-$OLD}"; echo "BRANCH=${BRANCH:-$(state_get BRANCH)}"; echo "TARGET=$OLD"; echo "STACK=$STACK"; echo "WHEN=$(date -u +%FT%TZ)"; } >"$STATE"
     OUTCOME=rolled_back
     warn "the upgrade to $(named "$TARGET") failed and the previous version, $(named "$OLD"), is running again. Look at the log above (and $LOG)."
     exit 3
