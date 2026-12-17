@@ -40,7 +40,7 @@ ENV_MONITOR_IMAGE=lampstand-wizup-monitor
 ENV_VISION_IMAGE=lampstand-wizup-vision
 ENV_GARAGE_IMAGE=lampstand-wizup-garage
 ENV_UPDATER_IMAGE=$IMG
-ENV_UPGRADE_FROM_UI=yes
+UPGRADE_FROM_UI=yes
 GARAGE_META_DIR=$UP_DIR/meta
 EXTERNAL_PORT=8297
 REUSE_SECRET=no
@@ -140,10 +140,28 @@ run() {
   check "upgrades again" test "$(result t9)" = 0
   check "back on the branch" test "$(git -C "$D" symbolic-ref --short HEAD)" = master
 
-  echo "== through the API, with the supervisor"
-  echo "// release 7" >>"$DEV/apps/api/src/main.ts"; c="$(release "release 7")"
+  echo "== pulled by hand, and the new version does not start: back to what was running, not to the same build"
+  local ran; ran="$(running)"
+  echo 'if (process.env.NODE_ENV) process.exit(1);' >>"$DEV/apps/api/src/main.ts"; c="$(release "release 7, crashes")"
+  git -C "$D" pull -q --ff-only origin master
+  upgrade t10 "$c" --prod --no-prune
+  check "rolls back" bash -c "[[ $(result t10) == 3 ]]"
+  check "to the version that was running" test "$(running)" = "$ran"
+  check "site answers" site
+
+  echo "== through the API, after a runner that was killed mid-build"
+  sed -i '/process.env.NODE_ENV) process.exit/d' "$DEV/apps/api/src/main.ts"; echo "// release 8" >>"$DEV/apps/api/src/main.ts"
+  c="$(release "release 8")"
+  (cd "$D" && bash services/updater/launch.sh "$IMG" t11 "$c" --prod --no-prune >/dev/null)
+  until [[ "$(git -C "$D" rev-parse HEAD)" == "$c" ]]; do
+    [[ ! -f "$D/data/upgrade/rollouts/t11/result" ]] || die "t11 finished before it could be killed"
+    sleep 1
+  done
+  docker rm -f lampstand-upgrade-runner >/dev/null
+  check "the killed run left the old build running" test "$(running)" = "$ran"
+  dc restart updater >/dev/null 2>&1   # it looks again at once, rather than in five minutes
   dc exec -T api node dist/scripts/reset-test-user.js >/dev/null
-  if docker run --rm --network host -v "$REPO/tests/updater:/t:ro" -e BASE=http://localhost:8297 -e REPOSITORY="$REPOSITORY" -e TARGET="$c" \
+  if docker run --rm --network host -v "$REPO/tests/updater:/t:ro" -e BASE=http://localhost:8297 -e REPOSITORY="$REPOSITORY" -e TARGET="$c" -e UNFINISHED=yes \
       node:22-alpine node /t/api.mjs; then pass=$((pass + 1)); else failn=$((failn + 1)); fi
   check "database and object store containers untouched" test "$(ids)" = "$db"
 

@@ -199,6 +199,20 @@ else
   git merge-base --is-ancestor "$OLD" "$TARGET" || die "this checkout has commits the upstream does not (or the history was rewritten), so it cannot fast-forward. Resolve that by hand, or name a version with --to."
 fi
 
+# The checkout can be ahead of what runs: an upgrade was interrupted, or the code was pulled and never built. What runs
+# is then the version this upgrade starts from, and the one to go back to if the new one does not come up.
+HEAD_WAS="$OLD"
+if (( ! ROLLBACK )) && [[ "$TARGET" == "$OLD" ]] && running; then
+  b="$(running_build)"
+  if [[ "$b" =~ ^[0-9a-f]{12}$ && "$OLD" != "$b"* ]]; then
+    ran="$(git rev-parse --verify -q "$b^{commit}" || true)"
+    if [[ -n "$ran" ]] && git merge-base --is-ancestor "$ran" "$OLD"; then
+      warn "the checkout is already on ${OLD:0:12}, but ${ran:0:12} is what runs: finishing from there."
+      OLD="$ran"
+    fi
+  fi
+fi
+
 short() { git rev-parse --short=12 "$1"; }
 # "v1.4 (73039a3abcde)": a commit's release number (packages/shared/src/version.ts; where it was before v1.1 too) and
 # its id, or the id alone when the version cannot be read here.
@@ -217,7 +231,14 @@ if [[ "$TARGET" == "$OLD" ]]; then
   if running; then
     # The code being here does not mean it is what runs: `git pull` moves the checkout and builds nothing.
     WANT="$(bash scripts/build-id.sh)"
-    if runs_build api "$WANT" && runs_build web "$WANT"; then ok "already on $(named "$OLD") and running it; nothing to upgrade."; exit 0; fi
+    if runs_build api "$WANT" && runs_build web "$WANT"; then
+      # Interrupted after the swap and before the undrain.
+      if [[ -e "$STATE_DIR/drained" ]] && (( ! CHECK )); then
+        warn "an earlier upgrade left this node drained: putting it back."
+        bash scripts/cluster.sh undrain && rm -f "$STATE_DIR/drained"
+      fi
+      ok "already on $(named "$OLD") and running it; nothing to upgrade."; exit 0
+    fi
     warn "the checkout is already on $(named "$OLD"), but the containers run build '$(running_build)', not '$WANT': building and swapping to bring them up to date."
   else
     warn "already on $(named "$OLD") but the stack is not running."
@@ -366,7 +387,7 @@ goto_commit() { # sync the working tree to a commit
 ORIG_BRANCH="$BRANCH" ORIG_TIP="$([[ -z "$BRANCH" ]] || git rev-parse "$BRANCH")"
 restore_code() {
   if [[ -n "$ORIG_BRANCH" ]]; then git checkout --quiet "$ORIG_BRANCH" && git reset --quiet --keep "$ORIG_TIP"
-  else git checkout --quiet --detach "$OLD"; fi
+  else git checkout --quiet --detach "$HEAD_WAS"; fi
 }
 # Which services' definitions this upgrade changes: both sides are read with the SAME compose binary, so the answer
 # does not depend on which version created the containers (another version hashes an unchanged service differently,
@@ -385,7 +406,7 @@ swap() { # recreate the app and whatever else this upgrade changed; an unchanged
   fi
 }
 drained=0
-undrain() { (( drained )) && bash scripts/cluster.sh undrain && drained=0; return 0; }
+undrain() { (( drained )) && bash scripts/cluster.sh undrain && drained=0 && rm -f "$STATE_DIR/drained"; return 0; }
 
 # ---- 0. a backup first --------------------------------------------------------------------------------
 if [[ "$BACKUP" == yes ]]; then
@@ -400,7 +421,12 @@ fi
 head1 "Fetching the new version and $( ((USE_REGISTRY)) && echo 'its images' || echo 'building it') (the site keeps running the old one)"
 record phase=images
 write_state
-(( ! INFRA_CHANGED )) || HASHES_BEFORE="$(service_hashes)"
+if (( INFRA_CHANGED )); then
+  # Read with the old version's files, which are not the ones checked out when an earlier upgrade stopped half way.
+  [[ "$OLD" == "$HEAD_WAS" ]] || git checkout --quiet --detach "$OLD"
+  HASHES_BEFORE="$(service_hashes)"
+  [[ "$OLD" == "$HEAD_WAS" ]] || git checkout --quiet "${BRANCH:-$HEAD_WAS}"
+fi
 goto_commit "$TARGET"
 if (( INFRA_CHANGED )); then
   CHANGED="$(comm -13 <(printf '%s\n' "$HASHES_BEFORE") <(service_hashes) | awk '{print $1}' | tr '\n' ' ')"
@@ -431,6 +457,7 @@ fi
 head1 "Swapping the containers"
 record phase=swap
 if [[ "$DEPLOY_MODE" == cluster ]]; then
+  : >"$STATE_DIR/drained"
   bash scripts/cluster.sh drain
   drained=1
   (( DRAIN_WAIT > 0 )) && { note "waiting ${DRAIN_WAIT}s for open requests to finish"; sleep "$DRAIN_WAIT"; }

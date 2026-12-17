@@ -34,6 +34,13 @@ describe("planUpgrade", () => {
     expect(planUpgrade([node("a", done), node("b")], REPO).upgrade).toEqual(["b"]);
   });
 
+  it("includes a node where the last upgrade stopped half way, though it has the commit checked out", () => {
+    const left = { head: NEW, unfinished: true, target: { ...target, commits: 2 } };
+    const plan = planUpgrade([node("a", left), node("b")], REPO);
+    expect(plan.upgrade).toEqual(["a", "b"]);
+    expect(plan.unfinished).toEqual(["a"]);
+  });
+
   it("is off only when no node has an updater", () => {
     const off = { updater: false, report: null };
     expect(ids([node("a", {}, off), node("b", {}, off)])).toEqual(["off"]);

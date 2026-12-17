@@ -29,6 +29,11 @@ export class PgStore implements Store {
     return restoreInProgress(this.pool);
   }
 
+  async runningBuild(nodeId: string): Promise<string | null> {
+    const res = await this.pool.query<{ version: string | null }>("SELECT version FROM cluster_nodes WHERE id = $1", [nodeId]);
+    return res.rows[0]?.version ?? null;
+  }
+
   async heartbeat(nodeId: string, report: UpgradeAgentReport | null): Promise<void> {
     await this.pool.query(
       `INSERT INTO upgrade_agents (node_id, report, updated_at) VALUES ($1, $2::jsonb, now())

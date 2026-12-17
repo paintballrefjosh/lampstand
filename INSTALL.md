@@ -68,6 +68,7 @@ What it asks, in order:
 | Network | The port to serve on; whether to use strict mode for client addresses (recommended, the default: only proxies you name are believed, so a made-up `X-Forwarded-For` cannot step around the sign-in limits); and (several servers, or behind a proxy) your load balancer's addresses for `TRUSTED_PROXIES`, which strict mode requires. With nothing in front of the server, strict mode needs no list. |
 | Stack (one server) | The production stack (three database containers when the database is bundled) or the standard one (one). It suggests the standard one below 6 GB of memory. |
 | Nodes (several servers) | How many, each node's name and address, a witness if there are two, how much disk each offers for uploads. |
+| Upgrades | Whether a site admin may [upgrade from the web interface](#upgrading-from-the-web-interface) (default no). Asked only in a git clone with an `origin` remote. |
 | Secrets | Generated for you (`AUTH_SECRET`, the search key). If you are restoring a backup or moving servers it asks for the `AUTH_SECRET` you already have. An existing `.env`'s secrets are kept. |
 
 It then shows a review, and only after you confirm does it write anything. The existing `.env`, if
@@ -1214,9 +1215,14 @@ above.
 A server or a cluster can be upgraded from **Admin > Updates**. It is off until you turn it on, because the service that does it
 (`updater`) holds the Docker socket, which is full control of the server.
 
+On a new install the guided installer asks (the default is no). On an existing one:
+
 1. Upgrade once by hand, so the server has this feature.
 2. Add `UPGRADE_FROM_UI=yes` to `.env`.
 3. Run `scripts/compose.sh --prod up -d --build`.
+
+It needs a git clone with an `origin` remote. To turn it off again, remove the line and run
+`COMPOSE_PROFILES=updater scripts/compose.sh --prod rm -sf updater`.
 
 The page offers the newest commit of `master` whose tests passed, shows what it changes, and asks for your password (or
 two-factor code) before starting. It runs `scripts/upgrade.sh`, so the backup, health check and automatic rollback are the
@@ -1227,6 +1233,21 @@ ones described above, and the log appears on the page (and stays in `data/upgrad
 does one node at a time, in order of `NODE_ID`, draining each as `upgrade.sh` does; the first takes the database backup and
 the first failure stops the rest. It refuses to start unless every app node is there and sees the same new version. A node
 you have removed blocks it for a day. Witness nodes (`NODE_ROLE=data`) are not touched.
+
+**If an upgrade is interrupted** (the server restarted, or the upgrade container was stopped), the page shows it as
+interrupted and then says that the last upgrade did not finish. A backup, when one is taken, happens before anything
+changes, and the site normally keeps running the old version. Press **Upgrade** again: it finishes from the version that is running,
+and goes back to that one if the new one does not come up. By hand, `scripts/upgrade.sh --prod` does the same. If the page
+itself does not load, on the server:
+
+```bash
+scripts/compose.sh --prod ps                 # what is running
+ls -t data/upgrade/*.log | head -n 1         # the log of the last upgrade
+scripts/upgrade.sh --prod                    # finish it (starts from what runs)
+```
+
+If `upgrade.sh` says the stack is not running, start it with `scripts/compose.sh --prod up -d --build`. On a cluster, a
+node whose updater never comes back can be given up on from the page after ten minutes.
 
 Not supported yet: private repositories and private image registries.
 

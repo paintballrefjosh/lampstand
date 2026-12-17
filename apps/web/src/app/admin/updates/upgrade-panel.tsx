@@ -117,6 +117,12 @@ export function UpgradePanel() {
         </p>
       ) : null}
 
+      {plan && plan.unfinished.length > 0 && !running ? (
+        <p role="status" className={`${BOX} border-amber-300 bg-amber-50 text-amber-900 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200`}>
+          An earlier upgrade did not finish{cluster ? ` on ${plan.unfinished.join(", ")}` : ""}. Upgrading again completes it.
+        </p>
+      ) : null}
+
       {target ? (
         <ul className="list-disc space-y-1 pl-5 text-sm">
           <li>

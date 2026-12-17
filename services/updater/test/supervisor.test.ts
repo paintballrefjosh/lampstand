@@ -19,6 +19,7 @@ async function setup(o: { current?: Partial<Step>; next?: Partial<Step>; runnerE
   const store: Store = {
     heartbeat: async () => {},
     restoring: async () => false,
+    runningBuild: async () => null,
     running: async () => (o.current ? step(o.current) : null),
     claim: async () => (o.next ? step(o.next) : null),
     progress: async (_s, phase) => void calls.push(["progress", phase]),
@@ -66,16 +67,16 @@ describe("inspectCheckout", () => {
   const base = { "remote.origin.url": "https://github.com/o/r", "rev-parse HEAD": "b".repeat(40), "rev-parse origin/master": SHA, "df -Pm": "h\n/ 1 1 9000 1% /" };
 
   it("offers the commit that passed CI", async () => {
-    const r = await inspectCheckout("/x", fake({ ...base, [`HEAD..${SHA}`]: "2", [`${SHA}..HEAD`]: "0" }), async () => SHA);
+    const r = await inspectCheckout("/x", null, fake({ ...base, [`HEAD..${SHA}`]: "2", [`${"b".repeat(40)}..${SHA}`]: "2", [`${SHA}..HEAD`]: "0" }), async () => SHA);
     expect(r.target).toMatchObject({ commit: SHA, ciChecked: true, commits: 2 });
     expect(r.freeMb).toBe(9000);
   });
   it("says when CI could not be read", async () => {
-    const r = await inspectCheckout("/x", fake({ ...base, [`HEAD..${SHA}`]: "1", [`${SHA}..HEAD`]: "0" }), async () => null);
+    const r = await inspectCheckout("/x", null, fake({ ...base, [`HEAD..${SHA}`]: "1", [`${"b".repeat(40)}..${SHA}`]: "1", [`${SHA}..HEAD`]: "0" }), async () => null);
     expect(r.target?.ciChecked).toBe(false);
   });
   it("never offers an older version", async () => {
-    const r = await inspectCheckout("/x", fake({ ...base, [`HEAD..${SHA}`]: "0", [`${SHA}..HEAD`]: "3" }), async () => SHA);
+    const r = await inspectCheckout("/x", null, fake({ ...base, [`HEAD..${SHA}`]: "0", [`${SHA}..HEAD`]: "3" }), async () => SHA);
     expect(r.target).toBeNull();
   });
   it("does not call a newer recorded commit something to go back to", async () => {
@@ -86,8 +87,25 @@ describe("inspectCheckout", () => {
       if (args[0] === "merge-base" && !ancestor) throw new Error("not an ancestor");
       return fake({ ...base, "rev-list": "0" })(cmd, args, dir);
     };
-    expect((await inspectCheckout(dir, exec(false), async () => null)).rollbackTo).toBeNull();
-    expect((await inspectCheckout(dir, exec(true), async () => null)).rollbackTo?.commit).toBe(SHA);
+    expect((await inspectCheckout(dir, null, exec(false), async () => null)).rollbackTo).toBeNull();
+    expect((await inspectCheckout(dir, null, exec(true), async () => null)).rollbackTo?.commit).toBe(SHA);
+  });
+  it("offers what is checked out when the app still runs an earlier commit", async () => {
+    const ran = "c".repeat(12);
+    const answers = { ...base, [`${ran}^{commit}`]: "c".repeat(40), [`..${"b".repeat(40)}`]: "4", "rev-list": "0" };
+    const r = await inspectCheckout("/x", ran, fake(answers), async () => "b".repeat(40));
+    expect(r.unfinished).toBe(true);
+    expect(r.target).toMatchObject({ commit: "b".repeat(40), commits: 4, ciChecked: true });
+    // The app running what is checked out, or a build with local changes, is not half way.
+    for (const id of ["b".repeat(12), `${ran}-dirty`, null]) {
+      expect((await inspectCheckout("/x", id, fake(answers), async () => null)).unfinished).toBe(false);
+    }
+  });
+  it("counts a node left drained as unfinished", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "updater-"));
+    await mkdir(join(dir, "data/upgrade"), { recursive: true });
+    await writeFile(join(dir, "data/upgrade/drained"), "");
+    expect((await inspectCheckout(dir, null, fake({ ...base, "rev-list": "0" }), async () => null)).unfinished).toBe(true);
   });
   it("reads new settings from the example file's diff", () => {
     expect(newSettingNames("+#NEW_ONE=1\n+TWO=\n-OLD=1\n+# prose")).toEqual(["NEW_ONE", "TWO"]);
