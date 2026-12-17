@@ -248,7 +248,7 @@ export class SignageDiscovery implements OnModuleInit {
       const [claimed] = await this.db.update(signageFound).set({ notifiedAt: new Date() }).where(and(eq(signageFound.id, f.id), isNull(signageFound.notifiedAt))).returning();
       if (!claimed) continue;
       await this.notifications.createMany(
-        recipients.map((id) => ({ recipientUserId: id, kind: "signage.pi_found", title: `New Pi found at ${f.ip}`, body: `${f.evidenceText}. Adopt it or dismiss it on the Signage devices page.`, link: "/signage/devices?tab=found" })),
+        recipients.map((id) => ({ recipientUserId: id, kind: "signage.pi_found", title: `New Pi found at ${f.ip}`, body: `${f.evidenceText}. Adopt it or dismiss it on the Signage devices page.`, link: "/signage/devices" })),
       );
     }
   }

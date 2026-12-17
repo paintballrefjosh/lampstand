@@ -21,7 +21,7 @@ Out of scope for v1: IR control, web-page/live-data content, audio (planned: sec
 than hard cuts, an approval workflow, Google Drive sync.
 
 
-**Naming: "Adopt" (2026-11-11).** The page calls taking a Pi under management **Adopt** (as UniFi does): the Found tab's button,
+**Naming: "Adopt" (2026-11-11).** The page calls taking a Pi under management **Adopt** (as UniFi does): the found row's button,
 "Adopt again", the "Adopting" and "Adoption failed" states and the run kind. The code, routes, database values and the settings still
 say `setup` (`POST /signage/setup`, run kind `setup`, status `setting_up`, `signage.setup_username`/`setup_password`, the "setup login"
 being the account made in Imager); where this document says "setup" or "Set up", the page says Adopt.
@@ -30,7 +30,7 @@ being the account made in Imager); where this document says "setup" or "Set up",
 
 Built: every phase in section 12 (agent, discovery, setup and lock-down, content, compiler, sync, TV control, power, fleet care, the
 pages, Security overview checks, opt-in media in backups). Pages: Screens, a screen's page, Schedule (one-time and repeating entries in one month calendar, since 2026-11-11), Playlists, Media, Power,
-Devices (Needs attention / All / Found / Disabled, discovery, setup runs with the sudo prompt, identify) and a device's page, Settings
+Devices (one list, discovery, setup runs with the sudo prompt, identify) and a device's page, Settings
 and Security settings (inside the module, section 6).
 
 Also in the rest of the app: global search finds screens (by name, room, group and notes), playlists (by name, description and what
@@ -80,9 +80,10 @@ shows the same terminal-style dialog when that does not work. A piped password i
 
 ## 2. Finding Pis
 
-The **Find Pis** button at the top of the Devices page (and on the Signage screens page) opens a panel above the tabs, whatever tab is
-showing. It opens by itself while there are no devices yet and on the Found tab. It has three sources; all of them feed one list of
-**found, not set up** Pis (the Found tab).
+The **Find Pis** button at the top of the Devices page opens a window with the scan settings; the button on the Signage screens page
+goes to the Devices page with it open (`?find=1`). When a scan or typed addresses turn up a Pi that was not listed before, the
+window says so, closes, and the new rows are highlighted for a few seconds. It has three sources; all of them feed the Devices list
+as **found, not adopted** Pis (amber rows).
 
 - **Scan a subnet**: an IPAM subnet or a typed CIDR (at most a /22), once.
 - **IP addresses**: one or more typed addresses.
@@ -105,7 +106,7 @@ plain Debian. A candidate is any address with TCP 22 open, ranked by evidence sh
    Pi). When the UniFi client list was read and a Pi reports no name, or its host key changed, the old name is dropped, not kept.
 3. its SSH banner is this dashboard's own setup banner: "Set up by this dashboard before";
 4. otherwise it is not listed as a Pi: a known MAC that is not a Pi's ("Not a Raspberry Pi network card": a VM, a NAS) or a plain
-   Debian/other banner. These go under **Other SSH hosts**, a collapsed section of the Found tab: not counted, never marked New,
+   Debian/other banner. These go under **Other SSH hosts**, a collapsed section under the Devices list: not counted, never marked New,
    never announced (`isLikelyPi`). A Pi on a USB network adapter lands there and can still be set up by hand from it.
 
 **Known equipment is never listed.** A scan skips, and removes any row for, an address the dashboard already knows as other
@@ -392,7 +393,7 @@ ProPresenter and stand-in TVs).
 
 ## 5. The Devices page and "needs attention"
 
-Tabs: **Needs attention** (default when not empty), **All**, **Found** (not set up), **Disabled**. The Find Pis panel (section 2) sits above them. Each problem is a badge with
+One list, no tabs (2026-12-16): found Pis that are not adopted (amber) above the devices; a disabled device carries a **Disabled** pill. Each problem is a badge with
 the reason in words and the action beside it:
 
 | Problem | Action |
@@ -684,7 +685,7 @@ dashboard's tests run against a **fake Pi**: a Debian container with sshd, a Pi-
    replacing a Pi, common failures.
 
 Pages: Screens, Screen detail, Media library, Playlists, Schedule (month calendar of one-time and repeating entries, a List view),
-Devices (attention / all / found / disabled; discovery; setup runs), Power, Settings (lock-down). Light and dark, 390 px, axe
+Devices (one list; discovery; setup runs), Power, Settings (lock-down). Light and dark, 390 px, axe
 clean.
 
 ## 13. Decisions (2026-11-08)

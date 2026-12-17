@@ -55,7 +55,7 @@ export default function SignageScreensPage() {
             </button>
           ) : null}
           {perms.admin ? (
-            <Link href="/signage/devices?tab=found" className={btnCls}>
+            <Link href="/signage/devices?find=1" className={btnCls}>
               <Radar className="h-4 w-4" aria-hidden /> Find Pis
             </Link>
           ) : null}

@@ -84,7 +84,7 @@ export default async function SignageGuidePage() {
               <strong>Tell the dashboard that login.</strong> Under <Link href="/signage/security" className={lk}>Settings, Security settings</Link> save the setup user name and password. It is used only to set Pis up, and you can type a different one for a single Pi.
             </li>
             <li>
-              <strong>Find the Pi.</strong> On <Link href="/signage/devices" className={lk}>Devices</Link> a new Pi appears in the found list once the dashboard has scanned the network. If several Pis are new, use <em>Show a code</em> on each: it puts a number on that Pi&apos;s TV so you know which is which.
+              <strong>Find the Pi.</strong> On <Link href="/signage/devices" className={lk}>Devices</Link> a new Pi appears in the list, marked in amber, once the dashboard has scanned the network. If several Pis are new, use <em>Show a code</em> on each: it puts a number on that Pi&apos;s TV so you know which is which.
             </li>
             <li>
               <strong>Adopt it.</strong> Press <em>Adopt</em>, give it a name and choose the screen it drives (or make a new one). Watch the log; it takes a few minutes, and the Pi may restart itself at the end.

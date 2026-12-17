@@ -534,6 +534,8 @@ compose — that would defeat the single-ingress design.
 
 ## Things to never do
 
+- Run, rebuild or update the dev stack from anything but `master` in the main checkout: never from a worktree, another
+  directory or another branch. Work on a branch is seen in the dev stack only once it is merged
 - Restore a backup in a test against the live dev stack (use the throwaway cluster)
 - Start the production compose stack from this checkout on the dev host (it shares `./data` with the
   live dev stack): use `tests/cluster/sim.sh`
