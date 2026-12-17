@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { CalendarRange, Clapperboard, Cpu, ListVideo, Power, BookOpen, Settings, Tv, Map as MapIcon, type LucideIcon } from "lucide-react";
-import { PERMISSIONS, type SignageDeviceProblem, type SignagePlaylist, type SignageScreen, type SignageScreenGroup } from "@lampstand/shared";
+import { clockDifference, PERMISSIONS, type SignageDeviceProblem, type SignagePlaylist, type SignageScreen, type SignageScreenGroup } from "@lampstand/shared";
 import { can, useViewer, type Viewer } from "@/components/assets-ui";
 import { AlertDots } from "@/components/nav-dropdown";
 import { useTabAlerts } from "@/lib/use-tab-alerts";
@@ -300,6 +300,19 @@ export function ProblemBadges({ problems }: { problems: SignageDeviceProblem[] }
         </li>
       ))}
     </ul>
+  );
+}
+
+/** The Pi's own time as it was at the last check, and how far that was from the dashboard's. */
+export function PiTime({ status }: { status: { clock?: string; clockSkewS?: number | null } | null | undefined }) {
+  const at = status?.clock ? new Date(status.clock) : null;
+  if (!at || Number.isNaN(at.getTime())) return <span>unknown</span>;
+  const skew = status?.clockSkewS;
+  return (
+    <>
+      <span className="block whitespace-nowrap">{at.toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit", second: "2-digit" })}</span>
+      {skew == null ? null : <span className="block text-xs">{Math.abs(skew) < 1.5 ? "matches the dashboard" : `${clockDifference(skew)} the dashboard`}</span>}
+    </>
   );
 }
 

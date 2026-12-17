@@ -1,3 +1,4 @@
+import { SIGNAGE_CLOCK_ERROR_DEFAULT_S, SIGNAGE_CLOCK_WARN_DEFAULT_S } from "./settings";
 import { SIGNAGE_LIMITS, type SignageDeviceProblem, type SignageDeviceStatus, type SignageEvidence, type SignagePiStatus } from "./schemas";
 import { manifestEntryAt, manifestPowerAt, type SignageManifest } from "./compile";
 import { formatTemperature, type TemperatureUnit } from "../temperature";
@@ -238,6 +239,8 @@ export function loginUserFor(config: Pick<SignageApplyConfig, "loginAccount" | "
 // ---------------------------------------------------------------- needs attention
 
 export interface DeviceProblemInput {
+  /** From the settings (`readClockLimits`); the defaults when left out. */
+  clockLimits?: { warnS: number; errorS: number };
   status: SignageDeviceStatus;
   enabled: boolean;
   lastSeenAt: Date | null;
@@ -317,6 +320,7 @@ export function buildScreenCheck(m: SignageManifest | null | undefined, now: Dat
 export const SCREEN_CHECK_CODES: ReadonlySet<string> = new Set([
   "offline",
   "check_tv_off",
+  "tv_on_failed",
   "check_wrong_content",
   "check_content",
   "check_copying",
@@ -325,6 +329,7 @@ export const SCREEN_CHECK_CODES: ReadonlySet<string> = new Set([
   "power",
   "disk",
   "clock",
+  "clock_skew",
   "display_mode",
   "temperature",
   "os_update_failed",
@@ -337,6 +342,13 @@ export function screenCheckIssues(problems: SignageDeviceProblem[], checking: bo
 /** True once a screen has had its grace period since `check.since`. */
 export function pastGrace(check: ScreenCheckInput, now: Date): boolean {
   return !check.since || now.getTime() - check.since.getTime() >= check.graceMin * 60_000;
+}
+
+/** "12 seconds ahead of" / "3 minutes behind". */
+export function clockDifference(skewS: number): string {
+  const s = Math.abs(skewS);
+  const amount = s < 120 ? `${Math.round(s)} seconds` : s < 7200 ? `${Math.round(s / 60)} minutes` : `${Math.round(s / 3600)} hours`;
+  return `${amount} ${skewS > 0 ? "ahead of" : "behind"}`;
 }
 
 /** Everything about one device that needs a person, most serious first (`[]` = all fine). */
@@ -384,12 +396,16 @@ export function deviceProblems(d: DeviceProblemInput, now: Date, temperatureUnit
         out.push({ code: "check_wrong_content", severity: "critical", message: `It is showing ${shown === "logo" ? "the logo slide" : shown === "fallback" ? "the fallback playlist" : "something else"} but ${chk.expected.name ? `"${chk.expected.name}"` : "a scheduled entry"} should be on` });
       }
     }
+    if (s.tvOnFailed) out.push({ code: "tv_on_failed", severity: "critical", message: "The TV did not turn on: it was told twice and never reported being on" });
     if (s.tvError) out.push({ code: "tv", severity: "warning", message: `The TV is not responding: ${s.tvError}` });
     if (s.underVoltage) out.push({ code: "power", severity: "warning", message: "Under-voltage: use the official power supply, not the TV's USB port" });
     if (s.diskFreeMb !== null && s.diskFreeMb !== undefined && s.diskTotalMb && s.diskFreeMb / s.diskTotalMb < 0.15) out.push({ code: "disk", severity: "warning", message: `Disk ${Math.round((1 - s.diskFreeMb / s.diskTotalMb) * 100)}% full` });
     const ran = /^(\d{3,5})x(\d{3,5})/.exec(s.outputMode ?? "");
     const want = /^(\d{3,5})x(\d{3,5})/.exec(d.wantedMode ?? DEFAULT_DISPLAY_MODE);
     if (ran && want && (ran[1] !== want[1] || ran[2] !== want[2])) out.push({ code: "display_mode", severity: "warning", message: `The TV runs at ${ran[1]}x${ran[2]} but the screen is set to ${want[1]}x${want[2]}: apply the settings again (it restarts the Pi), or check what the TV accepts` });
+    const limits = d.clockLimits ?? { warnS: SIGNAGE_CLOCK_WARN_DEFAULT_S, errorS: SIGNAGE_CLOCK_ERROR_DEFAULT_S };
+    const off = Math.abs(s.clockSkewS ?? 0);
+    if (off > Math.min(limits.warnS, limits.errorS)) out.push({ code: "clock_skew", severity: off > limits.errorS ? "critical" : "warning", message: `Its clock is ${clockDifference(s.clockSkewS!)} the dashboard's, so schedules start and end at the wrong time` });
     if (s.clockSynced === false) out.push({ code: "clock", severity: "warning", message: "Its clock is not synced: it plays the fallback and skips power times until it is" });
     if (s.cpuTempC !== null && s.cpuTempC !== undefined && s.cpuTempC >= 80) out.push({ code: "temperature", severity: "warning", message: `Running hot (${formatTemperature(s.cpuTempC, temperatureUnit)})` });
     // The agent's words for an update that failed or was cut off (osupdate.py); they stay until one succeeds.

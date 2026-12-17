@@ -7,7 +7,8 @@ import { NavAlertRegistry } from "../nav-alerts/nav-alert-registry";
 import type { NavAlert } from "../nav-alerts/nav-alerts.types";
 import { SIGNAGE_ONLINE_MS } from "./constants";
 import { SignageDevices } from "./devices.service";
-import { bundledAgent, compareVersions } from "./agent-bundle";
+import { compareVersions } from "./agent-bundle";
+import { currentAgentVersion } from "./releases.service";
 
 /**
  * The Signage entry, from what the `signage-watch` job already decided (nothing contacts a Pi): a Pi it flagged offline
@@ -40,7 +41,7 @@ export class SignageNavAlerts implements OnModuleInit {
       .from(signageDevices)
       .where(and(eq(signageDevices.status, "active"), eq(signageDevices.enabled, true)));
     const out: NavAlert[] = [];
-    const current = bundledAgent()?.version ?? null;
+    const current = await currentAgentVersion(this.db);
     const automatic = (await this.devices.security()).osUpdates;
     const now = Date.now();
     for (const d of rows) {

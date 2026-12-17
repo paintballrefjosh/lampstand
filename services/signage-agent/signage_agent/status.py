@@ -173,6 +173,7 @@ def collect(full: bool = True) -> Dict[str, object]:
         "tvPower": player.get("tvPower", "unknown") if fresh else "unknown",
         "tvInput": player.get("tvInput") if fresh else None,
         "tvError": player.get("tvError") if fresh else None,
+        "tvOnFailed": bool(fresh and player.get("tvOnFailed")),
         "roku": player.get("roku") if fresh else None,
         "displayMode": player.get("displayMode") if fresh else None,
         "outputMode": player.get("outputSize") if fresh else None,

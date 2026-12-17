@@ -30,6 +30,14 @@ def default_hwdec(model: str) -> str:
 
 # mpv's own default queue depth, used while a video plays.
 VIDEO_SWAPCHAIN = 3
+# While mpv runs it is asked this often whether it is really showing something; this many bad answers in a row restart it.
+CHECK_S = 10.0
+CHECK_FAILS = 3
+
+
+def ok(reply: Optional[Dict]) -> bool:
+    """mpv took the command. No reply (not listening yet, or stuck) and an error both mean it did not."""
+    return reply is not None and reply.get("error") == "success"
 
 
 def hdmi_audio_device(aplay_l: str) -> Optional[str]:
@@ -97,6 +105,8 @@ class Mpv:
         self._sock: Optional[socket.socket] = None
         self._buf = b""
         self._rid = 0
+        self._checked = 0.0
+        self._bad = 0
 
     def running(self) -> bool:
         return self.proc is not None and self.proc.poll() is None
@@ -131,6 +141,8 @@ class Mpv:
         self.current = None
         self.sound = None
         self.overlay_text = None
+        self._bad = 0
+        self._checked = time.monotonic()
         for _ in range(50):
             if os.path.exists(SOCK):
                 break
@@ -193,9 +205,9 @@ class Mpv:
         want = (bool(on), max(0, min(100, int(volume))))
         if self.sound == want:
             return
-        self.command("set_property", "volume", want[1])
-        self.command("set_property", "mute", "no" if want[0] else "yes")
-        self.sound = want
+        volume_set = ok(self.command("set_property", "volume", want[1]))
+        if ok(self.command("set_property", "mute", "no" if want[0] else "yes")) and volume_set:
+            self.sound = want
 
     def output_size(self) -> Optional[str]:
         """The size mpv is drawing at ("1920x1080"): what the TV was really given, whatever modes it lists."""
@@ -211,12 +223,12 @@ class Mpv:
             return
         self.command("set_property", "swapchain-depth", VIDEO_SWAPCHAIN if loop else 1)
         self.command("set_property", "loop-file", "inf" if loop else "no")
-        self.command("loadfile", path, "replace")
-        self.current = path
+        # Only what mpv accepted counts as on screen, or a lost command leaves a black screen until the playlist changes
+        # (for ever with one picture).
+        self.current = path if ok(self.command("loadfile", path, "replace")) else None
 
     def blank(self) -> None:
-        if self.current is not None:
-            self.command("stop")
+        if self.current is not None and ok(self.command("stop")):
             self.current = None
 
     def overlay(self, text: Optional[str]) -> None:
@@ -224,10 +236,31 @@ class Mpv:
         if text == self.overlay_text:
             return
         if text is None:
-            self.raw({"command": {"name": "osd-overlay", "id": 1, "format": "none", "data": ""}})
+            reply = self.raw({"command": {"name": "osd-overlay", "id": 1, "format": "none", "data": ""}})
         else:
-            self.raw({"command": {"name": "osd-overlay", "id": 1, "format": "ass-events", "data": text, "res_x": 1920, "res_y": 1080, "z": 10}})
-        self.overlay_text = text
+            reply = self.raw({"command": {"name": "osd-overlay", "id": 1, "format": "ass-events", "data": text, "res_x": 1920, "res_y": 1080, "z": 10}})
+        if ok(reply):
+            self.overlay_text = text
+
+    def check(self, now: float) -> Optional[str]:
+        """Why mpv has to be restarted, or None. A running process is not a picture: it may have stopped answering, or
+        have no video output (started with no TV to draw on). A file it dropped is loaded again without a restart."""
+        if now - self._checked < CHECK_S:
+            return None
+        self._checked = now
+        why = None
+        output = self.command("get_property", "vo-configured")
+        if output is None:
+            why = "it does not answer"
+        elif ok(output) and output.get("data") is False:
+            why = "it has no video output"
+        elif self.current is not None:
+            idle = self.command("get_property", "idle-active")
+            if ok(idle) and idle.get("data") is True:
+                why = "it is not playing the file it was given"
+                self.current = None
+        self._bad = self._bad + 1 if why else 0
+        return why if self._bad >= CHECK_FAILS else None
 
     def decoder(self) -> Optional[str]:
         """mpv's `hwdec-current`: the decoder in use for the video playing ("no" = software)."""

@@ -38,6 +38,7 @@ CONFIG_KEYS = {"hwdec": {"default", "auto-safe", "no", "drm", "v4l2m2m-copy", "v
 # Commands a remote caller may run, and whether each needs root.
 COMMANDS = {
     "hello": False,
+    "clock": False,
     "status": True,
     "media-list": True,
     "media-put": True,
@@ -96,6 +97,11 @@ def need(args: List[str], n: int, usage: str) -> None:
 
 def c_hello(args: List[str], conn: str) -> Dict:
     return {"agentVersion": version(), "user": _user(), "sshConnection": conn or None, "macs": status.macs(), "model": ap.model(), "os": ap.os_release().get("PRETTY_NAME", ""), "bootId": release.boot_id()}
+
+
+def c_clock(args: List[str], conn: str) -> Dict:
+    """The time now and nothing else: the dashboard times the round trip to tell how far out this clock is."""
+    return {"epoch": round(time.time(), 3)}
 
 
 def c_identify(args: List[str], conn: str) -> Dict:
@@ -221,6 +227,10 @@ def c_diag(args: List[str], conn: str) -> Dict:
         "time": cmd("timedatectl"),
         "agent": cmd("systemctl", "status", "--no-pager", "-n", "0", "signage-agent.service"),
         "cec": cmd("cec-ctl", "-d", "/dev/cec0", "--list-devices"),
+        # Who is on the bus, and whether the TV acknowledges a question ("Tx, Not Acknowledged" = it is not listening).
+        # Neither switches anything.
+        "cecTopology": cmd("cec-ctl", "-d", "/dev/cec0", "--playback", "-S"),
+        "cecPower": cmd("cec-ctl", "-d", "/dev/cec0", "--to", "0", "--give-device-power-status"),
         # The hardware video codecs the kernel offers (bcm2835-codec-decode on a Pi 3 or 4) and the chosen decoder.
         "codecs": cmd("sh", "-c", "for d in /sys/class/video4linux/video*; do echo $(basename $d) $(cat $d/name); done"),
         "hwdec": (read_json(paths.LOCAL_CONFIG, {}) or {}).get("hwdec") or "default",
@@ -463,6 +473,7 @@ def c_os_update_run(args: List[str], conn: str) -> Dict:
 
 HANDLERS = {
     "hello": c_hello,
+    "clock": c_clock,
     "status": lambda a, c: status.collect(full=True),
     "media-list": lambda a, c: media.listing(),
     "media-put": c_media_put,

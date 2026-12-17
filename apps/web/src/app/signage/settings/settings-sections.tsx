@@ -115,7 +115,7 @@ export function ReleasesSection() {
           Update every Pi to the current version
         </button>
       </div>
-      <p className="text-sm text-slate-600 dark:text-slate-300">The version shipped with this dashboard is used unless you pick another. An upload is the agent folder as a .tar.gz; it is checked before it is kept.</p>
+      <p className="text-sm text-slate-600 dark:text-slate-300">The version shipped with this dashboard is used unless you pick a newer upload. An upload is the agent folder as a .tar.gz; it is checked before it is kept.</p>
       {releases.data?.length ? (
         <ul className="space-y-1 text-sm">
           {releases.data.map((r) => (
