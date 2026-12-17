@@ -15,7 +15,7 @@ collector settings at `/monitoring/settings`.
 |---|---|---|
 | **Linux host** | SSH (`/proc`, `df`) | CPU (total + per-core + load), memory, per-filesystem disk, disk IO, per-interface network, uptime, processes, temperature |
 | **Docker host** | `docker` CLI over SSH | per-container state/health/CPU/mem, grouped by compose project; running/stopped/unhealthy counts |
-| **Proxmox VE** | REST API + token | per-node CPU/mem/disk/load/uptime, cluster quorum, per-guest (VM/CT) status/CPU/mem, storage-pool usage |
+| **Proxmox VE** | REST API + token | per-node CPU/mem/disk/load/uptime, cluster quorum, per-guest (VM/CT) status/CPU/mem, storage-pool used/total (a pool can be switched out of disk alerting) |
 
 Credentials are encrypted at rest (AES-256-GCM, keyed from `AUTH_SECRET`) and are
 never returned by the API. On an edit, leave the secret blank to keep it

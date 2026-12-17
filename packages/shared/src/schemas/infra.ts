@@ -114,6 +114,11 @@ export type InfraStatus = (typeof INFRA_STATUSES)[number];
 export const DOCKER_TRANSPORTS = ["local", "ssh", "tls"] as const;
 export type DockerTransport = (typeof DOCKER_TRANSPORTS)[number];
 
+/** How a Proxmox storage pool is named in `ignoredMounts` (and as the busiest "filesystem" of a host). */
+export function storageIgnoreKey(node: string | null | undefined, pool: string): string {
+  return `${node ?? "?"}:${pool}`;
+}
+
 /** Discovered sub-entity kinds stored in `infra_entities` / `infra_metric_samples`. */
 export const INFRA_ENTITY_KINDS = ["target", "container", "guest", "node", "storage"] as const;
 export type InfraEntityKind = (typeof INFRA_ENTITY_KINDS)[number];
@@ -144,6 +149,7 @@ export const infraOptionsSchema = z.object({
    * e.g. a UDM Pro's boot/log partitions that run near-100% by design. The
    * mount still appears in `metrics.filesystems` (flagged `ignored: true`) so
    * the UI can keep showing it and let the toggle be switched back off.
+   * A Proxmox storage pool is listed here as `storageIgnoreKey(node, pool)`.
    */
   ignoredMounts: z.array(z.string()).optional(),
   /**
