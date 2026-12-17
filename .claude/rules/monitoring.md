@@ -77,7 +77,7 @@ most 3 are down (degraded or unread alone is amber) and red beyond that (`lib/ta
 **Infra memory and disk bytes** (decided 2026-11-28): every collector reads used and total BYTES, and the percentage is derived from them.
 Target `metrics.memory` (`usedBytes`, `totalBytes`) and `metrics.busiestFs` (`mount`, `usedBytes`, `totalBytes`, `pct`: the fullest
 filesystem not in `ignoredMounts`, `busiestFilesystem` in `collectors/types.ts`; Proxmox uses the busiest node's memory and the busiest
-node root or storage pool) are stored in the raw sample's jsonb. Rollups carry `memUsedBytes`, `memTotalBytes`, `diskUsedBytes`,
+node root or storage pool not in `ignoredMounts`, a pool named `node:pool` by `storageIgnoreKey`) are stored in the raw sample's jsonb. Rollups carry `memUsedBytes`, `memTotalBytes`, `diskUsedBytes`,
 `diskTotalBytes` (min/avg/max) and `diskMount` (the latest sample's). Rows from before this have percentages only: the page says so
 (`apps/web/src/lib/infra-bytes.ts`). A Docker host's own figures come from its Linux or macOS collector (`collectDocker` adds containers only). Alert thresholds still read the percentages.
 

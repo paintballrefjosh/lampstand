@@ -1,5 +1,6 @@
 import { Agent, fetch as undiciFetch } from "undici";
-import { type BusiestFs, type CollectContext, type CollectResult, type CollectedEntity, emptyResult } from "./types";
+import { storageIgnoreKey } from "@lampstand/shared";
+import { type BusiestFs, type CollectContext, type CollectResult, type CollectedEntity, emptyResult, isIgnoredMount } from "./types";
 
 /**
  * Proxmox VE collection over its REST API using an API token
@@ -180,10 +181,12 @@ export async function collectProxmox(ctx: CollectContext): Promise<CollectResult
   for (const r of resources.filter((x) => x.type === "storage")) {
     if (!wantNode(r.node)) continue;
     const usedPct = r.disk != null && r.maxdisk ? Math.round((r.disk / r.maxdisk) * 1000) / 10 : null;
-    if (usedPct !== null && (maxDisk === null || usedPct > maxDisk)) {
+    // An ignored pool is still listed, but never sets the host's disk figure.
+    const key = storageIgnoreKey(r.node, r.storage ?? r.id ?? "storage");
+    if (usedPct !== null && !isIgnoredMount(ctx, key) && (maxDisk === null || usedPct > maxDisk)) {
       maxDisk = usedPct;
       busiestDisk = {
-        mount: `${r.node ?? "?"}:${r.storage ?? r.id ?? "storage"}`,
+        mount: key,
         usedBytes: r.disk ?? 0,
         totalBytes: r.maxdisk ?? 0,
         pct: usedPct,

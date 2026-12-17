@@ -12,6 +12,7 @@ import {
   temperatureUnitSymbol,
   toDisplayTemperature,
   type TemperatureUnit,
+  storageIgnoreKey,
 } from "@lampstand/shared";
 import type {
   InfraUpdateRunOptions,
@@ -508,7 +509,7 @@ export function InfraDetailClient({
         }),
     ...(hypervisor
       ? (() => {
-          const pve = proxmoxCards(entities, sampleMetrics);
+          const pve = proxmoxCards(entities, sampleMetrics, (target.options.ignoredMounts as string[] | undefined) ?? [], toggleIgnoredMount);
           return { quorum: pve.quorum, "pve.nodes": pve.nodes, "pve.guests": pve.guests, "pve.storage": pve.storage };
         })()
       : {
@@ -1344,6 +1345,77 @@ function RunUpdatesModal({
   );
 }
 
+interface DiskRow {
+  /** The name in `ignoredMounts`. */
+  key: string;
+  label: string;
+  usedBytes: number | null;
+  totalBytes: number | null;
+  pct: number | null;
+}
+
+/** Used / total, a gauge and the alerting switch, for filesystems and Proxmox storage pools. */
+function DiskTable({ rows, ignoredKeys, onToggleIgnore }: { rows: DiskRow[]; ignoredKeys: string[]; onToggleIgnore: (key: string, ignore: boolean) => void }) {
+  const canWrite = useCanWrite();
+  return (
+    <table className="w-full table-fixed text-xs">
+      <colgroup>
+        <col />
+        <col className="w-32" />
+        <col className="w-28" />
+        <col className="w-16" />
+      </colgroup>
+      <tbody>
+        {rows.map((r) => {
+          // Source of truth is the persisted config, not the per-poll `ignored`
+          // flag on the sample (which only reflects it after the next poll).
+          const ignored = ignoredKeys.includes(r.key);
+          return (
+            <tr key={r.key} className={`border-t border-slate-100 dark:border-slate-800 ${ignored ? "italic text-slate-600 dark:text-slate-400" : ""}`}>
+              <td className="truncate py-1.5 pr-2 font-mono" title={r.label}>
+                {r.label}
+              </td>
+              <td className="py-1.5 text-right text-slate-500 dark:text-slate-400">
+                {formatBytes(r.usedBytes)} / {formatBytes(r.totalBytes)}
+              </td>
+              <td className="py-1.5 pl-3">
+                <Gauge label="" pct={r.pct} />
+              </td>
+              <td className="py-1.5 pl-2 text-right">
+                {canWrite ? (
+                  <button
+                    type="button"
+                    onClick={() => onToggleIgnore(r.key, !ignored)}
+                    role="switch"
+                    aria-checked={!ignored}
+                    aria-label={`Alert on ${r.label}`}
+                    title={
+                      ignored
+                        ? `${r.label} is excluded from disk alerting/reporting — click to re-include`
+                        : `${r.label} counts toward disk alerting/reporting — click to ignore`
+                    }
+                    className={`relative inline-flex h-4 w-7 shrink-0 items-center rounded-full transition-colors ${
+                      ignored ? "bg-slate-300 dark:bg-slate-700" : "bg-emerald-500"
+                    }`}
+                  >
+                    <span
+                      className={`inline-block h-3 w-3 transform rounded-full bg-white shadow transition-transform ${
+                        ignored ? "translate-x-0.5" : "translate-x-3.5"
+                      }`}
+                    />
+                  </button>
+                ) : ignored ? (
+                  <span className="text-[10px] font-medium text-slate-500 dark:text-slate-400">Ignored</span>
+                ) : null}
+              </td>
+            </tr>
+          );
+        })}
+      </tbody>
+    </table>
+  );
+}
+
 /**
  * Filesystems, fullest first, capped with an expand toggle — same treatment as
  * the interfaces card, since hosts with many mounts (bind mounts, snaps, ZFS
@@ -1360,7 +1432,6 @@ function FilesystemsCard({
   ignoredMounts: string[];
   onToggleIgnore: (mount: string, ignore: boolean) => void;
 }) {
-  const canWrite = useCanWrite();
   const [expanded, setExpanded] = useState(false);
   const sorted = [...fs].sort((a, b) => (num(b, "pct") ?? 0) - (num(a, "pct") ?? 0));
   const hidden = Math.max(0, sorted.length - FS_VISIBLE);
@@ -1371,65 +1442,14 @@ function FilesystemsCard({
         <Empty />
       ) : (
         <>
-          <table className="w-full table-fixed text-xs">
-            <colgroup>
-              <col />
-              <col className="w-32" />
-              <col className="w-28" />
-              <col className="w-16" />
-            </colgroup>
-            <tbody>
-              {shown.map((f, i) => {
-                const mount = String(f.mount);
-                // Source of truth is the persisted config, not the per-poll `ignored`
-                // flag on the sample (which only reflects it after the next poll).
-                const ignored = ignoredMounts.includes(mount);
-                return (
-                  <tr
-                    key={i}
-                    className={`border-t border-slate-100 dark:border-slate-800 ${ignored ? "italic text-slate-600 dark:text-slate-400" : ""}`}
-                  >
-                    <td className="truncate py-1.5 pr-2 font-mono" title={mount}>
-                      {mount}
-                    </td>
-                    <td className="py-1.5 text-right text-slate-500 dark:text-slate-400">
-                      {formatBytes(num(f, "usedBytes"))} / {formatBytes(num(f, "sizeBytes"))}
-                    </td>
-                    <td className="py-1.5 pl-3">
-                      <Gauge label="" pct={num(f, "pct")} />
-                    </td>
-                    <td className="py-1.5 pl-2 text-right">
-                      {canWrite ? (
-                        <button
-                          type="button"
-                          onClick={() => onToggleIgnore(mount, !ignored)}
-                          role="switch"
-                          aria-checked={!ignored}
-                          aria-label={`Alert on ${mount}`}
-                          title={
-                            ignored
-                              ? `${mount} is excluded from disk alerting/reporting — click to re-include`
-                              : `${mount} counts toward disk alerting/reporting — click to ignore`
-                          }
-                          className={`relative inline-flex h-4 w-7 shrink-0 items-center rounded-full transition-colors ${
-                            ignored ? "bg-slate-300 dark:bg-slate-700" : "bg-emerald-500"
-                          }`}
-                        >
-                          <span
-                            className={`inline-block h-3 w-3 transform rounded-full bg-white shadow transition-transform ${
-                              ignored ? "translate-x-0.5" : "translate-x-3.5"
-                            }`}
-                          />
-                        </button>
-                      ) : ignored ? (
-                        <span className="text-[10px] font-medium text-slate-500 dark:text-slate-400">Ignored</span>
-                      ) : null}
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
+          <DiskTable
+            rows={shown.map((f) => {
+              const mount = String(f.mount);
+              return { key: mount, label: mount, usedBytes: num(f, "usedBytes"), totalBytes: num(f, "sizeBytes"), pct: num(f, "pct") };
+            })}
+            ignoredKeys={ignoredMounts}
+            onToggleIgnore={onToggleIgnore}
+          />
           {hidden > 0 ? (
             <button
               type="button"
@@ -1812,11 +1832,27 @@ function ContainersCard({ entities }: { entities: InfraEntity[] }) {
 }
 
 /** The Proxmox cards: nodes, guests, storage pools and (for a cluster) whether it has quorum. */
-function proxmoxCards(entities: InfraEntity[], metrics: Rec | null): Record<"quorum" | "nodes" | "guests" | "storage", React.ReactNode> {
+function proxmoxCards(
+  entities: InfraEntity[],
+  metrics: Rec | null,
+  ignoredMounts: string[],
+  onToggleIgnore: (key: string, ignore: boolean) => void,
+): Record<"quorum" | "nodes" | "guests" | "storage", React.ReactNode> {
   const { present: nodes, gone: goneNodes } = splitEntities(entities, "node");
   const { present: guests, gone: goneGuests } = splitEntities(entities, "guest");
   const { present: storage, gone: goneStorage } = splitEntities(entities, "storage");
   const quorate = (metrics?.quorate as boolean | null | undefined) ?? null;
+  // A cluster lists the same pool name once per node, so say which.
+  const severalNodes = new Set(storage.map((s) => s.groupKey)).size > 1;
+  const pools = [...storage]
+    .sort((a, b) => (num(b.state, "usedPct") ?? 0) - (num(a.state, "usedPct") ?? 0))
+    .map((s) => ({
+      key: storageIgnoreKey(s.groupKey, s.name),
+      label: severalNodes ? storageIgnoreKey(s.groupKey, s.name) : s.name,
+      usedBytes: num(s.state, "usedBytes"),
+      totalBytes: num(s.state, "totalBytes"),
+      pct: num(s.state, "usedPct"),
+    }));
   return {
     quorum:
       quorate !== null ? (
@@ -1892,13 +1928,7 @@ function proxmoxCards(entities: InfraEntity[], metrics: Rec | null): Record<"quo
     storage:
       storage.length > 0 || goneStorage.length > 0 ? (
         <Card title="Storage pools">
-          <div className="space-y-2">
-            {storage.map((s) => (
-              <div key={s.id}>
-                <Gauge label={s.name} pct={num(s.state, "usedPct")} />
-              </div>
-            ))}
-          </div>
+          <DiskTable rows={pools} ignoredKeys={ignoredMounts} onToggleIgnore={onToggleIgnore} />
           <GoneList gone={goneStorage} />
         </Card>
       ) : null,
