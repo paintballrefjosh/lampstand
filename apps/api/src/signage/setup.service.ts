@@ -661,7 +661,7 @@ export class SignageSetup implements OnModuleInit {
         log.line("SSH settings kept");
       }
       const hello = await SignageDevices.ctlOn(s, "hello", [], { timeoutMs: 15_000 });
-      const st = await SignageDevices.ctlOn(s, "status", [], { timeoutMs: 60_000 });
+      const st = await SignageDevices.statusOn(s, 60_000);
       const macs = (hello.macs ?? {}) as { eth?: string | null; wlan?: string | null };
       // "Applied" means the Pi keeps it: the Pi's own reading of its settings (sshd, the read-only root) must agree. Right after a
       // restart for the boot settings it cannot yet, so that case is left to the next poll, which judges the same way.

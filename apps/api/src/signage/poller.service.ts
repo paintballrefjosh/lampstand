@@ -54,7 +54,7 @@ export class SignagePoller implements OnModuleInit {
       const rows = await this.db.select().from(signageDevices).where(and(eq(signageDevices.status, "active"), eq(signageDevices.enabled, true), eq(signageDevices.hostKeyMismatch, false)));
       await mapLimit(rows, POLL_PARALLEL, async (d) => {
         try {
-          const st = await this.devices.ctl(d, "status", [], { timeoutMs: 45_000 });
+          const st = await this.devices.readStatus(d);
           await this.devices.recordStatus(d, st);
         } catch (err) {
           this.logger.debug(`signage poll ${d.name}: ${(err as Error).message}`);

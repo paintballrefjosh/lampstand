@@ -50,3 +50,25 @@ def test_on_falls_back_to_the_power_on_key():
 def test_a_tv_that_stays_on_is_an_error():
     with pytest.raises(tv.TvError, match="still reports it is on"):
         FakeCec("on", set()).power("off")
+
+
+@pytest.mark.parametrize("state,message", [("on", "--image-view-on"), ("off", "--standby")])
+def test_a_tv_that_cannot_say_gets_no_power_key(state, message):
+    t = FakeCec("unknown", set())
+    t.power(state)
+    assert t.sent == [message]
+
+
+def test_on_announces_the_pi_as_the_active_source():
+    class Addressed(FakeCec):
+        def _ctl(self, *args):
+            if not args:
+                return "\tPhysical Address           : 2.0.0.0\n"
+            if "--active-source" in args:
+                self.sent.append(args[-1])
+                return ""
+            return super()._ctl(*args)
+
+    t = Addressed("standby", {"--image-view-on"})
+    t.power("on")
+    assert t.sent == ["--image-view-on", "phys-addr=2.0.0.0"]

@@ -12,7 +12,7 @@ import { sendJson } from "@/components/assets-ui";
 import { usePoll } from "@/lib/use-poll";
 import { useTemperatureUnit } from "@/lib/use-temperature-unit";
 import { Modal } from "../../../monitoring/network-cisco/cisco-ui";
-import { ErrorLine, Forbidden, Label, ProblemBadges, ago, btnCls, dangerCls, inputCls, primaryCls, useSignageJson, when } from "../../signage-ui";
+import { PiTime, ErrorLine, Forbidden, Label, ProblemBadges, ago, btnCls, dangerCls, inputCls, primaryCls, useSignageJson, when } from "../../signage-ui";
 import { RUN_KIND_TEXT, RUN_STATUS_TEXT, RunLog, SetupModal } from "../devices-ui";
 import { PlaylistLink, PreviewDetail } from "../../screen-preview";
 
@@ -290,6 +290,7 @@ export default function SignageDevicePage({ params }: { params: Promise<{ id: st
             <Row k="Temperature" v={s?.cpuTempC != null ? `${formatTemperature(s.cpuTempC, unit)}${s.underVoltage ? ", under-voltage" : ""}` : null} />
             <Row k="Disk free" v={s?.diskFreeMb != null ? `${(s.diskFreeMb / 1024).toFixed(1)} GB${s.diskTotalMb ? ` of ${(s.diskTotalMb / 1024).toFixed(1)}` : ""}` : null} />
             <Row k="Wi-Fi" v={s?.wifiSsid ? `${s.wifiSsid}${s.wifiRssiDbm != null ? `, ${s.wifiRssiDbm} dBm` : ""}${s.wifiBand ? `, ${s.wifiBand}` : ""}` : null} />
+            <Row k="Pi time" v={s?.clock ? <PiTime status={s} /> : null} />
             <Row k="Clock" v={s?.clockSynced === undefined ? null : s.clockSynced ? "in sync" : "NOT in sync"} />
             <Row k="OS updates" v={[s?.osUpdatesPending != null ? `${s.osUpdatesPending} waiting` : null, s?.osUpdateState].filter(Boolean).join(", ") || null} />
             <Row k="Up for" v={s?.uptimeS != null ? humanUptime(s.uptimeS) : null} />

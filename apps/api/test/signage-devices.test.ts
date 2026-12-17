@@ -280,6 +280,10 @@ describe("signage screen check", () => {
   it("raises an error when the TV is off but should be on, only after the grace period", () => {
     const off = { ...base, latest: { ...base.latest!, tvPower: "standby" as const } };
     expect(deviceProblems(off, now).find((p) => p.code === "check_tv_off")?.severity).toBe("critical");
+    const failed = { ...off, latest: { ...off.latest, tvPower: "unknown" as const, tvOnFailed: true } };
+    expect(deviceProblems(failed, now).find((p) => p.code === "tv_on_failed")?.severity).toBe("critical");
+    const skew = (clockSkewS: number) => deviceProblems({ ...off, latest: { ...off.latest, clockSkewS } }, now).find((p) => p.code === "clock_skew")?.severity;
+    expect([skew(5), skew(-6), skew(60), skew(-61)]).toEqual([undefined, "warning", "warning", "critical"]);
     expect(codes({ ...off, check: { ...base.check!, since: min(3) } })).toEqual([]);
     expect(codes({ ...off, check: { ...base.check!, tvShouldBeOn: false } })).toEqual([]);
     expect(codes({ ...off, latest: { ...off.latest, tvPower: "unknown" } })).toEqual([]);

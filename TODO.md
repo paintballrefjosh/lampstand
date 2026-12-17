@@ -73,3 +73,11 @@ a detector shows "update available", an admin clicks Roll out, and an agent outs
   from CI status or from "images published to `IMAGE_REGISTRY`".
 
 - [ ] Decide to proceed, then write `docs/upgrade-gui.md` as the design note
+
+## Signage: playlist folders and permissions per folder or screen
+
+Added 2026-12-16. To build later.
+
+- [ ] Groups/folders for signage playlists
+- [ ] Permissions per group/folder, so chosen people can change the schedules, media and playlists for specific TVs only
+      (today the Signage module tier covers all of them)

@@ -1395,6 +1395,22 @@ export const KNOWN_SETTINGS: ReadonlyArray<KnownSetting> = [
     category: "signage",
   },
   {
+    key: SIGNAGE_KEYS.clockWarnSeconds,
+    type: "number",
+    label: "Pi clock warning (seconds)",
+    description: "A Pi whose clock is further than this from the dashboard's gets a warning. Schedules run on the Pi's own clock.",
+    defaultValue: 5,
+    category: "signage",
+  },
+  {
+    key: SIGNAGE_KEYS.clockErrorSeconds,
+    type: "number",
+    label: "Pi clock error (seconds)",
+    description: "A Pi whose clock is further than this from the dashboard's gets an error.",
+    defaultValue: 60,
+    category: "signage",
+  },
+  {
     key: SIGNAGE_KEYS.thumbnailMinutes,
     type: "number",
     label: "Screen picture refresh (minutes)",
@@ -1793,6 +1809,9 @@ export function validateSettingValue(key: string, value: unknown): string | null
       return typeof value === "number" && Number.isInteger(value) && value >= 0 && value <= 1440 ? null : "A whole number of minutes from 0 (no limit) to 1440.";
     case SIGNAGE_KEYS.checkGraceMinutes:
       return typeof value === "number" && Number.isInteger(value) && value >= 0 && value <= 120 ? null : "A whole number of minutes from 0 to 120.";
+    case SIGNAGE_KEYS.clockWarnSeconds:
+    case SIGNAGE_KEYS.clockErrorSeconds:
+      return typeof value === "number" && Number.isInteger(value) && value >= 1 && value <= 86_400 ? null : "A whole number of seconds from 1 to 86400.";
     case SIGNAGE_KEYS.thumbnailMinutes:
       return typeof value === "number" && Number.isInteger(value) && value >= 0 && value <= 1440 ? null : "A whole number of minutes from 0 (never) to 1440.";
     case SIGNAGE_KEYS.keyGeneration:

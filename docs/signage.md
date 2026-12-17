@@ -165,7 +165,7 @@ must stay true to the code). What each does:
 | Button | Run kind | What happens |
 |---|---|---|
 | **Apply settings again** | `apply` (`SetupService.runApply`) | Signs in with the dashboard's key and applies the current Security and system settings (login account, SSH rules, firewall, read-only root, Wi-Fi, time server, OS update window), after bringing the agent up to date only if it is behind. Content is not touched; the Pi restarts only when a boot setting needs it. Two logins: if the second fails, the Pi puts its SSH settings back within 2 minutes. |
-| **Update the agent** | `agent_update` (`pushAgent`, forced) | Copies the agent release this dashboard carries (hash-checked), switches `current` to it and restarts the agent, even when the Pi already reports that version. The watchdog returns to the previous version if the new one is not healthy within 120 s. Settings and content are not touched. |
+| **Update the agent** | `agent_update` (`pushAgent`, forced) | Copies the current agent release (the bundled one, or an uploaded one that is newer; hash-checked), switches `current` to it and restarts the agent, even when the Pi already reports that version. The watchdog returns to the previous version if the new one is not healthy within 120 s. Settings and content are not touched. |
 | **Set up again** | `setup` (`runSetup`) | The whole first setup from the start (check, packages, accounts, agent, key, Security settings), with a form for the name, screen and an optional login for this Pi. A Pi the dashboard's key still opens repeats through that key with no password; otherwise the saved setup login (or the one typed) is used. The only one of the three that is available while the Pi is not working. |
 
 The tooltip is wired with `aria-describedby`, is dismissed with Escape, and hangs off a wrapper so a disabled button still shows it. It is drawn in a portal on `document.body` (a card's `backdrop-filter` made it a stacking context, so an inline tip went behind the next card), opens below the button and flips above it when the viewport has no room underneath, and carries a "More in the Signage guide" link to `/signage/guide#device-buttons` (mouse only; the Guide tab is the keyboard route).
@@ -570,9 +570,14 @@ another entry IS on at the end, nothing is switched off, and if the ending entry
 through the following one (and on through further ones while each also has `off_at_end`).
 
 **CEC power** (agent 1.2.1): `image-view-on` or `standby` first, then the TV is asked (about 8 s); if it does not report the
-wanted state, the remote's discrete power key is sent (`user-control-pressed` 0x6d on, 0x6c off; never a toggle), and a TV that
+other state, the remote's discrete power key is sent (`user-control-pressed` 0x6d on, 0x6c off; never a toggle), and a TV that
 still reports the opposite is an error. Found on a Roku 55R4AX (2026-12-04): it acknowledges `standby` and stays on, and obeys
-0x6c.
+0x6c. A TV that reports no state gets only the standard message, with no power key (agent 1.2.5), and from 1.2.6 an `active-source` announcement follows `image-view-on`: a Sceptre
+turned itself off shortly after being switched on, apparently taking the repeated 0x6d as a toggle (not confirmed).
+
+**Pi clocks**: every status read also measures how far the Pi's clock is from the dashboard's (`statusOn`, `clock` command of
+agent 1.2.9; older agents give only bounds). Over `signage.clock_warn_seconds` (5) is a warning, over
+`signage.clock_error_seconds` (60) an error.
 
 **ECP fallback**: `tv power`/`tv input` on a Roku screen whose Pi does not answer go from the API to the Roku (5 s, private
 address only).
@@ -581,8 +586,10 @@ address only).
 
 `signage-agent` (Python 3, systemd `Restart=always`, `WatchdogSec=60`), installed by setup. No network listener. Loops: the
 **player** (mpv on DRM/KMS, items advanced on the agent's own timer, portrait by rotation, logo slide when nothing is cached,
-overlays for identify codes); **TV control** on its own thread (power entries at their times, retried until the TV reports the
-state; input on power-on; drivers `roku_ecp` and `cec`, CEC as a backup on a Roku TV; SSDP finds the Roku on the Pi's segment);
+overlays for identify codes); **TV control** on its own thread (a TV is told only when the wanted state changes, a schedule starting or ending or the first
+look after a start, after that the remote is respected (1.2.6). On: told, told once more 60 s later if it does not report on, and
+60 s after that reported as `tvOnFailed`, a critical device problem, until it reports on or the schedule ends (1.2.8). Off: retried
+for at most 5 minutes; input on power-on; drivers `roku_ecp` and `cec`, CEC as a backup on a Roku TV; SSDP finds the Roku on the Pi's segment);
 **housekeeping** (old media removed after 7 days, sooner under 15% free). Until the clock is synced it plays the fallback and
 skips power actions. Agent updates: hash-checked tarball, `current` symlink, rollback by a watchdog unit if the new agent is not
 healthy within 120 s. Code in `services/signage-agent/` (Python, `pytest` in a container), outside the Node workspace.

@@ -7,6 +7,7 @@ import {
   SIGNAGE_RESOLUTION_MODES,
   buildScreenCheck,
   readCheckGraceMinutes,
+  readClockLimits,
   canonicalJson,
   screenCheckIssues,
   type SignageScreenCheck,
@@ -40,7 +41,8 @@ import { SignageCompiler } from "./compiler.service";
 import { SIGNAGE_ONLINE_MS } from "./constants";
 import { signageKey, type SignageKeyPair } from "./ssh-key";
 import { PiSession, PiSshError, withPi, type PiLogin } from "./pi-ssh";
-import { bundledAgent, compareVersions } from "./agent-bundle";
+import { compareVersions } from "./agent-bundle";
+import { currentAgentVersion } from "./releases.service";
 
 export type DeviceRow = typeof signageDevices.$inferSelect;
 
@@ -61,6 +63,13 @@ export class CtlError extends Error {
   ) {
     super(message);
   }
+}
+
+/** Seconds a reading ("...T18:00:00-0600", whole seconds) falls outside the time it can have been taken in; 0 inside. */
+export function skewFromBounds(clock: string | null, before: number, after: number): number | null {
+  const at = clock ? Date.parse(clock) / 1000 : NaN;
+  if (!Number.isFinite(at)) return null;
+  return at < before - 1 ? at - before : at > after ? at - after : 0;
 }
 
 /**
@@ -159,6 +168,18 @@ export class SignageDevices {
     }
   }
 
+  /** `statusOn` in its own session, like `ctl`. */
+  async readStatus(d: DeviceRow): Promise<Record<string, unknown>> {
+    try {
+      const out = await withPi(await this.login(d), (s) => SignageDevices.statusOn(s, 45_000));
+      await this.db.update(signageDevices).set({ lastSeenAt: new Date(), lastError: null }).where(eq(signageDevices.id, d.id));
+      return out;
+    } catch (err) {
+      await this.noteError(d, err);
+      throw err;
+    }
+  }
+
   async noteError(d: DeviceRow, err: unknown): Promise<void> {
     const e = err as Error;
     if (err instanceof PiSshError && err.kind === "host_key") {
@@ -196,12 +217,17 @@ export class SignageDevices {
     const byScreen = new Map(screens.map((s) => [s.id, s]));
     const playing = await this.playingFor(rows);
     const shots = new Map((await this.db.select({ id: signageScreenshots.deviceId, at: signageScreenshots.takenAt }).from(signageScreenshots).where(inArray(signageScreenshots.deviceId, rows.map((r) => r.id)))).map((r) => [r.id, r.at]));
-    const current = bundledAgent()?.version ?? null;
+    const current = await currentAgentVersion(this.db);
     const now = new Date();
     const temperatureUnit = parseTemperatureUnit(await this.settings.get(TEMPERATURE_UNIT_KEY));
     const graceRaw = new Map<string, unknown>([[SIGNAGE_KEYS.checkGraceMinutes, await this.settings.get(SIGNAGE_KEYS.checkGraceMinutes)]]);
     const osUpdateNext = await this.nextOsUpdateWindow(sec.osUpdateWindow, now);
     const graceMin = readCheckGraceMinutes((k) => graceRaw.get(k));
+    const clockRaw = new Map<string, unknown>([
+      [SIGNAGE_KEYS.clockWarnSeconds, await this.settings.get(SIGNAGE_KEYS.clockWarnSeconds)],
+      [SIGNAGE_KEYS.clockErrorSeconds, await this.settings.get(SIGNAGE_KEYS.clockErrorSeconds)],
+    ]);
+    const clockLimits = readClockLimits((k) => clockRaw.get(k));
     const entryNames = await this.entryNames([...manifests.values()], now);
     const out: SignageDevice[] = [];
     for (const d of rows) {
@@ -234,6 +260,7 @@ export class SignageDevices {
           osUpdateNext,
           wantedMode: s ? SIGNAGE_RESOLUTION_MODES[resolutionOf(s.width, s.height)].mode : null,
           check,
+          clockLimits,
         },
         now,
         temperatureUnit,
@@ -575,6 +602,27 @@ export class SignageDevices {
       .where(deviceId ? eq(signageSetupRuns.deviceId, deviceId) : undefined)
       .orderBy(desc(signageSetupRuns.createdAt))
       .limit(limit);
+  }
+
+  /**
+   * `status` on an open session, plus how far out the Pi's clock is: from `clock` (agent 1.2.9), timed on its own because
+   * `status` takes seconds. An older agent only gives bounds (its time was read somewhere during `status`), so it is
+   * judged by how far outside them it falls: never too much, sometimes too little.
+   */
+  static async statusOn(s: PiSession, timeoutMs: number): Promise<Record<string, unknown>> {
+    const before = Date.now() / 1000;
+    const st = await SignageDevices.ctlOn(s, "status", [], { timeoutMs });
+    const after = Date.now() / 1000;
+    let skew: number | null = null;
+    try {
+      const sent = Date.now() / 1000;
+      const { epoch } = await SignageDevices.ctlOn(s, "clock", [], { timeoutMs: 15_000 });
+      if (typeof epoch === "number") skew = epoch - (sent + Date.now() / 1000) / 2;
+    } catch (err) {
+      if (!(err instanceof CtlError)) throw err;
+      skew = skewFromBounds(typeof st.clock === "string" ? st.clock : null, before, after);
+    }
+    return { ...st, clockSkewS: skew === null ? null : Math.round(skew * 10) / 10 };
   }
 
   /** What a poll learned. Fields the agent did not send are left as they were. */

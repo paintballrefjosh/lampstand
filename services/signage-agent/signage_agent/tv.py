@@ -109,17 +109,29 @@ class Cec:
 
     def power(self, state: str) -> None:
         """Send the standard message, then ask. Some TVs (a Roku 55R4AX) acknowledge `standby` and stay on, but obey the
-        remote's "power off" key: send that when the TV does not report the wanted state."""
+        remote's "power off" key: send that when the TV reports the other state. A TV that does not report one gets only the
+        standard message: a Sceptre that cannot say took the "power on" key as a toggle and switched itself off."""
         self.setup()
         self._ctl("--to", "0", "--image-view-on" if state == "on" else "--standby")
+        if state == "on":
+            self._announce()
         wanted = "on" if state == "on" else "standby"
-        if self._settled(wanted) == wanted:
+        if self._settled(wanted) in (wanted, "unknown"):
             return
         self._ctl("--to", "0", "--user-control-pressed", f"ui-cmd={CEC_KEY[state]}")
         self._ctl("--to", "0", "--user-control-released")
-        # A TV that does not say is given the benefit of the doubt; one that says the opposite did not do it.
+        # A TV that stops saying here is given the benefit of the doubt; one that says the opposite did not do it.
         if self._settled(wanted) == ("standby" if state == "on" else "on"):
             raise TvError(f"the TV was told to switch {state} over HDMI-CEC but still reports it is {'off' if state == 'on' else 'on'}")
+
+    def _announce(self) -> None:
+        """"I am the active source", on the input the Pi is plugged into: some TVs do not wake for `image-view-on` alone."""
+        try:
+            m = re.search(r"Physical Address\s*:\s*([0-9a-f](?:\.[0-9a-f]){3})", self._ctl())
+            if m and m.group(1) != "f.f.f.f":
+                self._ctl("--to", "15", "--active-source", f"phys-addr={m.group(1)}")
+        except TvError:
+            pass  # the power message has gone; this only helps it
 
     def input(self, name: str) -> None:
         addr = CEC_INPUTS.get(name)

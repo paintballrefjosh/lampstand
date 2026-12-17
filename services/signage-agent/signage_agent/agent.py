@@ -19,6 +19,11 @@ from .util import read_json, write_json
 TICK_S = 0.5
 TV_CHECK_S = 60
 TV_RETRY_S = 20
+# How long after a schedule starts or ends the TV is still told to switch. Past that it is left as people put it.
+TV_SWITCH_S = 300
+# Switching on: told, told again if it does not report "on" this much later, and reported as failed this much after that.
+TV_ON_WAIT_S = 60
+TV_ON_TRIES = 2
 HOUSEKEEP_S = 3600
 OS_CHECK_S = 300
 CARE_TICK_S = 5
@@ -124,7 +129,12 @@ class Agent:
         self.mpv = player.Mpv(hwdec=cfg.get("hwdec") or player.default_hwdec(model()))
         self.tv_state: Dict[str, object] = {"tvPower": "unknown", "tvInput": None, "tvError": None, "roku": None}
         self.tv_next_check = 0.0
-        self.tv_wanted_applied: Optional[str] = None
+        # The wanted power state last seen, how long it may still be sent, and whether it has been.
+        self.tv_wanted: Optional[str] = None
+        self.tv_switch_until = 0.0
+        self.tv_sent = False
+        self.tv_tries = 0
+        self.tv_on_failed = False
         self.tv_retry_at = 0.0
         self.last_housekeep = 0.0
         self.last_os_check = 0.0
@@ -157,6 +167,11 @@ class Agent:
                 self.last_error = "the manifest on disk could not be read; keeping the previous one"
 
     def play(self, now: float, synced: bool) -> Dict:
+        if self.mpv.running():
+            why = self.mpv.check(time.monotonic())
+            if why:
+                print(f"player: restarting mpv, {why}", flush=True)
+                self.mpv.stop()
         if not self.mpv.running():
             self.mpv.start()
         have = set(media.listing()["media"].keys())
@@ -212,8 +227,18 @@ class Agent:
                 return
             # On, or not managed: nothing to put right.
             self.boot_off_done = True
-        try:
-            if now >= self.tv_next_check:
+        # Only a change (a schedule starting or ending, or the first look after a start) switches the TV.
+        if wanted != self.tv_wanted:
+            self.tv_wanted, self.tv_sent = wanted, False
+            self.tv_tries, self.tv_on_failed = 0, False
+            self.tv_switch_until = now + TV_SWITCH_S
+            self.tv_next_check = self.tv_retry_at = now
+        # Off only from a schedule that still covers now, as in the check after a start.
+        switching = wanted is not None and now < self.tv_switch_until and (wanted == "on" or self.manifest_current(now))
+        due = switching and now >= self.tv_retry_at
+        # A decision to send (or to give up) is made on a fresh reading.
+        if now >= self.tv_next_check or due:
+            try:
                 info = drv.info()
                 self.tv_state.update({"tvPower": info["power"], "tvError": None})
                 if info["power"] == "standby":
@@ -221,26 +246,45 @@ class Agent:
                 if isinstance(drv, tv.Roku):
                     self.tv_state["roku"] = {"ip": block.get("rokuIp"), "serial": info.get("serial"), "model": info.get("model")}
                 self.tv_next_check = now + TV_CHECK_S
-            if wanted is not None and now >= self.tv_retry_at:
-                have_state = self.tv_state.get("tvPower")
-                if (wanted == "on" and have_state != "on") or (wanted == "off" and have_state == "on"):
-                    drv.power(wanted)
-                    if wanted == "on" and block.get("input"):
-                        time.sleep(3)
-                        drv.input(block["input"])
-                        self.tv_state["tvInput"] = block["input"]
-                    self.tv_retry_at = now + TV_RETRY_S
-                    self.tv_next_check = now + 8
+            except tv.TvError as e:
+                self.tv_state.update({"tvPower": "unknown", "tvError": str(e)[:300]})
+                self.tv_next_check = now + TV_RETRY_S
+        if wanted != "on" or self.tv_state.get("tvPower") == "on":
+            self.tv_on_failed = False
+        if due:
+            self.switch_tv(drv, block, wanted, now)
+
+    def switch_tv(self, drv, block: dict, wanted: str, now: float) -> None:
+        """One step of switching the TV after a schedule started or ended."""
+        have_state = self.tv_state.get("tvPower")
+        # Off: a TV that cannot say (some only report while on) is told once. On: only "on" counts.
+        done = have_state == "on" if wanted == "on" else (have_state == "standby" or (self.tv_sent and have_state != "on"))
+        if done:
+            self.tv_switch_until = 0.0
+            return
+        if wanted == "on":
+            if self.tv_tries >= TV_ON_TRIES:
+                self.tv_on_failed, self.tv_switch_until = True, 0.0
+                print(f"tv: it did not report on after {TV_ON_TRIES} tries", flush=True)
+                return
+            self.tv_tries += 1
+        self.tv_retry_at = now + (TV_ON_WAIT_S if wanted == "on" else TV_RETRY_S)
+        try:
+            drv.power(wanted)
+            self.tv_sent = True
+            if wanted == "on" and block.get("input"):
+                time.sleep(3)
+                drv.input(block["input"])
+                self.tv_state["tvInput"] = block["input"]
         except tv.TvError as e:
             self.tv_state["tvError"] = str(e)[:300]
-            self.tv_retry_at = now + TV_RETRY_S
-            self.tv_next_check = now + TV_RETRY_S
             # A Roku TV also answers CEC: try it as a backup.
-            if block.get("control") == "roku_ecp" and wanted is not None:
+            if block.get("control") == "roku_ecp":
                 try:
                     tv.Cec().power(wanted)
                 except tv.TvError:
                     pass
+        self.tv_next_check = now + 8
 
     def manifest_current(self, now: float) -> bool:
         """The manifest still covers `now` (a Pi that was off for weeks must not act on an old one's power times)."""
@@ -282,6 +326,7 @@ class Agent:
             self.tv_note = "standby was sent after the restart, but the TV does not report its state"
         print(f"tv: after the start it reports {power}", flush=True)
         self.boot_off_done = True
+        self.tv_wanted = "off"  # that was this state's switching: the ordinary loop waits for the next change
         self.tv_next_check = now + TV_CHECK_S
         self.tv_retry_at = now + TV_RETRY_S
 
@@ -354,6 +399,7 @@ class Agent:
                 "playback": self.mpv.playback() if item and item.get("kind") == "video" else None,
                 "lastError": self.last_error,
                 **self.tv_state,
+                "tvOnFailed": self.tv_on_failed,
                 "tvError": self.tv_state.get("tvError") or self.tv_note,
             },
         )

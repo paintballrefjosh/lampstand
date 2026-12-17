@@ -83,3 +83,59 @@ def test_it_waits_for_the_clock_and_a_current_manifest(monkeypatch):
     a.manifest["validUntil"] = iso(NOW + 86400)
     a.drive_tv(NOW + 1000, True)
     assert drv.sent == ["off"]
+
+
+def switching(monkeypatch, drv, wanted):
+    monkeypatch.setattr(agent.tv, "driver", lambda _block: drv)
+    monkeypatch.setattr(agent.mf, "power_at", lambda _m, _now: wanted[0])
+    monkeypatch.setattr(agent.Agent, "manifest_current", lambda _self, _now: True)
+    a = agent.Agent()
+    a.manifest, a.boot_off_done = {"tv": {}}, True
+    return a
+
+
+def run(a, start, seconds):
+    for n in range(start, start + seconds, 10):
+        a.drive_tv(float(n), True)
+
+
+def test_a_tv_changed_by_hand_is_left_alone(monkeypatch):
+    drv, wanted = Tv("standby", "on"), ["on"]
+    a = switching(monkeypatch, drv, wanted)
+    run(a, 0, 100)
+    assert drv.sent == ["on"]
+    drv.states = ["standby"]  # switched off with the remote during the schedule
+    run(a, 100, 600)
+    assert drv.sent == ["on"]
+    wanted[0] = "off"
+    run(a, 700, 100)
+    drv.states = ["on"]  # and on again outside it
+    run(a, 800, 600)
+    assert drv.sent == ["on"]  # it was already off when the schedule ended
+
+
+def test_a_tv_that_never_reports_on_is_told_twice_then_failed(monkeypatch):
+    drv, wanted = Tv("unknown"), ["on"]
+    a = switching(monkeypatch, drv, wanted)
+    run(a, 0, 60)
+    assert drv.sent == ["on"]
+    run(a, 60, 60)
+    assert drv.sent == ["on", "on"] and not a.tv_on_failed
+    run(a, 120, 600)
+    assert drv.sent == ["on", "on"] and a.tv_on_failed
+    drv.states = ["on"]  # someone uses the remote
+    run(a, 720, 100)
+    assert not a.tv_on_failed
+    drv.states = ["unknown"]
+    wanted[0] = "off"
+    run(a, 820, 30)
+    assert drv.sent[2:] == ["off"]
+
+
+def test_a_tv_that_comes_on_late_is_not_failed(monkeypatch):
+    drv = Tv("standby")
+    a = switching(monkeypatch, drv, ["on"])
+    run(a, 0, 40)
+    drv.states = ["on"]
+    run(a, 40, 600)
+    assert drv.sent == ["on"] and not a.tv_on_failed

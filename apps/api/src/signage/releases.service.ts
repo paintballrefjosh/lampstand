@@ -6,10 +6,26 @@ import type { SignageAgentRelease } from "@lampstand/shared";
 import { DB, type Db } from "../db/db.module";
 import { signageAgentReleases, signageDevices } from "../db/schema";
 import { getS3 } from "../attachments/s3.client";
-import { bundledAgent, versionInBundle, type AgentBundle } from "./agent-bundle";
+import { bundledAgent, compareVersions, versionInBundle, type AgentBundle } from "./agent-bundle";
 import { signageReleaseKey } from "./constants";
 
 const MAX_RELEASE_BYTES = 32 * 1024 * 1024;
+
+/**
+ * The uploaded release the Pis should run, or null for the bundled one. An upload is a fix ahead of the next dashboard
+ * release, so one marked current stops counting once the dashboard carries that version or a newer one (until this rule
+ * an old upload stayed current after an upgrade: the pages offered the new version and the update copied the old).
+ */
+async function currentUpload(db: Db) {
+  const [row] = await db.select().from(signageAgentReleases).where(eq(signageAgentReleases.isCurrent, true)).limit(1);
+  const b = bundledAgent();
+  return row?.storageKey && (!b || compareVersions(row.version, b.version) > 0) ? row : null;
+}
+
+/** The version "update available" is judged against: always the one an update would copy. */
+export async function currentAgentVersion(db: Db): Promise<string | null> {
+  return (await currentUpload(db))?.version ?? bundledAgent()?.version ?? null;
+}
 
 /**
  * Agent releases (docs/signage.md section 10). The API image carries one (services/signage-agent); an admin may upload
@@ -27,16 +43,16 @@ export class SignageReleases {
     const counts = await this.db.select({ v: signageDevices.agentVersion, n: sql<number>`count(*)` }).from(signageDevices).groupBy(signageDevices.agentVersion);
     const by = new Map(counts.map((c) => [c.v, Number(c.n)]));
     const b = bundledAgent();
-    const anyCurrent = rows.some((r) => r.isCurrent);
-    const out: SignageAgentRelease[] = rows.map((r) => ({ id: r.id, version: r.version, sha256: r.sha256, sizeBytes: r.sizeBytes, notes: r.notes, isCurrent: r.isCurrent, builtIn: false, createdAt: r.createdAt.toISOString(), devices: by.get(r.version) ?? 0 }));
-    if (b) out.unshift({ id: "bundled", version: b.version, sha256: b.sha256, sizeBytes: b.bytes.length, notes: "Comes with this dashboard version.", isCurrent: !anyCurrent, builtIn: true, createdAt: new Date(0).toISOString(), devices: by.get(b.version) ?? 0 });
+    const upload = await currentUpload(this.db);
+    const out: SignageAgentRelease[] = rows.map((r) => ({ id: r.id, version: r.version, sha256: r.sha256, sizeBytes: r.sizeBytes, notes: r.notes, isCurrent: r.id === upload?.id, builtIn: false, createdAt: r.createdAt.toISOString(), devices: by.get(r.version) ?? 0 }));
+    if (b) out.unshift({ id: "bundled", version: b.version, sha256: b.sha256, sizeBytes: b.bytes.length, notes: "Comes with this dashboard version.", isCurrent: !upload, builtIn: true, createdAt: new Date(0).toISOString(), devices: by.get(b.version) ?? 0 });
     return out;
   }
 
   /** The release the Pis should run. */
   async current(): Promise<AgentBundle | null> {
-    const [row] = await this.db.select().from(signageAgentReleases).where(eq(signageAgentReleases.isCurrent, true)).limit(1);
-    if (!row || !row.storageKey) return bundledAgent();
+    const row = await currentUpload(this.db);
+    if (!row?.storageKey) return bundledAgent();
     if (this.cache?.sha256 === row.sha256) return this.cache;
     const { client, bucket } = getS3();
     const chunks: Buffer[] = [];
@@ -77,6 +93,8 @@ export class SignageReleases {
     if (id !== "bundled") {
       const [r] = await this.db.select().from(signageAgentReleases).where(eq(signageAgentReleases.id, id));
       if (!r) throw new NotFoundException("No such release");
+      const b = bundledAgent();
+      if (b && compareVersions(r.version, b.version) <= 0) throw new ConflictException(`This dashboard carries agent ${b.version}: an upload has to be newer than that to replace it.`);
     }
     await this.db.transaction(async (tx) => {
       await tx.update(signageAgentReleases).set({ isCurrent: false }).where(eq(signageAgentReleases.isCurrent, true));

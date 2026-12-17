@@ -28,6 +28,8 @@ export const SIGNAGE_KEYS = {
   liveMaxMinutes: "signage.live_max_minutes",
   checkGraceMinutes: "signage.check_grace_minutes",
   thumbnailMinutes: "signage.thumbnail_minutes",
+  clockWarnSeconds: "signage.clock_warn_seconds",
+  clockErrorSeconds: "signage.clock_error_seconds",
 } as const;
 
 /** Keys shown on the Security settings page (the rest are on the general Signage settings page or managed by actions). */
@@ -57,6 +59,8 @@ export const SIGNAGE_GENERAL_KEYS: readonly string[] = [
   SIGNAGE_KEYS.liveMaxMinutes,
   SIGNAGE_KEYS.checkGraceMinutes,
   SIGNAGE_KEYS.thumbnailMinutes,
+  SIGNAGE_KEYS.clockWarnSeconds,
+  SIGNAGE_KEYS.clockErrorSeconds,
 ];
 
 /** Minutes a screen has after a start or a content change before a mismatch counts as an error. */
@@ -80,6 +84,18 @@ export function readCheckGraceMinutes(get: Getter): number {
   const n = typeof v === "number" ? v : typeof v === "string" && v.trim() !== "" ? Number(v) : NaN;
   if (!Number.isFinite(n)) return SIGNAGE_CHECK_GRACE_DEFAULT_MIN;
   return Math.min(SIGNAGE_CHECK_GRACE_MAX_MIN, Math.max(0, Math.round(n)));
+}
+
+/** How far a Pi's clock may be from the dashboard's before it is a warning, and an error. */
+export const SIGNAGE_CLOCK_WARN_DEFAULT_S = 5;
+export const SIGNAGE_CLOCK_ERROR_DEFAULT_S = 60;
+export function readClockLimits(get: Getter): { warnS: number; errorS: number } {
+  const read = (key: string, fallback: number) => {
+    const v = get(key);
+    const n = typeof v === "number" ? v : typeof v === "string" && v.trim() !== "" ? Number(v) : NaN;
+    return Number.isFinite(n) ? Math.min(86_400, Math.max(1, Math.round(n))) : fallback;
+  };
+  return { warnS: read(SIGNAGE_KEYS.clockWarnSeconds, SIGNAGE_CLOCK_WARN_DEFAULT_S), errorS: read(SIGNAGE_KEYS.clockErrorSeconds, SIGNAGE_CLOCK_ERROR_DEFAULT_S) };
 }
 
 const bool = (v: unknown, d: boolean) => (typeof v === "boolean" ? v : d);

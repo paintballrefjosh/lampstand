@@ -76,3 +76,23 @@ def test_pictures_get_a_one_frame_queue_and_video_the_default(tmp_path):
     depths = [c[2] for c in fake.commands if isinstance(c, list) and c[:2] == ["set_property", "swapchain-depth"]]
     assert depths == [1, player.VIDEO_SWAPCHAIN]
     m.stop()
+
+
+def test_a_picture_mpv_never_took_is_loaded_again(tmp_path):
+    player.SOCK = str(tmp_path / "mpv4.sock")
+    m = player.Mpv()
+    m.show("/m/a.jpg", loop=False)  # nothing is listening yet
+    m.overlay("{\\an5}logo")
+    assert m.current is None and m.overlay_text is None
+    fake = FakeMpv(player.SOCK)
+    m.show("/m/a.jpg", loop=False)
+    m.overlay("{\\an5}logo")
+    assert m.current == "/m/a.jpg" and fake.overlays_alive == 1
+    m.stop()
+
+
+def test_mpv_that_stops_answering_is_restarted_after_three_checks(tmp_path):
+    player.SOCK = str(tmp_path / "gone.sock")
+    m = player.Mpv()
+    answers = [m.check(n * player.CHECK_S) for n in range(1, 4)]
+    assert answers == [None, None, "it does not answer"]

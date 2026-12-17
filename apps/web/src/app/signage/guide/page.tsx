@@ -63,7 +63,7 @@ export default async function SignageGuidePage() {
             <strong>Schedule</strong> says which playlist a screen, a group of screens or every screen shows, and when: one time (a wedding, a conference) or repeating every week or on some weeks of the month (the first and last Saturday). Each entry has a priority from Lowest to Highest. <em>Switch the TVs off when it ends</em> turns a TV off at the end of an entry, unless another entry is on for that screen at that moment (one that follows straight on keeps it on). It also ends a power time early. On the month calendar, double-click a day to add to it, or right-click a day (or an event) for a small menu.
           </li>
           <li>
-            <strong>Power</strong> turns the TV on and off at set times, and the Pi keeps those times itself.
+            <strong>Power</strong> turns the TV on and off at set times, and the Pi keeps those times itself. It switches the TV only when a time starts or ends (and after the Pi restarts), so a TV changed with the remote in between is left that way. If a TV does not report being on a minute after it is told to, it is told once more; a minute after that the device and screen show an error.
           </li>
         </Bullets>
         <p>
@@ -300,7 +300,7 @@ export default async function SignageGuidePage() {
             {
               symptom: <>Under-voltage, low disk, clock not in sync, or a hot Pi</>,
               cause: <>A weak power supply, a nearly full card, no time source, or poor airflow.</>,
-              fix: <>{admin ? "Run Diagnostics on the device page. " : ""}Replace the power supply with the official one, or move the Pi somewhere cooler. Until the clock is in sync the Pi plays the fallback and skips TV power times.</>,
+              fix: <>{admin ? "Run Diagnostics on the device page. " : ""}Replace the power supply with the official one, or move the Pi somewhere cooler. Until the clock is in sync the Pi plays the fallback and skips TV power times. The Devices page shows each Pi&apos;s time at its last check and warns when it differs from the dashboard&apos;s (the limits are in Settings).</>,
             },
             {
               symptom: <>The last OS update failed</>,

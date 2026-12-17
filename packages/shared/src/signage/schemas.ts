@@ -529,6 +529,8 @@ export const signagePiStatusSchema = z
     wifiBand: z.string().max(10).nullable().optional(),
     clockSynced: z.boolean().optional(),
     clock: z.string().max(40).optional(),
+    /** Seconds the Pi's clock is ahead of the dashboard's (negative: behind). Measured by the dashboard, not sent by the Pi. */
+    clockSkewS: z.number().nullable().optional(),
     manifestVersion: z.number().int().nullable().optional(),
     manifestStaged: z.number().int().nullable().optional(),
     missingMedia: z.number().int().optional(),
@@ -537,6 +539,8 @@ export const signagePiStatusSchema = z
     tvPower: z.enum(["on", "standby", "unknown"]).optional(),
     tvInput: z.string().max(40).nullable().optional(),
     tvError: z.string().max(300).nullable().optional(),
+    /** A schedule started and the TV did not report "on" after two tries (agent 1.2.8). */
+    tvOnFailed: z.boolean().optional(),
     roku: z.object({ ip: z.string().max(45), serial: z.string().max(40).nullable().optional(), model: z.string().max(80).nullable().optional() }).nullable().optional(),
     displayMode: z.string().max(40).nullable().optional(),
     /** The size the player is really drawing at ("1920x1080", from mpv), as opposed to the first mode the TV lists. */
