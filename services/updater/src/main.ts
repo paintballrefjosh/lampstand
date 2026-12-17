@@ -14,8 +14,8 @@ const RUNNER_NAME = "lampstand-upgrade-runner";
 async function main(): Promise<void> {
   if (!DIR || !IMAGE) throw new Error("LAMPSTAND_DIR and UPDATER_IMAGE must be set (the compose file does)");
   const runner: Runner = {
-    async start(stepId, target) {
-      await run("/updater/launch.sh", [IMAGE, stepId, target, STACK], DIR);
+    async start(stepId, target, backup) {
+      await run("/updater/launch.sh", [IMAGE, stepId, target, STACK, backup ? "--backup" : "--no-backup"], DIR);
     },
     async exists() {
       return run("docker", ["container", "inspect", "--format", "{{.Name}}", RUNNER_NAME], DIR).then(

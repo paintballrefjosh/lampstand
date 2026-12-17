@@ -90,8 +90,12 @@ export function UpgradePanel() {
   }
 
   if (!status) return lost ? <p className={QUIET}>Could not read the upgrade status. Trying again.</p> : null;
-  const { agent, blockers, rollout, confirmWith } = status;
-  const target = agent?.target ?? null;
+  const { plan, blockers, rollout, confirmWith } = status;
+  const target = plan?.target ?? null;
+  const rollbackTo = plan?.rollbackTo ?? null;
+  const cluster = (plan?.nodes.length ?? 0) > 1;
+  const waiting = !!rollout?.steps.some((s) => s.state === "queued");
+  const stalled = !!rollout?.steps.some((s) => s.stalled);
   const blocked = blockers.length > 0;
 
   function confirm(e: React.FormEvent) {
@@ -124,10 +128,11 @@ export function UpgradePanel() {
             an external database is not backed up here.
           </li>
           <li>The new images are {target.images === "pull" ? "downloaded" : "built on this server, which takes several minutes"}.</li>
+          {cluster ? <li>One node at a time: {plan!.upgrade.join(", then ")}. The others keep serving; the first failure stops it.</li> : null}
           {target.infraChanged ? <li>Server configuration changed: more than the app restarts.</li> : null}
           {target.newSettings.length > 0 ? <li>New settings in .env.example: {target.newSettings.join(", ")}.</li> : null}
         </ul>
-      ) : agent && !agent.error ? (
+      ) : plan && !blockers.length ? (
         <p className="text-sm">There is nothing newer to install.</p>
       ) : null}
 
@@ -151,14 +156,14 @@ export function UpgradePanel() {
         <button type="button" className={BUTTON} disabled={blocked || !target} onClick={() => setAsking("start")}>
           Upgrade{target?.version ? ` to ${target.version}` : ""}
         </button>
-        {agent?.rollbackTo ? (
+        {rollbackTo ? (
           <button type="button" className={BUTTON} disabled={blocked} onClick={() => setAsking("rollback")}>
-            Go back to {agent.rollbackTo.version ?? agent.rollbackTo.commit.slice(0, 7)}
+            Go back to {rollbackTo.version ?? rollbackTo.commit.slice(0, 7)}
           </button>
         ) : null}
-        {rollout?.state === "queued" ? (
+        {waiting || stalled ? (
           <button type="button" className={BUTTON} disabled={busy} onClick={() => void send("cancel", {})}>
-            Cancel
+            {stalled ? "Give up on the silent node" : rollout?.state === "queued" ? "Cancel" : "Stop after this node"}
           </button>
         ) : null}
       </div>
@@ -166,7 +171,7 @@ export function UpgradePanel() {
       {asking ? (
         <form onSubmit={confirm} className={`${BOX} space-y-2 border-slate-300 dark:border-slate-700`}>
           <p className="font-medium">
-            {asking === "start" ? "Upgrade now?" : "Go back to the earlier version now?"} The site is unavailable for a short time while it restarts.
+            {asking === "start" ? "Upgrade now?" : "Go back to the earlier version now?"} {cluster ? "Each node is restarted in turn." : "The site is unavailable for a short time while it restarts."}
           </p>
           {asking === "start" && target && !target.ciChecked ? (
             <label className="flex items-start gap-2">
@@ -214,6 +219,7 @@ export function UpgradePanel() {
               <p role="status">
                 <span className="font-medium">{s.nodeId}:</span> {STATE[s.state]}
                 {s.state === "running" && s.phase ? ` - ${PHASE[s.phase] ?? s.phase}` : ""}
+                {s.stalled ? ". Its updater has stopped reporting: check that node." : ""}
               </p>
               {s.log ? (
                 <details>

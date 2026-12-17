@@ -4,7 +4,7 @@
 # - cockroach: this node's member of the cluster, in secure mode (TLS + password sign-in),
 #   because its port is published on the host network. Only with the `cluster-db` profile;
 #   the single-node cockroach-1..3 services stay off in cluster mode.
-# - api, monitor, web: the database certificate authority is mounted so the app can verify the
+# - api, monitor, web, updater: the database certificate authority is mounted so the app can verify the
 #   node's certificate (sslmode=verify-full); they wait for the local database to be healthy.
 
 services:
@@ -57,5 +57,9 @@ services:
       - ../data/certs/ca.crt:/certs/ca.crt:ro
 
   web:
+    volumes:
+      - ../data/certs/ca.crt:/certs/ca.crt:ro
+
+  updater:
     volumes:
       - ../data/certs/ca.crt:/certs/ca.crt:ro

@@ -57,8 +57,8 @@ await signIn(PASSWORD);
 
 // The setting first says something else: the button must explain itself.
 await call("/api/v1/settings/updates.repository", { method: "PUT", body: { value: "https://git.example.test/someone/else" } });
-let s = await status((x) => x.agent?.target?.commit === TARGET, 420);
-check("the updater offers the new commit", s?.agent?.target?.commit === TARGET, JSON.stringify(s?.agent));
+let s = await status((x) => x.plan?.target?.commit === TARGET, 420);
+check("the updater offers the new commit", s?.plan?.target?.commit === TARGET, JSON.stringify(s?.plan));
 check("a different repository setting blocks it, saying how to fix it", !!s?.blockers.find((b) => b.id === "origin" && b.fix.includes("git remote set-url")));
 let r = await call("/api/v1/admin/updates/start", { method: "POST", body: { target: TARGET, password: PASSWORD, acceptUnchecked: true } });
 check("... and a start is refused", r.status === 409, `status ${r.status}`);
@@ -66,7 +66,7 @@ check("... and a start is refused", r.status === 409, `status ${r.status}`);
 await call("/api/v1/settings/updates.repository", { method: "PUT", body: { value: REPOSITORY } });
 s = await status((x) => x.blockers.length === 0, 60);
 check("nothing else blocks it", s?.blockers.length === 0, JSON.stringify(s?.blockers));
-check("tests are reported as unchecked for this repository", s?.agent?.target?.ciChecked === false);
+check("tests are reported as unchecked for this repository", s?.plan?.target?.ciChecked === false);
 r = await call("/api/v1/admin/updates/start", { method: "POST", body: { target: TARGET, password: PASSWORD } });
 check("an unchecked version needs saying so", r.status === 400, `status ${r.status}`);
 r = await call("/api/v1/admin/updates/start", { method: "POST", body: { target: TARGET, password: "wrong", acceptUnchecked: true } });
@@ -80,8 +80,8 @@ s = await status((x) => x.rollout && !["queued", "running"].includes(x.rollout.s
 check("succeeds, reported by the recreated app and updater", s?.rollout?.state === "succeeded", s?.rollout?.steps[0]?.log.slice(-2000));
 check("the log came with it", !!s?.rollout?.steps[0]?.log.includes("Done in"));
 check("the app runs the new build", s?.runningBuild === TARGET.slice(0, 12), s?.runningBuild);
-s = await status((x) => x.agent?.rollbackTo && x.blockers.length === 0, 420);
-check("offers to go back", !!s?.agent?.rollbackTo);
+s = await status((x) => x.plan?.rollbackTo && x.blockers.length === 0, 420);
+check("offers to go back", !!s?.plan?.rollbackTo);
 r = await call("/api/v1/admin/updates/rollback", { method: "POST", body: { password: PASSWORD } });
 check("starts going back", r.status === 201, `status ${r.status} ${JSON.stringify(r.json)}`);
 s = await status((x) => x.rollout?.kind === "rollback" && !["queued", "running"].includes(x.rollout.state), 1500);

@@ -1,17 +1,18 @@
 import { BadRequestException, ConflictException, ForbiddenException, Inject, Injectable } from "@nestjs/common";
-import { and, desc, eq, sql } from "drizzle-orm";
+import { and, asc, desc, eq, isNotNull, sql, type AnyColumn } from "drizzle-orm";
 import {
   UPGRADE_AGENT_LIVE_SEC,
-  UPGRADE_MIN_FREE_MB,
+  UPGRADE_GIVE_UP_SEC,
   isOpenUpgradeState,
-  normalizeRepositoryUrl,
+  planUpgrade,
   resolveUpdateRepository,
   UPDATE_KEYS,
   type RollbackUpgradeInput,
   type StartUpgradeInput,
   type UpgradeAgentReport,
-  type UpgradeBlocker,
   type UpgradeKind,
+  type UpgradeNode,
+  type UpgradePlan,
   type UpgradeRollout,
   type UpgradeStatus,
   type UpgradeStepState,
@@ -26,6 +27,8 @@ import { SettingsService } from "../settings/settings.service";
 
 /** A backup operation whose row has not moved for this long belongs to a node that died, and blocks nothing. */
 const BACKUP_STALE = "10 minutes";
+/** An updater heard from within this long, on a node that no longer is, means a node is missing rather than removed. */
+const MISSING_NODE_SEC = 86_400;
 
 /**
  * The API's side of upgrades from the web (docs/upgrade-gui.md): what stands in the way, and writing the request the
@@ -40,19 +43,30 @@ export class UpgradeService {
     private readonly settings: SettingsService,
   ) {}
 
-  private async liveAgent(): Promise<{ report: UpgradeAgentReport | null } | null> {
-    const [row] = await this.db
-      .select({ report: upgradeAgents.report })
+  /** The app nodes, and any node whose updater wrote in the last day (one that has since gone missing). */
+  private async upgradeNodes(): Promise<UpgradeNode[]> {
+    const fresh = (column: AnyColumn, sec: number) => sql<boolean>`${column} > now() - (${String(sec)}::text || ' seconds')::interval`;
+    const app = await this.db.select({ id: clusterNodes.id }).from(clusterNodes).where(and(eq(clusterNodes.role, "full"), fresh(clusterNodes.lastSeen, NODE_LIVE_SEC)));
+    const agents = await this.db
+      .select({ nodeId: upgradeAgents.nodeId, report: upgradeAgents.report, live: fresh(upgradeAgents.updatedAt, UPGRADE_AGENT_LIVE_SEC) })
       .from(upgradeAgents)
-      .where(and(eq(upgradeAgents.nodeId, this.nodes.identity.nodeId), sql`${upgradeAgents.updatedAt} > now() - (${String(UPGRADE_AGENT_LIVE_SEC)}::text || ' seconds')::interval`));
-    return row ? { report: (row.report as UpgradeAgentReport | null) ?? null } : null;
+      .where(fresh(upgradeAgents.updatedAt, MISSING_NODE_SEC));
+    const live = new Set(app.map((n) => n.id));
+    // The node answering this is here, whether or not its heartbeat row is.
+    live.add(this.nodes.identity.nodeId);
+    return [...new Set([...live, ...agents.map((a) => a.nodeId)])].map((nodeId) => {
+      const agent = agents.find((a) => a.nodeId === nodeId);
+      const updater = !!agent?.live;
+      return { nodeId, live: live.has(nodeId), updater, report: updater ? ((agent!.report as UpgradeAgentReport | null) ?? null) : null };
+    });
   }
 
   private async rollout(): Promise<UpgradeRollout | null> {
     const [r] = await this.db.select().from(upgradeRollouts).orderBy(desc(upgradeRollouts.createdAt)).limit(1);
     if (!r) return null;
-    const steps = await this.db.select().from(upgradeSteps).where(eq(upgradeSteps.rolloutId, r.id));
+    const steps = await this.db.select().from(upgradeSteps).where(eq(upgradeSteps.rolloutId, r.id)).orderBy(asc(upgradeSteps.position));
     const [who] = r.requestedBy ? await this.db.select({ name: users.name, email: users.email }).from(users).where(eq(users.id, r.requestedBy)) : [];
+    const quiet = await this.silent();
     return {
       id: r.id,
       kind: r.kind as UpgradeKind,
@@ -61,57 +75,44 @@ export class UpgradeService {
       requestedBy: who ? (who.name ?? who.email) : null,
       createdAt: r.createdAt.toISOString(),
       finishedAt: r.finishedAt?.toISOString() ?? null,
-      steps: steps.map((s) => ({ nodeId: s.nodeId, state: s.state as UpgradeStepState, phase: s.phase, log: s.log })),
+      steps: steps.map((s) => ({ nodeId: s.nodeId, state: s.state as UpgradeStepState, phase: s.phase, log: s.log, stalled: s.state === "running" && quiet(s.nodeId) })),
     };
   }
 
-  /** Everything that stops a start, each with what to do about it. */
-  async blockers(agent: { report: UpgradeAgentReport | null } | null, open: boolean): Promise<UpgradeBlocker[]> {
-    if (!agent) {
-      return [{ id: "off", reason: "Upgrades from this page are not turned on for this server.", fix: "On the server, add UPGRADE_FROM_UI=yes to .env, then run scripts/compose.sh --prod up -d." }];
-    }
-    const out: UpgradeBlocker[] = [];
-    const report = agent.report;
-    if (!report) return [{ id: "starting", reason: "The updater has just started and is still looking at the checkout.", fix: "Wait a minute." }];
-    if (report.error) out.push({ id: "error", reason: `The updater could not look for a newer version: ${report.error}`, fix: "Fix that on the server; it looks again within five minutes." });
+  /** Which nodes' updaters have not written for so long that a step of theirs will never be reported. */
+  private async silent(): Promise<(nodeId: string) => boolean> {
+    const rows = await this.db
+      .select({ nodeId: upgradeAgents.nodeId })
+      .from(upgradeAgents)
+      .where(sql`${upgradeAgents.updatedAt} > now() - (${String(UPGRADE_GIVE_UP_SEC)}::text || ' seconds')::interval`);
+    const heard = new Set(rows.map((r) => r.nodeId));
+    return (nodeId) => !heard.has(nodeId);
+  }
 
+  private async plan(open: boolean): Promise<UpgradePlan> {
     const wanted = resolveUpdateRepository(await this.settings.get(UPDATE_KEYS.repository));
-    if (normalizeRepositoryUrl(wanted) !== normalizeRepositoryUrl(report.origin)) {
-      out.push({
-        id: "origin",
-        reason: `The update repository setting is ${wanted}, but upgrades come from the server's checkout, which follows ${report.origin}.`,
-        fix: `Change the setting back to ${report.origin}, or to switch where upgrades come from, run git remote set-url origin ${wanted} in the checkout on the server.`,
-        link: { label: "Open the setting", href: "/admin/settings/site/updates" },
-      });
-    }
-    if (report.dirty) out.push({ id: "dirty", reason: `The checkout on the server has local changes (${report.dirty}).`, fix: "Commit or stash them there: an upgrade runs exactly the version it names." });
-    if (report.freeMb !== null && report.freeMb < UPGRADE_MIN_FREE_MB) {
-      out.push({ id: "disk", reason: `Only ${report.freeMb} MB is free for Docker; the new images need a few GB.`, fix: "Free some disk space on the server (docker image prune, docker builder prune)." });
-    }
-
-    const live = await this.db
-      .select({ id: clusterNodes.id })
-      .from(clusterNodes)
-      .where(and(eq(clusterNodes.role, "full"), sql`${clusterNodes.lastSeen} > now() - (${String(NODE_LIVE_SEC)}::text || ' seconds')::interval`));
-    if (live.length > 1) out.push({ id: "cluster", reason: "Upgrading a cluster from this page is not supported yet.", fix: "Run scripts/upgrade-cluster.sh on one of the nodes." });
+    const plan = planUpgrade(await this.upgradeNodes(), wanted);
+    if (plan.blockers[0]?.id === "off" && plan.blockers.length === 1) return plan;
 
     const [backup] = await this.db
       .select({ kind: backupOperations.kind })
       .from(backupOperations)
       .where(and(eq(backupOperations.status, "running"), sql`${backupOperations.updatedAt} > now() - ${BACKUP_STALE}::interval`))
       .limit(1);
-    if (backup) out.push({ id: "backup", reason: `A ${backup.kind} operation is running.`, fix: "Wait for it to finish (Admin > Backups).", link: { label: "Open Backups", href: "/admin/backups" } });
+    if (backup) plan.blockers.push({ id: "backup", reason: `A ${backup.kind} operation is running.`, fix: "Wait for it to finish (Admin > Backups).", link: { label: "Open Backups", href: "/admin/backups" } });
     const [run] = await this.db.select({ id: infraUpdateRuns.id }).from(infraUpdateRuns).where(eq(infraUpdateRuns.status, "running")).limit(1);
-    if (run) out.push({ id: "host-update", reason: "A host update run is in progress, and restarting the app would fail it.", fix: "Wait for it to finish (Monitoring > Infrastructure)." });
-    if (open) out.push({ id: "open", reason: "An upgrade is already under way.", fix: "Follow it below." });
-    return out;
+    if (run) plan.blockers.push({ id: "host-update", reason: "A host update run is in progress, and restarting the app would fail it.", fix: "Wait for it to finish (Monitoring > Infrastructure)." });
+    if (open) plan.blockers.push({ id: "open", reason: "An upgrade is already under way.", fix: "Follow it below." });
+    return plan;
   }
 
   async status(user: AuthenticatedUser): Promise<UpgradeStatus> {
-    const [agent, rollout] = await Promise.all([this.liveAgent(), this.rollout()]);
+    const rollout = await this.rollout();
+    const plan = await this.plan(!!rollout && isOpenUpgradeState(rollout.state));
+    const off = plan.blockers.some((b) => b.id === "off");
     return {
-      agent: agent?.report ?? null,
-      blockers: await this.blockers(agent, !!rollout && isOpenUpgradeState(rollout.state)),
+      plan: off ? null : plan,
+      blockers: plan.blockers,
       rollout,
       runningBuild: process.env.BUILD_ID ?? null,
       confirmWith: user.totpEnabled ? "code" : "password",
@@ -129,11 +130,12 @@ export class UpgradeService {
     throw new ForbiddenException("Enter your password. An account that signs in only with Google or Microsoft needs two-factor turned on first.");
   }
 
-  private async open(user: AuthenticatedUser, kind: UpgradeKind, targetCommit: string | null, previousCommit: string): Promise<UpgradeStatus> {
+  private async open(user: AuthenticatedUser, kind: UpgradeKind, targetCommit: string, previousCommit: string | null, nodeIds: string[]): Promise<UpgradeStatus> {
+    if (nodeIds.length === 0) throw new BadRequestException("No node has anything to do.");
     try {
       await this.db.transaction(async (tx) => {
         const [rollout] = await tx.insert(upgradeRollouts).values({ kind, targetCommit, previousCommit, requestedBy: user.id }).returning({ id: upgradeRollouts.id });
-        await tx.insert(upgradeSteps).values({ rolloutId: rollout!.id, nodeId: this.nodes.identity.nodeId });
+        await tx.insert(upgradeSteps).values(nodeIds.map((nodeId, position) => ({ rolloutId: rollout!.id, nodeId, position })));
       });
     } catch (err) {
       if (dbErrorCode(err) === "23505") throw new ConflictException("An upgrade is already under way.");
@@ -142,39 +144,66 @@ export class UpgradeService {
     return this.status(user);
   }
 
-  private async ready(): Promise<UpgradeAgentReport> {
-    const agent = await this.liveAgent();
+  private async ready(): Promise<UpgradePlan> {
     const rollout = await this.rollout();
-    const [blocker] = await this.blockers(agent, !!rollout && isOpenUpgradeState(rollout.state));
+    const plan = await this.plan(!!rollout && isOpenUpgradeState(rollout.state));
+    const [blocker] = plan.blockers;
     if (blocker) throw new ConflictException(`${blocker.reason} ${blocker.fix}`);
-    return agent!.report!;
+    return plan;
+  }
+
+  private head(plan: UpgradePlan, nodeId: string | undefined): string | null {
+    return plan.nodes.find((n) => n.nodeId === nodeId)?.head ?? null;
   }
 
   async start(user: AuthenticatedUser, input: StartUpgradeInput): Promise<UpgradeStatus> {
-    const report = await this.ready();
-    // Only the commit the updater offers, which the person has just read about.
-    if (report.target?.commit !== input.target) throw new BadRequestException("That is no longer the version on offer. Reload the page.");
-    if (!report.target.ciChecked && !input.acceptUnchecked) throw new BadRequestException("Confirm that you want a version whose tests could not be checked.");
+    const plan = await this.ready();
+    // Only the commit the updaters offer, which the person has just read about.
+    if (plan.target?.commit !== input.target) throw new BadRequestException("That is no longer the version on offer. Reload the page.");
+    if (!plan.target.ciChecked && !input.acceptUnchecked) throw new BadRequestException("Confirm that you want a version whose tests could not be checked.");
     await this.confirm(user, input);
-    return this.open(user, "upgrade", input.target, report.head);
+    return this.open(user, "upgrade", input.target, this.head(plan, plan.upgrade[0]), plan.upgrade);
   }
 
   async rollback(user: AuthenticatedUser, input: RollbackUpgradeInput): Promise<UpgradeStatus> {
-    const report = await this.ready();
-    if (!report.rollbackTo) throw new BadRequestException("There is no earlier version recorded to go back to.");
+    const plan = await this.ready();
+    if (!plan.rollbackTo) throw new BadRequestException("There is no earlier version recorded to go back to.");
     await this.confirm(user, input);
-    return this.open(user, "rollback", report.rollbackTo.commit, report.head);
+    return this.open(user, "rollback", plan.rollbackTo.commit, this.head(plan, plan.rollback[0]), plan.rollback);
   }
 
-  /** Only what has not been claimed: a runner is never interrupted. */
+  /**
+   * Stops what has not started: a runner is never interrupted. A step that runs on a node whose updater has gone silent
+   * is given up on, or the rollout would stay open for good.
+   */
   async cancel(user: AuthenticatedUser): Promise<UpgradeStatus> {
-    const gone = await this.db
-      .update(upgradeSteps)
-      .set({ state: "canceled", finishedAt: new Date() })
-      .where(eq(upgradeSteps.state, "queued"))
-      .returning({ rolloutId: upgradeSteps.rolloutId });
-    if (gone.length === 0) throw new ConflictException("Nothing is waiting to start; an upgrade that is running cannot be stopped.");
-    await this.db.update(upgradeRollouts).set({ state: "canceled", openMarker: null, finishedAt: new Date() }).where(eq(upgradeRollouts.id, gone[0]!.rolloutId));
+    const [open] = await this.db.select({ id: upgradeRollouts.id }).from(upgradeRollouts).where(isNotNull(upgradeRollouts.openMarker));
+    let changed = 0;
+    if (open) {
+      const inRollout = eq(upgradeSteps.rolloutId, open.id);
+      const canceled = await this.db
+        .update(upgradeSteps)
+        .set({ state: "canceled", finishedAt: new Date() })
+        .where(and(inRollout, eq(upgradeSteps.state, "queued")))
+        .returning({ id: upgradeSteps.id });
+      const quiet = await this.silent();
+      const running = await this.db.select({ id: upgradeSteps.id, nodeId: upgradeSteps.nodeId }).from(upgradeSteps).where(and(inRollout, eq(upgradeSteps.state, "running")));
+      let stillRunning = 0;
+      let givenUp = 0;
+      for (const step of running) {
+        if (!quiet(step.nodeId)) stillRunning++;
+        else {
+          await this.db.update(upgradeSteps).set({ state: "interrupted", finishedAt: new Date() }).where(and(eq(upgradeSteps.id, step.id), eq(upgradeSteps.state, "running")));
+          givenUp++;
+        }
+      }
+      changed = canceled.length + givenUp;
+      // With a node still at work, its updater closes the rollout when that step ends.
+      if (changed > 0 && stillRunning === 0) {
+        await this.db.update(upgradeRollouts).set({ state: givenUp ? "interrupted" : "canceled", openMarker: null, finishedAt: new Date() }).where(eq(upgradeRollouts.id, open.id));
+      }
+    }
+    if (changed === 0) throw new ConflictException("Nothing is waiting to start; an upgrade that is running cannot be stopped.");
     return this.status(user);
   }
 }

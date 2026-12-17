@@ -209,6 +209,7 @@ check "exits non-zero" test "$(rc)" != 0
 check "went back to the previous commit by itself" test "$(head_)" = "$OLD"
 check "the old build runs again" test "$(running_id)" = "$(git -C "$W/work" rev-parse --short=12 HEAD)"
 check "says what happened" grep -q "previous version" "$W/out"
+check "--rollback does not mean the failed version afterwards" bash -c "[[ $(state PREV_COMMIT) == $OLD ]]"
 
 echo "== a cluster node"
 fresh none
