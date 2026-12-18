@@ -295,12 +295,26 @@ function levelOf(targetType: SignageTargetType, targetId: string | null, screen:
   return 2;
 }
 
+/**
+ * The entries that reach `screen`, with how directly. An entry with several items is several `CompileSchedule`s with one id:
+ * when more than one reaches the screen (a group and the screen itself, or "all screens" and a group), the most specific
+ * one is the one that plays, so "all screens except this one" is an entry with an item for all and an item for that screen.
+ */
+function reaching(schedules: CompileSchedule[], screen: CompileScreen): Array<{ s: CompileSchedule; level: number }> {
+  const best = new Map<string, { s: CompileSchedule; level: number }>();
+  for (const s of schedules) {
+    if (!s.enabled) continue;
+    const level = levelOf(s.targetType, s.targetId, screen);
+    if (level === null) continue;
+    const have = best.get(s.id);
+    if (!have || level < have.level) best.set(s.id, { s, level });
+  }
+  return [...best.values()];
+}
+
 function prepare(input: CompileInput, from: Date, to: Date): Prepared {
   const { screen, timezone } = input;
-  const schedules = input.schedules
-    .filter((s) => s.enabled)
-    .map((s) => ({ s, level: levelOf(s.targetType, s.targetId, screen) }))
-    .filter((x): x is { s: CompileSchedule; level: number } => x.level !== null)
+  const schedules = reaching(input.schedules, screen)
     .map(({ s, level }) => ({ s, level, ivs: scheduleWindows(s, from, to, timezone) }))
     .filter((x) => x.ivs.length > 0);
   const powerRules = input.power.filter((p) => p.enabled && levelOf(p.targetType, p.targetId, screen) !== null);
@@ -325,9 +339,7 @@ function offAtEnd(input: CompileInput, powerRules: CompilePowerSchedule[], from:
   const { screen, timezone } = input;
   const back = new Date(from.getTime() - 2 * DAY_MS);
   const ahead = new Date(to.getTime() + DAY_MS);
-  const entries = input.schedules
-    .filter((s) => s.enabled && levelOf(s.targetType, s.targetId, screen) !== null)
-    .flatMap((s) => scheduleWindows(s, back, ahead, timezone).map((iv) => ({ ...iv, off: s.offAtEnd, forced: s.forcePowerOn })));
+  const entries = reaching(input.schedules, screen).flatMap(({ s }) => scheduleWindows(s, back, ahead, timezone).map((iv) => ({ ...iv, off: s.offAtEnd, forced: s.forcePowerOn })));
   if (!entries.some((e) => e.off)) return { cuts: [], carried: [] };
   const onAgain = [
     ...entries.map((e) => e.start),

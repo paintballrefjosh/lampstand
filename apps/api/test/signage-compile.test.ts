@@ -314,3 +314,40 @@ describe("signage sound", () => {
     expect(compileManifest({ ...base, screen: { ...base.screen, muted: true } }, { from: SUN_10, version: 1 }).manifest.audio).toEqual({ volume: 100, muted: true });
   });
 });
+
+describe("an entry with several items", () => {
+  const OTHER = "00000000-0000-4000-8000-0000000000c1";
+  const both = (items: Array<Partial<CompileSchedule>>) => items.map((i) => sched("sunday", i));
+
+  it("plays on a screen the playlist of the item that names it, and nothing of the others", () => {
+    const schedules = both([
+      { targetType: "screen", targetId: SCREEN, playlistId: "p1" },
+      { targetType: "screen", targetId: OTHER, playlistId: "p3" },
+    ]);
+    expect(resolveAt(input({ schedules }), SUN_10).winner?.playlistId).toBe("p1");
+    const other = input({ schedules, screen: { ...input().screen, id: OTHER, groupIds: [] } });
+    expect(resolveAt(other, SUN_10).winner?.playlistId).toBe("p3");
+  });
+
+  it("when two items reach one screen, the most specific one plays: all screens except one", () => {
+    const schedules = both([
+      { targetType: "all", targetId: null, playlistId: "p3" },
+      { targetType: "group", targetId: GROUP_A, playlistId: "p2" },
+      { targetType: "screen", targetId: SCREEN, playlistId: "p1" },
+    ]);
+    expect(resolveAt(input({ schedules }), SUN_10).winner?.playlistId).toBe("p1");
+    expect(resolveAt(input({ schedules: schedules.filter((s) => s.targetType !== "screen") }), SUN_10).winner?.playlistId).toBe("p2");
+    expect(resolveAt(input({ schedules: schedules.filter((s) => s.targetType === "all") }), SUN_10).winner?.playlistId).toBe("p3");
+  });
+
+  it("counts as one entry for the power rules, however many items reach the screen", () => {
+    const schedules = both([
+      { targetType: "all", targetId: null, playlistId: "p3", forcePowerOn: true, offAtEnd: true },
+      { targetType: "screen", targetId: SCREEN, playlistId: "p1", forcePowerOn: true, offAtEnd: true },
+    ]);
+    const one = compileManifest(input({ schedules }), { from: new Date("2026-11-08T06:00:00Z"), version: 1, days: 2 });
+    const single = compileManifest(input({ schedules: [schedules[1]!] }), { from: new Date("2026-11-08T06:00:00Z"), version: 1, days: 2 });
+    expect(one.manifest.power).toEqual(single.manifest.power);
+    expect(one.manifest.timeline).toEqual(single.manifest.timeline);
+  });
+});

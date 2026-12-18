@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useMemo, useState } from "react";
 import { CalendarDays, CalendarRange, ChevronLeft, ChevronRight, List, Megaphone, Plus, Power } from "lucide-react";
-import { localDate, type SignagePlaylist, type SignageSchedule, type SignageScreen, type SignageScreenGroup } from "@lampstand/shared";
+import { localDate, scheduleItemsSummary, type SignagePlaylist, type SignageSchedule, type SignageScreen, type SignageScreenGroup } from "@lampstand/shared";
 import { PageTitle } from "@/components/page-title";
 import { sendJson } from "@/components/assets-ui";
 import { usePoll } from "@/lib/use-poll";
@@ -228,8 +228,25 @@ function ScheduleList({ entries, tz, canEdit, onEdit }: { entries: SignageSchedu
                   {e.state === "ended" ? <span className="ml-1 text-xs text-slate-500 dark:text-slate-400">(over)</span> : null}
                   {e.forcePowerOn ? <Power className="ml-1 inline h-3.5 w-3.5 text-slate-500 dark:text-slate-400" aria-label="Switches TVs on" /> : null}
                 </td>
-                <td className="py-2 pr-2">{e.playlistName}</td>
-                <td className="py-2 pr-2">{targetText(e)}</td>
+                <td className="py-2 pr-2">{e.items.length === 1 ? e.playlistName : [...new Set(e.items.map((i) => i.playlistName))].join(", ")}</td>
+                <td className="py-2 pr-2">
+                  {e.items.length === 1 ? (
+                    targetText(e)
+                  ) : (
+                    <details>
+                      <summary className="cursor-pointer">
+                        {e.items.length} screens: {scheduleItemsSummary(e.items.map((i) => ({ targetName: targetText(i) })))}
+                      </summary>
+                      <ul className="mt-1 space-y-0.5 text-xs text-slate-600 dark:text-slate-300">
+                        {e.items.map((i, n) => (
+                          <li key={n}>
+                            {targetText(i)}: {i.playlistName}
+                          </li>
+                        ))}
+                      </ul>
+                    </details>
+                  )}
+                </td>
                 <td className="py-2 pr-2">{whenText(e, tz)}</td>
                 <td className="py-2 pr-2">
                   <PriorityBadge p={e.priority} />

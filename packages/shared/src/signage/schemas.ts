@@ -340,13 +340,36 @@ const anyWeekdays = z
   .max(7)
   .transform((d) => [...new Set(d)].sort((a, b) => a - b));
 
-/** The fields of a schedule entry (also the MCP tool's input). Which ones matter depends on `kind`: see `signageScheduleProblem`. */
+/** One screen (or screen group, or every screen) and the playlist it plays, inside a schedule entry. */
+export const signageScheduleItemSchema = z
+  .object({
+    targetType: z.enum(SIGNAGE_TARGET_TYPES),
+    targetId: uuid.nullable().default(null),
+    playlistId: uuid,
+  })
+  .strict()
+  .refine(targetRefine, TARGET_MESSAGE);
+export type SignageScheduleItemInput = z.infer<typeof signageScheduleItemSchema>;
+export interface SignageScheduleItem {
+  targetType: SignageTargetType;
+  targetId: string | null;
+  playlistId: string;
+}
+/** An entry names at most this many screens and playlists. */
+export const SIGNAGE_SCHEDULE_ITEMS_MAX = 60;
+
+/**
+ * The fields of a schedule entry (also the MCP tool's input). Which ones matter depends on `kind`: see `signageScheduleProblem`.
+ * What plays where is `items` (one or more screen + playlist pairs); `targetType`, `targetId` and `playlistId` together are the
+ * one-item short form, kept so a caller written before entries had several items keeps working.
+ */
 export const signageScheduleShape = {
   name,
   kind: z.enum(SIGNAGE_SCHEDULE_KINDS).default("weekly"),
-  targetType: z.enum(SIGNAGE_TARGET_TYPES),
-  targetId: uuid.nullable().default(null),
-  playlistId: uuid,
+  items: z.array(signageScheduleItemSchema).min(1).max(SIGNAGE_SCHEDULE_ITEMS_MAX).optional(),
+  targetType: z.enum(SIGNAGE_TARGET_TYPES).optional(),
+  targetId: uuid.nullable().optional(),
+  playlistId: uuid.optional(),
   priority: z.number().int().min(1).max(5).default(SIGNAGE_PRIORITY_DEFAULT),
   /** once: when it starts and ends. */
   startsAt: instant.nullable().default(null),
@@ -367,8 +390,17 @@ export const createSignageScheduleSchema = z
   .object(signageScheduleShape)
   .strict()
   .superRefine((v, ctx) => {
-    const p = signageScheduleProblem(v);
+    const items = resolveScheduleItems(v);
+    const p = typeof items === "string" ? items : signageScheduleProblem({ ...v, items });
     if (p) ctx.addIssue({ code: z.ZodIssueCode.custom, message: p });
+  })
+  .transform(({ targetType: _t, targetId: _i, playlistId: _p, items: _items, ...rest }, ctx) => {
+    const items = resolveScheduleItems({ items: _items, targetType: _t, targetId: _i, playlistId: _p });
+    if (typeof items === "string") {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, message: items });
+      return z.NEVER;
+    }
+    return { ...rest, items };
   });
 export type CreateSignageScheduleInput = z.infer<typeof createSignageScheduleSchema>;
 
@@ -376,6 +408,7 @@ export const updateSignageScheduleSchema = z
   .object({
     name: name.optional(),
     kind: z.enum(SIGNAGE_SCHEDULE_KINDS).optional(),
+    items: z.array(signageScheduleItemSchema).min(1).max(SIGNAGE_SCHEDULE_ITEMS_MAX).optional(),
     targetType: z.enum(SIGNAGE_TARGET_TYPES).optional(),
     targetId: uuid.nullable().optional(),
     playlistId: uuid.optional(),
@@ -398,8 +431,8 @@ export type UpdateSignageScheduleInput = z.infer<typeof updateSignageScheduleSch
 /** The fields a schedule entry is judged on (a stored row merged with a PATCH, or a create). */
 export interface SignageScheduleRule {
   kind: SignageScheduleKind;
-  targetType: SignageTargetType;
-  targetId: string | null;
+  /** What plays where. A rule with none is judged on its times alone. */
+  items?: SignageScheduleItem[];
   startsAt: string | null;
   endsAt: string | null;
   daysOfWeek: number[];
@@ -415,7 +448,13 @@ export const SIGNAGE_ONCE_MAX_DAYS = 366;
 
 /** What is wrong with an entry, in words, or null. */
 export function signageScheduleProblem(v: SignageScheduleRule): string | null {
-  if ((v.targetType === "all") !== (v.targetId === null || v.targetId === undefined)) return TARGET_MESSAGE;
+  for (const it of v.items ?? []) if ((it.targetType === "all") !== (it.targetId === null || it.targetId === undefined)) return TARGET_MESSAGE;
+  const seen = new Set<string>();
+  for (const it of v.items ?? []) {
+    const key = `${it.targetType}:${it.targetId ?? ""}`;
+    if (seen.has(key)) return "The same screen, screen group or \"all screens\" is listed twice; give each one playlist";
+    seen.add(key);
+  }
   if (v.kind === "once") {
     if (!v.startsAt || !v.endsAt) return "A one-time entry needs a start and an end date and time";
     const a = Date.parse(v.startsAt);
@@ -434,13 +473,49 @@ export function signageScheduleProblem(v: SignageScheduleRule): string | null {
 
 /** The entry with the fields its kind does not use cleared, as it is stored. */
 export function normaliseSignageSchedule<T extends SignageScheduleRule>(v: T): T {
-  if (v.kind === "once") return { ...v, daysOfWeek: [], monthWeeks: null, startTime: null, endTime: null, startDate: null, endDate: null, targetId: v.targetType === "all" ? null : v.targetId };
-  return { ...v, startsAt: null, endsAt: null, monthWeeks: v.kind === "monthly" ? v.monthWeeks : null, targetId: v.targetType === "all" ? null : v.targetId };
+  const items = v.items?.map((it) => ({ ...it, targetId: it.targetType === "all" ? null : it.targetId }));
+  const withItems = items ? { items } : {};
+  if (v.kind === "once") return { ...v, ...withItems, daysOfWeek: [], monthWeeks: null, startTime: null, endTime: null, startDate: null, endDate: null };
+  return { ...v, ...withItems, startsAt: null, endsAt: null, monthWeeks: v.kind === "monthly" ? v.monthWeeks : null };
 }
 
-export interface SignageSchedule extends SignageScheduleRule {
+/**
+ * The items of an entry as sent: `items`, or the one-item short form (`targetType` + `playlistId`). A sentence says what is
+ * missing. An entry always has at least one.
+ */
+export function resolveScheduleItems(v: { items?: SignageScheduleItemInput[]; targetType?: SignageTargetType; targetId?: string | null; playlistId?: string }): SignageScheduleItem[] | string {
+  if (v.items) {
+    if (v.targetType !== undefined || v.targetId !== undefined || v.playlistId !== undefined) return "Send either items or targetType, targetId and playlistId, not both";
+    return v.items.map((it) => ({ targetType: it.targetType, targetId: it.targetType === "all" ? null : it.targetId, playlistId: it.playlistId }));
+  }
+  if (v.targetType === undefined || v.playlistId === undefined) return "Pick at least one screen (or screen group, or all screens) and a playlist for it";
+  const targetId = v.targetId ?? null;
+  if ((v.targetType === "all") !== (targetId === null)) return TARGET_MESSAGE;
+  return [{ targetType: v.targetType, targetId, playlistId: v.playlistId }];
+}
+
+/** The one-line name of an entry's screens for lists: "Lobby TV #1", "Lobby TV #1 and 2 more", "All screens". */
+export function scheduleItemsSummary(items: Array<{ targetName: string }>): string {
+  if (items.length === 0) return "";
+  if (items.length === 1) return items[0]!.targetName;
+  return `${items[0]!.targetName} and ${items.length - 1} more`;
+}
+
+export interface SignageScheduleItemView extends SignageScheduleItem {
+  targetName: string;
+  playlistName: string;
+}
+
+/**
+ * `items` is what plays where. `targetType`, `targetId`, `targetName`, `playlistId` and `playlistName` are the first item's,
+ * for a reader written when an entry had one.
+ */
+export interface SignageSchedule extends Omit<SignageScheduleRule, "items"> {
   id: string;
   name: string;
+  items: SignageScheduleItemView[];
+  targetType: SignageTargetType;
+  targetId: string | null;
   targetName: string;
   playlistId: string;
   playlistName: string;

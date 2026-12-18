@@ -211,6 +211,7 @@ export const TABLE_REGISTRY: Record<string, TableInfo> = {
   signage_groups: { policy: "data", group: SIGNAGE, title: "Screen groups", label: ["name"] },
   signage_screen_groups: { policy: "data", group: SIGNAGE, title: "Screen group members" },
   signage_schedules: { policy: "data", group: SIGNAGE, title: "Signage schedules", label: ["name"] },
+  signage_schedule_items: { policy: "data", group: SIGNAGE, title: "Signage schedule items", label: ["target_type"] },
   signage_overrides: { policy: "data", group: SIGNAGE, title: "Signage events (before the merge into schedules)", label: ["name"] },
   signage_power_schedules: { policy: "data", group: SIGNAGE, title: "Signage power schedules", label: ["name"] },
   signage_devices: {

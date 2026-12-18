@@ -26,6 +26,7 @@ import {
   type SignagePlaylistItemInput,
   type SignagePowerSchedule,
   type SignageSchedule,
+  type SignageScheduleItem,
   type SignageScheduleKind,
   type SignageScheduleRule,
   type SignageScreenGroup,
@@ -58,6 +59,7 @@ import {
   signageLiveStates,
   signagePlaylists,
   signagePowerSchedules,
+  signageScheduleItems,
   signageSchedules,
   signageScreenGroups,
   signageScreens,
@@ -244,7 +246,12 @@ export class SignageService {
     const [inUse] = await this.db
       .select({ n: sql<number>`count(*)` })
       .from(signageSchedules)
-      .where(and(eq(signageSchedules.playlistId, id), sql`(${signageSchedules.kind} IS DISTINCT FROM 'once' OR ${signageSchedules.endsAt} > now())`));
+      .where(
+        and(
+          or(eq(signageSchedules.playlistId, id), inArray(signageSchedules.id, this.db.select({ id: signageScheduleItems.scheduleId }).from(signageScheduleItems).where(eq(signageScheduleItems.playlistId, id)))),
+          sql`(${signageSchedules.kind} IS DISTINCT FROM 'once' OR ${signageSchedules.endsAt} > now())`,
+        ),
+      );
     if (Number(inUse?.n ?? 0) > 0) throw new ConflictException("Schedule entries still use this playlist. Change or delete them first.");
     await this.db.delete(signagePlaylists).where(eq(signagePlaylists.id, id));
     await this.markDirty();
@@ -276,7 +283,7 @@ export class SignageService {
   async deleteGroup(id: string): Promise<void> {
     const res = await this.db.delete(signageGroups).where(eq(signageGroups.id, id)).returning({ id: signageGroups.id });
     if (!res.length) throw new NotFoundException("Screen group not found");
-    await this.db.delete(signageSchedules).where(and(eq(signageSchedules.targetType, "group"), eq(signageSchedules.targetId, id)));
+    await this.removeTargetFromSchedules("group", id);
     await this.db.delete(signagePowerSchedules).where(and(eq(signagePowerSchedules.targetType, "group"), eq(signagePowerSchedules.targetId, id)));
     await this.markDirty();
     this.searchChanged();
@@ -362,7 +369,7 @@ export class SignageService {
   async deleteScreen(id: string): Promise<void> {
     await this.screenRow(id);
     await this.db.delete(signageScreens).where(eq(signageScreens.id, id));
-    await this.db.delete(signageSchedules).where(and(eq(signageSchedules.targetType, "screen"), eq(signageSchedules.targetId, id)));
+    await this.removeTargetFromSchedules("screen", id);
     await this.db.delete(signagePowerSchedules).where(and(eq(signagePowerSchedules.targetType, "screen"), eq(signagePowerSchedules.targetId, id)));
     this.searchChanged();
   }
@@ -388,12 +395,59 @@ export class SignageService {
 
   // ------------------------------------------------------------ schedules (one-time and repeating entries)
 
+  /**
+   * A screen or group is gone: its items go from every entry, and an entry left with none goes too (as before, when an entry had
+   * one target). An entry that keeps items has its own columns set to the first of them again.
+   */
+  private async removeTargetFromSchedules(type: "screen" | "group", id: string): Promise<void> {
+    const hit = (t: typeof signageSchedules | typeof signageScheduleItems) => and(eq(t.targetType, type), eq(t.targetId, id));
+    const touched = await this.db.select({ id: signageScheduleItems.scheduleId }).from(signageScheduleItems).where(hit(signageScheduleItems));
+    await this.db.delete(signageScheduleItems).where(hit(signageScheduleItems));
+    for (const { id: scheduleId } of touched) {
+      const left = await this.db.select().from(signageScheduleItems).where(eq(signageScheduleItems.scheduleId, scheduleId)).orderBy(asc(signageScheduleItems.position));
+      if (!left.length) {
+        await this.db.delete(signageSchedules).where(eq(signageSchedules.id, scheduleId));
+        continue;
+      }
+      const f = left[0]!;
+      await this.db.update(signageSchedules).set({ targetType: f.targetType, targetId: f.targetId, playlistId: f.playlistId }).where(eq(signageSchedules.id, scheduleId));
+    }
+    // Entries without item rows (written by the previous release) still carry the one target in their own columns.
+    await this.db.delete(signageSchedules).where(and(hit(signageSchedules), sql`NOT EXISTS (SELECT 1 FROM signage_schedule_items i WHERE i.schedule_id = ${signageSchedules.id})`));
+  }
+
+  /** Every entry's item rows, in order, by entry. */
+  private async scheduleItemRows(): Promise<Map<string, ScheduleItemRow[]>> {
+    const rows = await this.db.select().from(signageScheduleItems).orderBy(asc(signageScheduleItems.position));
+    const by = new Map<string, ScheduleItemRow[]>();
+    for (const r of rows) by.set(r.scheduleId, [...(by.get(r.scheduleId) ?? []), r]);
+    return by;
+  }
+
+  /** Every entry as the compiler and the conflict check read it: one `CompileSchedule` per item, all with the entry's id. */
+  async compileSchedules(): Promise<CompileSchedule[]> {
+    const [rows, items] = await Promise.all([this.db.select().from(signageSchedules), this.scheduleItemRows()]);
+    return rows.flatMap((row) => expandScheduleRow(row, items.get(row.id)));
+  }
+
   async listSchedules(): Promise<SignageSchedule[]> {
-    const [rows, names, pls, tz] = await Promise.all([this.db.select().from(signageSchedules).orderBy(asc(signageSchedules.name)), this.targetNames(), this.playlistNames(), this.zone()]);
+    const [rows, itemRows, names, pls, tz] = await Promise.all([
+      this.db.select().from(signageSchedules).orderBy(asc(signageSchedules.name)),
+      this.scheduleItemRows(),
+      this.targetNames(),
+      this.playlistNames(),
+      this.zone(),
+    ]);
     const now = Date.now();
     const today = localDate(now, tz);
     return rows.map((row) => {
       const r = scheduleRowToCompile(row);
+      const items = scheduleItemsOfRow(row, itemRows.get(row.id)).map((it) => ({
+        ...it,
+        targetName: it.targetType === "all" ? "All screens" : (names.get(it.targetId ?? "") ?? "(deleted)"),
+        playlistName: pls.get(it.playlistId) ?? "(deleted)",
+      }));
+      const first = items[0]!;
       const state: SignageSchedule["state"] =
         r.kind === "once"
           ? r.endsAt && r.endsAt.getTime() <= now
@@ -408,11 +462,12 @@ export class SignageService {
         id: r.id,
         name: r.name,
         kind: r.kind,
-        targetType: r.targetType,
-        targetId: r.targetId,
-        targetName: r.targetType === "all" ? "All screens" : (names.get(r.targetId ?? "") ?? "(deleted)"),
-        playlistId: r.playlistId,
-        playlistName: pls.get(r.playlistId) ?? "(deleted)",
+        items,
+        targetType: first.targetType,
+        targetId: first.targetId,
+        targetName: first.targetName,
+        playlistId: first.playlistId,
+        playlistName: first.playlistName,
         priority: r.priority,
         startsAt: r.startsAt?.toISOString() ?? null,
         endsAt: r.endsAt?.toISOString() ?? null,
@@ -437,36 +492,57 @@ export class SignageService {
     return s;
   }
 
+  /** Each item must name something that exists. */
+  private async checkScheduleItems(items: SignageScheduleItem[]): Promise<void> {
+    for (const it of items) await this.checkTarget(it.targetType, it.targetId);
+    for (const pid of new Set(items.map((i) => i.playlistId))) await this.getPlaylist(pid);
+  }
+
+  /** Replaces an entry's items and keeps the first one in the entry's own columns (see `signageScheduleItems`). */
+  private async writeScheduleItems(tx: Pick<Db, "insert" | "delete" | "update">, scheduleId: string, items: SignageScheduleItem[]): Promise<void> {
+    await tx.delete(signageScheduleItems).where(eq(signageScheduleItems.scheduleId, scheduleId));
+    await tx.insert(signageScheduleItems).values(items.map((it, position) => ({ scheduleId, position, targetType: it.targetType, targetId: it.targetType === "all" ? null : it.targetId, playlistId: it.playlistId })));
+    const first = items[0]!;
+    await tx.update(signageSchedules).set({ targetType: first.targetType, targetId: first.targetType === "all" ? null : first.targetId, playlistId: first.playlistId }).where(eq(signageSchedules.id, scheduleId));
+  }
+
   /** Refuse an entry that would be on at the same moment, on a common screen, at the same priority as another (409, names it). */
-  private async assertNoConflict(id: string | null, name: string, v: SignageScheduleRule & { priority: number; enabled: boolean }): Promise<void> {
+  private async assertNoConflict(id: string | null, name: string, v: SignageScheduleRule & { priority: number; enabled: boolean }, items: SignageScheduleItem[]): Promise<void> {
     if (!v.enabled) return;
-    const [rows, groupsBy, tz] = await Promise.all([this.db.select().from(signageSchedules), this.groupIdsByScreen(), this.zone()]);
+    const [others, groupsBy, tz] = await Promise.all([this.compileSchedules(), this.groupIdsByScreen(), this.zone()]);
     const members = new Map<string, string[]>();
     for (const [screenId, gids] of groupsBy) for (const g of gids) members.set(g, [...(members.get(g) ?? []), screenId]);
-    const candidate = scheduleRowToCompile({
-      id: id ?? "00000000-0000-0000-0000-000000000000",
-      name,
-      kind: v.kind,
-      targetType: v.targetType,
-      targetId: v.targetId,
-      playlistId: "",
-      priority: v.priority,
-      startsAt: v.startsAt ? new Date(v.startsAt) : null,
-      endsAt: v.endsAt ? new Date(v.endsAt) : null,
-      daysOfWeek: v.daysOfWeek,
-      monthWeeks: v.monthWeeks,
-      startTime: v.startTime,
-      endTime: v.endTime,
-      startDate: v.startDate,
-      endDate: v.endDate,
-      forcePowerOn: false,
-      offAtEnd: false,
-      enabled: true,
-      createdBy: null,
-      createdAt: new Date(),
-      updatedAt: new Date(),
-    });
-    const found = signageScheduleConflicts(candidate, rows.map(scheduleRowToCompile), members, tz, new Date());
+    const byId = new Map<string, { id: string; name: string; at: Date }>();
+    for (const it of items) {
+      const candidate = scheduleRowToCompile({
+        id: id ?? "00000000-0000-0000-0000-000000000000",
+        name,
+        kind: v.kind,
+        targetType: it.targetType,
+        targetId: it.targetId,
+        playlistId: it.playlistId,
+        priority: v.priority,
+        startsAt: v.startsAt ? new Date(v.startsAt) : null,
+        endsAt: v.endsAt ? new Date(v.endsAt) : null,
+        daysOfWeek: v.daysOfWeek,
+        monthWeeks: v.monthWeeks,
+        startTime: v.startTime,
+        endTime: v.endTime,
+        startDate: v.startDate,
+        endDate: v.endDate,
+        forcePowerOn: false,
+        offAtEnd: false,
+        enabled: true,
+        createdBy: null,
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      });
+      for (const c of signageScheduleConflicts(candidate, others, members, tz, new Date())) {
+        const have = byId.get(c.id);
+        if (!have || c.at < have.at) byId.set(c.id, c);
+      }
+    }
+    const found = [...byId.values()].sort((p, q) => p.at.getTime() - q.at.getTime());
     const first = found[0];
     if (!first) return;
     const more = found.length > 1 ? ` It also overlaps ${found.length - 1} other entr${found.length === 2 ? "y" : "ies"} at that priority.` : "";
@@ -476,49 +552,72 @@ export class SignageService {
   }
 
   async createSchedule(input: CreateSignageScheduleInput, userId: string | null): Promise<SignageSchedule> {
-    const v = normaliseSignageSchedule(input);
-    await this.checkTarget(v.targetType, v.targetId);
-    await this.getPlaylist(v.playlistId);
-    await this.assertNoConflict(null, v.name, v);
-    const [r] = await this.db
-      .insert(signageSchedules)
-      .values({ ...v, startsAt: v.startsAt ? new Date(v.startsAt) : null, endsAt: v.endsAt ? new Date(v.endsAt) : null, createdBy: userId })
-      .returning({ id: signageSchedules.id });
+    const { items, ...rest } = input;
+    const v = normaliseSignageSchedule({ ...rest, items });
+    await this.checkScheduleItems(items);
+    await this.assertNoConflict(null, v.name, v, items);
+    const first = items[0]!;
+    const id = await this.db.transaction(async (tx) => {
+      const [r] = await tx
+        .insert(signageSchedules)
+        .values({
+          ...rest,
+          targetType: first.targetType,
+          targetId: first.targetType === "all" ? null : first.targetId,
+          playlistId: first.playlistId,
+          startsAt: v.startsAt ? new Date(v.startsAt) : null,
+          endsAt: v.endsAt ? new Date(v.endsAt) : null,
+          createdBy: userId,
+        })
+        .returning({ id: signageSchedules.id });
+      await this.writeScheduleItems(tx as never, r!.id, items);
+      return r!.id;
+    });
     await this.markDirty();
-    return this.scheduleDto(r!.id);
+    return this.scheduleDto(id);
   }
 
   async updateSchedule(id: string, input: UpdateSignageScheduleInput): Promise<SignageSchedule> {
     const before = await this.scheduleDto(id);
-    const merged = normaliseSignageSchedule({ ...before, ...input });
+    let items: SignageScheduleItem[] = before.items.map(({ targetType, targetId, playlistId }) => ({ targetType, targetId, playlistId }));
+    const short = input.targetType !== undefined || input.targetId !== undefined || input.playlistId !== undefined;
+    if (input.items && short) throw new BadRequestException("Send either items or targetType, targetId and playlistId, not both");
+    if (input.items) items = input.items.map((it) => ({ targetType: it.targetType, targetId: it.targetType === "all" ? null : it.targetId, playlistId: it.playlistId }));
+    else if (short) {
+      if (items.length !== 1) throw new BadRequestException("This entry has several screens: send items to change them");
+      const one = items[0]!;
+      const targetType = input.targetType ?? one.targetType;
+      items = [{ targetType, targetId: targetType === "all" ? null : input.targetId === undefined ? (input.targetType !== undefined && input.targetType !== one.targetType ? null : one.targetId) : input.targetId, playlistId: input.playlistId ?? one.playlistId }];
+    }
+    const { items: _i, targetType: _t, targetId: _g, playlistId: _p, ...fields } = input;
+    const merged = normaliseSignageSchedule({ ...before, ...fields, items });
     const problem = signageScheduleProblem(merged);
     if (problem) throw new BadRequestException(problem);
-    if (input.targetType !== undefined || input.targetId !== undefined) await this.checkTarget(merged.targetType, merged.targetId);
-    if (input.playlistId) await this.getPlaylist(input.playlistId);
-    await this.assertNoConflict(id, merged.name, merged);
-    await this.db
-      .update(signageSchedules)
-      .set({
-        name: merged.name,
-        kind: merged.kind,
-        targetType: merged.targetType,
-        targetId: merged.targetId,
-        playlistId: merged.playlistId,
-        priority: merged.priority,
-        startsAt: merged.startsAt ? new Date(merged.startsAt) : null,
-        endsAt: merged.endsAt ? new Date(merged.endsAt) : null,
-        daysOfWeek: merged.daysOfWeek,
-        monthWeeks: merged.monthWeeks,
-        startTime: merged.startTime,
-        endTime: merged.endTime,
-        startDate: merged.startDate,
-        endDate: merged.endDate,
-        forcePowerOn: merged.forcePowerOn,
-        offAtEnd: merged.offAtEnd,
-        enabled: merged.enabled,
-        updatedAt: new Date(),
-      })
-      .where(eq(signageSchedules.id, id));
+    if (input.items || short) await this.checkScheduleItems(items);
+    await this.assertNoConflict(id, merged.name, merged, items);
+    await this.db.transaction(async (tx) => {
+      await tx
+        .update(signageSchedules)
+        .set({
+          name: merged.name,
+          kind: merged.kind,
+          priority: merged.priority,
+          startsAt: merged.startsAt ? new Date(merged.startsAt) : null,
+          endsAt: merged.endsAt ? new Date(merged.endsAt) : null,
+          daysOfWeek: merged.daysOfWeek,
+          monthWeeks: merged.monthWeeks,
+          startTime: merged.startTime,
+          endTime: merged.endTime,
+          startDate: merged.startDate,
+          endDate: merged.endDate,
+          forcePowerOn: merged.forcePowerOn,
+          offAtEnd: merged.offAtEnd,
+          enabled: merged.enabled,
+          updatedAt: new Date(),
+        })
+        .where(eq(signageSchedules.id, id));
+      await this.writeScheduleItems(tx as never, id, items);
+    });
     await this.markDirty();
     return this.scheduleDto(id);
   }
@@ -584,6 +683,19 @@ export class SignageService {
         await tx.delete(signageOverrides).where(eq(signageOverrides.id, o.id));
       });
       changed++;
+    }
+    // An entry with no item rows (made before migration 0117, or by a node still on the release before it) gets its one item.
+    const bare = await this.db
+      .select()
+      .from(signageSchedules)
+      .where(sql`NOT EXISTS (SELECT 1 FROM signage_schedule_items i WHERE i.schedule_id = ${signageSchedules.id})`)
+      .limit(200);
+    for (const r of bare) {
+      const res = await this.db
+        .insert(signageScheduleItems)
+        .values({ scheduleId: r.id, position: 0, targetType: r.targetType, targetId: r.targetType === "all" ? null : r.targetId, playlistId: r.playlistId })
+        .returning({ id: signageScheduleItems.id });
+      changed += res.length;
     }
     if (changed) await this.markDirty();
     return changed;
@@ -653,6 +765,20 @@ export class SignageService {
     const rows = await this.db.select().from(signageDevices).where(isNotNull(signageDevices.screenId));
     return new Map(rows.map((d) => [d.screenId!, d]));
   }
+}
+
+type ScheduleRow = typeof signageSchedules.$inferSelect;
+type ScheduleItemRow = typeof signageScheduleItems.$inferSelect;
+
+/** An entry's items: its item rows, or the one its own columns hold (an entry written before items existed, or by a node that does not have them yet). */
+export function scheduleItemsOfRow(row: ScheduleRow, items: ScheduleItemRow[] | undefined): SignageScheduleItem[] {
+  if (items?.length) return items.map((i) => ({ targetType: i.targetType as SignageTargetType, targetId: i.targetType === "all" ? null : i.targetId, playlistId: i.playlistId }));
+  return [{ targetType: row.targetType as SignageTargetType, targetId: row.targetType === "all" ? null : row.targetId, playlistId: row.playlistId }];
+}
+
+/** An entry as the compiler reads it: one `CompileSchedule` per item. */
+export function expandScheduleRow(row: ScheduleRow, items: ScheduleItemRow[] | undefined): CompileSchedule[] {
+  return scheduleItemsOfRow(row, items).map((it) => scheduleRowToCompile({ ...row, targetType: it.targetType, targetId: it.targetId, playlistId: it.playlistId }));
 }
 
 /** A stored row as the compiler and the conflict check read it (rows from before migration 0093 read as weekly, 1-5 priority). */

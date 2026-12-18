@@ -28,7 +28,7 @@ import {
 import { DB, type Db } from "../db/db.module";
 import { signageManifests, signageMedia, signagePlaylistItems, signagePlaylists, signagePowerSchedules, signageSchedules, signageScreens } from "../db/schema";
 import { ClusterJobs } from "../cluster/cluster-jobs.service";
-import { SignageService, resolutionOf, scheduleRowToCompile, type ScreenRow } from "./signage.service";
+import { SignageService, resolutionOf, type ScreenRow } from "./signage.service";
 import { SIGNAGE_ONLINE_MS } from "./constants";
 
 /** The hour (site time) after which a manifest compiled before today is compiled again, extending its 14 days. */
@@ -72,7 +72,7 @@ export class SignageCompiler implements OnModuleInit {
       this.db.select().from(signagePlaylists),
       this.db.select().from(signagePlaylistItems).orderBy(signagePlaylistItems.position),
       this.db.select().from(signageMedia),
-      this.db.select().from(signageSchedules),
+      this.content.compileSchedules(),
       this.db.select().from(signagePowerSchedules),
       this.content.folders(),
       this.content.powerTimesOn(),
@@ -83,7 +83,7 @@ export class SignageCompiler implements OnModuleInit {
     return {
       playlists,
       media: Object.fromEntries(media.map((m) => [m.id, { id: m.id, sha256: m.sha256, kind: m.kind as SignageMediaKind | null, durationS: m.durationS, sizeBytes: m.sizeBytes, status: m.status as SignageMediaStatus, hasAudio: m.hasAudio }])),
-      schedules: schedules.map(scheduleRowToCompile),
+      schedules,
       power: (powerTimes ? power : []).map((p) => ({ ...p, targetType: p.targetType as SignageTargetType })),
       playlistNames: new Map(pls.map((p) => [p.id, p.name])),
       mediaNames: new Map(media.map((m) => [m.sha256 ?? m.id, m.name])),
