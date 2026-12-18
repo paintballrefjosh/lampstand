@@ -139,3 +139,22 @@ def test_a_tv_that_comes_on_late_is_not_failed(monkeypatch):
     drv.states = ["on"]
     run(a, 40, 600)
     assert drv.sent == ["on"] and not a.tv_on_failed
+
+
+def test_a_confirmed_switch_is_not_repeated_when_a_person_turns_the_tv_back_on(monkeypatch):
+    """The schedule turned the TV off and a reading confirmed standby; a person then turns it on again before the retry
+    time and the Pi must leave it alone."""
+    drv = Tv("on", "on", "standby", "on")
+    a = make(monkeypatch, drv, initial="on", power=[{"at": iso(NOW + 5), "state": "off"}])
+    a.boot_off_done = True
+    drive(a, 400)
+    assert drv.sent == ["off"]
+    assert a.tv_switch_until == 0.0
+
+
+def test_an_unconfirmed_switch_is_still_retried(monkeypatch):
+    drv = Tv("on")
+    a = make(monkeypatch, drv, initial="on", power=[{"at": iso(NOW + 5), "state": "off"}])
+    a.boot_off_done = True
+    drive(a, 120)
+    assert drv.sent.count("off") > 1

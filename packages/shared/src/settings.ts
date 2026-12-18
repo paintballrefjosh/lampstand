@@ -1386,6 +1386,15 @@ export const KNOWN_SETTINGS: ReadonlyArray<KnownSetting> = [
     category: "signage",
   },
   {
+    key: SIGNAGE_KEYS.powerTimes,
+    type: "boolean",
+    label: "Use power times",
+    description:
+      "Shows the Power page, where TVs switch on and off at set hours. Off (the default): a schedule entry with \"Switch the TVs on for it\" ticked turns the TVs on, and one with \"Switch the TVs off when it ends\" ticked turns them off. Turning this off keeps the times already entered, but they stop applying.",
+    defaultValue: false,
+    category: "signage",
+  },
+  {
     key: SIGNAGE_KEYS.checkGraceMinutes,
     type: "number",
     label: "Screen check grace period (minutes)",

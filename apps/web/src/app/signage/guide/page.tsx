@@ -63,7 +63,7 @@ export default async function SignageGuidePage() {
             <strong>Schedule</strong> says which playlist a screen, a group of screens or every screen shows, and when: one time (a wedding, a conference) or repeating every week or on some weeks of the month (the first and last Saturday). Each entry has a priority from Lowest to Highest. <em>Switch the TVs off when it ends</em> turns a TV off at the end of an entry, unless another entry is on for that screen at that moment (one that follows straight on keeps it on). It also ends a power time early. On the month calendar, double-click a day to add to it, or right-click a day (or an event) for a small menu.
           </li>
           <li>
-            <strong>Power</strong> turns the TV on and off at set times, and the Pi keeps those times itself. It switches the TV only when a time starts or ends (and after the Pi restarts), so a TV changed with the remote in between is left that way. If a TV does not report being on a minute after it is told to, it is told once more; a minute after that the device and screen show an error.
+            <strong>Power</strong> (a tab that shows only when an administrator turns on <em>Use power times</em> in Signage settings; without it a schedule entry turns the TVs on with <em>Switch the TVs on for it</em> and off with <em>Switch the TVs off when it ends</em>, which is ticked for new entries) turns the TV on and off at set times, and the Pi keeps those times itself. It switches the TV only when a time starts or ends (and after the Pi restarts), so a TV changed with the remote in between is left that way. If a TV does not report being on a minute after it is told to, it is told once more; a minute after that the device and screen show an error.
           </li>
         </Bullets>
         <p>
@@ -163,7 +163,7 @@ export default async function SignageGuidePage() {
                 Power
               </Link>
             </strong>
-            : when each TV turns on and off.
+            : when each TV turns on and off (only when <em>Use power times</em> is on in Signage settings).
           </li>
         </Bullets>
         {!write ? <p>You can look at all of this; changing it needs the moderator level on Signage.</p> : null}
@@ -291,6 +291,11 @@ export default async function SignageGuidePage() {
               symptom: <>Adoption failed</>,
               cause: <>The log shows the step that stopped: wrong setup login, no sudo, an unsupported OS, or not enough space.</>,
               fix: <>{admin ? "Read the run log on the device page, fix the cause, then Adopt again." : "A Signage administrator can read the log on the device page."}</>,
+            },
+            {
+              symptom: <>A screen shows its picture but the TV is off (or the reverse)</>,
+              cause: <>The black OFF frame on the Screens page comes from what the Pi reads from the TV itself (standby or on), not from the schedule. The line under the name says where it came from. A TV that does not report its state (some only listen for the on command) shows its picture, with &quot;TV does not report its state&quot;. A TV off by its power times or its &quot;switch off when it ends&quot; is shown off even then.</>,
+              fix: <>{admin ? "Edit the screen and tick \"This TV answers nothing while it is off\" for a TV that stays silent when off: no answer then shows as off. " : "A Signage administrator can mark a TV that stays silent while off, and its tile will then show OFF. "}A Pi that is not answering shows no TV state, only the schedule.</>,
             },
             {
               symptom: <>TV does not respond to on or off</>,

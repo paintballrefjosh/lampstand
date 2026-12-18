@@ -8,7 +8,7 @@ import { PageTitle } from "@/components/page-title";
 import { sendJson } from "@/components/assets-ui";
 import { usePoll } from "@/lib/use-poll";
 import { Modal } from "../monitoring/network-cisco/cisco-ui";
-import { ErrorLine, Forbidden, Label, TvFrame, btnCls, dangerCls, inputCls, primaryCls, useSignageJson, useSignagePerms, when } from "./signage-ui";
+import { AllTvsButtons, ErrorLine, Forbidden, Label, TvFrame, tvViewOf, btnCls, dangerCls, inputCls, primaryCls, useSignageJson, useSignagePerms, when } from "./signage-ui";
 import { ScreenFormModal } from "./screen-form";
 import { LiveAllBar } from "./live-panel";
 
@@ -54,6 +54,7 @@ export default function SignageScreensPage() {
               <Users className="h-4 w-4" aria-hidden /> Screen groups
             </button>
           ) : null}
+          <AllTvsButtons />
           {perms.admin ? (
             <Link href="/signage/devices?find=1" className={btnCls}>
               <Radar className="h-4 w-4" aria-hidden /> Find Pis
@@ -126,14 +127,15 @@ function ScreenTile({ s }: { s: SignageScreen }) {
   const failing = issues.some((i) => i.severity === "critical");
   const settling = !!s.check?.settlesAt && new Date(s.check.settlesAt).getTime() > Date.now();
   // The picture link's name starts with the words drawn in the frame ("Off", "No picture"), so voice control finds it by them.
-  const frame = s.powerNow === "off" || !s.enabled ? "Off" : first ? `Now showing ${first.name}` : "No picture";
+  const view = tvViewOf(s);
+  const frame = view.state === "off" ? "Off" : first ? `Now showing ${first.name}` : "No picture";
   return (
     <li
       data-check={failing ? "failing" : issues.length ? "warning" : "ok"}
       className={`flex flex-col gap-3 rounded-lg border p-4 ${failing ? "border-rose-600 bg-rose-50 dark:border-rose-500 dark:bg-rose-950/40" : issues.length ? "border-amber-500 dark:border-amber-500" : "border-slate-300 dark:border-slate-800"}`}
     >
       <Link href={`/signage/screens/${s.id}`} aria-label={`${frame}: open ${s.name}`} className="block focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-500">
-        <TvFrame screen={s} thumb={thumb} label={shotFresh ? `The TV as the Pi last saw it` : first ? `Now showing ${first.name}` : "Nothing showing"} />
+        <TvFrame orientation={s.orientation} view={view} thumb={thumb} label={shotFresh ? `The TV as the Pi last saw it` : first ? `Now showing ${first.name}` : "Nothing showing"} />
       </Link>
       <div>
         <Link href={`/signage/screens/${s.id}`} className="font-medium text-slate-900 hover:underline dark:text-slate-100">
@@ -141,8 +143,10 @@ function ScreenTile({ s }: { s: SignageScreen }) {
         </Link>
         {s.locationName ? <span className="text-sm text-slate-500 dark:text-slate-400"> · {s.locationName}</span> : null}
         <p className="text-sm text-slate-600 dark:text-slate-300">
-          {!s.enabled ? "Switched off in the dashboard" : s.powerNow === "off" ? "TV off by its power schedule" : s.now?.playlistName ? `${s.now.playlistName}` : "Logo slide (nothing scheduled)"}
-          {s.enabled && s.powerNow !== "off" && s.now?.until ? <span className="text-slate-500 dark:text-slate-400"> until {when(s.now.until)}</span> : null}
+          {view.state === "off" ? view.reason : s.now?.playlistName ? `${s.now.playlistName}` : "Logo slide (nothing scheduled)"}
+          {view.state !== "off" && s.now?.until ? <span className="text-slate-500 dark:text-slate-400"> until {when(s.now.until)}</span> : null}
+          {view.state !== "off" && !s.now?.until ? <span className="text-slate-500 dark:text-slate-400"> until further notice</span> : null}
+          {view.state === "unknown" && view.reason ? <span className="block text-xs text-slate-500 dark:text-slate-400">{view.reason}</span> : null}
         </p>
         <p className="text-xs text-slate-500 dark:text-slate-400">
           {device ? (

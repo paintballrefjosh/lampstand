@@ -26,6 +26,7 @@ export function ScreenFormModal({
   const [tvControl, setTvControl] = useState(initial?.tvControl ?? "none");
   const [rokuIp, setRokuIp] = useState(initial?.rokuIp ?? "");
   const [hdmiInput, setHdmiInput] = useState<string>(initial?.hdmiInput ?? "");
+  const [silentWhenOff, setSilentWhenOff] = useState(initial?.tvSilentWhenOff ?? false);
   const [liveInput, setLiveInput] = useState<string>(initial?.liveInput ?? "");
   const [timer, setTimer] = useState<{ uuid: string; name: string }>({ uuid: initial?.liveTimerUuid ?? "", name: initial?.liveTimerName ?? "" });
   const [timers, setTimers] = useState<SignageLiveTimers | null>(null);
@@ -64,6 +65,7 @@ export function ScreenFormModal({
       tvControl,
       rokuIp: tvControl === "roku_ecp" && rokuIp.trim() ? rokuIp.trim() : null,
       hdmiInput: hdmiInput || null,
+      tvSilentWhenOff: tvControl !== "none" && silentWhenOff,
       liveInput: tvControl !== "none" && liveInput ? liveInput : null,
       liveTimerUuid: tvControl !== "none" && liveInput && timer.uuid ? timer.uuid : null,
       liveTimerName: tvControl !== "none" && liveInput && timer.uuid ? (timers?.timers.find((t) => t.uuid === timer.uuid)?.name ?? timer.name) : null,
@@ -154,6 +156,15 @@ export function ScreenFormModal({
               ))}
             </select>
           </div>
+        ) : null}
+        {tvControl !== "none" ? (
+          <label className="flex items-start gap-2 text-sm text-slate-700 dark:text-slate-200">
+            <input type="checkbox" className="mt-1" checked={silentWhenOff} onChange={(e) => setSilentWhenOff(e.target.checked)} />
+            <span>
+              This TV answers nothing while it is off
+              <span className="block text-xs text-slate-500 dark:text-slate-400">Some TVs only listen for the on command. Tick this and the Screens page shows OFF whenever the Pi gets no answer from the TV.</span>
+            </span>
+          </label>
         ) : null}
         {tvControl !== "none" ? (
           <fieldset className="space-y-3">

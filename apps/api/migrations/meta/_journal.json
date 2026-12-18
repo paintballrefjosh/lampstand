@@ -806,6 +806,20 @@
       "when": 1796300010000,
       "tag": "0114_upgrade_step_order",
       "breakpoints": true
+    },
+    {
+      "idx": 115,
+      "version": "7",
+      "when": 1796400000000,
+      "tag": "0115_signage_tv_silent_when_off",
+      "breakpoints": true
+    },
+    {
+      "idx": 116,
+      "version": "7",
+      "when": 1796400010000,
+      "tag": "0116_signage_power_times_setting",
+      "breakpoints": true
     }
   ]
 }

@@ -246,6 +246,11 @@ class Agent:
                 if isinstance(drv, tv.Roku):
                     self.tv_state["roku"] = {"ip": block.get("rokuIp"), "serial": info.get("serial"), "model": info.get("model")}
                 self.tv_next_check = now + TV_CHECK_S
+                # Confirmed as wanted: this switch is over, however much of its window is left. Without this a TV that
+                # obeyed and was then turned back on by a person before the next retry was told off (or on) again.
+                if self.tv_sent and now < self.tv_switch_until and info["power"] == ("on" if wanted == "on" else "standby"):
+                    self.tv_switch_until = 0.0
+                    due = False
             except tv.TvError as e:
                 self.tv_state.update({"tvPower": "unknown", "tvError": str(e)[:300]})
                 self.tv_next_check = now + TV_RETRY_S

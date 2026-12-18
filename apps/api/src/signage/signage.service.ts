@@ -2,6 +2,7 @@ import { BadRequestException, ConflictException, Inject, Injectable, NotFoundExc
 import { SearchService } from "../search/search.service";
 import { and, asc, eq, inArray, isNotNull, isNull, or, sql } from "drizzle-orm";
 import {
+  SIGNAGE_KEYS,
   SIGNAGE_RESOLUTIONS,
   SIGNAGE_RESOLUTION_MODES,
   type SignageResolution,
@@ -51,6 +52,8 @@ import {
   signageGroups,
   signageMedia,
   signageOverrides,
+  jobState,
+  settings,
   signagePlaylistItems,
   signageLiveStates,
   signagePlaylists,
@@ -82,6 +85,29 @@ export class SignageService {
   /** Screens, playlists and media are searchable: refresh this node's index now (the 2-minute reconcile heals the rest). */
   searchChanged(): void {
     this.search?.signageChanged();
+  }
+
+  /** Whether power times (the Power page) are in use. Off by default; migration 0116 turns it on where times already exist. */
+  async powerTimesOn(): Promise<boolean> {
+    const [r] = await this.db.select({ value: settings.value }).from(settings).where(eq(settings.key, SIGNAGE_KEYS.powerTimes)).limit(1);
+    return r?.value === true;
+  }
+
+  /** The setting changes what every manifest says, so a change since the last look marks every screen to be compiled again. */
+  async noticePowerTimesChange(): Promise<void> {
+    const on = await this.powerTimesOn();
+    const where = and(eq(jobState.job, "signage-compile"), eq(jobState.key, "power-times"));
+    const [seen] = await this.db.select({ value: jobState.value }).from(jobState).where(where).limit(1);
+    if (seen?.value === on) return;
+    await this.markDirty();
+    await this.db
+      .insert(jobState)
+      .values({ job: "signage-compile", key: "power-times", value: on as never })
+      .onConflictDoUpdate({ target: [jobState.job, jobState.key], set: { value: on as never, updatedAt: sql`now()` } });
+  }
+
+  private async requirePowerTimes(): Promise<void> {
+    if (!(await this.powerTimesOn())) throw new BadRequestException("Power times are turned off: switch them on in Signage settings first.");
   }
 
   /** Mark screens to be compiled by the `signage-compile` job (all of them when no ids are given). */
@@ -583,6 +609,7 @@ export class SignageService {
   }
 
   async createPower(input: CreateSignagePowerScheduleInput): Promise<SignagePowerSchedule> {
+    await this.requirePowerTimes();
     await this.checkTarget(input.targetType, input.targetId);
     const [r] = await this.db.insert(signagePowerSchedules).values({ ...input, targetId: input.targetType === "all" ? null : input.targetId }).returning();
     await this.markDirty();
@@ -590,6 +617,7 @@ export class SignageService {
   }
 
   async updatePower(id: string, input: UpdateSignagePowerScheduleInput): Promise<SignagePowerSchedule> {
+    await this.requirePowerTimes();
     const [before] = await this.db.select().from(signagePowerSchedules).where(eq(signagePowerSchedules.id, id)).limit(1);
     if (!before) throw new NotFoundException("Power schedule not found");
     const merged = { ...before, ...input };
