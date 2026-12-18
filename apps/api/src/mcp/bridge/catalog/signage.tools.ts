@@ -143,7 +143,7 @@ export const SIGNAGE_TOOLS = [
     name: "signage_schedules_list",
     title: "Signage schedule",
     description:
-      "Every schedule entry: which playlist plays on which screen, screen group or all screens, and when. kind once = between startsAt and endsAt; weekly = daysOfWeek (1 = Monday ... 7 = Sunday) from startTime to endTime; monthly = the same days but only in monthWeeks (1-4 = first to fourth, -1 = last). Times are on the site's time zone. priority is 1 (Lowest) to 5 (Highest); state says whether a one-time entry is upcoming, active or ended.",
+      "Every schedule entry: what plays where (items: each a screen, screen group or all screens with its playlist; targetType, targetId and playlistId repeat the first item) and when. kind once = between startsAt and endsAt; weekly = daysOfWeek (1 = Monday ... 7 = Sunday) from startTime to endTime; monthly = the same days but only in monthWeeks (1-4 = first to fourth, -1 = last). Times are on the site's time zone. priority is 1 (Lowest) to 5 (Highest); state says whether a one-time entry is upcoming, active or ended.",
     cls: "read",
     method: "GET",
     path: "/signage/schedules",
@@ -154,7 +154,7 @@ export const SIGNAGE_TOOLS = [
     name: "signage_schedules_create",
     title: "Add a signage schedule entry",
     description:
-      "Add a schedule entry. kind once: startsAt and endsAt (ISO with offset). kind weekly: daysOfWeek (1 = Monday ... 7 = Sunday), startTime and endTime as HH:MM on the site's time zone (an end before the start runs past midnight), optional startDate/endDate. kind monthly: as weekly plus monthWeeks (1-4 = first to fourth, -1 = last), e.g. [1, -1] with daysOfWeek [6] = the first and last Saturday. targetType all has no targetId. priority 1-5 (default 3, Normal). Refused (409) when it would be on at the same moment as another entry on a common screen at the same priority: pick another priority. forcePowerOn turns the TVs on for it. offAtEnd switches them off when it ends, unless another entry is on for that screen at that moment. Check signage_screens_preview afterwards.",
+      "Add a schedule entry. kind once: startsAt and endsAt (ISO with offset). kind weekly: daysOfWeek (1 = Monday ... 7 = Sunday), startTime and endTime as HH:MM on the site's time zone (an end before the start runs past midnight), optional startDate/endDate. kind monthly: as weekly plus monthWeeks (1-4 = first to fourth, -1 = last), e.g. [1, -1] with daysOfWeek [6] = the first and last Saturday. What plays where is items: [{ targetType: screen|group|all, targetId (none for all), playlistId }], one per screen or group (up to 60; the same target twice is refused; where a screen is named more than once the most specific item plays: screen over group over all). targetType, targetId and playlistId together are a one-item short form. priority 1-5 (default 3, Normal). Refused (409) when it would be on at the same moment as another entry on a common screen at the same priority: pick another priority. forcePowerOn turns the TVs on for it. offAtEnd switches them off when it ends, unless another entry is on for that screen at that moment. Check signage_screens_preview afterwards.",
     cls: "write",
     method: "POST",
     path: "/signage/schedules",
@@ -164,7 +164,7 @@ export const SIGNAGE_TOOLS = [
   defineTool({
     name: "signage_schedules_update",
     title: "Change a signage schedule entry",
-    description: "Change an entry's kind, playlist, target, times, days, dates, priority, power or whether it is on (the same rules and conflict check as signage_schedules_create).",
+    description: "Change an entry's kind, items (the whole list is replaced; on an entry with several screens the short form targetType/targetId/playlistId is refused), times, days, dates, priority, power or whether it is on (the same rules and conflict check as signage_schedules_create).",
     cls: "write",
     method: "PATCH",
     path: "/signage/schedules/:id",

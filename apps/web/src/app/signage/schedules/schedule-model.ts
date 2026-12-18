@@ -71,10 +71,12 @@ export function dayStart(day: string, tz: string): number {
 export function entryMatches(e: SignageSchedule, focus: string, screens: SignageScreen[]): boolean {
   if (!focus) return true;
   const [type, id] = focus.split(":");
-  if (e.targetType === "all") return true;
-  if (type === "group") return e.targetType === "group" && e.targetId === id;
   const sc = screens.find((x) => x.id === id);
-  return (e.targetType === "screen" && e.targetId === id) || (e.targetType === "group" && !!e.targetId && !!sc?.groupIds.includes(e.targetId));
+  return e.items.some((t) => {
+    if (t.targetType === "all") return true;
+    if (type === "group") return t.targetType === "group" && t.targetId === id;
+    return (t.targetType === "screen" && t.targetId === id) || (t.targetType === "group" && !!t.targetId && !!sc?.groupIds.includes(t.targetId));
+  });
 }
 
 /** Every time an entry is on between the start of `firstDay` and the end of `lastDay`, on the site's clock. Switched-off entries are INCLUDED (the calendar draws them grayed, `entry.enabled` is false) so they can be found and switched back on. */

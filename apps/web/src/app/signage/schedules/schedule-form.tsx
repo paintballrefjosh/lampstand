@@ -1,8 +1,8 @@
 "use client";
 
-import { useId, useState } from "react";
-import { Info } from "lucide-react";
-import { SIGNAGE_MONTH_WEEKS, SIGNAGE_PRIORITIES, SIGNAGE_PRIORITY_DEFAULT, localDate, type SignagePlaylist, type SignageSchedule, type SignageScheduleKind, type SignageScreen, type SignageScreenGroup } from "@lampstand/shared";
+import { useId, useRef, useState } from "react";
+import { Info, Plus, X } from "lucide-react";
+import { SIGNAGE_MONTH_WEEKS, SIGNAGE_PRIORITIES, SIGNAGE_PRIORITY_DEFAULT, SIGNAGE_SCHEDULE_ITEMS_MAX, localDate, type SignagePlaylist, type SignageSchedule, type SignageScheduleKind, type SignageScreen, type SignageScreenGroup } from "@lampstand/shared";
 import { sendJson } from "@/components/assets-ui";
 import { HoverTip } from "@/components/hover-tip";
 import { Modal } from "../../monitoring/network-cisco/cisco-ui";
@@ -11,6 +11,14 @@ import { addDays, hmOf, siteInstant, ymdOf } from "./schedule-model";
 
 /** How the dialog opens: editing, a new entry (on a picked day), or the "notice on every screen now" shortcut. */
 export type ModalStart = { kind: "new"; day?: string; screenId?: string } | { kind: "urgent" };
+
+/** One line of "What plays where" while it is being edited. */
+interface ItemRow {
+  key: number;
+  targetType: "screen" | "group" | "all";
+  targetId: string | null;
+  playlistId: string | null;
+}
 
 const WEEK_WORDS: Record<number, string> = { 1: "First", 2: "Second", 3: "Third", 4: "Fourth", [-1]: "Last" };
 
@@ -53,9 +61,15 @@ export function ScheduleModal({
 
   const [name, setName] = useState(initial?.name ?? (urgent ? "Notice" : ""));
   const [kind, setKind] = useState<SignageScheduleKind>(initial?.kind ?? (urgent || pickedDay ? "once" : "weekly"));
-  const [targetType, setTargetType] = useState<"screen" | "group" | "all">(initial?.targetType ?? (urgent ? "all" : "screen"));
-  const [targetId, setTargetId] = useState<string | null>(initial?.targetId ?? (start.kind === "new" ? (start.screenId ?? null) : null));
-  const [playlistId, setPlaylistId] = useState<string | null>(initial?.playlistId ?? null);
+  // What plays where: one row per screen (or group, or all screens) with its playlist. A new row starts with the last row's playlist.
+  const rowKey = useRef(0);
+  const newRow = (over: Partial<ItemRow> = {}): ItemRow => ({ key: rowKey.current++, targetType: "screen", targetId: null, playlistId: null, ...over });
+  const [items, setItems] = useState<ItemRow[]>(() =>
+    initial
+      ? initial.items.map((i) => newRow({ targetType: i.targetType, targetId: i.targetId, playlistId: i.playlistId }))
+      : [newRow({ targetType: urgent ? "all" : "screen", targetId: start.kind === "new" ? (start.screenId ?? null) : null })],
+  );
+  const setRow = (key: number, over: Partial<ItemRow>) => setItems((rows) => rows.map((r) => (r.key === key ? { ...r, ...over } : r)));
   const [startDay, setStartDay] = useState(initial?.startsAt ? ymdOf(Date.parse(initial.startsAt), tz) : defStartDay);
   const [startHm, setStartHm] = useState(initial?.startsAt ? hmOf(Date.parse(initial.startsAt), tz) : defStartHm);
   const [endDay, setEndDay] = useState(initial?.endsAt ? ymdOf(Date.parse(initial.endsAt), tz) : ymdOf(defEnd, tz));
@@ -80,7 +94,15 @@ export function ScheduleModal({
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     setErr(null);
-    const base = { name: name.trim(), kind: effectiveKind, targetType, targetId: targetType === "all" ? null : targetId, playlistId, priority, forcePowerOn, offAtEnd, enabled };
+    const base = {
+      name: name.trim(),
+      kind: effectiveKind,
+      items: items.map((r) => ({ targetType: r.targetType, targetId: r.targetType === "all" ? null : r.targetId, playlistId: r.playlistId })),
+      priority,
+      forcePowerOn,
+      offAtEnd,
+      enabled,
+    };
     const body = once
       ? { ...base, startsAt: siteInstant(startDay, startHm, tz), endsAt: siteInstant(endDay, endHm, tz) }
       : { ...base, daysOfWeek: days, monthWeeks: effectiveKind === "monthly" ? weeks : null, startTime, endTime, startDate: firstDay || null, endDate: lastDay || null };
@@ -114,7 +136,9 @@ export function ScheduleModal({
     }
   }
 
-  const missing = !name.trim() || !playlistId || (targetType !== "all" && !targetId) || (!once && (!days.length || (repeat === "monthly" && !weeks.length)));
+  const targetKeys = items.map((r) => `${r.targetType}:${r.targetId ?? ""}`);
+  const duplicate = new Set(targetKeys).size !== targetKeys.length;
+  const missing = !name.trim() || duplicate || items.some((r) => !r.playlistId || (r.targetType !== "all" && !r.targetId)) || (!once && (!days.length || (repeat === "monthly" && !weeks.length)));
   const today = localDate(Date.now(), tz);
 
   return (
@@ -125,27 +149,37 @@ export function ScheduleModal({
           <Label htmlFor={`${id}-n`}>Name</Label>
           <input id={`${id}-n`} className={inputCls} value={name} onChange={(e) => setName(e.target.value)} placeholder={once ? "Smith wedding" : "Sunday morning"} maxLength={120} required />
         </div>
-        <div className="grid gap-3 sm:grid-cols-2">
-          <div>
-            <Label htmlFor={`${id}-p`}>Playlist</Label>
-            <PlaylistSelect id={`${id}-p`} value={playlistId} onChange={setPlaylistId} playlists={playlists} />
-          </div>
-          <div>
-            <Label htmlFor={`${id}-t`}>Screens</Label>
-            <TargetPicker
-              id={`${id}-t`}
-              targetType={targetType}
-              targetId={targetId}
-              onChange={(t, tid) => {
-                setTargetType(t);
-                setTargetId(tid);
-              }}
-              screens={screens}
-              groups={groups}
-              allowAll
-            />
-          </div>
-        </div>
+        <fieldset className="space-y-2">
+          <legend className="text-sm font-medium text-slate-700 dark:text-slate-200">What plays where</legend>
+          {items.map((r, n) => (
+            <div key={r.key} className="grid items-end gap-2 sm:grid-cols-[1fr_1fr_auto]">
+              <div>
+                <label htmlFor={`${id}-t${r.key}`} className={n === 0 ? "block text-xs text-slate-600 dark:text-slate-300" : "sr-only"}>
+                  Screens{items.length > 1 ? ` (${n + 1} of ${items.length})` : ""}
+                </label>
+                <TargetPicker id={`${id}-t${r.key}`} targetType={r.targetType} targetId={r.targetId} onChange={(t, tid) => setRow(r.key, { targetType: t, targetId: tid })} screens={screens} groups={groups} allowAll />
+              </div>
+              <div>
+                <label htmlFor={`${id}-p${r.key}`} className={n === 0 ? "block text-xs text-slate-600 dark:text-slate-300" : "sr-only"}>
+                  Playlist{items.length > 1 ? ` (${n + 1} of ${items.length})` : ""}
+                </label>
+                <PlaylistSelect id={`${id}-p${r.key}`} value={r.playlistId} onChange={(v) => setRow(r.key, { playlistId: v })} playlists={playlists} />
+              </div>
+              {items.length > 1 ? (
+                <button type="button" className={btnCls} aria-label={`Remove screens ${n + 1} of ${items.length}`} onClick={() => setItems((rows) => rows.filter((x) => x.key !== r.key))}>
+                  <X className="h-4 w-4" aria-hidden />
+                </button>
+              ) : null}
+            </div>
+          ))}
+          {duplicate ? <p className="text-sm text-rose-700 dark:text-rose-300">The same screen, group or &quot;all screens&quot; is listed twice. Give each one playlist.</p> : null}
+          {items.length < SIGNAGE_SCHEDULE_ITEMS_MAX ? (
+            <button type="button" className={btnCls} onClick={() => setItems((rows) => [...rows, newRow({ playlistId: rows[rows.length - 1]?.playlistId ?? null })])}>
+              <Plus className="h-4 w-4" aria-hidden /> Add screens
+            </button>
+          ) : null}
+          {items.length > 1 ? <p className="text-xs text-slate-500 dark:text-slate-400">A screen that is listed more than once (a group, and the screen in it) plays the most specific row: the screen over its group over all screens.</p> : null}
+        </fieldset>
 
         <fieldset>
           <legend className="text-sm font-medium text-slate-700 dark:text-slate-200">Happens</legend>

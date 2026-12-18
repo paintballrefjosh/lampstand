@@ -732,3 +732,21 @@ the 14-day manifest.
 - **Agent 1.2.10.** `drive_tv`: once a reading taken after the command says the TV is as wanted (on, or standby), that switch is over at
   once (`tv_switch_until = 0`). Before, the next retry read the TV again, and a person who had turned it back on in between was
   overruled. An unconfirmed switch is still retried. Needs the new agent uploaded as a release to reach the Pis.
+
+## Schedule entries with several screens (2026-12-18)
+
+An entry is its times and power flags plus **one or more items**: (screen, group or all) + playlist, in `signage_schedule_items`
+(migration 0117; `position` keeps the order). So "Sunday morning, every TV" is one entry, with a playlist per screen or group
+where they differ. Rules:
+
+- The entry's own columns (`target_type`, `target_id`, `playlist_id`) hold the FIRST item, written with every save, so the release
+  before this one still reads a whole entry; an entry with no item rows (written by that release) is read from them
+  (`scheduleItemsOfRow`) and the `signage-schedule-adopt` job gives it rows. A later release drops the columns.
+- The compiler gets one `CompileSchedule` per item, all with the entry's id (`SignageService.compileSchedules`). **When more than one
+  item of an entry reaches a screen, the most specific plays** (screen over group over all; `reaching` in `compile.ts`), so "all
+  screens except this one" is an item for all and an item for that screen. The entry counts once for the power rules.
+- The conflict check judges each item against every other entry; the same target listed twice in one entry is refused.
+- API: `items` on create and update (the whole list is replaced); `targetType`/`targetId`/`playlistId` alone are the one-item short form
+  (refused on update when the entry has several items). The answer carries `items` with names, and the first item's old fields.
+- Deleting a screen or group takes its items from every entry; an entry left with none is deleted. A playlist in an item of a running
+  entry cannot be deleted.

@@ -28,6 +28,7 @@ const TABLES = [
   "signage_devices",
   "signage_found",
   "signage_overrides",
+  "signage_schedule_items",
   "signage_schedules",
   "signage_power_schedules",
   "signage_screen_groups",
@@ -195,6 +196,53 @@ describe.skipIf(!url)("signage against a real database", () => {
     await expect(content.endSchedule(listed.find((x) => x.name === "Every day")!.id)).rejects.toThrow(/one-time/);
   });
 
+  it("an entry has several screens and playlists: each screen plays its own, the most specific item wins, and a deleted screen leaves the others", async () => {
+    const media = await readyImage();
+    const item = { mediaId: media, folderId: null, durationS: null, enabled: true, validFrom: null, validUntil: null };
+    const mk = (name: string) => content.createPlaylist({ name, description: "", defaultImageDurationS: 8, isAdhoc: false, items: [item] }, null);
+    const [fb, general, special] = [await mk("Fallback"), await mk("General"), await mk("Special")];
+    const screen = (name: string) => content.createScreen({ name, locationId: null, orientation: "landscape", resolution: "1080p", tvControl: "none", rokuIp: null, hdmiInput: null, fallbackPlaylistId: fb.id, groupIds: [], notes: "", enabled: true });
+    const [one, two, three] = [await screen("One"), await screen("Two"), await screen("Three")];
+    const entry = await content.createSchedule(
+      createSignageScheduleSchema.parse({
+        name: "Every day",
+        kind: "weekly",
+        daysOfWeek: [1, 2, 3, 4, 5, 6, 7],
+        startTime: "00:00",
+        endTime: "23:59",
+        items: [
+          { targetType: "all", playlistId: general.id },
+          { targetType: "screen", targetId: one.id, playlistId: special.id },
+          { targetType: "screen", targetId: two.id, playlistId: special.id },
+        ],
+      }),
+      null,
+    );
+    expect(entry.items.map((i) => i.targetName)).toEqual(["All screens", "One", "Two"]);
+    expect(entry).toMatchObject({ targetType: "all", playlistName: "General" });
+    const at = new Date(Date.now() + 2 * 3600_000);
+    at.setUTCMinutes(0, 0, 0);
+    expect((await compiler.preview(one.id, at)).playlistId).toBe(special.id);
+    expect((await compiler.preview(three.id, at)).playlistId).toBe(general.id);
+    // The same screen twice in one entry is refused; so is a playlist that does not exist.
+    await expect(content.updateSchedule(entry.id, { items: [{ targetType: "screen", targetId: one.id, playlistId: special.id }, { targetType: "screen", targetId: one.id, playlistId: general.id }] })).rejects.toThrow(/twice/);
+    await expect(content.updateSchedule(entry.id, { items: [{ targetType: "all", targetId: null, playlistId: "00000000-0000-4000-8000-000000000000" }] })).rejects.toThrow();
+    // A second entry on any of those screens at the same priority conflicts, once, naming the first.
+    await expect(content.createSchedule(createSignageScheduleSchema.parse({ name: "Clash", kind: "weekly", daysOfWeek: [1, 2, 3, 4, 5, 6, 7], startTime: "01:00", endTime: "02:00", targetType: "screen", targetId: three.id, playlistId: special.id }), null)).rejects.toThrow(/Every day/);
+    // The short form on an entry with several screens asks for items.
+    await expect(content.updateSchedule(entry.id, { playlistId: special.id })).rejects.toThrow(/several screens/);
+    // Deleting a screen takes its item; the first one is mirrored into the entry's own columns again.
+    await content.deleteScreen(one.id);
+    let now = (await content.listSchedules()).find((x) => x.id === entry.id)!;
+    expect(now.items.map((i) => i.targetName)).toEqual(["All screens", "Two"]);
+    // Deleting the screens the last items name removes the entry.
+    await content.updateSchedule(entry.id, { items: [{ targetType: "screen", targetId: two.id, playlistId: special.id }] });
+    now = (await content.listSchedules()).find((x) => x.id === entry.id)!;
+    expect(now).toMatchObject({ targetName: "Two", playlistName: "Special" });
+    await content.deleteScreen(two.id);
+    expect((await content.listSchedules()).some((x) => x.id === entry.id)).toBe(false);
+  });
+
   it("converts rows from before the merge: old weekly rules get a kind and a 1-5 priority, old events become one-time entries", async () => {
     const media = await readyImage();
     const pl = await content.createPlaylist({ name: "P", description: "", defaultImageDurationS: 8, isAdhoc: false, items: [{ mediaId: media, folderId: null, durationS: null, enabled: true, validFrom: null, validUntil: null }] }, null);
@@ -206,8 +254,10 @@ describe.skipIf(!url)("signage against a real database", () => {
     );
     // Read correctly even before the job has run.
     expect((await content.listSchedules()).find((x) => x.name === "Old")).toMatchObject({ kind: "weekly", priority: 4 });
-    expect(await content.adoptLegacySchedules()).toBe(2);
+    // Two rows converted, then each gets the one item its own columns hold.
+    expect(await content.adoptLegacySchedules()).toBe(4);
     expect(await content.adoptLegacySchedules()).toBe(0);
+    expect(Number((await q(`SELECT count(*) AS n FROM signage_schedule_items`)).rows[0].n)).toBe(2);
     const all = await content.listSchedules();
     expect(all.find((x) => x.name === "Old")).toMatchObject({ kind: "weekly", priority: 4 });
     expect(all.find((x) => x.name === "Old event")).toMatchObject({ id: ov.rows[0].id, kind: "once", priority: 5, targetType: "all", forcePowerOn: true, state: "active" });

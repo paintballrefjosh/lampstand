@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { CalendarRange, Clapperboard, Cpu, ListVideo, Power, BookOpen, Settings, Tv, Map as MapIcon, type LucideIcon } from "lucide-react";
-import { clockDifference, PERMISSIONS, screenTvView, type ScreenTvView, type SignageDeviceProblem, type SignagePlaylist, type SignageScreen, type SignageScreenGroup } from "@lampstand/shared";
+import { clockDifference, PERMISSIONS, scheduleItemsSummary, screenTvView, type ScreenTvView, type SignageDeviceProblem, type SignagePlaylist, type SignageSchedule, type SignageScreen, type SignageScreenGroup } from "@lampstand/shared";
 import { can, sendJson, useViewer, type Viewer } from "@/components/assets-ui";
 import { AlertDots } from "@/components/nav-dropdown";
 import { useTabAlerts } from "@/lib/use-tab-alerts";
@@ -216,6 +216,13 @@ export function DayPicker({ value, onChange, idPrefix }: { value: number[]; onCh
 export function targetText(t: { targetType: string; targetName: string }): string {
   if (t.targetType === "all") return "All screens";
   return t.targetType === "group" ? `Group: ${t.targetName}` : t.targetName;
+}
+
+/** What an entry plays where, in one phrase: "Sunday playlist on Lobby TV #1", or "3 screens: Lobby TV #1 and 2 more". */
+export function entryWhere(e: Pick<SignageSchedule, "items">): string {
+  if (e.items.length === 1) return `${e.items[0]!.playlistName} on ${targetText(e.items[0]!)}`;
+  const names = new Set(e.items.map((i) => i.playlistName));
+  return `${e.items.length} screens, ${names.size === 1 ? [...names][0] : `${names.size} playlists`}: ${scheduleItemsSummary(e.items.map((i) => ({ targetName: targetText(i) })))}`;
 }
 
 /** Pick "all screens" (when `allowAll`), a screen group or one screen. */

@@ -163,6 +163,28 @@ export const signageSchedules = pgTable("signage_schedules", {
   updatedAt: timestamp("updated_at").notNull().defaultNow(),
 });
 
+/**
+ * What an entry plays where: one or more screen (or group, or all) + playlist pairs (migration 0117). `signage_schedules` keeps the
+ * first item's target and playlist in its own columns as well, so the release before this one still reads a whole entry; an
+ * entry with no item rows (written by that release) is read from those columns. A later release drops them.
+ */
+export const signageScheduleItems = pgTable(
+  "signage_schedule_items",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    scheduleId: uuid("schedule_id")
+      .notNull()
+      .references(() => signageSchedules.id, { onDelete: "cascade" }),
+    position: integer("position").notNull().default(0),
+    targetType: text("target_type").notNull(),
+    targetId: uuid("target_id"),
+    playlistId: uuid("playlist_id")
+      .notNull()
+      .references(() => signagePlaylists.id, { onDelete: "cascade" }),
+  },
+  (t) => ({ scheduleIdx: index("signage_schedule_items_schedule_idx").on(t.scheduleId, t.position), targetIdx: index("signage_schedule_items_target_idx").on(t.targetType, t.targetId) }),
+);
+
 /** One-off events from before migration 0093. Read only by the `signage-schedule-adopt` job, which moves them into `signage_schedules`; dropped in a later release. */
 export const signageOverrides = pgTable(
   "signage_overrides",

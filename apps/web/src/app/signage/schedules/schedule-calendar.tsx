@@ -5,7 +5,7 @@ import { createPortal } from "react-dom";
 import { ChevronLeft, ChevronRight, Plus } from "lucide-react";
 import { describeSignageRepeat, localDate, signagePriorityLabel, type SignagePlaylist, type SignageSchedule, type SignageScreen, type SignageScreenGroup } from "@lampstand/shared";
 import { usePoll } from "@/lib/use-poll";
-import { btnCls, targetText, useSignageJson, useSignagePerms } from "../signage-ui";
+import { btnCls, entryWhere, useSignageJson, useSignagePerms } from "../signage-ui";
 import { ScheduleModal, type ModalStart } from "./schedule-form";
 import { byDay, dayTitle, entryMatches, hmOf, monthGrid, monthKey, monthTitle, occurrences, shiftMonth, timeOnDay, type Occurrence } from "./schedule-model";
 
@@ -32,7 +32,7 @@ export function Chip({ o, day, onPick, onMenu }: { o: Occurrence; day: string; o
   const time = timeOnDay(o, day);
   const start = o.firstDay === day ? o.startHm : "cont.";
   // The spoken name starts with the chip's own words (axe label-content-name-mismatch: voice control finds it by them).
-  const name = `${start} ${e.name}${e.enabled ? "" : " off"}, ${e.enabled ? "" : "switched off, "}${time}: ${e.playlistName} on ${targetText(e)}, priority ${signagePriorityLabel(e.priority)}`;
+  const name = `${start} ${e.name}${e.enabled ? "" : " off"}, ${e.enabled ? "" : "switched off, "}${time}: ${entryWhere(e)}, priority ${signagePriorityLabel(e.priority)}`;
   return (
     <button
       type="button"
@@ -341,7 +341,7 @@ export function DayPanel({ day, items, tz, canEdit, onEdit, onAdd }: { day: stri
                   {o.entry.enabled ? null : <span className="ml-2 rounded border border-slate-400 px-1.5 py-0.5 text-xs font-semibold">Switched off</span>}
                 </p>
                 <p className="text-sm">
-                  {o.entry.playlistName} on {targetText(o.entry)}
+                  {entryWhere(o.entry)}
                 </p>
                 <p className="text-xs">
                   {whenText(o.entry, tz)} · {signagePriorityLabel(o.entry.priority)} priority

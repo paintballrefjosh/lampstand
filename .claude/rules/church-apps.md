@@ -149,3 +149,5 @@ Design and limits: [docs/attendance.md](../../docs/attendance.md). Rules that ar
 **Screens page TV state (2026-12-17).** The OFF frame comes from `screenTvView` (the Pi's own reading of the TV, then the schedule), never from `powerNow` alone; a TV that answers nothing while off is marked per screen (`tv_silent_when_off`). Change it: update the Guide as well.
 
 **Power times** are the setting `signage.power_times` (default off; migration 0116 turns it on where times exist). Code that needs power times asks `SignageService.powerTimesOn()`; the compiler passes none when off. **The agent never repeats a switch the TV has confirmed** (`drive_tv`, 1.2.10): do not add a re-send after a reading shows the wanted state.
+
+**Schedule items** (`signage_schedule_items`, migration 0117): an entry's what-plays-where is its items, not its own `target_*`/`playlist_id` columns, which only mirror the first item for the previous release. Read through `scheduleItemsOfRow` / `compileSchedules`; write through `writeScheduleItems`; code that removes a screen or group goes through `removeTargetFromSchedules`. A new reader of schedules must handle several items per entry.

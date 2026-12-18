@@ -11,6 +11,7 @@ function entry(over: Partial<SignageSchedule>): SignageSchedule {
     id: "e",
     name: "Sunday",
     kind: "weekly",
+    items: [{ targetType: "screen", targetId: S1, targetName: "Foyer", playlistId: "p", playlistName: "P" }],
     targetType: "screen",
     targetId: S1,
     targetName: "Foyer",
@@ -65,10 +66,19 @@ describe("schedule month model", () => {
     expect(offDays.every((o) => o.entry.enabled === false)).toBe(true);
   });
 
-  it("filters by screen (its own, its groups', all screens) or by group", () => {
+  it("filters by screen (its own, its groups', all screens) or by group, over every item of an entry", () => {
     const screens = [{ id: S1, groupIds: [G] }] as never;
-    expect(entryMatches(entry({ targetType: "group", targetId: G }), `screen:${S1}`, screens)).toBe(true);
-    expect(entryMatches(entry({ targetType: "all", targetId: null }), `group:${G}`, screens)).toBe(true);
-    expect(entryMatches(entry({ targetType: "screen", targetId: S1 }), `group:${G}`, screens)).toBe(false);
+    const one = (targetType: "screen" | "group" | "all", targetId: string | null) => entry({ items: [{ targetType, targetId, targetName: "x", playlistId: "p", playlistName: "P" }] });
+    expect(entryMatches(one("group", G), `screen:${S1}`, screens)).toBe(true);
+    expect(entryMatches(one("all", null), `group:${G}`, screens)).toBe(true);
+    expect(entryMatches(one("screen", S1), `group:${G}`, screens)).toBe(false);
+    const several = entry({
+      items: [
+        { targetType: "screen", targetId: "00000000-0000-4000-8000-0000000000ff", targetName: "Other", playlistId: "p", playlistName: "P" },
+        { targetType: "screen", targetId: S1, targetName: "Foyer", playlistId: "q", playlistName: "Q" },
+      ],
+    });
+    expect(entryMatches(several, `screen:${S1}`, screens)).toBe(true);
+    expect(entryMatches(several, "screen:00000000-0000-4000-8000-0000000000aa", screens)).toBe(false);
   });
 });
