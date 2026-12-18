@@ -69,7 +69,7 @@ export function ScheduleModal({
   const [lastDay, setLastDay] = useState(initial?.endDate ?? "");
   const [priority, setPriority] = useState(initial?.priority ?? (urgent ? 5 : SIGNAGE_PRIORITY_DEFAULT));
   const [forcePowerOn, setForcePowerOn] = useState(initial?.forcePowerOn ?? urgent);
-  const [offAtEnd, setOffAtEnd] = useState(initial?.offAtEnd ?? false);
+  const [offAtEnd, setOffAtEnd] = useState(initial?.offAtEnd ?? true);
   const [enabled, setEnabled] = useState(initial?.enabled ?? true);
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);

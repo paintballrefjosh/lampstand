@@ -168,12 +168,19 @@ export async function signageTests({ test, assert, fetchWithCookies, jar }) {
     });
 
     await test("signage: power times; a playlist in use cannot lose its media", async () => {
+      // Power times are a setting (Signage settings, off by default). The smoke run never changes it: with it off, adding one is refused.
+      const features = await admin("/api/v1/signage/features");
+      const powerTimes = (await features.res.json()).powerTimes === true;
       const p = await admin("/api/v1/signage/power", { method: "POST", ...json({ name: `[smoke] power ${stamp}`, targetType: "screen", targetId: screen.id, daysOfWeek: [7], onTime: "08:00", offTime: "13:00" }) });
       const text = await p.res.text();
-      assert(p.res.status === 200 || p.res.status === 201, `power ${p.res.status}: ${text}`);
-      made.power.push(JSON.parse(text).id);
-      const same = await admin("/api/v1/signage/power", { method: "POST", ...json({ name: "[smoke] same", targetType: "all", targetId: null, daysOfWeek: [1], onTime: "08:00", offTime: "08:00" }) });
-      assert(same.res.status === 400, `equal on/off times gave ${same.res.status}`);
+      if (powerTimes) {
+        assert(p.res.status === 200 || p.res.status === 201, `power ${p.res.status}: ${text}`);
+        made.power.push(JSON.parse(text).id);
+        const same = await admin("/api/v1/signage/power", { method: "POST", ...json({ name: "[smoke] same", targetType: "all", targetId: null, daysOfWeek: [1], onTime: "08:00", offTime: "08:00" }) });
+        assert(same.res.status === 400, `equal on/off times gave ${same.res.status}`);
+      } else {
+        assert(p.res.status === 400, `a power time with power times off gave ${p.res.status}: ${text}`);
+      }
       const del = await admin(`/api/v1/signage/media/${media.id}`, { method: "DELETE" });
       assert(del.res.status === 409, `deleting media a playlist uses gave ${del.res.status}`);
     });

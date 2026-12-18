@@ -483,3 +483,39 @@ export function forgetVerdict(startedBootId: string | null, p: SignageReleasePro
   }
   return { wait: true };
 }
+
+// ---------------------------------------------------------------- what a screen's tile says about its TV
+
+export interface ScreenTvView {
+  /** "off" draws the black OFF frame; "unknown" keeps the picture but says the state is not known. */
+  state: "on" | "off" | "unknown";
+  /** One plain sentence saying where that came from. */
+  reason: string;
+}
+
+/**
+ * Whether the TV of a screen is off, for the Screens page. The TV's own answer (read by the Pi, over CEC or the Roku) wins
+ * over the schedule: a TV turned off with its remote is off whatever the schedule says. A TV that only answers while it is on
+ * (`silentWhenOff`) is off when it gives no answer. With no answer the schedule is the only evidence there is.
+ */
+export function screenTvView(s: {
+  enabled: boolean;
+  powerNow: "on" | "off" | "unmanaged";
+  tvControl: string;
+  silentWhenOff: boolean;
+  hasPi: boolean;
+  piOnline: boolean;
+  reading: { power: "on" | "standby" | "unknown" } | null;
+}): ScreenTvView {
+  if (!s.enabled) return { state: "off", reason: "Switched off in the dashboard" };
+  const bySchedule: ScreenTvView = { state: "off", reason: "TV off by its power schedule" };
+  if (s.powerNow === "off" && (!s.hasPi || !s.piOnline || s.tvControl === "none" || !s.reading)) return bySchedule;
+  if (!s.hasPi || s.tvControl === "none") return { state: "unknown", reason: "" };
+  if (!s.piOnline) return { state: "unknown", reason: "The Pi is not answering, so the TV's state is not known" };
+  const power = s.reading?.power ?? "unknown";
+  if (power === "standby") return { state: "off", reason: "TV reports standby" };
+  if (power === "on") return { state: "on", reason: "TV reports it is on" };
+  if (s.silentWhenOff) return { state: "off", reason: "TV gives no answer, which this TV does when it is off" };
+  if (s.powerNow === "off") return { ...bySchedule, reason: "TV off by its power schedule (it does not report its state)" };
+  return { state: "unknown", reason: "TV does not report its state" };
+}

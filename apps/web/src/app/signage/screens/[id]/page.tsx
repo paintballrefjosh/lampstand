@@ -12,7 +12,7 @@ import { ScreenFormModal } from "../../screen-form";
 import { LivePanel } from "../../live-panel";
 import { ScreenCalendar } from "../../schedules/schedule-calendar";
 import { PreviewDetail } from "../../screen-preview";
-import { ErrorLine, Forbidden, Label, TvFrame, btnCls, dangerCls, inputCls, useSignageJson, useSignagePerms, when } from "../../signage-ui";
+import { ErrorLine, Forbidden, Label, TvFrame, tvViewOf, btnCls, dangerCls, inputCls, useSignageJson, useSignagePerms, when } from "../../signage-ui";
 
 export default function SignageScreenPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
@@ -130,12 +130,20 @@ function NowAndWhy({ screen }: { screen: SignageScreen }) {
     };
   }, [screen.id, at, screen.updatedAt]);
   const first = p?.items[0];
+  const view = tvViewOf(screen, p?.power ?? screen.powerNow, !at);
   return (
     <section aria-labelledby={`${id}-h`} className="space-y-3 rounded-lg border border-slate-300 p-4 dark:border-slate-800">
       <h2 id={`${id}-h`} className="text-base font-semibold text-slate-900 dark:text-slate-100">
         {at ? "Shown at the chosen time" : "Showing now"}
       </h2>
-      <TvFrame screen={{ ...screen, powerNow: p?.power ?? screen.powerNow }} thumb={first ? `/api/signage/media/${first.mediaId}/thumb` : null} label={first ? first.name : "Nothing showing"} />
+      <TvFrame orientation={screen.orientation} view={view} thumb={first ? `/api/signage/media/${first.mediaId}/thumb` : null} label={first ? first.name : "Nothing showing"} />
+      {view.reason ? (
+        <p className="text-sm text-slate-600 dark:text-slate-300" data-testid="tv-state">
+          {view.state === "off" ? "TV off: " : view.state === "on" ? "TV on: " : "TV state not known: "}
+          {view.reason}
+          {!at && screen.tvReading?.at && screen.tvReading.power !== "unknown" ? <span className="text-slate-500 dark:text-slate-400"> (read {when(screen.tvReading.at)})</span> : null}
+        </p>
+      ) : null}
       <div>
         <Label htmlFor={`${id}-at`} hint="Pick any time to see what this screen would show then (in this computer's time).">
           Look at another time

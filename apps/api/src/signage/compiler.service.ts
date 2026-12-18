@@ -68,13 +68,14 @@ export class SignageCompiler implements OnModuleInit {
   }
 
   async load(): Promise<LoadedContent> {
-    const [pls, items, media, schedules, power, folders] = await Promise.all([
+    const [pls, items, media, schedules, power, folders, powerTimes] = await Promise.all([
       this.db.select().from(signagePlaylists),
       this.db.select().from(signagePlaylistItems).orderBy(signagePlaylistItems.position),
       this.db.select().from(signageMedia),
       this.db.select().from(signageSchedules),
       this.db.select().from(signagePowerSchedules),
       this.content.folders(),
+      this.content.powerTimesOn(),
     ]);
     const playlists: Record<string, CompilePlaylist> = {};
     for (const p of pls) playlists[p.id] = { id: p.id, name: p.name, defaultImageDurationS: p.defaultImageDurationS, items: [] };
@@ -83,7 +84,7 @@ export class SignageCompiler implements OnModuleInit {
       playlists,
       media: Object.fromEntries(media.map((m) => [m.id, { id: m.id, sha256: m.sha256, kind: m.kind as SignageMediaKind | null, durationS: m.durationS, sizeBytes: m.sizeBytes, status: m.status as SignageMediaStatus, hasAudio: m.hasAudio }])),
       schedules: schedules.map(scheduleRowToCompile),
-      power: power.map((p) => ({ ...p, targetType: p.targetType as SignageTargetType })),
+      power: (powerTimes ? power : []).map((p) => ({ ...p, targetType: p.targetType as SignageTargetType })),
       playlistNames: new Map(pls.map((p) => [p.id, p.name])),
       mediaNames: new Map(media.map((m) => [m.sha256 ?? m.id, m.name])),
       mediaIds: new Map(media.map((m) => [m.sha256 ?? m.id, m.id])),
@@ -114,6 +115,7 @@ export class SignageCompiler implements OnModuleInit {
 
   /** One pass of the job. */
   async tick(now: Date = new Date()): Promise<void> {
+    await this.content.noticePowerTimesChange();
     const tz = await this.content.zone();
     const p = zonedParts(now, tz);
     const today = startOfDayInZone(now, tz);
@@ -264,6 +266,7 @@ export class SignageCompiler implements OnModuleInit {
         rokuIp: s.rokuIp,
         rokuSerial: s.rokuSerial,
         hdmiInput: s.hdmiInput as SignageTvInput | null,
+        tvSilentWhenOff: s.tvSilentWhenOff,
         liveInput: s.liveInput as SignageTvInput | null,
         liveTimerUuid: s.liveTimerUuid,
         liveTimerName: s.liveTimerName,
@@ -277,8 +280,9 @@ export class SignageCompiler implements OnModuleInit {
         manifestDirty: s.manifestDirtyAt !== null,
         manifestVersion: s.manifestVersion,
         device: d ? { id: d.id, name: d.name, ip: d.ip, status: d.status as SignageDeviceStatus, online: !!d.lastSeenAt && now.getTime() - d.lastSeenAt.getTime() < SIGNAGE_ONLINE_MS, lastSeenAt: d.lastSeenAt?.toISOString() ?? null } : null,
-        now: m ? { playlistId: plId, playlistName: plId ? (content.playlistNames.get(plId) ?? null) : null, source: entry ? (names.get(entry.source) ?? sourceLabel(entry.source)) : "Logo slide", until: entry?.end ?? null } : null,
+        now: m ? { playlistId: plId, playlistName: plId ? (content.playlistNames.get(plId) ?? null) : null, source: entry ? (names.get(entry.source) ?? sourceLabel(entry.source)) : "Logo slide", until: entry && entry !== m.timeline[m.timeline.length - 1] ? entry.end : null } : null,
         powerNow: power ?? "unmanaged",
+        tvReading: null,
         check: null,
         shotAt: null,
         createdAt: s.createdAt.toISOString(),

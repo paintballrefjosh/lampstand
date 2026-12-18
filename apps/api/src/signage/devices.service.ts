@@ -315,6 +315,17 @@ export class SignageDevices {
     return out;
   }
 
+  /** What each screen's Pi last read from its TV, for the Screens page. A Pi that is not answering has no reading. */
+  async tvReadingsByScreen(): Promise<Map<string, { power: "on" | "standby" | "unknown"; at: string | null }>> {
+    const rows = await this.db.select().from(signageDevices).where(and(isNotNull(signageDevices.screenId), eq(signageDevices.status, "active"), eq(signageDevices.enabled, true)));
+    const out = new Map<string, { power: "on" | "standby" | "unknown"; at: string | null }>();
+    for (const d of await this.dtos(rows)) {
+      if (!d.screenId || !d.online || !d.latest) continue;
+      out.set(d.screenId, { power: d.latest.tvPower ?? "unknown", at: d.lastSeenAt });
+    }
+    return out;
+  }
+
   /** When each screen's Pi last sent a picture of its TV. */
   async shotTimesByScreen(): Promise<Map<string, Date>> {
     const rows = await this.db

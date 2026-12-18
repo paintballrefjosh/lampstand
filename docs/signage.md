@@ -489,7 +489,7 @@ works once the key is restricted), `os-update`, `release` (above), `key add|remo
   `created_by`.
 - `signage_playlists`, `signage_playlist_items` (`position`, `duration_s`, `enabled`, `valid_from`, `valid_until`; `media_id` or `folder_id`), `signage_folders`.
 - `signage_screens`: `name`, `location_id`, `orientation`, `width`/`height`, `tv_control` `roku_ecp|cec|none`, `roku_ip`,
-  `roku_serial`, `hdmi_input`, `fallback_playlist_id`, `manifest_dirty_at`, `enabled`.
+  `roku_serial`, `hdmi_input`, `tv_silent_when_off` (migration 0115), `fallback_playlist_id`, `manifest_dirty_at`, `enabled`.
 - `signage_groups` + `signage_screen_groups` (shown as **screen groups**).
 - `signage_schedules` (one row per schedule entry: `kind` `once|weekly|monthly`; `starts_at`/`ends_at` for once; `days_of_week`
   jsonb, `month_weeks` jsonb (1-4, -1 = last), `start_time`/`end_time` wall-clock on `site.timezone` and optional
@@ -708,3 +708,27 @@ clean.
 15. Everything is built now against a simulated Pi and tested on hardware afterwards.
 16. From the first draft: portrait supported, all muted, no approval workflow, an "all screens" emergency event at top
     priority, Wi-Fi by default with Ethernet also working.
+
+
+## Screens page: is the TV off? (2026-12-17)
+
+The OFF frame on a Screens tile is `screenTvView` (`packages/shared/src/signage/devices.ts`), not the schedule alone. Order: a disabled
+screen is off; otherwise the Pi's own reading of the TV (`tvPower` from its status, passed on as `SignageScreen.tvReading` by
+`tvReadingsByScreen`, only for a Pi that is answering) wins: standby is off, on is on. No reading falls back to the schedule
+(`powerNow`, which includes the 10-minute off window after "switch off when it ends") and otherwise the state is "unknown": the
+picture stays and the line says the TV does not report its state. **A screen with `tv_silent_when_off` (a TV that answers nothing
+while off, such as the Sceptre sets) counts no answer as off**; it never overrides an answer. A Pi that is not answering gives no
+reading. The tile and the screen's page both say where the answer came from. Before this, a TV turned off any other way than the
+schedule kept showing its last picture. The fallback playlist has no end, so the tile says "until further notice" rather than the end of
+the 14-day manifest.
+
+## Power times are a setting; a confirmed switch is final (2026-12-17)
+
+- **`signage.power_times`** ("Use power times", Signage settings, default off). Off hides the Power tab, refuses adding or editing a power
+  time (400) and makes the compiler ignore the stored ones (they are kept; turning it on brings them back). Entries still turn TVs on
+  (`forcePowerOn`) and off (`offAtEnd`, now ticked by default on a new entry). Migration 0116 sets it on where a power time already exists.
+  `SignageService.noticePowerTimesChange` (called by every compile tick, state in `job_state` `signage-compile/power-times`) marks every
+  screen to compile when the value changed. `GET /signage/features` tells the pages; "All TVs on/off" moved to the Screens page (admin).
+- **Agent 1.2.10.** `drive_tv`: once a reading taken after the command says the TV is as wanted (on, or standby), that switch is over at
+  once (`tv_switch_until = 0`). Before, the next retry read the TV again, and a person who had turned it back on in between was
+  overruled. An unconfirmed switch is still retried. Needs the new agent uploaded as a release to reach the Pis.

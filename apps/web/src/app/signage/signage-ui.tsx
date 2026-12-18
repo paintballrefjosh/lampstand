@@ -4,23 +4,80 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { CalendarRange, Clapperboard, Cpu, ListVideo, Power, BookOpen, Settings, Tv, Map as MapIcon, type LucideIcon } from "lucide-react";
-import { clockDifference, PERMISSIONS, type SignageDeviceProblem, type SignagePlaylist, type SignageScreen, type SignageScreenGroup } from "@lampstand/shared";
-import { can, useViewer, type Viewer } from "@/components/assets-ui";
+import { clockDifference, PERMISSIONS, screenTvView, type ScreenTvView, type SignageDeviceProblem, type SignagePlaylist, type SignageScreen, type SignageScreenGroup } from "@lampstand/shared";
+import { can, sendJson, useViewer, type Viewer } from "@/components/assets-ui";
 import { AlertDots } from "@/components/nav-dropdown";
 import { useTabAlerts } from "@/lib/use-tab-alerts";
 
 /** Every page of the module, its settings included (docs/signage.md section 6: you stay within the module). */
-const TABS: Array<{ href: string; label: string; Icon: LucideIcon; need: string; alertTab?: string; match: (p: string) => boolean }> = [
+const TABS: Array<{ href: string; label: string; Icon: LucideIcon; need: string; alertTab?: string; feature?: "powerTimes"; match: (p: string) => boolean }> = [
   { href: "/signage", label: "Screens", Icon: Tv, need: PERMISSIONS.SIGNAGE_READ_ANY, alertTab: "screens", match: (p) => p === "/signage" || p.startsWith("/signage/screens") },
   { href: "/signage/floorplan", label: "Floor plan", Icon: MapIcon, need: PERMISSIONS.SIGNAGE_READ_ANY, match: (p) => p.startsWith("/signage/floorplan") },
   { href: "/signage/schedules", label: "Schedule", Icon: CalendarRange, need: PERMISSIONS.SIGNAGE_READ_ANY, match: (p) => p.startsWith("/signage/schedules") },
   { href: "/signage/playlists", label: "Playlists", Icon: ListVideo, need: PERMISSIONS.SIGNAGE_READ_ANY, match: (p) => p.startsWith("/signage/playlists") },
   { href: "/signage/media", label: "Media", Icon: Clapperboard, need: PERMISSIONS.SIGNAGE_READ_ANY, match: (p) => p.startsWith("/signage/media") },
-  { href: "/signage/power", label: "Power", Icon: Power, need: PERMISSIONS.SIGNAGE_READ_ANY, match: (p) => p.startsWith("/signage/power") },
+  { href: "/signage/power", label: "Power", Icon: Power, need: PERMISSIONS.SIGNAGE_READ_ANY, feature: "powerTimes", match: (p) => p.startsWith("/signage/power") },
   { href: "/signage/devices", label: "Devices", Icon: Cpu, need: PERMISSIONS.SIGNAGE_ADMIN, alertTab: "devices", match: (p) => p.startsWith("/signage/devices") },
   { href: "/signage/settings", label: "Settings", Icon: Settings, need: PERMISSIONS.SIGNAGE_ADMIN, match: (p) => p.startsWith("/signage/settings") || p.startsWith("/signage/security") },
   { href: "/signage/guide", label: "Guide", Icon: BookOpen, need: PERMISSIONS.SIGNAGE_READ_ANY, match: (p) => p.startsWith("/signage/guide") },
 ];
+
+/** What the module has switched on (Signage settings). Null until known, so a tab that depends on one stays hidden meanwhile. */
+export function useSignageFeatures(): { powerTimes: boolean } | null {
+  const [f, setF] = useState<{ powerTimes: boolean } | null>(null);
+  useEffect(() => {
+    let canceled = false;
+    fetch("/api/signage/features", { credentials: "same-origin", cache: "no-store" })
+      .then((r) => (r.ok ? (r.json() as Promise<{ powerTimes: boolean }>) : null))
+      .then((x) => !canceled && x && setF(x))
+      .catch(() => undefined);
+    return () => {
+      canceled = true;
+    };
+  }, []);
+  return f;
+}
+
+/** "All TVs on" and "All TVs off" (a signage admin's): on the Screens page, and on the Power page where there is one. */
+export function AllTvsButtons() {
+  const perms = useSignagePerms();
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [busy, setBusy] = useState(false);
+  async function all(state: "on" | "off") {
+    if (!window.confirm(`Switch every TV ${state} now? A TV is switched again only when a schedule entry or power time next changes.`)) return;
+    setBusy(true);
+    setMsg(null);
+    try {
+      const r = await sendJson<{ results: Array<{ screenId: string; name: string; ok: boolean; message: string }> }>("/api/signage/power-all", "POST", { state });
+      const failed = r.results.filter((x) => !x.ok);
+      const done = r.results.length - failed.length;
+      setMsg({
+        ok: failed.length === 0,
+        text: r.results.length === 0 ? "No screen has TV control set up." : `${done} switched ${state}${failed.length ? `; not reached: ${failed.map((f) => `${f.name} (${f.message})`).join(", ")}` : "."}`,
+      });
+    } catch (e) {
+      setMsg({ ok: false, text: (e as Error).message });
+    } finally {
+      setBusy(false);
+    }
+  }
+  if (!perms.admin) return null;
+  return (
+    <>
+      <button type="button" className={btnCls} disabled={busy} onClick={() => void all("on")}>
+        All TVs on
+      </button>
+      <button type="button" className={dangerCls} disabled={busy} onClick={() => void all("off")}>
+        All TVs off
+      </button>
+      {msg ? (
+        <p role="status" className={`basis-full text-sm ${msg.ok ? "text-emerald-700 dark:text-emerald-300" : "text-rose-700 dark:text-rose-300"}`}>
+          {msg.text}
+        </p>
+      ) : null}
+    </>
+  );
+}
 
 /** The module's tab row. The Devices tab carries how many Pis need attention (and new ones found). */
 export function SignageTabs() {
@@ -29,6 +86,7 @@ export function SignageTabs() {
   const [attention, setAttention] = useState(0);
   const admin = can(me, PERMISSIONS.SIGNAGE_ADMIN);
   const alerts = useTabAlerts("/signage");
+  const features = useSignageFeatures();
   useEffect(() => {
     if (!admin) return;
     let canceled = false;
@@ -50,7 +108,7 @@ export function SignageTabs() {
   }, [admin]);
   return (
     <nav aria-label="Signage" className="mb-6 flex flex-wrap items-center gap-1 border-b border-slate-300 text-sm dark:border-slate-800">
-      {TABS.filter((t) => !me || can(me, t.need)).map((t) => {
+      {TABS.filter((t) => (!me || can(me, t.need)) && (!t.feature || features?.[t.feature])).map((t) => {
         const active = t.match(pathname);
         return (
           <Link
@@ -252,13 +310,26 @@ export function ErrorLine({ text }: { text: string | null }) {
   );
 }
 
+/** What the tile says about a screen's TV: its own answer first, then the schedule (see `screenTvView`). `live` false = judge by the schedule only (a time other than now). */
+export function tvViewOf(screen: Pick<SignageScreen, "enabled" | "powerNow" | "tvControl" | "tvSilentWhenOff" | "device" | "tvReading">, powerNow: SignageScreen["powerNow"] = screen.powerNow, live = true): ScreenTvView {
+  return screenTvView({
+    enabled: screen.enabled,
+    powerNow,
+    tvControl: screen.tvControl,
+    silentWhenOff: screen.tvSilentWhenOff,
+    hasPi: live && !!screen.device,
+    piOnline: !!screen.device?.online,
+    reading: live ? screen.tvReading : null,
+  });
+}
+
 /**
  * A screen drawn as a TV: a dark bezel around a 16:9 (or 9:16) picture, the item playing now if one is known, and a small
  * stand. Used for every screen tile so the page reads as the wall of TVs it manages.
  */
-export function TvFrame({ screen, thumb, label }: { screen: Pick<SignageScreen, "orientation" | "powerNow" | "enabled">; thumb: string | null; label: string }) {
-  const portrait = screen.orientation === "portrait";
-  const off = screen.powerNow === "off" || !screen.enabled;
+export function TvFrame({ orientation, view, thumb, label }: { orientation: SignageScreen["orientation"]; view: ScreenTvView; thumb: string | null; label: string }) {
+  const portrait = orientation === "portrait";
+  const off = view.state === "off";
   return (
     <div className="flex flex-col items-center">
       <div className={`relative overflow-hidden rounded-md border-[6px] border-slate-900 bg-slate-950 shadow-md dark:border-black ${portrait ? "aspect-[9/16] w-1/2" : "aspect-video w-full"}`}>
@@ -268,7 +339,7 @@ export function TvFrame({ screen, thumb, label }: { screen: Pick<SignageScreen, 
         ) : (
           <div className="flex h-full w-full items-center justify-center text-xs uppercase tracking-widest text-slate-400">{off ? "Off" : "No picture"}</div>
         )}
-        <span className={`absolute bottom-1 right-1 h-1.5 w-1.5 rounded-full ${off ? "bg-rose-500" : "bg-emerald-400"}`} aria-hidden />
+        <span className={`absolute bottom-1 right-1 h-1.5 w-1.5 rounded-full ${off ? "bg-rose-500" : view.state === "on" ? "bg-emerald-400" : "bg-slate-400"}`} aria-hidden />
       </div>
       <div className="h-2 w-10 rounded-b-sm bg-slate-400 dark:bg-slate-700" aria-hidden />
     </div>

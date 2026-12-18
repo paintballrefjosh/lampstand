@@ -1,12 +1,13 @@
 "use client";
 
+import Link from "next/link";
 import { useId, useState } from "react";
 import { Plus, Power } from "lucide-react";
 import type { SignagePowerSchedule, SignageScreen, SignageScreenGroup } from "@lampstand/shared";
 import { PageTitle } from "@/components/page-title";
 import { sendJson } from "@/components/assets-ui";
 import { Modal } from "../../monitoring/network-cisco/cisco-ui";
-import { DayPicker, ErrorLine, Forbidden, Label, TargetPicker, btnCls, dangerCls, daysText, inputCls, primaryCls, targetText, useSignageJson, useSignagePerms } from "../signage-ui";
+import { AllTvsButtons, DayPicker, ErrorLine, Forbidden, Label, TargetPicker, btnCls, dangerCls, daysText, inputCls, primaryCls, targetText, useSignageFeatures, useSignageJson, useSignagePerms } from "../signage-ui";
 
 /** When TVs are on. A screen with no power rule is left as it is; outside its "on" times a managed screen is off. */
 export default function SignagePowerPage() {
@@ -15,27 +16,7 @@ export default function SignagePowerPage() {
   const screens = useSignageJson<SignageScreen[]>("screens");
   const groups = useSignageJson<SignageScreenGroup[]>("groups");
   const [editing, setEditing] = useState<SignagePowerSchedule | "new" | null>(null);
-  const [allMsg, setAllMsg] = useState<{ ok: boolean; text: string } | null>(null);
-  const [busy, setBusy] = useState(false);
-
-  async function all(state: "on" | "off") {
-    if (!window.confirm(`Switch every TV ${state} now? Their power schedules put them back at the next change.`)) return;
-    setBusy(true);
-    setAllMsg(null);
-    try {
-      const r = await sendJson<{ results: Array<{ screenId: string; name: string; ok: boolean; message: string }> }>("/api/signage/power-all", "POST", { state });
-      const failed = r.results.filter((x) => !x.ok);
-      const done = r.results.length - failed.length;
-      setAllMsg({
-        ok: failed.length === 0,
-        text: r.results.length === 0 ? "No screen has TV control set up." : `${done} switched ${state}${failed.length ? `; not reached: ${failed.map((f) => `${f.name} (${f.message})`).join(", ")}` : "."}`,
-      });
-    } catch (e) {
-      setAllMsg({ ok: false, text: (e as Error).message });
-    } finally {
-      setBusy(false);
-    }
-  }
+  const features = useSignageFeatures();
 
   if (rules.forbidden) return <Forbidden />;
   return (
@@ -48,24 +29,26 @@ export default function SignagePowerPage() {
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
-          {perms.admin ? (
-            <>
-              <button type="button" className={btnCls} disabled={busy} onClick={() => void all("on")}>
-                All TVs on
-              </button>
-              <button type="button" className={dangerCls} disabled={busy} onClick={() => void all("off")}>
-                All TVs off
-              </button>
-            </>
-          ) : null}
-          {perms.write ? (
+          <AllTvsButtons />
+          {perms.write && features?.powerTimes ? (
             <button type="button" className={primaryCls} onClick={() => setEditing("new")}>
               <Plus className="h-4 w-4" aria-hidden /> Add on times
             </button>
           ) : null}
         </div>
       </div>
-      {allMsg ? <p className={`text-sm ${allMsg.ok ? "text-emerald-700 dark:text-emerald-300" : "text-rose-700 dark:text-rose-300"}`}>{allMsg.text}</p> : null}
+      {features && !features.powerTimes ? (
+        <p className="rounded-md border border-dashed border-slate-300 p-4 text-sm text-slate-600 dark:border-slate-700 dark:text-slate-300">
+          Power times are turned off, so the times below do not apply and none can be added.{" "}
+          {perms.admin ? (
+            <>
+              Turn them on in <Link href="/signage/settings" className="text-brand-600 underline hover:no-underline dark:text-brand-400">Signage settings</Link> (Use power times).
+            </>
+          ) : (
+            "A Signage administrator can turn them on in Signage settings."
+          )}
+        </p>
+      ) : null}
       {rules.data === null ? (
         <p className="text-sm text-slate-500 dark:text-slate-400">Loading…</p>
       ) : rules.data.length === 0 ? (

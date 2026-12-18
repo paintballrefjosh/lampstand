@@ -163,6 +163,7 @@ export const ROUTE_RULES: RouteRule[] = [
   { pattern: "POST|PATCH /signage/folders/**", status: "excluded", reason: "the library's folders are arranged by people in the web app, beside the pictures" },
   { pattern: "GET /signage/media/:id/file", status: "excluded", reason: "the picture or video itself, for the web page's preview" },
   { pattern: "GET /signage/media/:id/thumb", status: "excluded", reason: "a thumbnail for the web page" },
+  { pattern: "GET /signage/features", status: "excluded", reason: "tells the web pages which tabs to draw (the Power tab follows the Use power times setting)" },
   { pattern: "GET /signage/screens/:id/screenshot", status: "excluded", reason: "a picture for the web page; signage_screens_list carries the check and when it was taken" },
   { pattern: "GET|POST|PUT|PATCH /signage/floorplan/**", status: "excluded", reason: "the floor plan is laid out by dragging screens onto pictures in the web app" },
   { pattern: "DELETE /signage/**", status: "excluded", reason: NO_DELETE },

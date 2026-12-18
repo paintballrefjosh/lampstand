@@ -67,8 +67,8 @@ export class SignageController {
 
   /** The screens with their screen check (a screen with no Pi has none). */
   private async withChecks(screens: SignageScreen[]): Promise<SignageScreen[]> {
-    const [checks, shots] = await Promise.all([this.devices.checksByScreen(), this.devices.shotTimesByScreen()]);
-    return screens.map((s) => ({ ...s, check: checks.get(s.id) ?? null, shotAt: shots.get(s.id)?.toISOString() ?? null }));
+    const [checks, shots, readings] = await Promise.all([this.devices.checksByScreen(), this.devices.shotTimesByScreen(), this.devices.tvReadingsByScreen()]);
+    return screens.map((s) => ({ ...s, check: checks.get(s.id) ?? null, shotAt: shots.get(s.id)?.toISOString() ?? null, tvReading: readings.get(s.id) ?? null }));
   }
 
   // ------------------------------------------------------------ media
@@ -352,6 +352,13 @@ export class SignageController {
   @Audited({ action: "signage.schedule.end", resourceType: "signage_schedule", resourceIdFromParams: idParam })
   endSchedule(@Param("id", ParseUUIDPipe) id: string) {
     return this.content.endSchedule(id);
+  }
+
+  /** What the module's pages need to know to draw themselves (the menu hides Power while power times are off). */
+  @Get("features")
+  @RequirePermissions(PERMISSIONS.SIGNAGE_READ_ANY)
+  async features() {
+    return { powerTimes: await this.content.powerTimesOn() };
   }
 
   @Get("power")

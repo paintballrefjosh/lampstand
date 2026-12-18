@@ -96,6 +96,7 @@ export const signageScreens = pgTable("signage_screens", {
   rokuIp: text("roku_ip"),
   rokuSerial: text("roku_serial"),
   hdmiInput: text("hdmi_input"),
+  tvSilentWhenOff: boolean("tv_silent_when_off").notNull().default(false),
   liveInput: text("live_input"),
   liveTimerUuid: text("live_timer_uuid"),
   liveTimerName: text("live_timer_name"),

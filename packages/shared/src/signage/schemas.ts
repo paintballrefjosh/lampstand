@@ -193,6 +193,8 @@ export const createSignageScreenSchema = z
     tvControl: z.enum(SIGNAGE_TV_CONTROLS).default("none"),
     rokuIp: z.string().ipv4().nullable().default(null),
     hdmiInput: z.enum(SIGNAGE_TV_INPUTS).nullable().default(null),
+    /** The TV answers nothing at all while it is off (some only take the on command), so no answer means off. */
+    tvSilentWhenOff: z.boolean().default(false),
     /** The TV input carrying the live feed (null = no live feed), and the ProPresenter timer that switches to it. */
     liveInput: z.enum(SIGNAGE_TV_INPUTS).nullable().optional(),
     liveTimerUuid: z.string().max(100).nullable().optional(),
@@ -216,6 +218,7 @@ export const updateSignageScreenSchema = z
     tvControl: z.enum(SIGNAGE_TV_CONTROLS).optional(),
     rokuIp: z.string().ipv4().nullable().optional(),
     hdmiInput: z.enum(SIGNAGE_TV_INPUTS).nullable().optional(),
+    tvSilentWhenOff: z.boolean().optional(),
     liveInput: z.enum(SIGNAGE_TV_INPUTS).nullable().optional(),
     liveTimerUuid: z.string().max(100).nullable().optional(),
     liveTimerName: z.string().max(200).nullable().optional(),
@@ -267,6 +270,8 @@ export interface SignageScreen {
   rokuIp: string | null;
   rokuSerial: string | null;
   hdmiInput: SignageTvInput | null;
+  /** The TV says nothing while it is off, so an unanswered question means off (see `screenTvView`). */
+  tvSilentWhenOff: boolean;
   liveInput: SignageTvInput | null;
   liveTimerUuid: string | null;
   liveTimerName: string | null;
@@ -285,6 +290,8 @@ export interface SignageScreen {
   device: SignageDeviceSummary | null;
   now: SignageNowPlaying | null;
   powerNow: "on" | "off" | "unmanaged";
+  /** What the Pi last read from the TV itself; null for a screen with no Pi. Filled in by the route, not the compiler. */
+  tvReading: { power: "on" | "standby" | "unknown"; at: string | null } | null;
   /** null for a screen with no Pi. Filled in by the route, not the compiler. */
   check: SignageScreenCheck | null;
   /** When the Pi last sent a picture of its TV (see `GET /signage/screens/:id/screenshot`); null = none. Filled in by the route. */
