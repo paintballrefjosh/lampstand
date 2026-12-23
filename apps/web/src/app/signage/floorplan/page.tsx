@@ -3,7 +3,7 @@
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { ChevronDown, ImageUp, Map as MapIcon, Pencil, Plus, Trash2 } from "lucide-react";
-import { nudgePlacement, type SignageFloor, type SignageFloorPlan, type SignageFloorPlacement, type SignageScreen } from "@lampstand/shared";
+import { freePlacement, nudgePlacement, type SignageFloor, type SignageFloorPlan, type SignageFloorPlacement, type SignageScreen } from "@lampstand/shared";
 import { PageTitle } from "@/components/page-title";
 import { sendJson } from "@/components/assets-ui";
 import { usePoll } from "@/lib/use-poll";
@@ -383,7 +383,7 @@ export default function SignageFloorPlanPage() {
                 <li key={s.id} className="flex items-center justify-between gap-2 rounded border border-slate-300 px-2 py-1 text-sm dark:border-slate-800">
                   <span className="truncate">{s.name}</span>
                   {perms.write ? (
-                    <button type="button" className={btnCls} aria-label={`Place ${s.name} on ${floor.name}`} onClick={() => { move(s.id, { x: 0.5, y: 0.5 }, 0); setSelected(s.id); }}>
+                    <button type="button" className={btnCls} aria-label={`Place ${s.name} on ${floor.name}`} onClick={() => { move(s.id, freePlacement(placements), 0); setSelected(s.id); }}>
                       Place
                     </button>
                   ) : null}

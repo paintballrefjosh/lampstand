@@ -55,13 +55,23 @@ describe("nextScheduleStart", () => {
   });
 });
 
-import { nudgePlacement, saveFloorPlacementsSchema } from "@lampstand/shared";
+import { freePlacement, nudgePlacement, saveFloorPlacementsSchema } from "@lampstand/shared";
 
 describe("signage floor plan helpers", () => {
   it("moves a screen by the arrow keys and keeps it on the picture", () => {
     expect(nudgePlacement({ x: 0.5, y: 0.5 }, 1, 0)).toEqual({ x: 0.51, y: 0.5 });
     expect(nudgePlacement({ x: 0.5, y: 0.5 }, 0, -1, 0.05)).toEqual({ x: 0.5, y: 0.45 });
     expect(nudgePlacement({ x: 0.995, y: 0.002 }, 1, -1)).toEqual({ x: 1, y: 0 });
+  });
+  it("puts a new screen on the middle, and the next ones beside it, never on top of another", () => {
+    const placed: Array<{ x: number; y: number }> = [];
+    for (let i = 0; i < 21; i++) placed.push(freePlacement(placed));
+    expect(placed[0]).toEqual({ x: 0.5, y: 0.5 });
+    expect(placed[1]).toEqual({ x: 0.5, y: 0.62 });
+    expect(new Set(placed.map((p) => `${p.x},${p.y}`)).size).toBe(21);
+    expect(placed.every((p) => p.x > 0 && p.x < 1 && p.y > 0 && p.y < 1)).toBe(true);
+    expect(freePlacement(placed)).toEqual({ x: 0.5, y: 0.5 });
+    expect(freePlacement([{ x: 0.52, y: 0.47 }])).toEqual({ x: 0.5, y: 0.62 });
   });
   it("refuses a place outside the picture", () => {
     const id = "00000000-0000-4000-8000-000000000001";

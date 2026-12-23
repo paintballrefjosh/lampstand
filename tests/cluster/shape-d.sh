@@ -21,6 +21,7 @@ export SIM_DIR
 HOST="${SIM_HOST:-$(hostname -I | awk '{print $1}')}"
 export SIM_HOST="$HOST"
 LB_PORT="${SHAPE_D_LB_PORT:-8300}"
+NODES="${SHAPE_D_NODES:-2}"   # `test` and the load balancer use the first two (tests/updater/cluster.sh wants three)
 DB_NAME=sd-db
 S3_NAME=sd-s3
 LB_NAME=sd-lb
@@ -121,12 +122,12 @@ cmd_up() {
   # shellcheck disable=SC1090
   set -a; . "$STATE"; set +a
   echo "== two app nodes, each configured the way INSTALL.md says for shape D"
-  $SIM nodeonly 1 2 && $SIM nodeonly 2 2 || die "could not create the nodes"
+  for n in $(seq "$NODES"); do $SIM nodeonly "$n" "$NODES" || die "could not create the nodes"; done
   echo "== migrate and seed once, then start both nodes"
   $SIM in 1 bash scripts/cluster.sh migrate 2>&1 | grep -E "^\[migrate\]|rror" | tail -3
   $SIM in 1 bash scripts/cluster.sh seed 2>&1 | grep -E "^\[seed\] done|rror" | tail -2
-  for n in 1 2; do $SIM in "$n" bash scripts/cluster.sh up >/dev/null 2>&1; done
-  for n in 1 2; do wait_healthy "$n" || die "node $n did not become healthy"; done
+  for n in $(seq "$NODES"); do $SIM in "$n" bash scripts/cluster.sh up >/dev/null 2>&1; done
+  for n in $(seq "$NODES"); do wait_healthy "$n" || die "node $n did not become healthy"; done
   echo "== the load balancer"
   start_balancer
   sleep 3

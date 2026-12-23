@@ -25,7 +25,6 @@ Built 2026-12-07 (see `docs/signage.md`, "Screen checks, thumbnails, sound, reso
 - [ ] Per-screen resolution: a TV that does not accept the forced mode
 - [ ] Lifting the read-only root from Apply settings on a real Pi
 - [ ] Screen thumbnails and the red screen check on a real wall
-- [ ] Floor plan: "Place" puts every screen on the exact middle, so a second one hides the first until it is moved (seen 2026-12-23)
 
 ## mdadm detail and ProPresenter playlists: left to try
 
@@ -39,14 +38,6 @@ Built 2026-12-07. mdadm: built-in `mdadm-detail` (see `docs/service-monitoring.m
 - [ ] ProPresenter, with someone watching: does triggering a playlist item (`/v1/playlist/{playlist}/{index}/trigger`) keep ProPresenter in the playlist? If so, offer jumping to the start of an item. Commands there are GETs: never try one without the operator's go-ahead (21.4.2)
 - [ ] ProPresenter: decide about remote extras: clear single layers, timers, macros, looks, stage messages
 
-## Decide: keep "mdadm-detail" separate, or merge it into "mdadm"
-
-Added 2026-12-07. Built as a separate built-in so existing services keep running only `cat /proc/mdstat`: built-ins are looked up live, so adding the `sudo -n` command to the existing template would have run it on current hosts without anyone confirming it.
-
-- [ ] Review and decide. Keep two templates (nothing changes for current hosts; people must pick the detail one and confirm the command), or merge into one (one template to choose, but needs a way to ask people to confirm the new command on existing services first, and `BUILTIN_TEMPLATE_VERSION` is already 5)
-- [ ] If merged: remove `mdadm-detail` from `builtins.ts`, move its collector into `mdadm`, and update `docs/service-monitoring.md`, `.claude/rules/monitoring.md` and `apps/api/test/service-mdadm-detail.test.ts`
-
-
 ## Upgrades from the web interface: left to try
 
 Built 2026-12-17 (`docs/upgrade-gui.md`, all four phases): Admin > Updates upgrades a server or a cluster. Tried on one host only.
@@ -55,5 +46,3 @@ Built 2026-12-17 (`docs/upgrade-gui.md`, all four phases): Admin > Updates upgra
 - [ ] The runner pulling published images (`IMAGE_REGISTRY`) instead of building
 - [ ] A checkout on a network file system
 - [ ] A host other than Ubuntu
-- [ ] An installation on YugabyteDB
-- [ ] An interrupted rollback: it is not noticed, the newer version is only offered again. Decide whether that is enough

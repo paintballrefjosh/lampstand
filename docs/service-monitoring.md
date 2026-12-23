@@ -353,7 +353,7 @@ scraping with Prometheus would be less work.
 
 ## mdadm detail (2026-12-07)
 
-Built-in `mdadm-detail`: the plain mdadm template plus an optional `sudo -n` collector for `mdadm --detail` (state, size, update time, active/working/failed/spare counts, rebuild status, mismatch count from `/sys/block/mdX/md/mismatch_cnt`, and each member disk with its state and udev serial). The engine's `members.join` adds the detail row's fields (prefix `d_`) to the matching array's row. Sudo commands run as `sudo -n sh -c ...`, so a sudoers rule for them is a rule for sh, which is root: the page's "needs" text says so. Tested with the real healthy capture and a made-up degraded one; no degraded array was ever made on a real machine. Not built: last consistency-check time. SMART health is its own template (below).
+Built-in `mdadm-detail`: the plain mdadm template plus an optional `sudo -n` collector for `mdadm --detail` (state, size, update time, active/working/failed/spare counts, rebuild status, mismatch count from `/sys/block/mdX/md/mismatch_cnt`, and each member disk with its state and udev serial). The engine's `members.join` adds the detail row's fields (prefix `d_`) to the matching array's row. Sudo commands run as `sudo -n sh -c ...`, so a sudoers rule for them is a rule for sh, which is root: the page's "needs" text says so. Tested with the real healthy capture and a made-up degraded one; no degraded array was ever made on a real machine. Not built: last consistency-check time. SMART health is its own template (below). **Decided 2026-12-23: it stays separate from `mdadm`.** Built-ins are looked up live, so a sudo command added to `mdadm` would start running on existing hosts without anyone having confirmed it.
 
 ## SMART disk health (2026-12-22)
 

@@ -181,6 +181,6 @@ roll back by itself. A failed build or migration puts the code back before anyth
   Every rule about which nodes and which version is `planUpgrade` (`packages/shared/src/upgrade.ts`,
   `apps/api/test/upgrade-plan.test.ts`), never the page or the supervisor. An updater one release old runs beside a newer API
   in the middle of a rollout: a change to how steps are claimed raises `UPGRADE_PROTOCOL`, which refuses a cluster whose
-  updaters are older. Test: `tests/updater/cluster.sh up|run|down` (three simulated nodes).
+  updaters are older. Test: `tests/updater/cluster.sh up [yugabyte]|run|down` (three simulated nodes; `yugabyte`: a YugabyteDB and object store they do not run, where no backup is taken).
 - It cannot run on the dev host's prod stack for the same reason nothing else can (shared `./data`): test with the fake
   harness, and `--dev` on the dev stack.

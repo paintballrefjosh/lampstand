@@ -1,7 +1,7 @@
 // Upgrades a three-node cluster through the API, as the Updates page does. Run by tests/updater/cluster.sh against its
 // simulated cluster only. PHASE=good|fail; BASES (one address per node, used like a load balancer), REPOSITORY, TARGET.
 const BASES = process.env.BASES.split(",");
-const { REPOSITORY, TARGET, PHASE } = process.env;
+const { REPOSITORY, TARGET, PHASE, ENGINE } = process.env;
 const EMAIL = "regression-test@local";
 const FIRST = "regression-default-pwd";
 const PASSWORD = "regression-smoke-pwd-1";
@@ -97,7 +97,9 @@ if (PHASE === "fail") {
   check("can be told to stop after this node", r.status === 201, `status ${r.status} ${JSON.stringify(r.json)}`);
   s = await status(over, 1500);
   check("finishes that node and no other", states(s) === "sim-1:succeeded sim-2:canceled sim-3:canceled" && s.rollout.state === "canceled", states(s) + logs(s));
-  check("the first node took the backup", !!s?.rollout?.steps[0].log.includes("backup done"));
+  // A database the nodes do not run cannot be backed up by the script, which must say so.
+  if (ENGINE === "yugabyte") check("the log says that the external database was not backed up", !!s?.rollout?.steps[0].log.includes("the database is external"), logs(s));
+  else check("the first node took the backup", !!s?.rollout?.steps[0].log.includes("backup done"));
 
   s = await status(offering(["sim-2", "sim-3"]), 480);
   check("then offers only the nodes that are behind", !!s && offering(["sim-2", "sim-3"])(s), JSON.stringify({ b: s?.blockers, p: s?.plan }));

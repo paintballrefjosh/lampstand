@@ -2,7 +2,7 @@ import { test, expect, type Page } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 
 // The signage floor plan: placing, dragging, the arrow keys, Delete, and axe in light and dark, desktop and 390 px. Makes a
-// building, a floor and two screens with no Pi through the API and removes them.
+// building, a floor and three screens with no Pi through the API and removes them.
 const TEST_USER = "regression-test@local";
 const TEST_DEFAULT_PASSWORD = "regression-default-pwd";
 const TEST_NEW_PASSWORD = "regression-changed-pwd-1";
@@ -38,7 +38,7 @@ test("signage floor plan: place, drag, arrow keys, Delete, and no accessibility 
   test.skip(!!me && Array.isArray(me.permissions) && !me.permissions.includes("signage:admin"), "the regression account is not a Signage admin here");
 
   const stamp = Date.now();
-  const names = [`[e2e] Plan A ${stamp}`, `[e2e] Plan B ${stamp}`];
+  const names = [`[e2e] Plan A ${stamp}`, `[e2e] Plan B ${stamp}`, `[e2e] Plan C ${stamp}`];
   const post = async (path: string, data: unknown) => {
     const r = await api.post(path, { data });
     expect(r.status(), path).toBeLessThan(300);
@@ -48,6 +48,7 @@ test("signage floor plan: place, drag, arrow keys, Delete, and no accessibility 
   const floor = await post("/api/signage/floorplan/floors", { buildingId: building.id, name: "Main floor" });
   const a = await post("/api/signage/screens", { name: names[0] });
   const b = await post("/api/signage/screens", { name: names[1] });
+  const c = await post("/api/signage/screens", { name: names[2] });
   const saved = async (): Promise<Placement[]> => {
     const plan = (await (await api.get("/api/signage/floorplan")).json()) as { buildings: Array<{ floors: Array<{ id: string; placements: Placement[] }> }> };
     return plan.buildings.flatMap((x) => x.floors).find((f) => f.id === floor.id)!.placements;
@@ -84,6 +85,10 @@ test("signage floor plan: place, drag, arrow keys, Delete, and no accessibility 
     await expect.poll(async () => await at(a.id)).toMatchObject({ x: 0.5, y: 0.5 });
     expect(await at(b.id)).toMatchObject({ x: expect.closeTo(0.25, 1), y: expect.closeTo(0.25, 1) });
 
+    // A third one, placed while A is still on the middle, goes beside it instead of on top.
+    await page.getByRole("button", { name: `Place ${names[2]} on Main floor` }).click();
+    await expect.poll(async () => await at(c.id)).toMatchObject({ x: 0.5, y: 0.62 });
+
     // The keyboard: arrows move it a step (Shift: a bigger one), several presses are all kept, focus stays on it.
     await chip(page, 0).focus();
     await page.keyboard.press("ArrowRight");
@@ -99,7 +104,7 @@ test("signage floor plan: place, drag, arrow keys, Delete, and no accessibility 
     await chip(page, 0).focus();
     await page.keyboard.press("Delete");
     await expect(page.getByRole("button", { name: `Place ${names[0]} on Main floor` })).toBeVisible();
-    await expect.poll(async () => (await saved()).map((p) => p.screenId)).toEqual([b.id]);
+    await expect.poll(async () => (await saved()).map((p) => p.screenId).sort((x) => (x === b.id ? -1 : 1))).toEqual([b.id, c.id]);
 
     // The menu opens from the keyboard; Escape closes it and gives the focus back.
     const trigger = page.getByRole("button", { name: /^Building: / });
@@ -135,5 +140,6 @@ test("signage floor plan: place, drag, arrow keys, Delete, and no accessibility 
     await api.delete(`/api/signage/floorplan/buildings/${building.id}`);
     await api.delete(`/api/signage/screens/${a.id}`);
     await api.delete(`/api/signage/screens/${b.id}`);
+    await api.delete(`/api/signage/screens/${c.id}`);
   }
 });

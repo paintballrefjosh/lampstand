@@ -39,3 +39,16 @@ export function nudgePlacement(p: { x: number; y: number }, dx: number, dy: numb
   const clamp = (v: number) => Math.round(Math.min(1, Math.max(0, v)) * 10000) / 10000;
   return { x: clamp(p.x + dx * step), y: clamp(p.y + dy * step) };
 }
+
+/**
+ * Where a newly placed screen goes: the middle, or the nearest spot around it that no other screen covers, so a second one
+ * never hides the first. With every spot taken it is the middle again.
+ */
+export function freePlacement(taken: ReadonlyArray<{ x: number; y: number }>): { x: number; y: number } {
+  for (const x of [0.5, 0.25, 0.75]) {
+    for (const y of [0.5, 0.62, 0.38, 0.74, 0.26, 0.86, 0.14]) {
+      if (!taken.some((p) => Math.abs(p.x - x) < 0.12 && Math.abs(p.y - y) < 0.1)) return { x, y };
+    }
+  }
+  return { x: 0.5, y: 0.5 };
+}
