@@ -2,14 +2,16 @@
 
 Status: **all four phases built** (2026-12-17): a server or a cluster can be upgraded from Admin > Updates, and the
 installer asks whether to turn it on. **Not tried:** a cluster on separate machines, pulling published images from the
-runner, a checkout on a network file system, a host other than Ubuntu, a YugabyteDB installation.
+runner, a checkout on a network file system, a host other than Ubuntu. Three nodes on YugabyteDB with an
+external object store were upgraded (with a migration) and taken back on 2026-12-23; there the script takes no backup and says so.
 
 How phase 4 differs from the text below:
 
 - An interrupted run is finished, not repaired. The updater compares the build the app reports (`cluster_nodes`) with the
   commit checked out; when the app is behind, or `data/upgrade/drained` is left, the node is **unfinished** and the checked-out
   version is offered again. `upgrade.sh` then treats what runs as the old version, for the plan and for going back.
-- An interrupted **rollback** (checkout older than what runs) is not detected; the newer version is simply offered again.
+- An interrupted **rollback** (checkout older than what runs) is not detected; the newer version is simply offered again. Decided
+  2026-12-23: that is enough, since upgrading again (or going back again) recovers it.
 - The installer asks, in a git clone with an `origin`; default no.
 
 How phase 3 differs from the text below:
