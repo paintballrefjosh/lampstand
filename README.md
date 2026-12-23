@@ -4,7 +4,7 @@
 [![CodeQL](https://github.com/paintballrefjosh/lampstand/actions/workflows/codeql.yml/badge.svg?branch=master)](https://github.com/paintballrefjosh/lampstand/actions/workflows/codeql.yml)
 [![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/paintballrefjosh/lampstand/badge)](https://scorecard.dev/viewer/?uri=github.com/paintballrefjosh/lampstand)
 [![codecov](https://codecov.io/gh/paintballrefjosh/lampstand/graph/badge.svg)](https://codecov.io/gh/paintballrefjosh/lampstand)
-[![Version](https://img.shields.io/badge/version-v3.20-blue)](./packages/shared/src/version.ts)
+[![Version](https://img.shields.io/badge/version-v3.21-blue)](./packages/shared/src/version.ts)
 [![License: AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-blue)](./LICENSE)
 
 > "Nor do people light a lamp and put it under a basket, but on a stand, and it gives light to
@@ -103,7 +103,7 @@ edited by that module's admins. **Admin** is only for site administrators and si
 
 ## Architecture in one paragraph
 
-Next.js 15 frontend + NestJS backend + a Postgres-wire database (CockroachDB bundled, or your own
+Next.js 16 frontend + NestJS backend + a Postgres-wire database (CockroachDB bundled, or your own
 CockroachDB or YugabyteDB) + an S3-compatible object store (Garage bundled, or your own) + Meilisearch,
 all behind Caddy on a single host port (default **:8100**,
 HTTP only — terminate HTTPS upstream). Auth.js handles Google and Microsoft Entra SSO

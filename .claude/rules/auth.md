@@ -160,7 +160,7 @@ audit snapshot.
   `SameSite=Lax` still lets another origin of the same site (a sibling subdomain) post a form, multipart uploads
   included. `SessionGuard` refuses a non-GET carrying a session cookie whose `Sec-Fetch-Site` is cross-site/same-site or
   whose `Origin` is not the request's host (or the `APP_URL` list); a request with neither header (scripts, the web's
-  own server-side calls) passes. The web middleware applies the same rule to its route handlers (they proxy server-side,
+  own server-side calls) passes. The web proxy (`src/proxy.ts`) applies the same rule to its route handlers (they proxy server-side,
   where the browser's headers never reach the API), except `/api/auth/*` (Auth.js has its own CSRF token).
 - **Public reset routes** (`/auth/tokens/request-reset`, `/consume`) share the strict 10/min/IP bucket. A reset email is
   sent at most once per account per 5 minutes; a link is claimed with one conditional UPDATE (single use under
