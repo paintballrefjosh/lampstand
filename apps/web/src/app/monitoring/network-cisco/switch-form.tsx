@@ -173,7 +173,7 @@ export function SwitchFormModal({
               type="checkbox"
               checked={form.enabled}
               onChange={(e) => setForm({ ...form, enabled: e.target.checked })}
-              className="mt-0.5 h-4 w-4 rounded border-slate-300 text-brand-600 dark:text-brand-400 dark:border-slate-700"
+              className="mt-0.5 h-4 w-4 rounded-sm border-slate-300 text-brand-600 dark:text-brand-400 dark:border-slate-700"
             />
             <span>
               <span className="block font-medium">Monitoring</span>
@@ -207,7 +207,7 @@ export function SwitchFormModal({
         ) : null}
 
         <label className="inline-flex items-center gap-2">
-          <input type="checkbox" checked={form.checkPortState} onChange={(e) => setForm({ ...form, checkPortState: e.target.checked })} className="h-4 w-4 rounded border-slate-300 text-brand-600 dark:text-brand-400 dark:border-slate-700" />
+          <input type="checkbox" checked={form.checkPortState} onChange={(e) => setForm({ ...form, checkPortState: e.target.checked })} className="h-4 w-4 rounded-sm border-slate-300 text-brand-600 dark:text-brand-400 dark:border-slate-700" />
           <span>Port state monitoring</span>
         </label>
         <label className={`ml-6 flex items-start gap-2 ${form.checkPortState ? "" : "opacity-50"}`}>
@@ -216,7 +216,7 @@ export function SwitchFormModal({
             checked={form.checkPortChannels}
             disabled={!form.checkPortState}
             onChange={(e) => setForm({ ...form, checkPortChannels: e.target.checked })}
-            className="mt-0.5 h-4 w-4 rounded border-slate-300 text-brand-600 dark:text-brand-400 disabled:cursor-not-allowed dark:border-slate-700"
+            className="mt-0.5 h-4 w-4 rounded-sm border-slate-300 text-brand-600 dark:text-brand-400 disabled:cursor-not-allowed dark:border-slate-700"
           />
           <span>
             Include port-channels
@@ -244,7 +244,7 @@ export function SwitchFormModal({
                     checked={form.alertPrefs[c.key]}
                     disabled={disabled}
                     onChange={(e) => setForm({ ...form, alertPrefs: { ...form.alertPrefs, [c.key]: e.target.checked } })}
-                    className="mt-0.5 h-4 w-4 rounded border-slate-300 text-brand-600 dark:text-brand-400 disabled:cursor-not-allowed dark:border-slate-700"
+                    className="mt-0.5 h-4 w-4 rounded-sm border-slate-300 text-brand-600 dark:text-brand-400 disabled:cursor-not-allowed dark:border-slate-700"
                   />
                   <span>
                     <span className="block text-sm">{c.label}</span>

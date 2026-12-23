@@ -104,7 +104,7 @@ export default async function AdminPermissionsPage() {
                       <td key={g.id} className="px-3 py-1.5 text-center">
                         {tier ? (
                           <span
-                            className={`inline-block rounded px-1.5 py-0.5 text-[10px] font-medium ${TIER_BG[tier]}`}
+                            className={`inline-block rounded-sm px-1.5 py-0.5 text-[10px] font-medium ${TIER_BG[tier]}`}
                           >
                             {TIER_LABEL[tier]}
                           </span>

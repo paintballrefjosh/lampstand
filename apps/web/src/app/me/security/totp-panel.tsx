@@ -145,7 +145,7 @@ export function TotpPanel({ initialEnabled }: { initialEnabled: boolean }) {
           <summary className="cursor-pointer text-slate-500 dark:text-slate-400">
             Can&apos;t scan? Show the setup key
           </summary>
-          <code className="mt-2 block break-all rounded bg-slate-100 p-2 text-xs dark:bg-slate-800">
+          <code className="mt-2 block break-all rounded-sm bg-slate-100 p-2 text-xs dark:bg-slate-800">
             {otpauth}
           </code>
         </details>

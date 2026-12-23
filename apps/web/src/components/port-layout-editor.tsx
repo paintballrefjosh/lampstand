@@ -324,7 +324,7 @@ export function PortLayoutEditor({
           tabIndex={0}
           onPointerDown={onPointerDown}
           onKeyDown={onKeyDown}
-          className={`relative touch-none select-none outline-offset-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-600 ${tool === "area" ? "cursor-crosshair" : ""}`}
+          className={`relative touch-none select-none outline-offset-2 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-brand-600 ${tool === "area" ? "cursor-crosshair" : ""}`}
           style={{ width: `${zoom * 100}%`, aspectRatio: String(ratio) }}
         >
           {/* eslint-disable-next-line @next/next/no-img-element -- the admin's own picture, laid out by its proportions */}
@@ -346,10 +346,10 @@ export function PortLayoutEditor({
                 }`}
                 style={boxStyle(p)}
               >
-                <span className={`pointer-events-none absolute -top-5 left-0 z-20 whitespace-nowrap rounded bg-slate-900/90 px-1 font-mono text-[10px] text-white ${selected ? "block" : "hidden group-hover:block"}`}>
+                <span className={`pointer-events-none absolute -top-5 left-0 z-20 whitespace-nowrap rounded-sm bg-slate-900/90 px-1 font-mono text-[10px] text-white ${selected ? "block" : "hidden group-hover:block"}`}>
                   {p.name}
                 </span>
-                {selected && !readOnly ? <span data-handle aria-hidden className="absolute -bottom-1.5 -right-1.5 h-3 w-3 cursor-nwse-resize rounded-sm border border-white bg-amber-400" /> : null}
+                {selected && !readOnly ? <span data-handle aria-hidden className="absolute -bottom-1.5 -right-1.5 h-3 w-3 cursor-nwse-resize rounded-xs border border-white bg-amber-400" /> : null}
               </div>
             );
           })}
@@ -428,7 +428,7 @@ export function PortLayoutEditor({
                       type="button"
                       aria-pressed={sel.has(p.uid)}
                       onClick={(e) => setSel((cur) => (e.shiftKey ? new Set(cur.has(p.uid) ? [...cur].filter((u) => u !== p.uid) : [...cur, p.uid]) : new Set([p.uid])))}
-                      className={`rounded border px-1.5 py-0.5 font-mono ${sel.has(p.uid) ? "border-amber-400 bg-amber-100 text-slate-900 dark:bg-amber-900/40 dark:text-amber-100" : "border-slate-300 hover:bg-slate-100 dark:border-slate-700 dark:hover:bg-slate-800"} ${dups.has(p.name.toLowerCase()) ? "border-rose-500" : ""}`}
+                      className={`rounded-sm border px-1.5 py-0.5 font-mono ${sel.has(p.uid) ? "border-amber-400 bg-amber-100 text-slate-900 dark:bg-amber-900/40 dark:text-amber-100" : "border-slate-300 hover:bg-slate-100 dark:border-slate-700 dark:hover:bg-slate-800"} ${dups.has(p.name.toLowerCase()) ? "border-rose-500" : ""}`}
                     >
                       {p.name}
                     </button>

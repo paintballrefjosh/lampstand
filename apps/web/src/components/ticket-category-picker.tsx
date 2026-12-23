@@ -96,7 +96,7 @@ export function TicketCategoryPicker({
             value={filter}
             onChange={(e) => setFilter(e.target.value)}
             placeholder="Filter…"
-            className="w-full rounded border border-slate-300 px-2 py-1 text-xs dark:border-slate-700 dark:bg-slate-950"
+            className="w-full rounded-sm border border-slate-300 px-2 py-1 text-xs dark:border-slate-700 dark:bg-slate-950"
           />
           <ul className="mt-1 max-h-48 overflow-y-auto">
             {all.length === 0 ? (
@@ -113,7 +113,7 @@ export function TicketCategoryPicker({
                 <button
                   type="button"
                   onClick={() => add(c)}
-                  className="flex w-full items-center justify-between rounded px-2 py-1 text-left text-xs hover:bg-slate-100 dark:hover:bg-slate-800"
+                  className="flex w-full items-center justify-between rounded-sm px-2 py-1 text-left text-xs hover:bg-slate-100 dark:hover:bg-slate-800"
                 >
                   <TagBadge tag={c} />
                 </button>

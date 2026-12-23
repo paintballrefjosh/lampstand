@@ -111,7 +111,7 @@ export function CameraFormModal({ camera, onClose, onSaved }: { camera: Attendan
           {camera?.hasPicture ? (
             <>
               <p className="mb-1 text-xs text-slate-600 dark:text-slate-300">Click the corners of the area to count (the seats), leaving out the stage and doors. Only people whose feet are inside are counted.</p>
-              <div className="relative cursor-crosshair overflow-hidden rounded bg-black">
+              <div className="relative cursor-crosshair overflow-hidden rounded-sm bg-black">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img src={`/api/attendance/cameras/${camera.id}/picture?t=${encodeURIComponent(camera.lastReadAt ?? "")}`} alt="" className="block h-auto w-full" draggable={false} />
                 <svg

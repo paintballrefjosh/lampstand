@@ -15,7 +15,7 @@ import {
 import { DataTable, type Column } from "@/components/data-table";
 import { Field, Modal, ToastStack, inputCls, useCanWrite, useToasts } from "../cisco-ui";
 
-const CHIP_BASE = "rounded px-1.5 py-0.5 text-[10px]";
+const CHIP_BASE = "rounded-sm px-1.5 py-0.5 text-[10px]";
 const CHIP: Record<CiscoVlanState, { cls: string; note: string; title: string }> = {
   in_sync: {
     cls: "bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300",
@@ -175,7 +175,7 @@ export default function CiscoVlansPage() {
                 {name}
               </span>
             ))}
-            <span className="rounded bg-orange-100 px-1.5 text-[10px] text-orange-700 dark:bg-orange-900/40 dark:text-orange-300">conflict</span>
+            <span className="rounded-sm bg-orange-100 px-1.5 text-[10px] text-orange-700 dark:bg-orange-900/40 dark:text-orange-300">conflict</span>
           </span>
         ) : (
           <span className="text-xs">{wantedName(v)}</span>
@@ -275,11 +275,11 @@ export default function CiscoVlansPage() {
         rightSlot={
           <>
             <label className="inline-flex items-center gap-1.5 text-xs text-slate-600 dark:text-slate-400">
-              <input type="checkbox" checked={conflictsOnly} onChange={(e) => setConflictsOnly(e.target.checked)} className="h-4 w-4 rounded border-slate-300 text-brand-600 dark:text-brand-400 dark:border-slate-700" />
+              <input type="checkbox" checked={conflictsOnly} onChange={(e) => setConflictsOnly(e.target.checked)} className="h-4 w-4 rounded-sm border-slate-300 text-brand-600 dark:text-brand-400 dark:border-slate-700" />
               Conflicts only
             </label>
             <label className="inline-flex items-center gap-1.5 text-xs text-slate-600 dark:text-slate-400">
-              <input type="checkbox" checked={pendingOnly} onChange={(e) => setPendingOnly(e.target.checked)} className="h-4 w-4 rounded border-slate-300 text-brand-600 dark:text-brand-400 dark:border-slate-700" />
+              <input type="checkbox" checked={pendingOnly} onChange={(e) => setPendingOnly(e.target.checked)} className="h-4 w-4 rounded-sm border-slate-300 text-brand-600 dark:text-brand-400 dark:border-slate-700" />
               Not in sync only
             </label>
             <button type="button" onClick={() => void load()} className="inline-flex items-center gap-1.5 rounded-md border border-slate-300 px-3 py-1.5 text-sm hover:bg-slate-100 dark:border-slate-700 dark:hover:bg-slate-800">
@@ -332,7 +332,7 @@ export default function CiscoVlansPage() {
                       onChange={(e) =>
                         setForm({ ...form, switchIds: e.target.checked ? [...form.switchIds, s.id] : form.switchIds.filter((x) => x !== s.id) })
                       }
-                      className="h-4 w-4 rounded border-slate-300 text-brand-600 dark:text-brand-400 dark:border-slate-700"
+                      className="h-4 w-4 rounded-sm border-slate-300 text-brand-600 dark:text-brand-400 dark:border-slate-700"
                     />
                     {s.hostname}
                   </label>

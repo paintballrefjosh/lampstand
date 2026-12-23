@@ -636,10 +636,10 @@ export function PlanEditor({ initial, onSaved }: { initial: AttendancePlan; onSa
             <h2 id="list-h" className="mb-2 text-sm font-semibold">On this plan ({doc.boxes.length} boxes, {doc.objects.length} objects)</h2>
             <ul className="max-h-64 space-y-0.5 overflow-auto text-sm">
               {doc.boxes.map((b) => (
-                <li key={b.id}><button onClick={() => setSel({ kind: "box", id: b.id })} aria-pressed={sel?.kind === "box" && sel.id === b.id} className={`w-full rounded px-2 py-1 text-left hover:bg-slate-100 dark:hover:bg-slate-800 ${sel?.kind === "box" && sel.id === b.id ? "bg-brand-50 font-medium dark:bg-brand-950/40" : ""}`}>Count box: {b.label}</button></li>
+                <li key={b.id}><button onClick={() => setSel({ kind: "box", id: b.id })} aria-pressed={sel?.kind === "box" && sel.id === b.id} className={`w-full rounded-sm px-2 py-1 text-left hover:bg-slate-100 dark:hover:bg-slate-800 ${sel?.kind === "box" && sel.id === b.id ? "bg-brand-50 font-medium dark:bg-brand-950/40" : ""}`}>Count box: {b.label}</button></li>
               ))}
               {drawOrder(doc.objects).reverse().map((o) => (
-                <li key={o.id}><button onClick={() => setSel({ kind: "object", id: o.id })} aria-pressed={sel?.kind === "object" && sel.id === o.id} className={`w-full rounded px-2 py-1 text-left hover:bg-slate-100 dark:hover:bg-slate-800 ${sel?.kind === "object" && sel.id === o.id ? "bg-brand-50 font-medium dark:bg-brand-950/40" : ""}`}>{PLAN_OBJECT_LABELS[o.type]}{o.name ? `: ${o.name}` : ""}{o.locked ? " (locked)" : ""}</button></li>
+                <li key={o.id}><button onClick={() => setSel({ kind: "object", id: o.id })} aria-pressed={sel?.kind === "object" && sel.id === o.id} className={`w-full rounded-sm px-2 py-1 text-left hover:bg-slate-100 dark:hover:bg-slate-800 ${sel?.kind === "object" && sel.id === o.id ? "bg-brand-50 font-medium dark:bg-brand-950/40" : ""}`}>{PLAN_OBJECT_LABELS[o.type]}{o.name ? `: ${o.name}` : ""}{o.locked ? " (locked)" : ""}</button></li>
               ))}
             </ul>
           </section>

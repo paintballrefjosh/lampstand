@@ -69,10 +69,10 @@ export function ProfilePictures({ model, deviceName }: { model: SwitchModel; dev
                 width={pic.width}
                 height={pic.height}
                 alt={`${deviceName}, ${label.toLowerCase()} (${model.name})`}
-                className="h-auto max-h-40 w-full rounded border border-slate-200 bg-slate-100 object-contain dark:border-slate-800 dark:bg-slate-900"
+                className="h-auto max-h-40 w-full rounded-sm border border-slate-200 bg-slate-100 object-contain dark:border-slate-800 dark:bg-slate-900"
               />
             ) : (
-              <p className="rounded border border-dashed border-slate-300 p-4 text-center text-xs text-slate-500 dark:border-slate-700 dark:text-slate-400">
+              <p className="rounded-sm border border-dashed border-slate-300 p-4 text-center text-xs text-slate-500 dark:border-slate-700 dark:text-slate-400">
                 {model.name} has no {label.toLowerCase()} picture.
               </p>
             )}

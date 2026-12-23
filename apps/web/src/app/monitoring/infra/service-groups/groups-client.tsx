@@ -420,7 +420,7 @@ export function GroupFormModal({ group, onClose, onSaved }: { group: ServiceGrou
           </label>
           <input
             id={redundancyId}
-            className={`${inputCls} sm:max-w-[12rem]`}
+            className={`${inputCls} sm:max-w-48`}
             type="number"
             min={1}
             max={10080}

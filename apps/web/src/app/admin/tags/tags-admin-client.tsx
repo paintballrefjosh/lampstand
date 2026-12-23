@@ -116,7 +116,7 @@ export function TagsAdminClient({ initial }: { initial: Tag[] }) {
               <select
                 value={t.color}
                 onChange={(e) => void recolor(t, e.target.value as TagColor)}
-                className="rounded border border-slate-300 px-1.5 py-0.5 text-xs dark:border-slate-700 dark:bg-slate-950"
+                className="rounded-sm border border-slate-300 px-1.5 py-0.5 text-xs dark:border-slate-700 dark:bg-slate-950"
                 aria-label={`Color for ${t.name}`}
               >
                 {TAG_COLORS.map((c) => (

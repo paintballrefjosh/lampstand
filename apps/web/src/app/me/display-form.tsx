@@ -129,7 +129,7 @@ export function DisplayForm({
         </label>
       ) : null}
 
-      <div className="min-h-[1.25rem]">
+      <div className="min-h-5">
         {err ? <span className="text-rose-600 dark:text-rose-400">{err}</span> : null}
       </div>
     </div>
@@ -157,7 +157,7 @@ function Option({
       disabled={disabled}
       onClick={onPick}
       className={
-        "flex-1 min-w-[8rem] rounded-md border px-3 py-2 text-left transition disabled:opacity-50 " +
+        "flex-1 min-w-32 rounded-md border px-3 py-2 text-left transition disabled:opacity-50 " +
         (checked
           ? "border-brand-600 bg-brand-50 text-slate-900 dark:border-brand-500 dark:bg-brand-700/30 dark:text-slate-100"
           : "border-slate-300 hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-slate-800")

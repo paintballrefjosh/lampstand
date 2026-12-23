@@ -118,7 +118,7 @@ export function UserMenu({ email, assistant = false }: { email: string; assistan
         title={email}
       >
         <UserIcon className="h-4 w-4" aria-hidden />
-        <span className="hidden max-w-[12rem] truncate sm:inline">{triggerLabel}</span>
+        <span className="hidden max-w-48 truncate sm:inline">{triggerLabel}</span>
         <ChevronDown
           className={`h-3.5 w-3.5 transition-transform ${open ? "rotate-180" : ""}`}
           aria-hidden
@@ -150,7 +150,7 @@ export function UserMenu({ email, assistant = false }: { email: string; assistan
             role="menuitem"
             href="/me"
             onClick={() => setOpen(false)}
-            className="mt-1 flex items-center gap-2 rounded px-2 py-1.5 text-sm hover:bg-slate-100 dark:hover:bg-slate-800"
+            className="mt-1 flex items-center gap-2 rounded-sm px-2 py-1.5 text-sm hover:bg-slate-100 dark:hover:bg-slate-800"
           >
             <UserIcon className="h-4 w-4 text-slate-500 dark:text-slate-400" aria-hidden />
             <span>Profile &amp; settings</span>
@@ -160,7 +160,7 @@ export function UserMenu({ email, assistant = false }: { email: string; assistan
             role="menuitem"
             href="/me#home-look"
             onClick={() => setOpen(false)}
-            className="flex items-center gap-2 rounded px-2 py-1.5 text-sm hover:bg-slate-100 dark:hover:bg-slate-800"
+            className="flex items-center gap-2 rounded-sm px-2 py-1.5 text-sm hover:bg-slate-100 dark:hover:bg-slate-800"
           >
             <LayoutTemplate className="h-4 w-4 text-slate-500 dark:text-slate-400" aria-hidden />
             <span>Home page look</span>
@@ -170,7 +170,7 @@ export function UserMenu({ email, assistant = false }: { email: string; assistan
             role="menuitem"
             href="/me/api-tokens"
             onClick={() => setOpen(false)}
-            className="flex items-center gap-2 rounded px-2 py-1.5 text-sm hover:bg-slate-100 dark:hover:bg-slate-800"
+            className="flex items-center gap-2 rounded-sm px-2 py-1.5 text-sm hover:bg-slate-100 dark:hover:bg-slate-800"
           >
             <KeySquare className="h-4 w-4 text-slate-500 dark:text-slate-400" aria-hidden />
             <span>API tokens</span>
@@ -185,7 +185,7 @@ export function UserMenu({ email, assistant = false }: { email: string; assistan
                 setOpen(false);
                 window.dispatchEvent(new CustomEvent(ASSISTANT_OPEN_EVENT, { detail: { question: "" } }));
               }}
-              className="flex w-full items-center gap-2 rounded px-2 py-1.5 text-left text-sm hover:bg-slate-100 dark:hover:bg-slate-800"
+              className="flex w-full items-center gap-2 rounded-sm px-2 py-1.5 text-left text-sm hover:bg-slate-100 dark:hover:bg-slate-800"
             >
               <Bot className="h-4 w-4 text-slate-500 dark:text-slate-400" aria-hidden />
               <span>Ask the assistant</span>
@@ -196,7 +196,7 @@ export function UserMenu({ email, assistant = false }: { email: string; assistan
             role="menuitem"
             href="/status"
             onClick={() => setOpen(false)}
-            className="flex items-center gap-2 rounded px-2 py-1.5 text-sm hover:bg-slate-100 dark:hover:bg-slate-800"
+            className="flex items-center gap-2 rounded-sm px-2 py-1.5 text-sm hover:bg-slate-100 dark:hover:bg-slate-800"
           >
             <Radio className="h-4 w-4 text-slate-500 dark:text-slate-400" aria-hidden />
             <span>Status</span>
@@ -206,7 +206,7 @@ export function UserMenu({ email, assistant = false }: { email: string; assistan
             role="menuitem"
             href="/notifications"
             onClick={() => setOpen(false)}
-            className="flex items-center gap-2 rounded px-2 py-1.5 text-sm hover:bg-slate-100 dark:hover:bg-slate-800"
+            className="flex items-center gap-2 rounded-sm px-2 py-1.5 text-sm hover:bg-slate-100 dark:hover:bg-slate-800"
           >
             <Bell className="h-4 w-4 text-slate-500 dark:text-slate-400" aria-hidden />
             <span className="flex-1">Notifications</span>
@@ -224,7 +224,7 @@ export function UserMenu({ email, assistant = false }: { email: string; assistan
             type="button"
             role="menuitem"
             onClick={() => setTheme(isDark ? "light" : "dark")}
-            className="flex w-full items-center gap-2 rounded px-2 py-1.5 text-left text-sm hover:bg-slate-100 dark:hover:bg-slate-800"
+            className="flex w-full items-center gap-2 rounded-sm px-2 py-1.5 text-left text-sm hover:bg-slate-100 dark:hover:bg-slate-800"
           >
             {mounted && isDark ? (
               <Sun className="h-4 w-4 text-slate-500 dark:text-slate-400" aria-hidden />
@@ -251,7 +251,7 @@ export function UserMenu({ email, assistant = false }: { email: string; assistan
                 .catch(() => undefined)
                 .finally(() => void signOut({ redirectTo: "/signin" }));
             }}
-            className="flex w-full items-center gap-2 rounded px-2 py-1.5 text-left text-sm text-rose-700 hover:bg-rose-50 dark:text-rose-300 dark:hover:bg-rose-900/30"
+            className="flex w-full items-center gap-2 rounded-sm px-2 py-1.5 text-left text-sm text-rose-700 hover:bg-rose-50 dark:text-rose-300 dark:hover:bg-rose-900/30"
           >
             <LogOut className="h-4 w-4" aria-hidden />
             <span>Sign out</span>

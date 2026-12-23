@@ -7,7 +7,7 @@ import { WikiAccessEditor, type AclState, type GroupBrief } from "./wiki-access-
 
 const HINT = "text-xs text-slate-500 dark:text-slate-400";
 // Group names can be one long word: let them break rather than widen the card.
-const WRAP = "[overflow-wrap:anywhere]";
+const WRAP = "wrap-anywhere";
 
 /**
  * The page menu's "Access" card: a short summary of who can read and who can edit, and a button that opens

@@ -121,11 +121,11 @@ export function MonitorsLiveList({ initial }: { initial: Monitor[] }) {
               <div className="min-w-0 flex-1">
                 <div className="flex items-center gap-2 text-sm font-medium">
                   <span className="truncate">{m.name}</span>
-                  <span className="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[10px] uppercase text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+                  <span className="rounded-sm bg-slate-100 px-1.5 py-0.5 font-mono text-[10px] uppercase text-slate-600 dark:bg-slate-800 dark:text-slate-300">
                     {m.kind}
                   </span>
                   {!m.enabled ? (
-                    <span className="inline-flex items-center gap-1 rounded bg-slate-200 px-1.5 py-0.5 text-[10px] text-slate-700 dark:bg-slate-700 dark:text-slate-200">
+                    <span className="inline-flex items-center gap-1 rounded-sm bg-slate-200 px-1.5 py-0.5 text-[10px] text-slate-700 dark:bg-slate-700 dark:text-slate-200">
                       <Power className="h-3 w-3" aria-hidden /> paused
                     </span>
                   ) : null}

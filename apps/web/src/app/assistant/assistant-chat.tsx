@@ -215,7 +215,7 @@ function Feedback({ messageId, rating, onRated }: { messageId: string; rating: n
   }
   return (
     <div className="mt-1 flex flex-wrap items-center gap-1 text-xs text-slate-500 dark:text-slate-400">
-      <button type="button" aria-label="Good answer" aria-pressed={rating === 1} onClick={() => void send(1)} className={`rounded p-1.5 ${rating === 1 ? "text-emerald-700 dark:text-emerald-400" : ""}`}>
+      <button type="button" aria-label="Good answer" aria-pressed={rating === 1} onClick={() => void send(1)} className={`rounded-sm p-1.5 ${rating === 1 ? "text-emerald-700 dark:text-emerald-400" : ""}`}>
         <ThumbsUp className="h-3.5 w-3.5" aria-hidden />
       </button>
       <button
@@ -226,7 +226,7 @@ function Feedback({ messageId, rating, onRated }: { messageId: string; rating: n
           void send(-1);
           setAsking(true);
         }}
-        className={`rounded p-1.5 ${rating === -1 ? "text-rose-700 dark:text-rose-300" : ""}`}
+        className={`rounded-sm p-1.5 ${rating === -1 ? "text-rose-700 dark:text-rose-300" : ""}`}
       >
         <ThumbsDown className="h-3.5 w-3.5" aria-hidden />
       </button>
@@ -241,7 +241,7 @@ function Feedback({ messageId, rating, onRated }: { messageId: string; rating: n
           <label htmlFor={id} className="sr-only">
             What was wrong (optional)
           </label>
-          <input id={id} value={comment} maxLength={1000} onChange={(e) => setComment(e.target.value)} placeholder="What was wrong? (optional)" className="rounded border border-slate-300 px-2 py-0.5 dark:border-slate-700 dark:bg-slate-950" />
+          <input id={id} value={comment} maxLength={1000} onChange={(e) => setComment(e.target.value)} placeholder="What was wrong? (optional)" className="rounded-sm border border-slate-300 px-2 py-0.5 dark:border-slate-700 dark:bg-slate-950" />
           <button type="submit" className={smallBtn}>
             Send
           </button>
@@ -494,11 +494,11 @@ export function AssistantChat({ compact = false, initialQuestion = "" }: { compa
           <Plus className="h-4 w-4" aria-hidden /> New chat
         </button>
         {convs.map((c) => (
-          <div key={c.id} className={`flex items-center gap-1 rounded ${c.id === convId ? "bg-slate-100 dark:bg-slate-800" : ""}`}>
+          <div key={c.id} className={`flex items-center gap-1 rounded-sm ${c.id === convId ? "bg-slate-100 dark:bg-slate-800" : ""}`}>
             <button type="button" onClick={() => void open(c.id)} className="min-w-0 flex-1 truncate px-2 py-1.5 text-left">
               {c.title || "Untitled"}
             </button>
-            <button type="button" onClick={() => void remove(c.id)} className="rounded p-1.5 text-slate-500 hover:text-rose-700 dark:text-slate-400" aria-label={`Delete ${c.title || "conversation"}`}>
+            <button type="button" onClick={() => void remove(c.id)} className="rounded-sm p-1.5 text-slate-500 hover:text-rose-700 dark:text-slate-400" aria-label={`Delete ${c.title || "conversation"}`}>
               <Trash2 className="h-3.5 w-3.5" aria-hidden />
             </button>
           </div>

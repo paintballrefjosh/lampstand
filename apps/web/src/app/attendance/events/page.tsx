@@ -79,7 +79,7 @@ export default function EventsPage() {
               <li key={s.id} className="flex flex-wrap items-center justify-between gap-2 p-3 text-sm">
                 <div>
                   <span className="font-medium">{s.title}</span>{" "}
-                  {!s.enabled ? <span className="rounded bg-slate-200 px-1.5 py-0.5 text-xs dark:bg-slate-700">paused</span> : null}
+                  {!s.enabled ? <span className="rounded-sm bg-slate-200 px-1.5 py-0.5 text-xs dark:bg-slate-700">paused</span> : null}
                   <div className="text-slate-600 dark:text-slate-300">
                     {weekdaysText(s.weekdays)} at {s.startTime}, {s.durationMin} min{s.locationName ? `, ${s.locationName}` : ""}
                     {s.useCameras ? ", cameras on" : ""}
@@ -116,7 +116,7 @@ function Section({ title, events, admin, onEdit, onDelete, empty, show = true }:
             <li key={e.id} className={`rounded-md border p-3 ${e.phase === "now" ? "border-brand-500 bg-brand-50 dark:bg-brand-950/30" : "border-slate-300 dark:border-slate-800"}`}>
               <div className="flex items-start justify-between gap-2">
                 <Link href={`/attendance/events/${e.id}`} className="font-medium text-brand-700 hover:underline dark:text-brand-300">{e.title}</Link>
-                <span className="shrink-0 rounded bg-slate-200 px-1.5 py-0.5 text-xs dark:bg-slate-700">{e.closed ? "Closed" : PHASE_LABEL[e.phase]}</span>
+                <span className="shrink-0 rounded-sm bg-slate-200 px-1.5 py-0.5 text-xs dark:bg-slate-700">{e.closed ? "Closed" : PHASE_LABEL[e.phase]}</span>
               </div>
               <div className="mt-1 text-sm text-slate-600 dark:text-slate-300">{fmtWhen(e.startsAt)}</div>
               <div className="text-sm text-slate-600 dark:text-slate-300">{e.locationName ?? "No room"}{e.useCameras ? <Camera className="ml-1.5 inline h-3.5 w-3.5" aria-label="Counted by camera too" /> : null}</div>

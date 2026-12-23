@@ -207,7 +207,7 @@ function GroupList({
             type="button"
             aria-label={r.removeLabel}
             onClick={() => onRemove(r.id)}
-            className="shrink-0 rounded px-1.5 py-0.5 text-xs text-rose-700 hover:bg-rose-50 hover:text-rose-800 dark:text-rose-400 dark:hover:bg-rose-950"
+            className="shrink-0 rounded-sm px-1.5 py-0.5 text-xs text-rose-700 hover:bg-rose-50 hover:text-rose-800 dark:text-rose-400 dark:hover:bg-rose-950"
           >
             remove
           </button>

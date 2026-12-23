@@ -174,7 +174,7 @@ const STATUS_CLS: Record<AssetStatus, string> = {
 };
 
 export function StatusChip({ status }: { status: AssetStatus }) {
-  return <span className={`inline-block rounded px-1.5 py-0.5 text-xs font-medium ${STATUS_CLS[status]}`}>{ASSET_STATUS_LABELS[status]}</span>;
+  return <span className={`inline-block rounded-sm px-1.5 py-0.5 text-xs font-medium ${STATUS_CLS[status]}`}>{ASSET_STATUS_LABELS[status]}</span>;
 }
 
 /** Where the item is now, in words: with someone (and whether it is late), installed, or on the shelf. */

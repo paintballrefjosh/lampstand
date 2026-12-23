@@ -96,7 +96,7 @@ export default async function AssistantUsagePage() {
             </p>
             {pct !== null ? (
               <div>
-                <div className="h-2 w-full overflow-hidden rounded bg-slate-200 dark:bg-slate-800" role="img" aria-label={`${pct}% of the budget used`}>
+                <div className="h-2 w-full overflow-hidden rounded-sm bg-slate-200 dark:bg-slate-800" role="img" aria-label={`${pct}% of the budget used`}>
                   <div className={`h-full ${pct >= 100 ? "bg-rose-600" : pct >= 80 ? "bg-amber-500" : "bg-emerald-600"}`} style={{ width: `${pct}%` }} />
                 </div>
                 <p className="mt-1 text-xs text-slate-600 dark:text-slate-300">{pct}% of the budget used. Admins are told at 80% and 100%.</p>

@@ -29,7 +29,7 @@ export function CamerasPanel() {
       {reply.cameras.length ? (
         <ul className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
           {reply.cameras.map((c) => (
-            <li key={c.id} className="flex items-center gap-2 rounded border border-slate-200 px-3 py-2 text-sm dark:border-slate-800">
+            <li key={c.id} className="flex items-center gap-2 rounded-sm border border-slate-200 px-3 py-2 text-sm dark:border-slate-800">
               <span className={`h-2 w-2 shrink-0 rounded-full ${c.online ? "bg-emerald-500" : "bg-rose-500"}`} aria-hidden />
               <span className="min-w-0 flex-1 truncate font-medium">{c.name}</span>
               <span className={`text-xs ${c.online ? "text-emerald-700 dark:text-emerald-300" : "text-rose-700 dark:text-rose-300"}`}>

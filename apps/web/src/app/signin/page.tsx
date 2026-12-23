@@ -45,7 +45,7 @@ export default async function SignInPage({
 
   const anyOAuth = cfg.google.enabled || cfg.microsoft.enabled;
   const oauthButton =
-    "group inline-flex w-full items-center justify-center gap-2.5 rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm font-medium text-slate-700 shadow-sm transition hover:-translate-y-px hover:border-slate-400 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:border-slate-600 dark:focus-visible:ring-offset-slate-950";
+    "group inline-flex w-full items-center justify-center gap-2.5 rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm font-medium text-slate-700 shadow-xs transition hover:-translate-y-px hover:border-slate-400 hover:shadow-md focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:border-slate-600 dark:focus-visible:ring-offset-slate-950";
 
   return (
     <main data-signin className="relative grid min-h-screen lg:grid-cols-[1.05fr_1fr]">
@@ -59,15 +59,15 @@ export default async function SignInPage({
         <ChapelWindow />
         {/* Scrim so the wordmark stays legible over the arch lines. */}
         <div
-          className="pointer-events-none absolute inset-x-0 bottom-0 h-2/3 bg-gradient-to-t from-[#06061a] via-[#06061a]/85 to-transparent"
+          className="pointer-events-none absolute inset-x-0 bottom-0 h-2/3 bg-linear-to-t from-[#06061a] via-[#06061a]/85 to-transparent"
           aria-hidden
         />
         <div className="absolute inset-0 flex flex-col justify-end p-14">
           <div className="auth-rise" style={{ animationDelay: "0.55s" }}>
-            <span className="inline-flex h-11 w-11 items-center justify-center rounded-2xl bg-white/10 ring-1 ring-white/20 backdrop-blur">
+            <span className="inline-flex h-11 w-11 items-center justify-center rounded-2xl bg-white/10 ring-1 ring-white/20 backdrop-blur-sm">
               <Cross className="h-5 w-5 text-amber-100" aria-hidden />
             </span>
-            <h2 className="mt-5 max-w-md bg-gradient-to-br from-white to-indigo-200 bg-clip-text text-4xl font-semibold leading-tight tracking-tight text-transparent xl:text-5xl">
+            <h2 className="mt-5 max-w-md bg-linear-to-br from-white to-indigo-200 bg-clip-text text-4xl font-semibold leading-tight tracking-tight text-transparent xl:text-5xl">
               {identity.name}
             </h2>
             {identity.tagline ? (
@@ -111,7 +111,7 @@ export default async function SignInPage({
           </div>
 
           <div
-            className="auth-rise rounded-2xl border border-slate-200 bg-white/90 p-7 shadow-xl shadow-slate-900/5 backdrop-blur-sm dark:border-slate-800 dark:bg-slate-900/80 dark:shadow-black/20"
+            className="auth-rise rounded-2xl border border-slate-200 bg-white/90 p-7 shadow-xl shadow-slate-900/5 backdrop-blur-xs dark:border-slate-800 dark:bg-slate-900/80 dark:shadow-black/20"
             style={{ animationDelay: "0.12s" }}
           >
             <h1 className="flex items-center gap-2 text-xl font-semibold text-slate-900 dark:text-slate-100">

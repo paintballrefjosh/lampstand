@@ -170,11 +170,11 @@ export default function SignagePlaylistPage({ params }: { params: Promise<{ id: 
             <span className="w-6 text-right text-sm text-slate-500 dark:text-slate-400">{i + 1}</span>
             {d.thumb ? (
               // eslint-disable-next-line @next/next/no-img-element
-              <img src={`/api/signage/media/${d.thumb}/thumb`} alt="" className="h-12 w-20 rounded object-cover" loading="lazy" />
+              <img src={`/api/signage/media/${d.thumb}/thumb`} alt="" className="h-12 w-20 rounded-sm object-cover" loading="lazy" />
             ) : (
-              <span className="h-12 w-20 rounded bg-slate-200 dark:bg-slate-800" aria-hidden />
+              <span className="h-12 w-20 rounded-sm bg-slate-200 dark:bg-slate-800" aria-hidden />
             )}
-            <div className="min-w-[8rem] flex-1">
+            <div className="min-w-32 flex-1">
               <p className="flex items-center gap-1 text-sm font-medium text-slate-900 dark:text-slate-100">
                 {r.folderId ? <Folder className="h-4 w-4 shrink-0" aria-hidden /> : null}
                 <span className="truncate">{d.name}</span>

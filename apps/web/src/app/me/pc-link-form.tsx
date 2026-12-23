@@ -199,7 +199,7 @@ export function PcLinkForm({ userEmail }: { userEmail: string }) {
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder={`Search by name or email (defaults to ${userEmail})`}
-            className="w-full rounded border border-slate-300 px-2 py-1 text-xs dark:border-slate-700 dark:bg-slate-950"
+            className="w-full rounded-sm border border-slate-300 px-2 py-1 text-xs dark:border-slate-700 dark:bg-slate-950"
           />
           <ul className="mt-1 max-h-64 overflow-y-auto">
             {searching && people.length === 0 ? (
@@ -213,7 +213,7 @@ export function PcLinkForm({ userEmail }: { userEmail: string }) {
                     type="button"
                     onClick={() => void attach(p)}
                     disabled={busy}
-                    className="flex w-full items-center justify-between rounded px-2 py-1.5 text-left text-sm hover:bg-slate-100 disabled:opacity-50 dark:hover:bg-slate-800"
+                    className="flex w-full items-center justify-between rounded-sm px-2 py-1.5 text-left text-sm hover:bg-slate-100 disabled:opacity-50 dark:hover:bg-slate-800"
                   >
                     <span>
                       <span className="font-medium">{p.fullName || "(unnamed)"}</span>
@@ -222,7 +222,7 @@ export function PcLinkForm({ userEmail }: { userEmail: string }) {
                       ) : null}
                     </span>
                     {p.email && p.email.toLowerCase() === userEmail.toLowerCase() ? (
-                      <span className="rounded bg-brand-100 px-1.5 py-0.5 text-[9px] font-semibold uppercase text-brand-700 dark:bg-brand-900/40 dark:text-brand-300">
+                      <span className="rounded-sm bg-brand-100 px-1.5 py-0.5 text-[9px] font-semibold uppercase text-brand-700 dark:bg-brand-900/40 dark:text-brand-300">
                         match
                       </span>
                     ) : null}

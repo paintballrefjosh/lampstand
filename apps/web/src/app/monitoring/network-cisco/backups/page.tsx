@@ -130,7 +130,7 @@ export default function CiscoBackupsPage() {
           type="checkbox"
           checked={sel.some((s) => s.id === r.id)}
           onChange={() => toggleSel(r)}
-          className="h-4 w-4 rounded border-slate-300 text-brand-600 dark:text-brand-400 dark:border-slate-700"
+          className="h-4 w-4 rounded-sm border-slate-300 text-brand-600 dark:text-brand-400 dark:border-slate-700"
           aria-label="select for compare"
         />
       ),

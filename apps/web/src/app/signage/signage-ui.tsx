@@ -115,7 +115,7 @@ export function SignageTabs() {
             key={t.href}
             href={t.href}
             aria-current={active ? "page" : undefined}
-            className={`mb-[-1px] inline-flex items-center gap-1.5 border-b-2 px-3 py-2 ${
+            className={`-mb-px inline-flex items-center gap-1.5 border-b-2 px-3 py-2 ${
               active ? "border-brand-600 text-brand-700 dark:text-brand-300" : "border-transparent text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200"
             }`}
           >
@@ -346,7 +346,7 @@ export function TvFrame({ orientation, view, thumb, label }: { orientation: Sign
   const off = view.state === "off";
   return (
     <div className="flex flex-col items-center">
-      <div className={`relative overflow-hidden rounded-md border-[6px] border-slate-900 bg-slate-950 shadow-md dark:border-black ${portrait ? "aspect-[9/16] w-1/2" : "aspect-video w-full"}`}>
+      <div className={`relative overflow-hidden rounded-md border-[6px] border-slate-900 bg-slate-950 shadow-md dark:border-black ${portrait ? "aspect-9/16 w-1/2" : "aspect-video w-full"}`}>
         {thumb && !off ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img src={thumb} alt={label} className="h-full w-full object-cover" loading="lazy" />

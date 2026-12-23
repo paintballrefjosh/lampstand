@@ -47,7 +47,7 @@ export function SearchResultList({
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-2">
                     <span
-                      className={`shrink-0 rounded px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide ${meta.pill}`}
+                      className={`shrink-0 rounded-sm px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide ${meta.pill}`}
                     >
                       {meta.label}
                       {h.kind === "ticket" && h.extra?.number ? ` #${h.extra.number as number}` : ""}
@@ -59,7 +59,7 @@ export function SearchResultList({
                     {h.archived ? (
                       <span
                         data-testid="search-archived"
-                        className="shrink-0 rounded bg-slate-200 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-slate-700 dark:bg-slate-700 dark:text-slate-200"
+                        className="shrink-0 rounded-sm bg-slate-200 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-slate-700 dark:bg-slate-700 dark:text-slate-200"
                       >
                         Archived
                       </span>
@@ -77,8 +77,8 @@ export function SearchResultList({
       </ul>
       {footer ? (
         <div className="border-t border-slate-100 px-3 py-2 text-[10px] text-slate-500 dark:text-slate-400 dark:border-slate-800">
-          <kbd className="rounded border border-slate-300 px-1 dark:border-slate-700">↵</kbd> open top result ·{" "}
-          <kbd className="rounded border border-slate-300 px-1 dark:border-slate-700">esc</kbd> close
+          <kbd className="rounded-sm border border-slate-300 px-1 dark:border-slate-700">↵</kbd> open top result ·{" "}
+          <kbd className="rounded-sm border border-slate-300 px-1 dark:border-slate-700">esc</kbd> close
         </div>
       ) : null}
     </>

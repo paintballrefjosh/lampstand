@@ -72,7 +72,7 @@ export default function LivestreamsPage() {
             const many = s.destinations.length > 1;
             return (
               <li key={s.id} className="flex flex-col rounded-md border border-slate-300 dark:border-slate-800">
-                <Link href={`/livestreams/${s.id}`} className="block focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-500">
+                <Link href={`/livestreams/${s.id}`} className="block focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-brand-500">
                   <Picture s={s} />
                   {/* Added to the link's text, not an aria-label: the name must include what is shown on the picture. */}
                   <span className="sr-only">{s.name}: open</span>

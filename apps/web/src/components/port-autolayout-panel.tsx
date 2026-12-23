@@ -231,7 +231,7 @@ export function PortAutoLayoutPanel({
           {tab("grid", "Even grid")}
           {tab("rename", `Rename selected${selected.length ? ` (${selected.length})` : ""}`)}
         </div>
-        <button type="button" onClick={onClose} aria-label="Close auto placement" className="ml-auto rounded p-1 text-slate-500 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800">
+        <button type="button" onClick={onClose} aria-label="Close auto placement" className="ml-auto rounded-sm p-1 text-slate-500 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800">
           <X className="h-4 w-4" aria-hidden />
         </button>
       </div>

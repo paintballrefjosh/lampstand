@@ -37,7 +37,7 @@ export default async function RoomSignPage({ params }: { params: Promise<{ id: s
           <PrintButton />
         </span>
       </div>
-      <section className="mx-auto flex max-w-[148mm] flex-col items-center bg-white p-[12mm] text-center shadow print:shadow-none">
+      <section className="mx-auto flex max-w-[148mm] flex-col items-center bg-white p-[12mm] text-center shadow-sm print:shadow-none">
         {site?.siteName ? <p className="text-sm uppercase tracking-[0.2em] text-slate-600">{site.siteName}</p> : null}
         <h1 className="mt-[3mm] text-4xl font-bold">{room.name}</h1>
         {room.building ? <p className="text-lg text-slate-700">{room.building}</p> : null}

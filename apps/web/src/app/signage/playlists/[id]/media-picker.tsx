@@ -78,7 +78,7 @@ export function MediaPicker({
                   const path = signageFolderPath(f.id, folders);
                   const added = already.has(f.id);
                   return (
-                    <li key={f.id} className={`flex items-center gap-2 rounded border-2 p-1 text-sm ${isOn(f.id) ? "border-brand-600" : "border-transparent"}`}>
+                    <li key={f.id} className={`flex items-center gap-2 rounded-sm border-2 p-1 text-sm ${isOn(f.id) ? "border-brand-600" : "border-transparent"}`}>
                       <label className="flex min-w-0 flex-1 cursor-pointer items-center gap-2">
                         <input type="checkbox" checked={isOn(f.id) || added} disabled={added} onChange={() => toggle({ mediaId: null, folderId: f.id })} aria-label={`Add the whole folder ${path}`} />
                         <Folder className="h-4 w-4 shrink-0 text-slate-500 dark:text-slate-400" aria-hidden />
@@ -105,10 +105,10 @@ export function MediaPicker({
               <ul aria-label="Files" className="grid grid-cols-3 gap-2">
                 {files.map((m) => (
                   <li key={m.id}>
-                    <label className={`block cursor-pointer rounded border-2 p-1 text-xs focus-within:ring-2 focus-within:ring-brand-500 ${isOn(m.id) ? "border-brand-600" : "border-transparent"}`} title={[signageFolderPath(m.folderId, folders), m.name].filter(Boolean).join(" / ")}>
+                    <label className={`block cursor-pointer rounded-sm border-2 p-1 text-xs focus-within:ring-2 focus-within:ring-brand-500 ${isOn(m.id) ? "border-brand-600" : "border-transparent"}`} title={[signageFolderPath(m.folderId, folders), m.name].filter(Boolean).join(" / ")}>
                       <input type="checkbox" className="sr-only" checked={isOn(m.id)} onChange={() => toggle({ mediaId: m.id, folderId: null })} />
                       {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img src={`/api/signage/media/${m.id}/thumb`} alt="" className="aspect-video w-full rounded object-cover" loading="lazy" />
+                      <img src={`/api/signage/media/${m.id}/thumb`} alt="" className="aspect-video w-full rounded-sm object-cover" loading="lazy" />
                       <span className="mt-1 block truncate text-slate-800 dark:text-slate-100">{m.name}</span>
                     </label>
                   </li>

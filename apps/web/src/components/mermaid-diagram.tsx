@@ -52,7 +52,7 @@ export function MermaidDiagram({ chart }: { chart: string }) {
       <div className="not-prose my-4 rounded-md border border-red-300 bg-red-50 p-3 text-sm dark:border-red-900 dark:bg-red-950/40">
         <p className="font-medium text-red-700 dark:text-red-300">Diagram could not be rendered</p>
         <p className="mt-1 text-red-700/80 dark:text-red-300/80">{error}</p>
-        <pre className="mt-2 overflow-x-auto rounded bg-slate-900 p-2 text-xs text-slate-100">{chart}</pre>
+        <pre className="mt-2 overflow-x-auto rounded-sm bg-slate-900 p-2 text-xs text-slate-100">{chart}</pre>
       </div>
     );
   }

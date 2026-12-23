@@ -117,7 +117,7 @@ function CardBody({
     };
   }, [onHeight, fixed, max, scrolls]);
   return (
-    <div ref={ref} className={`flex flex-col [&>*]:grow ${scrolls ? "[&>*]:min-h-0 [&>*]:overflow-auto" : ""} ${className}`}>
+    <div ref={ref} className={`flex flex-col *:grow ${scrolls ? "*:min-h-0 *:overflow-auto" : ""} ${className}`}>
       {children}
     </div>
   );
@@ -492,16 +492,16 @@ export function HostCardGrid({ entries, initialLayout }: { entries: HostCardEntr
             return (
               <div key={e.id} data-card-id={e.id}>
                 {edit ? (
-                  <div className="absolute -top-3 left-2 z-10 flex items-center gap-0.5 rounded-md border border-slate-300 bg-white px-1 py-0.5 text-xs shadow-sm dark:border-slate-700 dark:bg-slate-900">
+                  <div className="absolute -top-3 left-2 z-10 flex items-center gap-0.5 rounded-md border border-slate-300 bg-white px-1 py-0.5 text-xs shadow-xs dark:border-slate-700 dark:bg-slate-900">
                     <button
                       type="button"
-                      className="host-card-handle inline-flex cursor-grab items-center gap-1 rounded px-1 py-0.5 text-slate-700 hover:bg-slate-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-500 dark:text-slate-200 dark:hover:bg-slate-800"
+                      className="host-card-handle inline-flex cursor-grab items-center gap-1 rounded-sm px-1 py-0.5 text-slate-700 hover:bg-slate-100 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-brand-500 dark:text-slate-200 dark:hover:bg-slate-800"
                       aria-label={`Move or resize ${title}`}
                       title="Drag to move. Arrow keys move it earlier or later; Shift and the arrow keys resize it."
                       onKeyDown={(ev) => onGripKey(e.id, ev)}
                     >
                       <GripVertical className="h-3.5 w-3.5" aria-hidden />
-                      <span className="max-w-[10rem] truncate">{title}</span>
+                      <span className="max-w-40 truncate">{title}</span>
                     </button>
                     {findHostCard(e.id)?.scroll ? (
                       <button
@@ -510,7 +510,7 @@ export function HostCardGrid({ entries, initialLayout }: { entries: HostCardEntr
                         aria-label={`Scroll inside ${title}`}
                         aria-pressed={hostCardScrolls(e.id, p)}
                         title={hostCardScrolls(e.id, p) ? "Scrolls inside. Press to grow to show everything." : "Grows to show everything. Press to scroll inside."}
-                        className={`inline-flex h-6 w-6 items-center justify-center rounded focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-500 ${
+                        className={`inline-flex h-6 w-6 items-center justify-center rounded focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-brand-500 ${
                           hostCardScrolls(e.id, p)
                             ? "bg-brand-600 text-white hover:bg-brand-700"
                             : "text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800"
@@ -524,7 +524,7 @@ export function HostCardGrid({ entries, initialLayout }: { entries: HostCardEntr
                       onClick={() => hide(e.id)}
                       aria-label={`Hide ${title}`}
                       title="Hide this card"
-                      className="inline-flex h-6 w-6 items-center justify-center rounded text-slate-700 hover:bg-slate-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-500 dark:text-slate-200 dark:hover:bg-slate-800"
+                      className="inline-flex h-6 w-6 items-center justify-center rounded-sm text-slate-700 hover:bg-slate-100 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-brand-500 dark:text-slate-200 dark:hover:bg-slate-800"
                     >
                       <EyeOff className="h-3.5 w-3.5" aria-hidden />
                     </button>

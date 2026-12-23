@@ -70,7 +70,7 @@ export function TileShell({
   }
 
   return (
-    <div className="flex h-full w-full flex-col overflow-hidden rounded-lg border border-slate-300 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
+    <div className="flex h-full w-full flex-col overflow-hidden rounded-lg border border-slate-300 bg-white shadow-xs dark:border-slate-800 dark:bg-slate-900">
       <header
         className={`tile-drag-handle flex shrink-0 items-center justify-between gap-1 border-b border-slate-300 px-3 py-2 text-sm font-semibold dark:border-slate-800 ${
           editMode ? "cursor-move bg-slate-50 dark:bg-slate-800" : ""
@@ -108,7 +108,7 @@ export function TileShell({
               // mouse-down on this element starts a click, not a drag. We also
               // stop propagation as a belt-and-braces against any DnD library
               // that listens on the parent's mousedown directly.
-              className="tile-no-drag rounded p-1 text-slate-500 dark:text-slate-400 hover:bg-slate-200 hover:text-slate-900 dark:hover:bg-slate-700 dark:hover:text-white"
+              className="tile-no-drag rounded-sm p-1 text-slate-500 dark:text-slate-400 hover:bg-slate-200 hover:text-slate-900 dark:hover:bg-slate-700 dark:hover:text-white"
               aria-label={`Remove ${title}`}
               onMouseDown={(e) => e.stopPropagation()}
               onClick={(e) => {

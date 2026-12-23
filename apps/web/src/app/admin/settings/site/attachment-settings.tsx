@@ -191,7 +191,7 @@ export function AttachmentSettings({ allowed, custom }: { allowed: string[]; cus
               aria-label="Add file extensions"
               autoComplete="off"
               spellCheck={false}
-              className="w-56 rounded-md border border-slate-300 bg-white px-3 py-2 text-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-600 dark:border-slate-700 dark:bg-slate-900"
+              className="w-56 rounded-md border border-slate-300 bg-white px-3 py-2 text-sm focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-brand-600 dark:border-slate-700 dark:bg-slate-900"
             />
             <button
               type="button"
@@ -216,7 +216,7 @@ export function AttachmentSettings({ allowed, custom }: { allowed: string[]; cus
           <button
             type="submit"
             disabled={saving || (sameSet(selected, saved) && sameSet(exts, savedCustom) && !draft.trim())}
-            className="rounded-md bg-brand-600 px-4 py-2 text-sm text-white hover:bg-brand-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600 disabled:opacity-50"
+            className="rounded-md bg-brand-600 px-4 py-2 text-sm text-white hover:bg-brand-700 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600 disabled:opacity-50"
           >
             {saving ? "Saving..." : "Save attachment types"}
           </button>

@@ -278,7 +278,7 @@ function DevicesTable({
             <span className="font-medium">{d.name ?? "—"}</span>
           )}
           {d.acked ? (
-            <span className="rounded bg-slate-200 px-1.5 py-0.5 text-[10px] font-medium uppercase text-slate-600 dark:bg-slate-700 dark:text-slate-300">
+            <span className="rounded-sm bg-slate-200 px-1.5 py-0.5 text-[10px] font-medium uppercase text-slate-600 dark:bg-slate-700 dark:text-slate-300">
               acked
             </span>
           ) : null}

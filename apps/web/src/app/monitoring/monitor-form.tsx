@@ -501,7 +501,7 @@ export function MonitorForm({ initial }: { initial?: Monitor }) {
           type="checkbox"
           checked={enabled}
           onChange={(e) => setEnabled(e.target.checked)}
-          className="h-4 w-4 rounded border-slate-300 text-brand-600 dark:text-brand-400 focus:ring-brand-500 dark:border-slate-700 dark:bg-slate-900"
+          className="h-4 w-4 rounded-sm border-slate-300 text-brand-600 dark:text-brand-400 focus:ring-brand-500 dark:border-slate-700 dark:bg-slate-900"
         />
         <span>Enabled</span>
       </label>
@@ -511,7 +511,7 @@ export function MonitorForm({ initial }: { initial?: Monitor }) {
           type="checkbox"
           checked={alerts}
           onChange={(e) => setAlerts(e.target.checked)}
-          className="mt-0.5 h-4 w-4 rounded border-slate-300 text-brand-600 dark:text-brand-400 focus:ring-brand-500 dark:border-slate-700 dark:bg-slate-900"
+          className="mt-0.5 h-4 w-4 rounded-sm border-slate-300 text-brand-600 dark:text-brand-400 focus:ring-brand-500 dark:border-slate-700 dark:bg-slate-900"
         />
         <span>
           Send alerts
@@ -528,7 +528,7 @@ export function MonitorForm({ initial }: { initial?: Monitor }) {
             type="checkbox"
             checked={showOnStatus}
             onChange={(e) => setShowOnStatus(e.target.checked)}
-            className="h-4 w-4 rounded border-slate-300 text-brand-600 dark:text-brand-400 focus:ring-brand-500 dark:border-slate-700 dark:bg-slate-900"
+            className="h-4 w-4 rounded-sm border-slate-300 text-brand-600 dark:text-brand-400 focus:ring-brand-500 dark:border-slate-700 dark:bg-slate-900"
           />
           <span>Show on the status page (everyone who signs in can see it)</span>
         </label>

@@ -114,13 +114,13 @@ export default function SignageSchedulePage() {
                 type="button"
                 aria-pressed={view === v}
                 onClick={() => chooseView(v)}
-                className={`inline-flex min-h-[30px] items-center gap-1.5 rounded px-3 text-sm ${view === v ? "bg-brand-600 text-white" : "text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800"}`}
+                className={`inline-flex min-h-[30px] items-center gap-1.5 rounded-sm px-3 text-sm ${view === v ? "bg-brand-600 text-white" : "text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800"}`}
               >
                 <Icon className="h-4 w-4" aria-hidden /> {label}
               </button>
             ))}
           </div>
-          <div className="min-w-[14rem]">
+          <div className="min-w-56">
             <Label htmlFor={focusId}>Show</Label>
             <select id={focusId} className={inputCls} value={focus} onChange={(e) => setFocus(e.target.value)}>
               <option value="">Every screen and group</option>
@@ -156,7 +156,7 @@ export default function SignageSchedulePage() {
             <button type="button" className={btnCls} onClick={() => setMonth(shiftMonth(month, 1))} aria-label="Next month">
               <ChevronRight className="h-4 w-4" aria-hidden />
             </button>
-            <h2 className="min-w-[10rem] text-lg font-semibold text-slate-900 dark:text-slate-100" aria-live="polite">
+            <h2 className="min-w-40 text-lg font-semibold text-slate-900 dark:text-slate-100" aria-live="polite">
               {monthTitle(month)}
             </h2>
           </div>
@@ -230,7 +230,7 @@ function ScheduleList({ entries, tz, canEdit, onEdit }: { entries: SignageSchedu
                 <td className="py-2 pr-2 text-slate-900 dark:text-slate-100">
                   {e.name}
                   {!e.enabled ? <span className="ml-1 text-xs text-slate-500 dark:text-slate-400">(off)</span> : null}
-                  {e.state === "active" ? <span className="ml-1 rounded bg-brand-100 px-1.5 py-0.5 text-xs text-brand-800 dark:bg-brand-900 dark:text-brand-100">Showing now</span> : null}
+                  {e.state === "active" ? <span className="ml-1 rounded-sm bg-brand-100 px-1.5 py-0.5 text-xs text-brand-800 dark:bg-brand-900 dark:text-brand-100">Showing now</span> : null}
                   {e.state === "ended" ? <span className="ml-1 text-xs text-slate-500 dark:text-slate-400">(over)</span> : null}
                   {e.forcePowerOn ? <Power className="ml-1 inline h-3.5 w-3.5 text-slate-500 dark:text-slate-400" aria-label="Switches TVs on" /> : null}
                 </td>

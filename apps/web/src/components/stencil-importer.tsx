@@ -76,7 +76,7 @@ function Thumb({ picture, onState }: { picture: StencilPicture; onState: (ok: bo
   }, [state]);
 
   return (
-    <div ref={ref} className="flex h-36 items-center justify-center overflow-hidden rounded border border-slate-200 bg-slate-100 dark:border-slate-800 dark:bg-slate-800">
+    <div ref={ref} className="flex h-36 items-center justify-center overflow-hidden rounded-sm border border-slate-200 bg-slate-100 dark:border-slate-800 dark:bg-slate-800">
       {state && "url" in state ? (
         // eslint-disable-next-line @next/next/no-img-element -- a local picture drawn from the file the admin chose
         <img src={state.url} alt={picture.name ?? picture.source} className="max-h-full max-w-full object-contain" />

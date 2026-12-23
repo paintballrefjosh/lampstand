@@ -122,7 +122,7 @@ function Item({ playlist, item, playing, position }: { playlist: ProPresenterPla
     <li className={`rounded-md border ${playing ? "border-amber-500 ring-2 ring-amber-400" : "border-slate-300 dark:border-slate-700"} ${item.hidden ? "opacity-80" : ""}`}>
       <div className="flex items-center gap-2 px-3 py-2">
         {canOpen ? (
-          <button type="button" aria-expanded={expanded} aria-label={`${expanded ? "Hide" : "Show"} the slides of ${item.name}`} onClick={() => setOpen((o) => !o)} className="rounded p-0.5 hover:bg-slate-100 dark:hover:bg-slate-800">
+          <button type="button" aria-expanded={expanded} aria-label={`${expanded ? "Hide" : "Show"} the slides of ${item.name}`} onClick={() => setOpen((o) => !o)} className="rounded-sm p-0.5 hover:bg-slate-100 dark:hover:bg-slate-800">
             {expanded ? <ChevronDown className="h-4 w-4" aria-hidden /> : <ChevronRight className="h-4 w-4" aria-hidden />}
           </button>
         ) : (
@@ -138,7 +138,7 @@ function Item({ playlist, item, playing, position }: { playlist: ProPresenterPla
             {item.hidden ? " · hidden" : ""}
           </span>
         </span>
-        {playing ? <span className="shrink-0 rounded bg-amber-300 px-1.5 text-xs font-semibold text-slate-900">Playing</span> : null}
+        {playing ? <span className="shrink-0 rounded-sm bg-amber-300 px-1.5 text-xs font-semibold text-slate-900">Playing</span> : null}
       </div>
       {expanded && canOpen ? (
         <div className="border-t border-slate-200 p-3 dark:border-slate-800">

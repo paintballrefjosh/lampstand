@@ -104,7 +104,7 @@ export function SchedulePicker({ value, onChange, legend = "When it should be li
                         aria-pressed={on}
                         title={d.full}
                         onClick={() => patch(r.key, { days: on ? r.days.filter((x) => x !== d.n) : [...r.days, d.n].sort() })}
-                        className={`min-h-[28px] min-w-[44px] rounded px-2 py-1 text-xs font-medium ${on ? "bg-brand-600 text-white" : "border border-slate-300 text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"}`}
+                        className={`min-h-[28px] min-w-[44px] rounded-sm px-2 py-1 text-xs font-medium ${on ? "bg-brand-600 text-white" : "border border-slate-300 text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"}`}
                       >
                         {d.short}
                       </button>
@@ -119,7 +119,7 @@ export function SchedulePicker({ value, onChange, legend = "When it should be li
                   Ends
                   <input id={`${idBase}-e${r.key}`} type="time" value={r.end} onChange={(e) => patch(r.key, { end: e.target.value })} className="mt-1 block rounded-md border border-slate-300 px-2 py-1 text-sm dark:border-slate-700 dark:bg-slate-950" />
                 </label>
-                <button type="button" onClick={() => set(rows.filter((x) => x.key !== r.key))} aria-label={`Remove time ${i + 1}`} className="mb-0.5 rounded p-1.5 text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800">
+                <button type="button" onClick={() => set(rows.filter((x) => x.key !== r.key))} aria-label={`Remove time ${i + 1}`} className="mb-0.5 rounded-sm p-1.5 text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800">
                   <X className="h-4 w-4" aria-hidden />
                 </button>
               </div>

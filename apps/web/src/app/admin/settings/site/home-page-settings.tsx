@@ -32,7 +32,7 @@ async function saveSetting(key: string, value: unknown): Promise<string | null> 
 }
 
 const field =
-  "mt-1 block w-full max-w-sm rounded-md border border-slate-300 bg-white px-3 py-2 text-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-600 dark:border-slate-700 dark:bg-slate-900";
+  "mt-1 block w-full max-w-sm rounded-md border border-slate-300 bg-white px-3 py-2 text-sm focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-brand-600 dark:border-slate-700 dark:bg-slate-900";
 
 export function HomePageSettings(props: HomePageSettingsProps) {
   const [defaultTheme, setDefaultTheme] = useState<LookId>(props.defaultTheme);
@@ -154,7 +154,7 @@ export function HomePageSettings(props: HomePageSettingsProps) {
           <button
             type="submit"
             disabled={saving}
-            className="rounded-md bg-brand-600 px-4 py-2 text-sm text-white hover:bg-brand-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600 disabled:opacity-50"
+            className="rounded-md bg-brand-600 px-4 py-2 text-sm text-white hover:bg-brand-700 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600 disabled:opacity-50"
           >
             {saving ? "Saving..." : "Save home page settings"}
           </button>
