@@ -516,7 +516,7 @@ missing after a restore becomes `missing` ("upload again"), and the compiler lea
 ## 9. Server: routes, jobs, compiler
 
 **Access**: module `signage` (Church Apps menu). user `signage:read:any` (see screens, schedule, media); moderator
-`signage:write:any` (media, playlists, schedule entries, power schedules); admin `signage:admin` (discovery, setup, identify,
+`signage:write:any` and `signage:write:area` (media, playlists, schedule entries, power schedules; a user whose group was given areas holds only the second, see "Editing only some screens"); admin `signage:admin` (discovery, setup, identify,
 devices, commands, lock-down settings, agent releases, all TVs off/on). A new non-system group `signage` with Signage
 moderator, created by the migration only if the name is free; no existing group is granted anything. Equipment routes are
 `@OperationalOnly`. MCP: reads plus create/update for playlists and schedule entries; discovery, setup, devices, commands and
@@ -750,3 +750,36 @@ where they differ. Rules:
   (refused on update when the entry has several items). The answer carries `items` with names, and the first item's old fields.
 - Deleting a screen or group takes its items from every entry; an entry left with none is deleted. A playlist in an item of a running
   entry cannot be deleted.
+
+## Playlist folders (2026-12-22)
+
+Playlists have folders and subfolders (`signage_playlist_folders`, `signage_playlists.folder_id`, migration 0118), with the rules of the
+media folders (500 at most, 8 deep, unique names among siblings, deleted only when empty) but a tree of their own. They only organize:
+nothing plays differently and no manifest changes. The Playlists page looks as before until the first folder exists; then it has the
+tree, a path and a search. A playlist moves by dragging it onto a folder, or by choosing the folder under Edit (keyboard and touch).
+
+## Editing only some screens (2026-12-22)
+
+A group with the **user** tier on Signage can be given areas (`signage_access`: screens, screen groups, playlist folders, media folders)
+under Settings, "Who may change what" (`/signage/access`, Signage admin). Its members see everything and change only what is in them.
+Decided with Josh: areas are ADDED to viewers and never restrict moderators, everything stays visible read-only, and live switching of
+their own TVs is included; power times are not.
+
+- **Screens and screen groups**: schedule entries whose every item is one of them, and the live feed buttons. "All screens" needs a
+  moderator. A given group covers its screens, but holding every screen of a group is not holding the group (it may grow).
+- **Folders**: the playlists or files in the folder and below it, and the folders inside it. The given folder itself cannot be renamed,
+  moved or deleted, and nothing can be moved out of the area or into it from elsewhere.
+- Any playlist may be scheduled on an own screen, and any file or folder put in an own playlist.
+- **A playlist in someone's folder can be playing on other people's screens, and their changes show there.** Deleting one that a screen
+  outside their areas falls back to is refused.
+- Screens, screen groups, the floor plan, power times, Pis and settings are never part of an area.
+- **How it is enforced.** `loadUserById` adds the permission `signage:write:area` to a viewer whose groups have any area (moderators hold it
+  by tier); routes that accept it then ask `SignageAccess`, which works the areas out against the rows as they are at that moment. The rules
+  are pure (`packages/shared/src/signage/access.ts`) and the pages use the same functions, from `GET /signage/access/me`. During a rolling
+  upgrade a node on the previous release refuses, because there the group is only a viewer. An API token is held to the same areas.
+- Areas name four kinds of row without a foreign key; deleting the screen, group or folder removes them (`removeAreas`).
+- Priorities are not limited: a person with an area may use the highest, and an entry there blocks "Notice on every screen now" from being
+  saved at the same priority for the time they overlap, as a moderator's entry does.
+
+Tests: `signage-access.test.ts`, `signage-access.integration.test.ts` (both engines, through the controllers), `tests/smoke/signage.mjs`,
+`tests/e2e/tests/signage-areas.spec.ts`.

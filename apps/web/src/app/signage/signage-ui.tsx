@@ -2,9 +2,9 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { CalendarRange, Clapperboard, Cpu, ListVideo, Power, BookOpen, Settings, Tv, Map as MapIcon, type LucideIcon } from "lucide-react";
-import { clockDifference, PERMISSIONS, scheduleItemsSummary, screenTvView, type ScreenTvView, type SignageDeviceProblem, type SignagePlaylist, type SignageSchedule, type SignageScreen, type SignageScreenGroup } from "@lampstand/shared";
+import { clockDifference, PERMISSIONS, SIGNAGE_NO_WRITE, SIGNAGE_WRITE_ALL, scheduleItemsSummary, screenTvView, type ScreenTvView, type SignageDeviceProblem, type SignagePlaylist, type SignageSchedule, type SignageScreen, type SignageScreenGroup, type SignageWriteScope } from "@lampstand/shared";
 import { can, sendJson, useViewer, type Viewer } from "@/components/assets-ui";
 import { AlertDots } from "@/components/nav-dropdown";
 import { useTabAlerts } from "@/lib/use-tab-alerts";
@@ -18,7 +18,7 @@ const TABS: Array<{ href: string; label: string; Icon: LucideIcon; need: string;
   { href: "/signage/media", label: "Media", Icon: Clapperboard, need: PERMISSIONS.SIGNAGE_READ_ANY, match: (p) => p.startsWith("/signage/media") },
   { href: "/signage/power", label: "Power", Icon: Power, need: PERMISSIONS.SIGNAGE_READ_ANY, feature: "powerTimes", match: (p) => p.startsWith("/signage/power") },
   { href: "/signage/devices", label: "Devices", Icon: Cpu, need: PERMISSIONS.SIGNAGE_ADMIN, alertTab: "devices", match: (p) => p.startsWith("/signage/devices") },
-  { href: "/signage/settings", label: "Settings", Icon: Settings, need: PERMISSIONS.SIGNAGE_ADMIN, match: (p) => p.startsWith("/signage/settings") || p.startsWith("/signage/security") },
+  { href: "/signage/settings", label: "Settings", Icon: Settings, need: PERMISSIONS.SIGNAGE_ADMIN, match: (p) => p.startsWith("/signage/settings") || p.startsWith("/signage/security") || p.startsWith("/signage/access") },
   { href: "/signage/guide", label: "Guide", Icon: BookOpen, need: PERMISSIONS.SIGNAGE_READ_ANY, match: (p) => p.startsWith("/signage/guide") },
 ];
 
@@ -136,13 +136,20 @@ export function SignageTabs() {
 
 export interface SignagePerms {
   me: Viewer | null;
+  /** May change everything (the moderator tier). */
   write: boolean;
   admin: boolean;
+  /** What the person may change: everything, or the screens and folders their groups were given (`mayChange...` read it). */
+  scope: SignageWriteScope;
 }
 
 export function useSignagePerms(): SignagePerms {
   const me = useViewer();
-  return { me, write: can(me, PERMISSIONS.SIGNAGE_WRITE_ANY), admin: can(me, PERMISSIONS.SIGNAGE_ADMIN) };
+  const write = can(me, PERMISSIONS.SIGNAGE_WRITE_ANY);
+  const some = !write && can(me, PERMISSIONS.SIGNAGE_WRITE_AREA);
+  const mine = useSignageJson<SignageWriteScope>(some ? "access/me" : null);
+  const scope = useMemo(() => (write ? SIGNAGE_WRITE_ALL : ((some && mine.data) || SIGNAGE_NO_WRITE)), [write, some, mine.data]);
+  return { me, write, admin: can(me, PERMISSIONS.SIGNAGE_ADMIN), scope };
 }
 
 /** GET a JSON list or object from the module's proxy; `forbidden` once the API says 403. */

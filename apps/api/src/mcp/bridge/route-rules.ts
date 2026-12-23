@@ -161,6 +161,8 @@ export const ROUTE_RULES: RouteRule[] = [
   { pattern: "PATCH /signage/media/:id", status: "excluded", reason: "media is curated in the web app's library, beside the pictures" },
   { pattern: "POST /signage/media/move", status: "excluded", reason: "filing media into folders is done in the web app's library, beside the pictures" },
   { pattern: "POST|PATCH /signage/folders/**", status: "excluded", reason: "the library's folders are arranged by people in the web app, beside the pictures" },
+  { pattern: "POST|PATCH /signage/playlist-folders/**", status: "excluded", reason: "playlist folders are arranged by people in the web app" },
+  { pattern: "* /signage/access/**", status: "excluded", reason: "who may change which screens and folders is decided by a Signage admin in the web app; a write outside a person's areas answers 403 and says so" },
   { pattern: "GET /signage/media/:id/file", status: "excluded", reason: "the picture or video itself, for the web page's preview" },
   { pattern: "GET /signage/media/:id/thumb", status: "excluded", reason: "a thumbnail for the web page" },
   { pattern: "GET /signage/features", status: "excluded", reason: "tells the web pages which tabs to draw (the Power tab follows the Use power times setting)" },

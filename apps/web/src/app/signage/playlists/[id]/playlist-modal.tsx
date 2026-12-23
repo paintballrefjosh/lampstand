@@ -2,14 +2,17 @@
 
 import { useId, useState } from "react";
 import { Trash2 } from "lucide-react";
-import type { SignagePlaylist } from "@lampstand/shared";
+import type { SignageFolder, SignagePlaylist } from "@lampstand/shared";
 import { sendJson } from "@/components/assets-ui";
 import { Modal } from "../../../monitoring/network-cisco/cisco-ui";
-import { ErrorLine, Label, btnCls, dangerCls, inputCls, primaryCls } from "../../signage-ui";
+import { ErrorLine, Label, btnCls, dangerCls, inputCls, primaryCls, useSignageJson } from "../../signage-ui";
+import { FolderSelect, PLAYLISTS_TOP } from "../../media-folders";
 
-/** A playlist's name, description and default picture time, and deleting it. */
-export function PlaylistModal({ playlist, onClose, onSaved, onDelete }: { playlist: SignagePlaylist; onClose: () => void; onSaved: (p: SignagePlaylist) => void; onDelete: () => Promise<void> }) {
-  const ids = { name: useId(), desc: useId(), dur: useId() };
+/** A playlist's name, folder, description and default picture time, and deleting it. */
+export function PlaylistModal({ playlist, only, onClose, onSaved, onDelete }: { playlist: SignagePlaylist; /** The folders the person may change; left out = all. */ only?: readonly string[]; onClose: () => void; onSaved: (p: SignagePlaylist) => void; onDelete: () => Promise<void> }) {
+  const ids = { name: useId(), desc: useId(), dur: useId(), folder: useId() };
+  const folders = useSignageJson<SignageFolder[]>("playlist-folders");
+  const [folderId, setFolderId] = useState(playlist.folderId);
   const [name, setName] = useState(playlist.name);
   const [description, setDescription] = useState(playlist.description);
   const [imageS, setImageS] = useState(String(playlist.defaultImageDurationS));
@@ -33,7 +36,7 @@ export function PlaylistModal({ playlist, onClose, onSaved, onDelete }: { playli
         className="space-y-3"
         onSubmit={(e) => {
           e.preventDefault();
-          void run(async () => onSaved(await sendJson<SignagePlaylist>(`/api/signage/playlists/${playlist.id}`, "PATCH", { name: name.trim(), description, defaultImageDurationS: Number(imageS) })));
+          void run(async () => onSaved(await sendJson<SignagePlaylist>(`/api/signage/playlists/${playlist.id}`, "PATCH", { name: name.trim(), description, defaultImageDurationS: Number(imageS), folderId })));
         }}
       >
         <div>
@@ -44,6 +47,12 @@ export function PlaylistModal({ playlist, onClose, onSaved, onDelete }: { playli
           <Label htmlFor={ids.desc}>Description</Label>
           <input id={ids.desc} className={inputCls} value={description} onChange={(e) => setDescription(e.target.value)} maxLength={1000} />
         </div>
+        {folders.data?.length ? (
+          <div>
+            <Label htmlFor={ids.folder}>Folder</Label>
+            <FolderSelect id={ids.folder} folders={folders.data} value={folderId} onChange={setFolderId} only={only} top={PLAYLISTS_TOP} />
+          </div>
+        ) : null}
         <div>
           <Label htmlFor={ids.dur}>Default picture time (s)</Label>
           <input id={ids.dur} type="number" min={1} max={3600} step="any" className={inputCls} value={imageS} onChange={(e) => setImageS(e.target.value)} required />

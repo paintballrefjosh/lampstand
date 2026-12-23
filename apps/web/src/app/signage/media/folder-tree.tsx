@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { ChevronDown, ChevronRight, Folder, Images } from "lucide-react";
-import { signageFolderChain, signageFolderMedia, sortSignageFolders, type SignageFolder, type SignageMedia } from "@lampstand/shared";
+import { signageFolderChain, sortSignageFolders, type SignageFolder } from "@lampstand/shared";
 import { TOP_LEVEL } from "../media-folders";
 
 /**
@@ -12,25 +12,37 @@ import { TOP_LEVEL } from "../media-folders";
  */
 export const MEDIA_DRAG = "application/x-lampstand-signage-media";
 
-const COLLAPSED_KEY = "lampstand.signage.folders.collapsed";
 /** How long a drag rests on a closed folder before it opens. */
 const OPEN_AFTER_MS = 700;
 
 export const folderHref = (id: string | null) => (id ? `/signage/media?folder=${id}` : "/signage/media");
 
-/** The library's folders as a tree, like the wiki's page tree. Each folder takes dropped media when `onDrop` is given. */
+/** The library's folders (or the playlists') as a tree, like the wiki's page tree. A folder that `canDrop` takes what is dragged when `onDrop` is given. */
 export function FolderTree({
   folders,
-  media,
+  countIn,
   current,
   onOpen,
   onDrop,
+  canDrop = () => true,
+  top = TOP_LEVEL,
+  word = "file",
+  href = folderHref,
+  dragType = MEDIA_DRAG,
+  storageKey = "lampstand.signage.folders.collapsed",
 }: {
   folders: SignageFolder[];
-  media: SignageMedia[];
+  /** How many things are in the folder and its subfolders (null = altogether). */
+  countIn: (folderId: string | null) => number;
   current: string | null;
   onOpen: () => void;
-  onDrop?: (folderId: string | null, mediaIds: string[]) => void;
+  onDrop?: (folderId: string | null, ids: string[]) => void;
+  canDrop?: (folderId: string | null) => boolean;
+  top?: string;
+  word?: string;
+  href?: (id: string | null) => string;
+  dragType?: string;
+  storageKey?: string;
 }) {
   const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(new Set());
   const [over, setOver] = useState<string | null>(null);
@@ -38,16 +50,16 @@ export function FolderTree({
 
   useEffect(() => {
     try {
-      setCollapsed(new Set(JSON.parse(localStorage.getItem(COLLAPSED_KEY) ?? "[]") as string[]));
+      setCollapsed(new Set(JSON.parse(localStorage.getItem(storageKey) ?? "[]") as string[]));
     } catch {
       // A browser that keeps nothing starts with every folder open.
     }
-  }, []);
+  }, [storageKey]);
 
   function keep(next: ReadonlySet<string>) {
     setCollapsed(next);
     try {
-      localStorage.setItem(COLLAPSED_KEY, JSON.stringify([...next]));
+      localStorage.setItem(storageKey, JSON.stringify([...next]));
     } catch {
       // as above
     }
@@ -85,9 +97,9 @@ export function FolderTree({
   }, []);
 
   function dropProps(folderId: string | null) {
-    if (!onDrop) return {};
+    if (!onDrop || !canDrop(folderId)) return {};
     const key = folderId ?? "top";
-    const ours = (e: React.DragEvent) => e.dataTransfer.types.includes(MEDIA_DRAG);
+    const ours = (e: React.DragEvent) => e.dataTransfer.types.includes(dragType);
     return {
       onDragOver: (e: React.DragEvent) => {
         if (!ours(e)) return;
@@ -110,7 +122,7 @@ export function FolderTree({
         stopTimer();
         setOver(null);
         try {
-          onDrop(folderId, JSON.parse(e.dataTransfer.getData(MEDIA_DRAG)) as string[]);
+          onDrop(folderId, JSON.parse(e.dataTransfer.getData(dragType)) as string[]);
         } catch {
           // Not something this page put there.
         }
@@ -123,8 +135,8 @@ export function FolderTree({
     const kids = children.get(id) ?? [];
     const closed = !!id && collapsed.has(id);
     const here = id === current;
-    const count = id ? signageFolderMedia(id, folders, media).length : media.length;
-    const name = folder?.name ?? TOP_LEVEL;
+    const count = countIn(id);
+    const name = folder?.name ?? top;
     return (
       <li key={id ?? "top"}>
         <div
@@ -145,12 +157,12 @@ export function FolderTree({
           ) : (
             <span className="w-6 shrink-0" aria-hidden />
           )}
-          <Link href={folderHref(id)} onClick={onOpen} draggable={false} aria-current={here ? "page" : undefined} className="flex min-h-[32px] min-w-0 flex-1 items-center gap-2 text-sm text-slate-800 dark:text-slate-100">
+          <Link href={href(id)} onClick={onOpen} draggable={false} aria-current={here ? "page" : undefined} className="flex min-h-[32px] min-w-0 flex-1 items-center gap-2 text-sm text-slate-800 dark:text-slate-100">
             {folder ? <Folder className="h-4 w-4 shrink-0 text-slate-500 dark:text-slate-400" aria-hidden /> : <Images className="h-4 w-4 shrink-0 text-slate-500 dark:text-slate-400" aria-hidden />}
             <span className={`truncate ${here ? "font-medium" : ""}`}>{name}</span>
             <span className="ml-auto shrink-0 text-xs text-slate-600 dark:text-slate-300">
               {count}
-              <span className="sr-only"> file{count === 1 ? "" : "s"}</span>
+              <span className="sr-only"> {word}{count === 1 ? "" : "s"}</span>
             </span>
           </Link>
         </div>

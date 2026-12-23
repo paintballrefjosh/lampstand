@@ -68,7 +68,7 @@ export default function SignageScreensPage() {
         </div>
       </div>
 
-      {screens && perms.write ? <LiveAllBar screens={screens} groups={groups.data ?? []} /> : null}
+      {screens && (perms.write || perms.scope.screenGroups.length) ? <LiveAllBar screens={screens} groups={groups.data ?? []} only={perms.write ? undefined : perms.scope.screenGroups} /> : null}
 
       {screens === null ? (
         <p className="text-sm text-slate-500 dark:text-slate-400">Loading…</p>

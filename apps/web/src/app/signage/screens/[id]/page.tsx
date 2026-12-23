@@ -4,7 +4,7 @@ import { use, useEffect, useId, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, Pencil, Power, Trash2, Tv } from "lucide-react";
-import type { SignagePlaylist, SignagePreview, SignageScreen, SignageScreenGroup } from "@lampstand/shared";
+import { mayChangeSignageTarget, type SignagePlaylist, type SignagePreview, type SignageScreen, type SignageScreenGroup } from "@lampstand/shared";
 import { PageTitle } from "@/components/page-title";
 import { GoneNotice } from "@/components/gone-notice";
 import { sendJson } from "@/components/assets-ui";
@@ -90,7 +90,7 @@ export default function SignageScreenPage({ params }: { params: Promise<{ id: st
         <NowAndWhy screen={screen} />
         <div className="space-y-4">
           <DeviceCard screen={screen} admin={perms.admin} />
-          {screen.liveInput ? <LivePanel key={`${screen.id}-${screen.updatedAt}`} screen={screen} write={perms.write} /> : null}
+          {screen.liveInput ? <LivePanel key={`${screen.id}-${screen.updatedAt}`} screen={screen} write={mayChangeSignageTarget(perms.scope, { targetType: "screen", targetId: screen.id })} /> : null}
           {perms.admin && screen.tvControl !== "none" ? <TvControls screen={screen} /> : null}
         </div>
       </div>
