@@ -4,6 +4,8 @@
  * dashboard and finished events but never an event that is on now (unless the setting allows it), the counter enters numbers
  * and nothing else, and everything else is the admin's. Everything made here is removed before the block ends.
  */
+import { soon } from "./soon.mjs";
+
 export async function attendanceTests({ test, assert, fetchWithCookies, jar }) {
   const json = (body) => ({ headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
   const admin = (path, init = {}) => fetchWithCookies(path, init, jar);
@@ -178,11 +180,13 @@ export async function attendanceTests({ test, assert, fetchWithCookies, jar }) {
       assert(live.counts.figure === null && live.entries.length === 0 && Object.keys(live.latest).length === 0, `a live event leaked: ${JSON.stringify(live.counts)}`);
       const list = await viewer(`/api/v1/attendance/events?series=&location=${roomId}`).then(({ res }) => res.json());
       assert(list.find((e) => e.id === liveEvent.id)?.counts.figure === null, "the live event in the list leaked");
-      assert((await viewer(`/api/v1/attendance/rooms/${roomId}/seats`)).res.status === 403, "the live seat view must follow the live-counts setting");
+      assert(await soon(async () => (await viewer(`/api/v1/attendance/rooms/${roomId}/seats`)).res.status === 403), "the live seat view must follow the live-counts setting");
       // With the setting on, the viewer sees live numbers.
       await admin(`/api/v1/settings/${SETTING}`, { method: "PUT", ...json({ value: true }) });
-      assert((await viewer(`/api/v1/attendance/rooms/${roomId}/seats`)).res.status === 200, "with live counts on, a viewer sees the seat view");
-      const on = await viewer(`/api/v1/attendance/events/${liveEvent.id}`).then(({ res }) => res.json());
+      assert(await soon(async () => (await viewer(`/api/v1/attendance/rooms/${roomId}/seats`)).res.status === 200), "with live counts on, a viewer sees the seat view");
+      const readLive = () => viewer(`/api/v1/attendance/events/${liveEvent.id}`).then(({ res }) => res.json());
+      let on; // keep the answer waited for: another read could be served by a node that has not heard yet
+      await soon(async () => (on = await readLive()).counts.figure !== null);
       assert(on.counts.figure === 55, `live count with the setting on: ${on.counts.figure}`);
       await admin(`/api/v1/settings/${SETTING}`, { method: "PUT", ...json({ value: false }) });
       // And never anything that writes.

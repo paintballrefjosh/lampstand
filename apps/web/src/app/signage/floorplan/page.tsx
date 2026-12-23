@@ -266,7 +266,7 @@ export default function SignageFloorPlanPage() {
       </div>
       <ErrorLine text={err} />
 
-      {plan && plan.buildings.length === 0 ? <p className="text-sm text-slate-600 dark:text-slate-300">No buildings yet.{perms.write ? " Use the building menu above to add one." : ""}</p> : null}
+      {plan && plan.buildings.length === 0 ? <p className="text-sm text-slate-600 dark:text-slate-300">No buildings yet.{perms.write ? " Use the building menu below to add one." : ""}</p> : null}
 
       <nav aria-label="Building and floor" className="flex flex-wrap items-center justify-between gap-2">
         <ol className="flex flex-wrap items-center gap-2">
@@ -331,7 +331,7 @@ export default function SignageFloorPlanPage() {
                 // eslint-disable-next-line @next/next/no-img-element
                 <img src={`/api/signage/floorplan/floors/${floor.id}/image?v=${floor.imageVersion}`} alt={`Plan of ${floor.name}`} className="absolute inset-0 h-full w-full select-none object-contain" draggable={false} />
               ) : (
-                <p className="absolute inset-0 grid place-items-center p-4 text-center text-sm text-slate-500 dark:text-slate-400">No picture for this floor yet. Screens can still be placed on the blank sheet.</p>
+                <p className="absolute inset-0 grid place-items-center p-4 text-center text-sm text-slate-600 dark:text-slate-400">No picture for this floor yet. Screens can still be placed on the blank sheet.</p>
               )}
               {placements.map((p) => {
                 const s = byId.get(p.screenId);

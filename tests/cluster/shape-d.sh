@@ -161,7 +161,7 @@ cmd_test() {
 
   # 2. The load balancer really spreads: both nodes answer, named in X-Lampstand-Node.
   spread() {
-    local seen; seen="$(for _ in $(seq 1 12); do curl -s -D - -o /dev/null "$(lb)/healthz" | tr -d '\r' | sed -n 's/^[Xx]-[Cc]hurch-[Nn]ode: //p'; done | sort | uniq -c)"
+    local seen; seen="$(for _ in $(seq 1 12); do curl -s -D - -o /dev/null "$(lb)/healthz" | tr -d '\r' | sed -n 's/^[Xx]-[Ll]ampstand-[Nn]ode: //p'; done | sort | uniq -c)"
     echo "$seen" | sed 's/^/   /'
     [[ "$(echo "$seen" | wc -l)" -eq 2 ]]
   }
@@ -181,7 +181,7 @@ cmd_test() {
     sleep 6
     local ok=0 bad=0 node
     for _ in $(seq 1 10); do
-      node="$(curl -s -m 5 -D - -o /dev/null "$(lb)/healthz" | tr -d '\r' | sed -n 's/^[Xx]-[Cc]hurch-[Nn]ode: //p')"
+      node="$(curl -s -m 5 -D - -o /dev/null "$(lb)/healthz" | tr -d '\r' | sed -n 's/^[Xx]-[Ll]ampstand-[Nn]ode: //p')"
       [[ "$node" == "sim-2" ]] && ok=$((ok + 1)) || bad=$((bad + 1))
     done
     echo "   with node 1 stopped: $ok of 10 health checks answered by node 2, $bad otherwise"
@@ -205,9 +205,14 @@ cmd_test() {
       (async () => {
         const jar = new Map();
         const call = async (p, init = {}) => { const c = [...jar].map(([k, v]) => `${k}=${v}`).join("; "); const r = await fetch(base + p, { ...init, redirect: "manual", headers: { ...(init.headers ?? {}), ...(c ? { cookie: c } : {}) } }); for (const sc of r.headers.getSetCookie?.() ?? []) { const kv = sc.split(";")[0]; const i = kv.indexOf("="); const v = kv.slice(i + 1); if (v) jar.set(kv.slice(0, i), v); } return r; };
-        const { csrfToken } = await (await call("/api/auth/csrf")).json();
-        await call("/api/auth/callback/credentials", { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded" }, body: new URLSearchParams({ csrfToken, email: "regression-test@local", password: "regression-default-pwd", callbackUrl: base + "/", json: "true" }) });
+        const login = async (password) => {
+          const { csrfToken } = await (await call("/api/auth/csrf")).json();
+          await call("/api/auth/callback/credentials", { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded" }, body: new URLSearchParams({ csrfToken, email: "regression-test@local", password, callbackUrl: base + "/", json: "true" }) });
+        };
+        await login("regression-default-pwd");
         await call("/api/v1/me/change-password", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ newPassword: "regression-smoke-pwd-1" }) });
+        jar.clear(); // the change signs every session out, this one included
+        await login("regression-smoke-pwd-1");
         const s = await (await call("/api/v1/admin/cluster")).json();
         const live = s.nodes.filter((n) => n.live).map((n) => n.id).sort();
         console.log("   live nodes:", live.join(", "), "| jobs held:", s.jobs.filter((j) => j.held).length, "/", s.jobs.length, "| database:", s.database.label, "| store:", s.store.kind, s.store.ok ? "ok" : "NOT OK", "| problems:", s.problems.map((p) => p.message).join(" ; ") || "none");

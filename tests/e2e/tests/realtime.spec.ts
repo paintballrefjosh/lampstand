@@ -1,7 +1,7 @@
 import { test, expect, type Page } from "@playwright/test";
 
 // Live updates: the server must accept a page's room subscription. A refused one leaves the socket connected, so the page
-// neither hears events nor falls back to polling. Nothing is created or changed.
+// neither hears events nor falls back to polling. The second test makes one ticket and closes it.
 const TEST_USER = "regression-test@local";
 const TEST_DEFAULT_PASSWORD = "regression-default-pwd";
 const TEST_NEW_PASSWORD = "regression-changed-pwd-1";
@@ -46,4 +46,34 @@ test("the infrastructure page's live-update subscription is accepted", async ({ 
   // Give the server time to answer.
   await page.waitForTimeout(2_000);
   expect(refused).toEqual([]);
+});
+
+test("a comment on a ticket shows on a page that is already open, over the socket", async ({ page }) => {
+  await signInAsTestUser(page);
+  const made = await page.request.post("/api/v1/tickets", { data: { title: `[e2e] Live update ${Date.now()}`, description: "made by realtime.spec.ts" } });
+  expect(made.status()).toBeLessThan(300);
+  const ticket = (await made.json()) as { id: string };
+  try {
+    const sent: string[] = [];
+    const received: string[] = [];
+    page.on("websocket", (ws) => {
+      ws.on("framesent", (f) => sent.push(String(f.payload)));
+      ws.on("framereceived", (f) => received.push(String(f.payload)));
+    });
+    await page.goto(`/tickets/${ticket.id}`);
+    await expect.poll(() => sent.some((s) => s.startsWith('42["subscribe"') && s.includes(ticket.id))).toBe(true);
+    await page.waitForTimeout(1_000);
+    expect(received.filter((f) => f.startsWith('42["exception"'))).toEqual([]);
+
+    const body = `Heard live ${Date.now()}`;
+    const res = await page.request.post(`/api/v1/tickets/${ticket.id}/comments`, { data: { body } });
+    expect(res.status()).toBeLessThan(300);
+    await expect(page.getByText(body)).toBeVisible();
+    // It came as an event, and the event says only which ticket (no comment text in a room people share).
+    const events = received.filter((f) => f.startsWith('42["ticket:changed"'));
+    expect(events.length).toBeGreaterThan(0);
+    expect(events.join()).not.toContain(body);
+  } finally {
+    await page.request.patch(`/api/v1/tickets/${ticket.id}`, { data: { status: "closed" } });
+  }
 });

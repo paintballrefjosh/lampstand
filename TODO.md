@@ -1,12 +1,5 @@
 # To do
 
-## NestJS 12: checks still open
-
-The upgrade is on `master` (PR #40, merged 2026-12-03).
-
-- [ ] Check live updates (WebSocket) for a signed-in user
-- [ ] Run a full stack on YugabyteDB, or decide not to (only migrations and some database tests were run there)
-
 ## More home page looks
 
 Added 2026-12-03. Six looks exist (`apps/web/src/app/home/looks/`); rules under "Home page looks" in
@@ -32,7 +25,7 @@ Built 2026-12-07 (see `docs/signage.md`, "Screen checks, thumbnails, sound, reso
 - [ ] Per-screen resolution: a TV that does not accept the forced mode
 - [ ] Lifting the read-only root from Apply settings on a real Pi
 - [ ] Screen thumbnails and the red screen check on a real wall
-- [ ] Floor plan in a browser (drag and drop, keyboard, axe sweep at 390 px)
+- [ ] Floor plan: "Place" puts every screen on the exact middle, so a second one hides the first until it is moved (seen 2026-12-23)
 
 ## mdadm detail and ProPresenter playlists: left to try
 
@@ -54,22 +47,13 @@ Added 2026-12-07. Built as a separate built-in so existing services keep running
 - [ ] If merged: remove `mdadm-detail` from `builtins.ts`, move its collector into `mdadm`, and update `docs/service-monitoring.md`, `.claude/rules/monitoring.md` and `apps/api/test/service-mdadm-detail.test.ts`
 
 
-## Upgrade the cluster from the web GUI
+## Upgrades from the web interface: left to try
 
-Explored 2026-12-08 (no code written). Modeled on Spindle's self-update (`paintballrefjosh/Spindle`, `docs/runbooks/self-update.md`):
-a detector shows "update available", an admin clicks Roll out, and an agent outside the recreated services runs the upgrade.
+Built 2026-12-17 (`docs/upgrade-gui.md`, all four phases): Admin > Updates upgrades a server or a cluster. Tried on one host only.
 
-- Reuse `scripts/upgrade.sh` and `scripts/upgrade-cluster.sh` (`--status`, `--check`, `--to <sha>`, `--rollback`); do not reimplement them.
-- One small agent per node (Docker socket, repo mounted), coordinated through a `rollout` table: an ordered plan, each agent claims
-  its step with a conditional UPDATE when the previous node is healthy. No SSH keys in containers.
-- Main risk is the Docker socket (root on the host): the API only writes a request row, the agent accepts only a sha of the
-  configured repo, `@SessionOnly`, re-auth or 2FA to start, off by default, Security overview check, audited.
-- The agent must survive its own node's upgrade (kept out of the `api web monitor` swap set) and needs its own refresh step.
-- Also needed: detector as a `ClusterJobs` job (GitHub address through `net/outbound.ts`, token encrypted), log chunks with a
-  retention window and a `table-registry.ts` decision, MCP `route-rules.ts`, `install.sh` + `dry-run.sh`, `rebuild.sh`, compose files.
-- Check that `upgrade.sh` runs cleanly with no terminal (`--yes`, `NO_COLOR`).
-- Estimate: MVP single node about 4-5 days; cluster coordination +4-5; hardening and repo rules +3-4; tests +2-3. Likely a major bump.
-- Open questions: is the GitHub repo public or private (token needed?); stage single node first (recommended); detector signal
-  from CI status or from "images published to `IMAGE_REGISTRY`".
-
-- [ ] Decide to proceed, then write `docs/upgrade-gui.md` as the design note
+- [ ] A cluster whose nodes are separate machines
+- [ ] The runner pulling published images (`IMAGE_REGISTRY`) instead of building
+- [ ] A checkout on a network file system
+- [ ] A host other than Ubuntu
+- [ ] An installation on YugabyteDB
+- [ ] An interrupted rollback: it is not noticed, the newer version is only offered again. Decide whether that is enough
