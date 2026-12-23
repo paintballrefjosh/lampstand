@@ -22,7 +22,6 @@ comment:
 ignore:
   # Build and tool configuration, not application code.
   - "apps/web/next.config.mjs"
-  - "apps/web/tailwind.config.ts"
   - "apps/web/postcss.config.mjs"
   - "apps/api/drizzle.config.ts"
   - "**/vitest.config.ts"
