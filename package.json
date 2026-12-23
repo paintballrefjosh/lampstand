@@ -55,6 +55,7 @@
       "dompurify@^3": "3.5.0",
       "node-forge@^1": "1.4.4",
       "cross-spawn@^7": "7.1.1",
+      "domutils@^3": "4.1.2",
       "@aws-sdk/checksums@^3": "3.1002.7",
       "@aws-sdk/core@^3": "3.981.2",
       "@aws-sdk/credential-provider-env@^3": "3.972.86",
