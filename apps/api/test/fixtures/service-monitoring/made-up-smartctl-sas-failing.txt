@@ -1,0 +1,18 @@
+smartctl 7.4 2023-08-01 r5530 [x86_64-linux-6.8.0] (local build)
+
+=== START OF INFORMATION SECTION ===
+Vendor:               EXAMPLE
+Product:              ST4000NM0023
+Revision:             0004
+User Capacity:        4,000,787,030,016 bytes [4.00 TB]
+Serial number:        Z1Z00001
+SMART support is:     Available - device has SMART capability.
+
+=== START OF READ SMART DATA SECTION ===
+SMART Health Status: FAILURE PREDICTION THRESHOLD EXCEEDED: ascq=0x5 [asc=5d, ascq=5]
+
+Current Drive Temperature:     41 C
+Drive Trip Temperature:        60 C
+
+Accumulated power on time, hours:minutes 30211:17
+Elements in grown defect list: 312

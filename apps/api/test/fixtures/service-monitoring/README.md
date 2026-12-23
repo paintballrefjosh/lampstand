@@ -29,6 +29,8 @@ Captured from a real server (2026-11-28):
 
 Written from the vendor's documentation (no server was run):
 
+- `made-up-smartctl-*.txt`: `smartctl -n standby -i -H -A` for a worn SATA disk, a failing SAS disk, an NVMe disk near its rated
+  life and a sleeping disk, in the format of smartmontools 7.4's output. No real disk was read; names and serials are invented.
 - `mdstat.txt`: `/proc/mdstat` with a RAID 5 missing a disk and recovering, and a healthy RAID 1, in the format of the kernel's md
   documentation (no array could be built here without touching the host's kernel).
 - `zpool-list.tsv`: `zpool list -H -p -o name,size,alloc,free,frag,cap,health` (tab-separated, exact numbers) per the zpool-list

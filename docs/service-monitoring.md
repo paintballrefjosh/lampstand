@@ -353,4 +353,22 @@ scraping with Prometheus would be less work.
 
 ## mdadm detail (2026-12-07)
 
-Built-in `mdadm-detail`: the plain mdadm template plus an optional `sudo -n` collector for `mdadm --detail` (state, size, update time, active/working/failed/spare counts, rebuild status, mismatch count from `/sys/block/mdX/md/mismatch_cnt`, and each member disk with its state and udev serial). The engine's `members.join` adds the detail row's fields (prefix `d_`) to the matching array's row. Sudo commands run as `sudo -n sh -c ...`, so a sudoers rule for them is a rule for sh, which is root: the page's "needs" text says so. Tested with the real healthy capture and a made-up degraded one; no degraded array was ever made on a real machine. Not built: SMART health (needs smartmontools), last consistency-check time.
+Built-in `mdadm-detail`: the plain mdadm template plus an optional `sudo -n` collector for `mdadm --detail` (state, size, update time, active/working/failed/spare counts, rebuild status, mismatch count from `/sys/block/mdX/md/mismatch_cnt`, and each member disk with its state and udev serial). The engine's `members.join` adds the detail row's fields (prefix `d_`) to the matching array's row. Sudo commands run as `sudo -n sh -c ...`, so a sudoers rule for them is a rule for sh, which is root: the page's "needs" text says so. Tested with the real healthy capture and a made-up degraded one; no degraded array was ever made on a real machine. Not built: last consistency-check time. SMART health is its own template (below).
+
+## SMART disk health (2026-12-22)
+
+Built-in `smart` (`BUILTIN_TEMPLATE_VERSION` 7): one `sudo -n` collector that runs `smartctl -n standby -i -H -A` on every disk
+`smartctl --scan` lists and turns each answer into one line with awk (`SMART_AWK`, SATA, SAS and NVMe). It needs the smartmontools
+package and the same passwordless sudo as `mdadm-detail`. It only reads: no self-test is started and no setting changed.
+
+- **Asleep disks are not woken** (`-n standby`). While one sleeps its health is not known, so an alert about it clears and comes back
+  when it wakes. A sleeping disk answers without its serial number, so a disk's key is udev's `ID_SERIAL_SHORT`, then smartctl's
+  serial, then the device: a disk that falls asleep or changes letter is not reported as gone.
+- **`-d scsi` from the scan is not passed on**: the scan prints it for ordinary SATA disks too, and forcing it hides their attributes.
+  Other types (`nvme`, `megaraid,N`, `sat`) are.
+- Checks: failing (critical; also an NVMe critical warning), a disk no longer listed (critical), pending or unreadable sectors, an attribute
+  at its limit, reallocated sectors above an input (10), NVMe wear (90%), a hard disk or SATA SSD hotter than an input (131 F), and no
+  disks at all (a virtual machine). Temperatures are Fahrenheit whatever the site's setting: a template has no unit conversion.
+- A collector command may now be 4000 characters (was 2000).
+- **Not tried on a real disk.** The whole command is tested with stand-ins for smartctl and udevadm and made-up outputs in
+  smartmontools 7.4's format (`made-up-smartctl-*.txt`); compare the table with `smartctl -a` on a real server first.

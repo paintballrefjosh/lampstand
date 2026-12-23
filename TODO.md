@@ -40,7 +40,7 @@ Built 2026-12-07. mdadm: built-in `mdadm-detail` (see `docs/service-monitoring.m
 
 - [ ] mdadm: run `mdadm-detail` on the real server with passwordless sudo, and check the member and serial columns against `mdadm --detail`
 - [ ] mdadm: a degraded and a rebuilding array on a throwaway array (only a made-up output was tested), never the real server
-- [ ] mdadm: SMART disk health as its own template (needs `smartmontools` and root); the last consistency-check time is not readable from mdadm
+- [ ] SMART: the template is built (`smart`, 2026-12-22, made-up outputs only): run it on the real server and compare with `smartctl -a`, including a sleeping disk
 - [ ] ProPresenter: open the Playlist view against the real ProPresenter (the parsers follow the published API, not a capture): playlist tree, items, the arrangement per item
 - [ ] ProPresenter: thumbnails of an item that is not active use the presentation's own picture numbers; check they match what the item plays
 - [ ] ProPresenter, with someone watching: does triggering a playlist item (`/v1/playlist/{playlist}/{index}/trigger`) keep ProPresenter in the playlist? If so, offer jumping to the start of an item. Commands there are GETs: never try one without the operator's go-ahead (21.4.2)
