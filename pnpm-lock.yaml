@@ -307,8 +307,8 @@ importers:
         specifier: 0.45.4
         version: 0.45.4(patch_hash=f3nnmybdosgzmfkt62nnvfr3um)(@opentelemetry/api@1.10.0)(@types/pg@8.23.1)(mysql2@3.26.1(@types/node@20.16.10))(pg@8.23.1)
       lucide-react:
-        specifier: 0.460.0
-        version: 0.460.0(react@19.3.1)
+        specifier: 1.84.0
+        version: 1.84.0(@types/react@19.3.3)(react@19.3.1)
       mermaid:
         specifier: 12.4.1
         version: 12.4.1
@@ -4842,10 +4842,14 @@ packages:
     resolution: {integrity: sha512-5J9ysMYUpYIg9RF2vJpy9SinEmSviFSe0GyPpCQ4L5QSkLAgeLXlTAOu2ZwWUU5m+0SBl6gUU1R1ZQB3aKypfA==}
     engines: {bun: '>=1.0.0', deno: '>=1.30.0', node: '>=8.0.0'}
 
-  lucide-react@0.460.0:
-    resolution: {integrity: sha512-BVtq/DykVeIvRTJvRAgCsOwaGL8Un3Bxh8MbDxMhEWlZay3T4IpEKDEpwt5KZ0KJMHzgm6jrltxlT5eXOWXDHg==}
+  lucide-react@1.84.0:
+    resolution: {integrity: sha512-kTIK/SVxMHW/d7hpjgleufRON3s6iWOvv7w9C8AeGQDYM4tDyWp58xltDHzlh7+x2uydNevrr7FgiAv0/dynLA==}
     peerDependencies:
-      react: ^16.5.1 || ^17.0.0 || ^18.0.0 || ^19.0.0-rc
+      '@types/react': '*'
+      react: ^16.5.1 || ^17.0.0 || ^18.0.0 || ^19.0.0
+    peerDependenciesMeta:
+      '@types/react':
+        optional: true
 
   magic-string@1.4.1:
     resolution: {integrity: sha512-8lyCu36ErXR0J9uaGKlKQoiLZKmtI63YGLE8G2o9jyRPdr4X47LusSOwgOJOzcVtp81fTAAjxR7BwKz682Jhow==}
@@ -11365,9 +11369,11 @@ snapshots:
 
   lru.min@1.1.5: {}
 
-  lucide-react@0.460.0(react@19.3.1):
+  lucide-react@1.84.0(@types/react@19.3.3)(react@19.3.1):
     dependencies:
       react: 19.3.1
+    optionalDependencies:
+      '@types/react': 19.3.3
 
   magic-string@1.4.1:
     dependencies:
