@@ -5,6 +5,18 @@
 @custom-variant dark (&:is(.dark *));
 
 @theme {
+  /* v3's font list and fixed line heights: v4's put other fonts first, and scale the line height of a smaller text
+     (text-[10px]) inside a text-xs or text-sm element. */
+  --font-sans: ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji";
+  --text-xs--line-height: 1rem;
+  --text-sm--line-height: 1.25rem;
+  --text-base--line-height: 1.5rem;
+  --text-lg--line-height: 1.75rem;
+  --text-xl--line-height: 1.75rem;
+  --text-2xl--line-height: 2rem;
+  --text-3xl--line-height: 2.25rem;
+  --text-4xl--line-height: 2.5rem;
+
   --color-brand-50: #f5f7ff;
   --color-brand-100: #e9ecfb;
   --color-brand-200: #ccd4f6;
@@ -33,6 +45,16 @@
   ::backdrop,
   ::file-selector-button {
     border-color: var(--color-gray-200, currentcolor);
+  }
+  /* Also as in v3: form fields keep the browser's own background (v4 makes them see-through) and options their padding. */
+  input,
+  select,
+  textarea,
+  optgroup {
+    background-color: revert;
+  }
+  option {
+    padding: revert;
   }
   /* Also as in v3: a pointer over buttons, and gray placeholder text. */
   button:not(:disabled),
@@ -84,12 +106,14 @@ body {
 }
 
 /* Native dropdown popups ignore transparent backgrounds; give them explicit colors. */
-.dark select {
-  @apply text-slate-100;
-}
-.dark select option,
-.dark select optgroup {
-  @apply bg-slate-900 text-slate-100;
+@layer utilities {
+  .dark select {
+    @apply text-slate-100;
+  }
+  .dark select option,
+  .dark select optgroup {
+    @apply bg-slate-900 text-slate-100;
+  }
 }
 
 /*
@@ -405,27 +429,31 @@ body {
    deliberately NO backdrop-filter here: a blur over a canvas that repaints every
    frame is re-computed by the GPU for every card each frame (10-30% of a GTX
    1080 Ti while just browsing), and at 2px under 90% alpha it was not visible.
-   The alpha values are the knob. The scoped selectors
-   out-specify the single-class Tailwind utility they override; the
+   The alpha values are the knob. The scoped
+   selectors come after the single-class Tailwind utility they override; the
    `[class~="…"]` attribute selectors match the literal dark: token without
    needing to CSS-escape the colon. */
-.fx-surface :is(.bg-white) {
-  background-color: rgba(255, 255, 255, 0.9);
-}
-.fx-surface :is(.bg-slate-50) {
-  background-color: rgba(248, 250, 252, 0.9);
-}
-.fx-surface :is(.bg-slate-100) {
-  background-color: rgba(241, 245, 249, 0.9);
-}
-.dark .fx-surface [class~="dark:bg-slate-800"] {
-  background-color: rgba(30, 41, 59, 0.9);
-}
-.dark .fx-surface [class~="dark:bg-slate-900"] {
-  background-color: rgba(15, 23, 42, 0.9);
-}
-.dark .fx-surface [class~="dark:bg-slate-950"] {
-  background-color: rgba(2, 6, 23, 0.9);
+/* In Tailwind's own layer, and only just strong enough to beat the plain class: a hover: or dark: class must still win
+   over these. Outside a layer they would beat every utility. */
+@layer utilities {
+  :where(.fx-surface) .bg-white {
+    background-color: rgba(255, 255, 255, 0.9);
+  }
+  :where(.fx-surface) .bg-slate-50 {
+    background-color: rgba(248, 250, 252, 0.9);
+  }
+  :where(.fx-surface) .bg-slate-100 {
+    background-color: rgba(241, 245, 249, 0.9);
+  }
+  :where(.fx-surface) [class~="dark:bg-slate-800"]:is(.dark *) {
+    background-color: rgba(30, 41, 59, 0.9);
+  }
+  :where(.fx-surface) [class~="dark:bg-slate-900"]:is(.dark *) {
+    background-color: rgba(15, 23, 42, 0.9);
+  }
+  :where(.fx-surface) [class~="dark:bg-slate-950"]:is(.dark *) {
+    background-color: rgba(2, 6, 23, 0.9);
+  }
 }
 
 /* Popovers (header search results, nav dropdowns, user menu, command palette)
