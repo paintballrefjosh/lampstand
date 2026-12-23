@@ -305,7 +305,7 @@ function Row({ row }: { row: DiffRow }) {
         {row.kind !== "same" ? <span className="sr-only">{row.kind === "add" ? "Added: " : "Removed: "}</span> : null}
         {segments.map((s, i) =>
           s.changed && row.kind !== "same" && segments.length > 1 ? (
-            <span key={i} className={`rounded-xs ${hit}`}>
+            <span key={i} data-diff-word className={`rounded-xs ${hit}`}>
               {s.text}
             </span>
           ) : (

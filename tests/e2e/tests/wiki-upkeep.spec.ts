@@ -182,13 +182,13 @@ test.describe("Wiki: templates, linked-from, confirming a page, history", () => 
     await expect(page.getByTestId("diff-stats")).toHaveText("2 added, 1 removed");
     const body = page.getByTestId("diff-body");
     await expect(body.locator('[data-diff="add"]')).toHaveCount(2);
-    await expect(body.locator('[data-diff="add"] span.rounded-sm', { hasText: "five" })).toBeVisible();
-    await expect(body.locator('[data-diff="remove"] span.rounded-sm', { hasText: "two" })).toBeVisible();
+    await expect(body.locator('[data-diff="add"] [data-diff-word]', { hasText: "five" })).toBeVisible();
+    await expect(body.locator('[data-diff="remove"] [data-diff-word]', { hasText: "two" })).toBeVisible();
 
     // The edit before that.
     await items.nth(1).click();
     await expect(page.getByTestId("diff-stats")).toHaveText("1 added, 1 removed");
-    await expect(page.getByTestId("diff-body").locator('[data-diff="add"] span.rounded-sm', { hasText: "switch" })).toBeVisible();
+    await expect(page.getByTestId("diff-body").locator('[data-diff="add"] [data-diff-word]', { hasText: "switch" })).toBeVisible();
 
     // The first version against the page as it is now.
     await items.nth(2).click();
