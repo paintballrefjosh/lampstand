@@ -48,7 +48,7 @@ export function contentSecurityPolicy(nonce: string): string {
   ].join("; ");
 }
 
-export function middleware(req: NextRequest) {
+export function proxy(req: NextRequest) {
   const { pathname } = req.nextUrl;
   const nonce = btoa(crypto.randomUUID());
   const csp = contentSecurityPolicy(nonce);
@@ -81,7 +81,7 @@ export function middleware(req: NextRequest) {
   // /pending, /pending verifies via fresh /me, and the API blocks pending
   // users at 403). We deliberately don't decode the JWT here: the cookie can
   // lag the DB (first sign-in, or just after an admin approves), and a
-  // token-vs-DB disagreement between middleware and /pending would loop.
+  // token-vs-DB disagreement between this file and /pending would loop.
   return proceed();
 }
 

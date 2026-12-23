@@ -7,7 +7,7 @@ import { seconds } from "./signage-ui";
 /** A playlist's name, highlighted, as the way to its page. */
 export function PlaylistLink({ id, name }: { id: string; name: string }) {
   return (
-    <Link href={`/signage/playlists/${id}`} className="rounded bg-brand-50 px-1.5 py-0.5 font-semibold text-brand-700 underline dark:bg-slate-800 dark:text-brand-300">
+    <Link href={`/signage/playlists/${id}`} className="rounded-sm bg-brand-50 px-1.5 py-0.5 font-semibold text-brand-700 underline dark:bg-slate-800 dark:text-brand-300">
       {name}
     </Link>
   );
@@ -29,7 +29,7 @@ export function PreviewDetail({ preview: p }: { preview: SignagePreview }) {
           {p.items.map((it, i) => (
             <li key={`${it.mediaId}-${i}`} className="flex items-center gap-2">
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={`/api/signage/media/${it.mediaId}/thumb`} alt="" className="h-8 w-14 rounded object-cover" loading="lazy" />
+              <img src={`/api/signage/media/${it.mediaId}/thumb`} alt="" className="h-8 w-14 rounded-sm object-cover" loading="lazy" />
               <span className="flex-1 truncate text-slate-800 dark:text-slate-100">{it.name}</span>
               <span className="text-slate-500 dark:text-slate-400">{seconds(it.seconds)}</span>
             </li>

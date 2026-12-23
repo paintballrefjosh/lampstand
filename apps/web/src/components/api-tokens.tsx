@@ -44,7 +44,7 @@ const STATUS_STYLE: Record<ApiTokenSummary["status"], string> = {
 
 function StatusBadge({ status }: { status: ApiTokenSummary["status"] }) {
   return (
-    <span className={`inline-block rounded border px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wide ${STATUS_STYLE[status]}`}>
+    <span className={`inline-block rounded-sm border px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wide ${STATUS_STYLE[status]}`}>
       {status}
     </span>
   );
@@ -472,7 +472,7 @@ export function TokenReveal({ created, onDone }: { created: ApiTokenCreated; onD
         <p className="mt-1 text-xs text-emerald-800 dark:text-emerald-300">Selected. Press Ctrl+C (or Cmd+C) to copy.</p>
       ) : null}
       <p className="mt-3 text-xs text-emerald-900 dark:text-emerald-200">Try it:</p>
-      <pre className="mt-1 overflow-x-auto rounded bg-white p-2 font-mono text-[11px] text-slate-800 dark:bg-slate-950 dark:text-slate-200">
+      <pre className="mt-1 overflow-x-auto rounded-sm bg-white p-2 font-mono text-[11px] text-slate-800 dark:bg-slate-950 dark:text-slate-200">
         {`curl -H "Authorization: Bearer ${created.token}" \\\n  ${origin}/api/v1/me`}
       </pre>
       <div className="mt-3 flex justify-end">

@@ -166,7 +166,7 @@ function TargetCard({ target, hoverProps }: { target: InfraTarget; hoverProps: H
           {!off && (target.openAlerts?.warning ?? 0) > 0 ? (
             <span
               title={`${target.openAlerts!.warning} open warning${target.openAlerts!.warning === 1 ? "" : "s"}`}
-              className="inline-flex items-center gap-1 rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-medium text-amber-800 dark:bg-amber-900/40 dark:text-amber-300"
+              className="inline-flex items-center gap-1 rounded-sm bg-amber-100 px-1.5 py-0.5 text-[10px] font-medium text-amber-800 dark:bg-amber-900/40 dark:text-amber-300"
             >
               <AlertTriangle className="h-3 w-3" aria-hidden />
               {target.openAlerts!.warning} warning{target.openAlerts!.warning === 1 ? "" : "s"}
@@ -175,7 +175,7 @@ function TargetCard({ target, hoverProps }: { target: InfraTarget; hoverProps: H
           {!off && (target.openAlerts?.critical ?? 0) > 0 ? (
             <span
               title={`${target.openAlerts!.critical} open alert${target.openAlerts!.critical === 1 ? "" : "s"}`}
-              className="inline-flex items-center gap-1 rounded bg-rose-100 px-1.5 py-0.5 text-[10px] font-medium text-rose-700 dark:bg-rose-900/40 dark:text-rose-300"
+              className="inline-flex items-center gap-1 rounded-sm bg-rose-100 px-1.5 py-0.5 text-[10px] font-medium text-rose-700 dark:bg-rose-900/40 dark:text-rose-300"
             >
               <AlertTriangle className="h-3 w-3" aria-hidden />
               {target.openAlerts!.critical} alert{target.openAlerts!.critical === 1 ? "" : "s"}
@@ -191,7 +191,7 @@ function TargetCard({ target, hoverProps }: { target: InfraTarget; hoverProps: H
             {caps.map((c) => (
               <span
                 key={c}
-                className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] text-slate-600 dark:bg-slate-800 dark:text-slate-300"
+                className="rounded-sm bg-slate-100 px-1.5 py-0.5 text-[10px] text-slate-600 dark:bg-slate-800 dark:text-slate-300"
               >
                 {c}
               </span>
@@ -244,17 +244,17 @@ function UpdatesBadge({ updates }: { updates: UpdatesMetric | null }) {
   return (
     <div className="mt-1.5 flex flex-wrap gap-1">
       {count !== null && count > 0 ? (
-        <span className="rounded bg-blue-100 px-1.5 py-0.5 text-[10px] font-medium text-blue-800 dark:bg-blue-900/40 dark:text-blue-300">
+        <span className="rounded-sm bg-blue-100 px-1.5 py-0.5 text-[10px] font-medium text-blue-800 dark:bg-blue-900/40 dark:text-blue-300">
           {count} update{count === 1 ? "" : "s"}
         </span>
       ) : null}
       {security ? (
-        <span className="rounded bg-rose-100 px-1.5 py-0.5 text-[10px] font-medium text-rose-700 dark:bg-rose-900/40 dark:text-rose-300">
+        <span className="rounded-sm bg-rose-100 px-1.5 py-0.5 text-[10px] font-medium text-rose-700 dark:bg-rose-900/40 dark:text-rose-300">
           {securityCount} security
         </span>
       ) : null}
       {rebootRequired ? (
-        <span className="rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-medium text-amber-800 dark:bg-amber-900/40 dark:text-amber-300">
+        <span className="rounded-sm bg-amber-100 px-1.5 py-0.5 text-[10px] font-medium text-amber-800 dark:bg-amber-900/40 dark:text-amber-300">
           Reboot required
         </span>
       ) : null}

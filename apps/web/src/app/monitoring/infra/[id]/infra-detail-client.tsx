@@ -749,7 +749,7 @@ function DeletingDialog({ targetName }: { targetName: string }) {
     >
       <div role="status" className="flex items-center gap-3 text-sm">
         <Loader2 className="h-5 w-5 shrink-0 animate-spin text-brand-600 motion-reduce:animate-none dark:text-brand-400" aria-hidden />
-        <p className="min-w-0 break-words font-medium">Deleting {targetName}…</p>
+        <p className="min-w-0 wrap-break-word font-medium">Deleting {targetName}…</p>
       </div>
     </DialogFrame>
   );
@@ -1103,7 +1103,7 @@ function SudoTerminalDialog({
             onClick={onClose}
             disabled={busy}
             aria-label="Close"
-            className="rounded p-1 text-slate-400 hover:bg-slate-800 disabled:opacity-50"
+            className="rounded-sm p-1 text-slate-400 hover:bg-slate-800 disabled:opacity-50"
           >
             <X className="h-4 w-4" aria-hidden />
           </button>
@@ -1114,10 +1114,10 @@ function SudoTerminalDialog({
             <span className="text-emerald-400">{user}@{targetName}</span>
             <span className="text-slate-400">:~$</span> sudo -v
           </div>
-          <pre className="whitespace-pre-wrap break-words text-amber-200">{run.output || "sudo: a password is required"}</pre>
+          <pre className="whitespace-pre-wrap wrap-break-word text-amber-200">{run.output || "sudo: a password is required"}</pre>
 
           {denied ? (
-            <div className="rounded border border-rose-800 bg-rose-950/50 p-3 font-sans text-[13px] text-rose-100">
+            <div className="rounded-sm border border-rose-800 bg-rose-950/50 p-3 font-sans text-[13px] text-rose-100">
               <div className="font-semibold">No update was run.</div>
               <p className="mt-1">{run.error}</p>
               <p className="mt-2 text-rose-200/80">
@@ -1145,7 +1145,7 @@ function SudoTerminalDialog({
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   disabled={busy}
-                  className="min-w-0 flex-1 border-0 border-b border-slate-600 bg-transparent px-1 py-0.5 text-slate-100 caret-emerald-400 outline-none focus:border-emerald-400 disabled:opacity-50"
+                  className="min-w-0 flex-1 border-0 border-b border-slate-600 bg-transparent px-1 py-0.5 text-slate-100 caret-emerald-400 outline-hidden focus:border-emerald-400 disabled:opacity-50"
                 />
               </form>
               {err ? (
@@ -1242,7 +1242,7 @@ function RunUpdatesModal({
             type="button"
             onClick={onCancel}
             disabled={busy}
-            className="rounded p-1 text-slate-500 dark:text-slate-400 hover:bg-slate-100 disabled:opacity-50 dark:hover:bg-slate-800"
+            className="rounded-sm p-1 text-slate-500 dark:text-slate-400 hover:bg-slate-100 disabled:opacity-50 dark:hover:bg-slate-800"
           >
             <X className="h-4 w-4" aria-hidden />
           </button>
@@ -1258,7 +1258,7 @@ function RunUpdatesModal({
             checked={reboot}
             onChange={(e) => setReboot(e.target.checked)}
             disabled={busy}
-            className="mt-0.5 h-4 w-4 rounded border-slate-300 text-brand-600 dark:text-brand-400 dark:border-slate-700 dark:bg-slate-900"
+            className="mt-0.5 h-4 w-4 rounded-sm border-slate-300 text-brand-600 dark:text-brand-400 dark:border-slate-700 dark:bg-slate-900"
           />
           <span>
             <span className="block font-medium">Reboot after updating, if required</span>
@@ -1274,7 +1274,7 @@ function RunUpdatesModal({
             checked={fullUpgrade}
             onChange={(e) => setFullUpgrade(e.target.checked)}
             disabled={busy}
-            className="mt-0.5 h-4 w-4 rounded border-slate-300 text-brand-600 dark:text-brand-400 dark:border-slate-700 dark:bg-slate-900"
+            className="mt-0.5 h-4 w-4 rounded-sm border-slate-300 text-brand-600 dark:text-brand-400 dark:border-slate-700 dark:bg-slate-900"
           />
           <span>
             <span className="block font-medium">Full upgrade (apt only)</span>
@@ -1291,7 +1291,7 @@ function RunUpdatesModal({
             checked={includePhased}
             onChange={(e) => setIncludePhased(e.target.checked)}
             disabled={busy}
-            className="mt-0.5 h-4 w-4 rounded border-slate-300 text-brand-600 dark:text-brand-400 dark:border-slate-700 dark:bg-slate-900"
+            className="mt-0.5 h-4 w-4 rounded-sm border-slate-300 text-brand-600 dark:text-brand-400 dark:border-slate-700 dark:bg-slate-900"
           />
           <span>
             <span className="block font-medium">Include phased updates (apt only)</span>
@@ -1308,7 +1308,7 @@ function RunUpdatesModal({
             checked={cleanup}
             onChange={(e) => setCleanup(e.target.checked)}
             disabled={busy}
-            className="mt-0.5 h-4 w-4 rounded border-slate-300 text-brand-600 dark:text-brand-400 dark:border-slate-700 dark:bg-slate-900"
+            className="mt-0.5 h-4 w-4 rounded-sm border-slate-300 text-brand-600 dark:text-brand-400 dark:border-slate-700 dark:bg-slate-900"
           />
           <span>
             <span className="block font-medium">Remove unused packages afterwards</span>
@@ -1646,7 +1646,7 @@ function ServicesCard({
                             type="button"
                             onClick={() => onAdd(s.name)}
                             disabled={already}
-                            className="shrink-0 rounded border border-slate-300 px-1.5 py-0.5 text-[10px] font-medium hover:bg-slate-50 disabled:opacity-40 dark:border-slate-700 dark:hover:bg-slate-900"
+                            className="shrink-0 rounded-sm border border-slate-300 px-1.5 py-0.5 text-[10px] font-medium hover:bg-slate-50 disabled:opacity-40 dark:border-slate-700 dark:hover:bg-slate-900"
                           >
                             {already ? "Added" : "Add"}
                           </button>
@@ -1726,7 +1726,7 @@ function InterfacesCard({ ifaces }: { ifaces: Rec[] }) {
 }
 
 /** A gauge with no line of bytes is as tall as one with it (3 rows of the card grid, like the stat boxes beside them). */
-const GAUGE_CARD = "min-h-[5.25rem] rounded-md border border-slate-300 p-3 dark:border-slate-800";
+const GAUGE_CARD = "min-h-21 rounded-md border border-slate-300 p-3 dark:border-slate-800";
 
 /** Entities of one kind: those there now, and those that disappeared without a same-named replacement. */
 function splitEntities(entities: InfraEntity[], kind: InfraEntity["entityKind"]) {

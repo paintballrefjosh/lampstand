@@ -254,7 +254,7 @@ export function TicketDetail({
                   patch({ title: e.target.value.trim() });
                 }
               }}
-              className="w-full bg-transparent text-2xl font-semibold outline-none focus:border-b focus:border-brand-500"
+              className="w-full bg-transparent text-2xl font-semibold outline-hidden focus:border-b focus:border-brand-500"
             />
             </>
           ) : (
@@ -285,7 +285,7 @@ export function TicketDetail({
                 if (e.target.value !== ticket.description) patch({ description: e.target.value });
               }}
               rows={6}
-              className="mt-1 w-full resize-y rounded-md border border-slate-300 bg-transparent p-3 text-sm outline-none focus:border-brand-500 dark:border-slate-800"
+              className="mt-1 w-full resize-y rounded-md border border-slate-300 bg-transparent p-3 text-sm outline-hidden focus:border-brand-500 dark:border-slate-800"
               placeholder="Add detail…"
             />
           ) : (

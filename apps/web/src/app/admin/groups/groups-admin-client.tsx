@@ -162,14 +162,14 @@ export function GroupsAdminClient({
                 </div>
                 {g.isSystem ? (
                   <span
-                    className="inline-flex items-center gap-1 rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium text-slate-700 dark:bg-slate-800 dark:text-slate-300"
+                    className="inline-flex items-center gap-1 rounded-sm bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium text-slate-700 dark:bg-slate-800 dark:text-slate-300"
                     title="System group — cannot be deleted"
                   >
                     <Lock className="h-2.5 w-2.5" aria-hidden /> system
                   </span>
                 ) : null}
                 {g.isManaged ? (
-                  <span className="rounded bg-sky-100 px-1.5 py-0.5 text-[10px] font-medium text-sky-800 dark:bg-sky-900/40 dark:text-sky-200">
+                  <span className="rounded-sm bg-sky-100 px-1.5 py-0.5 text-[10px] font-medium text-sky-800 dark:bg-sky-900/40 dark:text-sky-200">
                     google-managed
                   </span>
                 ) : null}
@@ -372,7 +372,7 @@ function GroupDrawer({
       aria-modal="true"
       aria-label={isAdminGroup ? "Administrator group" : "Manage group"}
       onClick={onClose}
-      className="fixed inset-0 z-[1000] flex items-center justify-center bg-black/40 p-4"
+      className="fixed inset-0 z-1000 flex items-center justify-center bg-black/40 p-4"
     >
       <aside
         onClick={(e) => e.stopPropagation()}
@@ -392,7 +392,7 @@ function GroupDrawer({
             type="button"
             onClick={onClose}
             aria-label="Close"
-            className="rounded p-1 hover:bg-slate-100 dark:hover:bg-slate-800"
+            className="rounded-sm p-1 hover:bg-slate-100 dark:hover:bg-slate-800"
           >
             <X className="h-4 w-4" />
           </button>

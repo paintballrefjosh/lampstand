@@ -13,7 +13,7 @@ function wrapperClass(style: CSSProperties | undefined): string {
 }
 
 const ENLARGE_BUTTON =
-  "absolute right-2 top-2 z-10 inline-flex h-8 w-8 items-center justify-center rounded-full bg-slate-900/60 text-white shadow transition hover:bg-slate-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-white";
+  "absolute right-2 top-2 z-10 inline-flex h-8 w-8 items-center justify-center rounded-full bg-slate-900/60 text-white shadow-sm transition hover:bg-slate-900 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-white";
 
 /** Re-run `measure` whenever the element's rendered size changes. */
 function useResizeMeasure(ref: React.RefObject<HTMLElement | null>, measure: () => void) {
@@ -114,8 +114,8 @@ function FullSizeImage({ src, alt }: { src: string; alt: string }) {
       title={canToggle ? (actual ? "Fit to screen" : "Actual size") : undefined}
       className={
         actual
-          ? "max-h-none max-w-none cursor-zoom-out rounded shadow-2xl"
-          : `max-h-[90vh] max-w-[95vw] rounded shadow-2xl ${canToggle ? "cursor-zoom-in" : ""}`
+          ? "max-h-none max-w-none cursor-zoom-out rounded-sm shadow-2xl"
+          : `max-h-[90vh] max-w-[95vw] rounded-sm shadow-2xl ${canToggle ? "cursor-zoom-in" : ""}`
       }
     />
   );
@@ -172,7 +172,7 @@ export function ZoomableVideo({ src, style }: { src: string; style?: CSSProperti
             src={src}
             controls
             autoPlay
-            className="max-h-[90vh] max-w-[95vw] rounded shadow-2xl"
+            className="max-h-[90vh] max-w-[95vw] rounded-sm shadow-2xl"
           />
         </Lightbox>
       ) : null}

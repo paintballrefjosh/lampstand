@@ -69,11 +69,11 @@ export function AuditTable({ items }: { items: AuditEntry[] }) {
                   <tr>
                     <td colSpan={6} className="bg-slate-50 px-3 py-3 dark:bg-slate-900">
                       <div className="grid gap-3 md:grid-cols-2">
-                        <pre className="overflow-auto rounded bg-white p-2 text-[11px] dark:bg-slate-950">
+                        <pre className="overflow-auto rounded-sm bg-white p-2 text-[11px] dark:bg-slate-950">
                           <div className="mb-1 text-xs font-semibold text-slate-500 dark:text-slate-400">before</div>
                           {fmt(e.before)}
                         </pre>
-                        <pre className="overflow-auto rounded bg-white p-2 text-[11px] dark:bg-slate-950">
+                        <pre className="overflow-auto rounded-sm bg-white p-2 text-[11px] dark:bg-slate-950">
                           <div className="mb-1 text-xs font-semibold text-slate-500 dark:text-slate-400">after</div>
                           {fmt(e.after)}
                         </pre>

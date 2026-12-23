@@ -30,7 +30,7 @@ function Pill({ n, text, tone }: { n: number; text: string; tone: "green" | "red
     red: "bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-300",
     amber: "bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300",
   };
-  return <span className={`rounded px-1.5 py-0.5 text-[11px] font-medium ${tones[tone]}`}>{formatCount(n)} {text}</span>;
+  return <span className={`rounded-sm px-1.5 py-0.5 text-[11px] font-medium ${tones[tone]}`}>{formatCount(n)} {text}</span>;
 }
 
 function shown(v: string | null): string {
@@ -82,7 +82,7 @@ function TableDetail({ t }: { t: BackupDiffTable }) {
             <h4 className="text-xs font-semibold uppercase tracking-wide text-amber-700 dark:text-amber-400">Put back as they were</h4>
             <div className="mt-1 space-y-2">
               {t.samples.changed.map((r) => (
-                <div key={r.key} className="overflow-x-auto rounded border border-slate-200 dark:border-slate-800">
+                <div key={r.key} className="overflow-x-auto rounded-sm border border-slate-200 dark:border-slate-800">
                   <div className="bg-slate-50 px-2 py-1 text-xs font-medium dark:bg-slate-900">{r.label}</div>
                   <table className="w-full text-left text-xs">
                     <thead className="text-slate-500 dark:text-slate-400">
@@ -100,8 +100,8 @@ function TableDetail({ t }: { t: BackupDiffTable }) {
                             <td colSpan={2} className="px-2 py-1 italic text-slate-500 dark:text-slate-400">differs (secret, not shown)</td>
                           ) : (
                             <>
-                              <td className="max-w-xs break-words px-2 py-1">{shown(c.current)}</td>
-                              <td className="max-w-xs break-words px-2 py-1">{shown(c.backup)}</td>
+                              <td className="max-w-xs wrap-break-word px-2 py-1">{shown(c.current)}</td>
+                              <td className="max-w-xs wrap-break-word px-2 py-1">{shown(c.backup)}</td>
                             </>
                           )}
                         </tr>

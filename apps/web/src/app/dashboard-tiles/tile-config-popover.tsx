@@ -65,7 +65,7 @@ export function TileConfigPopover({
         aria-expanded={open}
         // tile-no-drag stops the click from initiating a drag in
         // react-grid-layout's draggableCancel matcher.
-        className="tile-no-drag rounded p-1 text-slate-500 dark:text-slate-400 hover:bg-slate-200 hover:text-slate-900 dark:hover:bg-slate-700 dark:hover:text-white"
+        className="tile-no-drag rounded-sm p-1 text-slate-500 dark:text-slate-400 hover:bg-slate-200 hover:text-slate-900 dark:hover:bg-slate-700 dark:hover:text-white"
         aria-label="Tile settings"
         title="Tile settings"
         onMouseDown={(e) => e.stopPropagation()}
@@ -119,7 +119,7 @@ function ConfigField({
           type="checkbox"
           checked={Boolean(value)}
           onChange={(e) => onChange(e.target.checked)}
-          className="mt-0.5 h-4 w-4 rounded border-slate-300 text-brand-600 dark:text-brand-400 dark:border-slate-700 dark:bg-slate-950"
+          className="mt-0.5 h-4 w-4 rounded-sm border-slate-300 text-brand-600 dark:text-brand-400 dark:border-slate-700 dark:bg-slate-950"
         />
         <span>
           <span className="font-medium">{field.label}</span>

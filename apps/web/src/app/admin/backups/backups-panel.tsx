@@ -19,7 +19,7 @@ const KIND_STYLE: Record<string, string> = {
 
 export function KindBadge({ kind }: { kind: BackupSummary["kind"] }) {
   return (
-    <span className={`inline-block rounded border px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wide ${KIND_STYLE[kind] ?? KIND_STYLE.manual}`}>
+    <span className={`inline-block rounded-sm border px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wide ${KIND_STYLE[kind] ?? KIND_STYLE.manual}`}>
       {KIND_LABEL[kind] ?? kind}
     </span>
   );
@@ -31,7 +31,7 @@ export function StatusBadge({ status }: { status: BackupSummary["status"] }) {
     status === "running"
       ? "border-brand-300 bg-brand-50 text-brand-800 dark:border-brand-800 dark:bg-brand-950 dark:text-brand-300"
       : "border-rose-300 bg-rose-50 text-rose-700 dark:border-rose-800 dark:bg-rose-950 dark:text-rose-300";
-  return <span className={`inline-block rounded border px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wide ${style}`}>{status}</span>;
+  return <span className={`inline-block rounded-sm border px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wide ${style}`}>{status}</span>;
 }
 
 export function BackupsPanel({
@@ -176,7 +176,7 @@ export function BackupsPanel({
           include the audit log, polled history or anything the system rebuilds by itself.
         </p>
         <form onSubmit={(e) => void create(e)} className="mt-3 flex flex-wrap items-end gap-3">
-          <label className="min-w-[14rem] flex-1 text-sm">
+          <label className="min-w-56 flex-1 text-sm">
             <span className="block text-xs font-medium text-slate-600 dark:text-slate-400">Name (optional)</span>
             <input
               value={name}
@@ -256,7 +256,7 @@ export function BackupsPanel({
                             value={renaming.name}
                             onChange={(e) => setRenaming({ id: b.id, name: e.target.value })}
                             maxLength={120}
-                            className="w-full min-w-[12rem] rounded-md border border-slate-300 bg-white px-2 py-1 text-sm dark:border-slate-700 dark:bg-slate-900"
+                            className="w-full min-w-48 rounded-md border border-slate-300 bg-white px-2 py-1 text-sm dark:border-slate-700 dark:bg-slate-900"
                           />
                           <button type="submit" className="text-xs text-brand-600 hover:underline dark:text-brand-400">Save</button>
                           <button type="button" onClick={() => setRenaming(null)} className="text-xs text-slate-500 dark:text-slate-400 hover:underline">Cancel</button>
@@ -270,7 +270,7 @@ export function BackupsPanel({
                         {b.scheduleName ? <span className="text-[11px] text-slate-500 dark:text-slate-400">from {b.scheduleName}</span> : null}
                         {b.offsiteAt && !b.offsiteError ? (
                           <span
-                            className="inline-flex items-center gap-1 rounded border border-emerald-300 bg-emerald-50 px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wide text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950 dark:text-emerald-300"
+                            className="inline-flex items-center gap-1 rounded-sm border border-emerald-300 bg-emerald-50 px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wide text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950 dark:text-emerald-300"
                             data-testid="offsite-badge"
                           >
                             <CloudUpload aria-hidden className="h-3 w-3" /> Offsite
@@ -278,7 +278,7 @@ export function BackupsPanel({
                         ) : null}
                         {b.status === "ready" && b.verifiedAt && !b.verifyError ? (
                           <span
-                            className="inline-flex items-center gap-1 rounded border border-emerald-300 bg-emerald-50 px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wide text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950 dark:text-emerald-300"
+                            className="inline-flex items-center gap-1 rounded-sm border border-emerald-300 bg-emerald-50 px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wide text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950 dark:text-emerald-300"
                             data-testid="verified-badge"
                           >
                             <ShieldCheck aria-hidden className="h-3 w-3" /> Checked
@@ -286,7 +286,7 @@ export function BackupsPanel({
                         ) : null}
                         {b.status === "ready" && b.verifyError ? (
                           <span
-                            className="inline-block rounded border border-rose-300 bg-rose-50 px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wide text-rose-700 dark:border-rose-800 dark:bg-rose-950 dark:text-rose-300"
+                            className="inline-block rounded-sm border border-rose-300 bg-rose-50 px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wide text-rose-700 dark:border-rose-800 dark:bg-rose-950 dark:text-rose-300"
                             data-testid="check-failed-badge"
                           >
                             Check failed

@@ -1,6 +1,6 @@
 /**
  * The host of a media address in user-written Markdown that points outside this site, or null for one of ours
- * (`/api/...`, a relative path, `data:`, `blob:`). The page policy (`img-src 'self' data: blob:`, middleware.ts and the
+ * (`/api/...`, a relative path, `data:`, `blob:`). The page policy (`img-src 'self' data: blob:`, proxy.ts and the
  * Caddyfile) does not load pictures from other sites: one would tell that site who opened the page and when. Such an
  * image is shown as a link instead of a broken picture.
  */

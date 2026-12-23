@@ -4,7 +4,7 @@ paths:
   - "apps/web/src/components/presence-beat.tsx"
   - "apps/web/src/app/api/presence/**"
   - "apps/web/src/lib/{auth,db,db-schema,signin-failure,signin-failure.test}.ts"
-  - "apps/web/src/middleware.ts"
+  - "apps/web/src/proxy.ts"
   - "apps/web/src/app/{signin,change-password,forgot-password,set-password,pending,me}/**"
   - "apps/web/src/app/admin/{users,groups,permissions,api-tokens,security}/**"
   - "apps/web/src/app/api/{auth,me,users,groups,admin}/**"
@@ -160,7 +160,7 @@ audit snapshot.
   `SameSite=Lax` still lets another origin of the same site (a sibling subdomain) post a form, multipart uploads
   included. `SessionGuard` refuses a non-GET carrying a session cookie whose `Sec-Fetch-Site` is cross-site/same-site or
   whose `Origin` is not the request's host (or the `APP_URL` list); a request with neither header (scripts, the web's
-  own server-side calls) passes. The web middleware applies the same rule to its route handlers (they proxy server-side,
+  own server-side calls) passes. The web proxy (`src/proxy.ts`) applies the same rule to its route handlers (they proxy server-side,
   where the browser's headers never reach the API), except `/api/auth/*` (Auth.js has its own CSRF token).
 - **Public reset routes** (`/auth/tokens/request-reset`, `/consume`) share the strict 10/min/IP bucket. A reset email is
   sent at most once per account per 5 minutes; a link is claimed with one conditional UPDATE (single use under

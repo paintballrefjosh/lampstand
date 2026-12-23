@@ -18,7 +18,7 @@ export function OperationProgress({ op, title }: { op: BackupOperation; title?: 
         {pct !== null ? ` (${pct}%)` : ""}
       </p>
       {pct !== null ? (
-        <div className="mt-2 h-1.5 overflow-hidden rounded bg-brand-100 dark:bg-brand-900">
+        <div className="mt-2 h-1.5 overflow-hidden rounded-sm bg-brand-100 dark:bg-brand-900">
           <div className="h-full bg-brand-600 transition-all" style={{ width: `${pct}%` }} />
         </div>
       ) : null}

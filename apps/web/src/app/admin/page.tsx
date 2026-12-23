@@ -183,7 +183,7 @@ const SECTION_BOX =
 const SECTION_HEADER =
   "text-base font-semibold uppercase tracking-wide text-brand-600 dark:text-brand-400";
 const CARD_BOX =
-  "rounded-md border border-slate-300 bg-slate-50 p-4 shadow-sm dark:border-slate-700 dark:bg-slate-900";
+  "rounded-md border border-slate-300 bg-slate-50 p-4 shadow-xs dark:border-slate-700 dark:bg-slate-900";
 
 export default async function AdminHome() {
   const session = await auth();

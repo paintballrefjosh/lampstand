@@ -49,7 +49,7 @@ export function OAuthCallbackHint({
         </a>
       </p>
       <div className="mt-2 flex items-center gap-2">
-        <code className="flex-1 break-all rounded bg-white px-2 py-1 font-mono text-xs text-slate-800 dark:bg-slate-900 dark:text-slate-200">
+        <code className="flex-1 break-all rounded-sm bg-white px-2 py-1 font-mono text-xs text-slate-800 dark:bg-slate-900 dark:text-slate-200">
           {callbackUrl}
         </code>
         <button

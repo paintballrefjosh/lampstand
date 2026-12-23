@@ -63,7 +63,7 @@ export function HomeLookForm({
           disabled={busy}
           onChange={(e) => void save(e.target.value)}
           data-testid="home-look-select"
-          className="mt-1 block w-full max-w-xs rounded-md border border-slate-300 bg-white px-3 py-2 text-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-600 disabled:opacity-50 dark:border-slate-700 dark:bg-slate-900"
+          className="mt-1 block w-full max-w-xs rounded-md border border-slate-300 bg-white px-3 py-2 text-sm focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-brand-600 disabled:opacity-50 dark:border-slate-700 dark:bg-slate-900"
         >
           <option value="">Site default ({nameOf(siteDefault)})</option>
           {available.map((id) => (
@@ -73,7 +73,7 @@ export function HomeLookForm({
           ))}
         </select>
       </label>
-      <div className="min-h-[1.25rem]" role="status">
+      <div className="min-h-5" role="status">
         {msg ? (
           <span className={msg.ok ? "text-emerald-700 dark:text-emerald-400" : "text-rose-600 dark:text-rose-400"}>
             {msg.text}

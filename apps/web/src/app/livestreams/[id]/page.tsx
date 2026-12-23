@@ -215,7 +215,7 @@ export default function LivestreamPage({ params }: { params: Promise<{ id: strin
           <h2 id="ls-history" className="text-sm font-semibold">History</h2>
           <div role="group" aria-label="How far back" className="flex gap-1">
             {HOURS.map((h) => (
-              <button key={h} onClick={() => setHours(h)} aria-pressed={hours === h} className={`rounded px-2 py-1 text-xs ${hours === h ? "bg-brand-600 text-white" : "border border-slate-300 hover:bg-slate-100 dark:border-slate-700 dark:hover:bg-slate-800"}`}>
+              <button key={h} onClick={() => setHours(h)} aria-pressed={hours === h} className={`rounded-sm px-2 py-1 text-xs ${hours === h ? "bg-brand-600 text-white" : "border border-slate-300 hover:bg-slate-100 dark:border-slate-700 dark:hover:bg-slate-800"}`}>
                 {h < 48 ? `${h} hours` : "7 days"}
               </button>
             ))}

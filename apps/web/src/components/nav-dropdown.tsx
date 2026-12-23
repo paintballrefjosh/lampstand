@@ -127,7 +127,7 @@ function AlertRows({
             aria-hidden
             className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${a.dismissed ? "bg-slate-300 dark:bg-slate-600" : a.severity === "critical" ? "bg-rose-700" : a.severity === "notice" ? "bg-blue-700" : "bg-amber-400"}`}
           />
-          <span className={`min-w-0 flex-1 break-words ${a.dismissed ? "line-through" : ""}`}>
+          <span className={`min-w-0 flex-1 wrap-break-word ${a.dismissed ? "line-through" : ""}`}>
             <span className="sr-only">{a.severity === "critical" ? "Critical: " : a.severity === "notice" ? "Notice: " : "Warning: "}</span>
             {a.text}
           </span>
@@ -136,7 +136,7 @@ function AlertRows({
               type="button"
               onClick={() => (a.dismissed ? onRestore : onDismiss)?.(a.id)}
               aria-label={`${a.dismissed ? "Show again" : "Dismiss"}: ${a.text}`}
-              className="shrink-0 rounded px-1 text-xs text-blue-700 underline hover:bg-slate-100 dark:text-blue-300 dark:hover:bg-slate-800"
+              className="shrink-0 rounded-sm px-1 text-xs text-blue-700 underline hover:bg-slate-100 dark:text-blue-300 dark:hover:bg-slate-800"
             >
               {a.dismissed ? "Undo" : "Dismiss"}
             </button>
@@ -162,7 +162,7 @@ function AlertPopover({
   return (
     <div
       {...bind}
-      className="fx-solid w-[34rem] max-w-[calc(100vw-1rem)] space-y-2 rounded-md border border-slate-300 bg-white p-3 shadow-lg dark:border-slate-700 dark:bg-slate-900"
+      className="fx-solid w-136 max-w-[calc(100vw-1rem)] space-y-2 rounded-md border border-slate-300 bg-white p-3 shadow-lg dark:border-slate-700 dark:bg-slate-900"
     >
       {groups.map((g) => (
         <div key={g.label} role="group" aria-label={`Alerts on ${g.label}`} className="space-y-1">
@@ -292,7 +292,7 @@ export function NavDropdown({
       {open ? (
         <div
           role="menu"
-          className={`fx-solid absolute z-50 mt-1 min-w-[14rem] rounded-md border border-slate-300 bg-white p-1 shadow-lg dark:border-slate-700 dark:bg-slate-900 ${
+          className={`fx-solid absolute z-50 mt-1 min-w-56 rounded-md border border-slate-300 bg-white p-1 shadow-lg dark:border-slate-700 dark:bg-slate-900 ${
             align === "right" ? "right-0" : "left-0"
           }`}
         >
@@ -363,7 +363,7 @@ function DropdownLink({
       role="menuitem"
       href={item.href}
       onClick={onNavigate}
-      className="flex items-center gap-2 rounded px-2 py-1.5 text-sm text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800"
+      className="flex items-center gap-2 rounded-sm px-2 py-1.5 text-sm text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800"
     >
       {item.Icon ? <item.Icon className="h-4 w-4 text-slate-500 dark:text-slate-400" aria-hidden /> : null}
       <span className="flex-1 truncate">{item.label}</span>
@@ -375,7 +375,7 @@ function DropdownLink({
         ) : null}
       </span>
       {item.badge ? (
-        <span className="rounded bg-slate-200 px-1.5 py-0.5 text-[10px] uppercase tracking-wide text-slate-700 dark:bg-slate-700 dark:text-slate-200">
+        <span className="rounded-sm bg-slate-200 px-1.5 py-0.5 text-[10px] uppercase tracking-wide text-slate-700 dark:bg-slate-700 dark:text-slate-200">
           {item.badge}
         </span>
       ) : null}
@@ -401,11 +401,11 @@ function DropdownDisabledItem({ item }: { item: NavDropdownItem }) {
       role="menuitem"
       aria-disabled="true"
       title={item.badge ?? "Coming soon"}
-      className="flex cursor-not-allowed items-center gap-2 rounded px-2 py-1.5 text-sm text-slate-500 dark:text-slate-400"
+      className="flex cursor-not-allowed items-center gap-2 rounded-sm px-2 py-1.5 text-sm text-slate-500 dark:text-slate-400"
     >
       {item.Icon ? <item.Icon className="h-4 w-4" aria-hidden /> : null}
       <span className="flex-1 truncate">{item.label}</span>
-      <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] uppercase tracking-wide text-slate-500 dark:bg-slate-800 dark:text-slate-400">
+      <span className="rounded-sm bg-slate-100 px-1.5 py-0.5 text-[10px] uppercase tracking-wide text-slate-500 dark:bg-slate-800 dark:text-slate-400">
         {item.badge ?? "Soon"}
       </span>
     </div>

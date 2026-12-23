@@ -15,7 +15,7 @@ const CHECK_CLS: Record<LbCheckStatus, string> = {
 export function CheckChip({ status }: { status: LbCheckStatus }) {
   const Icon = CHECK_ICON[status];
   return (
-    <span className={`inline-flex items-center gap-1 rounded border px-1.5 py-0.5 text-xs font-medium ${CHECK_CLS[status]}`}>
+    <span className={`inline-flex items-center gap-1 rounded-sm border px-1.5 py-0.5 text-xs font-medium ${CHECK_CLS[status]}`}>
       <Icon aria-hidden className="h-3.5 w-3.5" />
       {CHECK_LABEL[status]}
     </span>

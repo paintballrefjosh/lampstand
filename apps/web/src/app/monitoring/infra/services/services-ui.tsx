@@ -167,7 +167,7 @@ export function TestResultView({ result, body }: { result: ServiceTestResult; bo
             {c.raw !== null ? (
               <div>
                 <p className={labelCls}>What the host answered</p>
-                <pre className="mt-1 max-h-48 overflow-auto rounded bg-slate-100 p-2 text-xs dark:bg-slate-950" tabIndex={0} aria-label={`Raw output of ${c.name}`}>
+                <pre className="mt-1 max-h-48 overflow-auto rounded-sm bg-slate-100 p-2 text-xs dark:bg-slate-950" tabIndex={0} aria-label={`Raw output of ${c.name}`}>
                   {c.raw || "(nothing)"}
                 </pre>
               </div>
@@ -175,7 +175,7 @@ export function TestResultView({ result, body }: { result: ServiceTestResult; bo
             {c.sample.length ? (
               <div>
                 <p className={labelCls}>Rows as read (first {c.sample.length})</p>
-                <pre className="mt-1 max-h-48 overflow-auto rounded bg-slate-100 p-2 text-xs dark:bg-slate-950" tabIndex={0} aria-label={`Parsed rows of ${c.name}`}>
+                <pre className="mt-1 max-h-48 overflow-auto rounded-sm bg-slate-100 p-2 text-xs dark:bg-slate-950" tabIndex={0} aria-label={`Parsed rows of ${c.name}`}>
                   {c.sample.map((r) => JSON.stringify(r)).join("\n")}
                 </pre>
               </div>

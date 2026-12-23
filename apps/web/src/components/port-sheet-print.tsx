@@ -103,7 +103,7 @@ export function PortSheetPrint({ kind, deviceKey, backHref }: { kind: "cisco" | 
 
       {sheet ? (
         <article
-          className="print-sheet mx-auto max-w-[210mm] bg-white p-[10mm] text-slate-900 shadow print:max-w-none print:p-0 print:shadow-none"
+          className="print-sheet mx-auto max-w-[210mm] bg-white p-[10mm] text-slate-900 shadow-sm print:max-w-none print:p-0 print:shadow-none"
           aria-label={`Port sheet for ${sheet.device.name}`}
         >
           <header className="mb-3 flex flex-wrap items-baseline gap-x-4 border-b border-slate-900 pb-1">
@@ -153,7 +153,7 @@ export function PortSheetPrint({ kind, deviceKey, backHref }: { kind: "cisco" | 
               </p>
             </div>
           ) : (
-            <p className="mb-4 rounded border border-dashed border-slate-400 p-3 text-xs text-slate-600 print:hidden">
+            <p className="mb-4 rounded-sm border border-dashed border-slate-400 p-3 text-xs text-slate-600 print:hidden">
               {models === null
                 ? "Loading pictures…"
                 : model

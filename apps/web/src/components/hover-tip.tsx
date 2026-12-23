@@ -117,7 +117,7 @@ export function HoverTip({ tip, children }: { tip: ReactNode; children: ReactEle
               onMouseEnter={enter}
               onMouseLeave={leave}
               style={{ position: "fixed", left: pos?.left ?? 0, top: pos?.top ?? 0, maxHeight: pos?.maxHeight, visibility: pos ? "visible" : "hidden" }}
-              className="z-[60] block w-72 max-w-[calc(100vw-1rem)] overflow-y-auto py-1.5 text-left"
+              className="z-60 block w-72 max-w-[calc(100vw-1rem)] overflow-y-auto py-1.5 text-left"
             >
               {/* The padding above and below belongs to the tip's box, so the pointer can travel from the control onto the tip without it closing. */}
               <span className="block rounded-md border border-slate-700 bg-slate-900 p-3 text-xs font-normal leading-relaxed text-slate-50 shadow-lg dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100">{tip}</span>

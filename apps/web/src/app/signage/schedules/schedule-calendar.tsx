@@ -51,7 +51,7 @@ export function Chip({ o, day, onPick, onMenu }: { o: Occurrence; day: string; o
             }
           : undefined
       }
-      className={`flex min-h-[24px] w-full items-center gap-1 overflow-hidden rounded border-l-4 px-1.5 text-left text-xs leading-tight ${e.enabled ? (PRIORITY_TONE[e.priority] ?? PRIORITY_TONE[3]) : OFF_TONE}`}
+      className={`flex min-h-[24px] w-full items-center gap-1 overflow-hidden rounded-sm border-l-4 px-1.5 text-left text-xs leading-tight ${e.enabled ? (PRIORITY_TONE[e.priority] ?? PRIORITY_TONE[3]) : OFF_TONE}`}
       aria-label={name}
     >
       <span className="shrink-0 font-semibold tabular-nums">{start}</span>{" "}
@@ -120,7 +120,7 @@ export function MonthGrid({
                     }
                   : undefined
               }
-              className={`flex min-h-[7.5rem] select-none flex-col gap-1 p-1.5 ${inMonth ? "bg-white dark:bg-slate-950" : "bg-slate-50 dark:bg-slate-900/70"} ${isSel ? "ring-2 ring-inset ring-brand-500" : ""}`}
+              className={`flex min-h-30 select-none flex-col gap-1 p-1.5 ${inMonth ? "bg-white dark:bg-slate-950" : "bg-slate-50 dark:bg-slate-900/70"} ${isSel ? "ring-2 ring-inset ring-brand-500" : ""}`}
             >
               <button
                 type="button"
@@ -150,7 +150,7 @@ export function MonthGrid({
                 />
               ))}
               {more > 0 ? (
-                <button type="button" onClick={() => onSelect(day)} className="min-h-[24px] self-start rounded px-1 text-xs font-medium text-brand-700 hover:underline dark:text-brand-300">
+                <button type="button" onClick={() => onSelect(day)} className="min-h-[24px] self-start rounded-sm px-1 text-xs font-medium text-brand-700 hover:underline dark:text-brand-300">
                   {more} more
                 </button>
               ) : null}
@@ -233,7 +233,7 @@ export function CalendarContextMenu({ menu, onClose }: { menu: CalendarMenu; onC
       aria-label={menu.title}
       onKeyDown={keys}
       style={{ position: "fixed", left: pos.left, top: pos.top }}
-      className="z-[70] min-w-[12rem] overflow-hidden rounded-md border border-slate-300 bg-white pb-1 shadow-lg dark:border-slate-700 dark:bg-slate-900"
+      className="z-70 min-w-48 overflow-hidden rounded-md border border-slate-300 bg-white pb-1 shadow-lg dark:border-slate-700 dark:bg-slate-900"
     >
       {/* The header: the day (or the event) the menu is about, tinted so it reads as a title and not as one more choice. */}
       <p className="mb-1 truncate border-b border-sky-200 bg-sky-100 px-3 py-1.5 text-sm font-semibold text-sky-900 dark:border-sky-800 dark:bg-sky-950 dark:text-sky-200" aria-hidden>
@@ -244,7 +244,7 @@ export function CalendarContextMenu({ menu, onClose }: { menu: CalendarMenu; onC
           key={it.label}
           type="button"
           role="menuitem"
-          className="block min-h-[28px] w-full px-3 py-1 text-left text-sm text-slate-800 hover:bg-slate-100 focus:bg-slate-100 focus:outline-none dark:text-slate-100 dark:hover:bg-slate-800 dark:focus:bg-slate-800"
+          className="block min-h-[28px] w-full px-3 py-1 text-left text-sm text-slate-800 hover:bg-slate-100 focus:bg-slate-100 focus:outline-hidden dark:text-slate-100 dark:hover:bg-slate-800 dark:focus:bg-slate-800"
           onClick={() => {
             onClose();
             it.run();
@@ -262,7 +262,7 @@ export function PriorityKey() {
   return (
     <ul className="mt-2 flex flex-wrap gap-2 text-xs" aria-label="Priorities">
       {[5, 4, 3, 2, 1].map((p) => (
-        <li key={p} className={`rounded border-l-4 px-1.5 py-0.5 ${PRIORITY_TONE[p]}`}>
+        <li key={p} className={`rounded-sm border-l-4 px-1.5 py-0.5 ${PRIORITY_TONE[p]}`}>
           {signagePriorityLabel(p)}
         </li>
       ))}
@@ -300,7 +300,7 @@ export function MonthAgenda({ month, grid, days, today, onPick }: { month: strin
 }
 
 export function PriorityBadge({ p }: { p: number }) {
-  return <span className={`rounded border-l-4 px-1.5 py-0.5 text-xs ${PRIORITY_TONE[p] ?? PRIORITY_TONE[3]}`}>{signagePriorityLabel(p)}</span>;
+  return <span className={`rounded-sm border-l-4 px-1.5 py-0.5 text-xs ${PRIORITY_TONE[p] ?? PRIORITY_TONE[3]}`}>{signagePriorityLabel(p)}</span>;
 }
 
 /** Which kind of entry, in words. */
@@ -339,7 +339,7 @@ export function DayPanel({ day, items, tz, canEdit, onEdit, onAdd }: { day: stri
               <div className="min-w-0">
                 <p className="font-medium">
                   <span className="tabular-nums">{timeOnDay(o, day)}</span> · {o.entry.name}
-                  {o.entry.enabled ? null : <span className="ml-2 rounded border border-slate-400 px-1.5 py-0.5 text-xs font-semibold">Switched off</span>}
+                  {o.entry.enabled ? null : <span className="ml-2 rounded-sm border border-slate-400 px-1.5 py-0.5 text-xs font-semibold">Switched off</span>}
                 </p>
                 <p className="text-sm">
                   {entryWhere(o.entry)}
@@ -430,7 +430,7 @@ export function ScreenCalendar({ screen }: { screen: SignageScreen }) {
             <button type="button" className={btnCls} onClick={() => setMonth(shiftMonth(month, 1))} aria-label="Next month">
               <ChevronRight className="h-4 w-4" aria-hidden />
             </button>
-            <h3 className="min-w-[10rem] text-lg font-semibold text-slate-900 dark:text-slate-100" aria-live="polite">
+            <h3 className="min-w-40 text-lg font-semibold text-slate-900 dark:text-slate-100" aria-live="polite">
               {monthTitle(month)}
             </h3>
           </div>

@@ -147,7 +147,7 @@ export function FolderTree({
           {folder && kids.length ? (
             <button
               type="button"
-              className="inline-flex h-7 w-6 shrink-0 items-center justify-center rounded text-slate-500 dark:text-slate-400"
+              className="inline-flex h-7 w-6 shrink-0 items-center justify-center rounded-sm text-slate-500 dark:text-slate-400"
               aria-expanded={!closed}
               aria-label={`Folders in ${name}`}
               onClick={() => keep(closed ? new Set([...collapsed].filter((x) => x !== folder.id)) : new Set([...collapsed, folder.id]))}

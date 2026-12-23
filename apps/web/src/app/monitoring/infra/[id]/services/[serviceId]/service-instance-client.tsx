@@ -255,7 +255,7 @@ export function ServiceInstanceClient({ targetId, id }: { targetId: string; id: 
                 key={r.key}
                 onClick={() => setRange(r.key)}
                 aria-pressed={range === r.key}
-                className={`rounded px-2 py-0.5 text-xs ${range === r.key ? "bg-brand-600 text-white" : "border border-slate-300 dark:border-slate-700"}`}
+                className={`rounded-sm px-2 py-0.5 text-xs ${range === r.key ? "bg-brand-600 text-white" : "border border-slate-300 dark:border-slate-700"}`}
               >
                 {r.label}
               </button>
@@ -313,7 +313,7 @@ export function ServiceInstanceClient({ targetId, id }: { targetId: string; id: 
                       <td className="py-1 pr-3 align-top">
                         <dl className="grid grid-cols-3 gap-x-6 gap-y-2">
                           {stacked.map((c) => (
-                            <div key={c} className="min-w-[7rem]">
+                            <div key={c} className="min-w-28">
                               <dt className="text-[10px] uppercase tracking-wide text-slate-500 dark:text-slate-400">{c.replace(/_/g, " ")}</dt>
                               <dd className="font-mono">
                                 <MemberCell column={c} value={m.columns[c]} tone={m.tones?.[c]} />

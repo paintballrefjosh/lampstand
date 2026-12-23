@@ -78,7 +78,7 @@ export function PendingClient({ email }: { email: string }) {
 
   return (
     <main className="flex min-h-screen items-center justify-center px-4">
-      <div className="w-full max-w-md rounded-lg border border-slate-300 bg-white p-8 text-center shadow-sm dark:border-slate-800 dark:bg-slate-900">
+      <div className="w-full max-w-md rounded-lg border border-slate-300 bg-white p-8 text-center shadow-xs dark:border-slate-800 dark:bg-slate-900">
         <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300">
           <Clock className="h-6 w-6" aria-hidden />
         </div>

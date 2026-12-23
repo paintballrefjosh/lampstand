@@ -152,7 +152,7 @@ export function NewEventForm({
                 checked={autoAssign}
                 onChange={(e) => setAutoAssign(e.target.checked)}
                 disabled={!pcPlanId}
-                className="h-4 w-4 rounded border-slate-300 text-brand-600 dark:text-brand-400 dark:border-slate-700 dark:bg-slate-900"
+                className="h-4 w-4 rounded-sm border-slate-300 text-brand-600 dark:text-brand-400 dark:border-slate-700 dark:bg-slate-900"
               />
               Auto-assign tasks by matching position name to PC team-members
             </label>

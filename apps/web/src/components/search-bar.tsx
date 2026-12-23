@@ -58,7 +58,7 @@ export function SearchBar() {
               go(hits[0]);
             }
           }}
-          className="w-full rounded-md border border-slate-300 bg-white pl-8 pr-8 py-1.5 text-sm placeholder:text-slate-400 focus:border-brand-500 focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+          className="w-full rounded-md border border-slate-300 bg-white pl-8 pr-8 py-1.5 text-sm placeholder:text-slate-400 focus:border-brand-500 focus:outline-hidden dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
           aria-label="Global search"
         />
         {q ? (
@@ -77,7 +77,7 @@ export function SearchBar() {
       </div>
 
       {open && q.trim() ? (
-        <div className="fx-solid absolute right-0 z-50 mt-2 w-[200%] max-w-[calc(100vw-2rem)] max-h-[28rem] overflow-y-auto rounded-md border border-slate-300 bg-white shadow-lg dark:border-slate-700 dark:bg-slate-900">
+        <div className="fx-solid absolute right-0 z-50 mt-2 w-[200%] max-w-[calc(100vw-2rem)] max-h-112 overflow-y-auto rounded-md border border-slate-300 bg-white shadow-lg dark:border-slate-700 dark:bg-slate-900">
           <SearchResultList
             hits={hits}
             query={q}

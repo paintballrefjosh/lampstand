@@ -22,7 +22,6 @@ comment:
 ignore:
   # Build and tool configuration, not application code.
   - "apps/web/next.config.mjs"
-  - "apps/web/tailwind.config.ts"
   - "apps/web/postcss.config.mjs"
   - "apps/api/drizzle.config.ts"
   - "**/vitest.config.ts"
@@ -31,7 +30,7 @@ ignore:
   # about the code CI does test. Left out on purpose, not because they are untested; apps/web/src/lib stays counted.
   - "apps/web/src/app/**"
   - "apps/web/src/components/**"
-  - "apps/web/src/middleware.ts"
+  - "apps/web/src/proxy.ts"
   - "apps/web/public/**"
 
 component_management:

@@ -92,7 +92,7 @@ services in compose.
 
 | Layer | Choice | Notes |
 |---|---|---|
-| Frontend | Next.js 15.5 (App Router) + React 19 + TS 5 | RSC where it helps; Tailwind for styles; `next/image` unused and its optimizer off |
+| Frontend | Next.js 16.4 (App Router, Turbopack) + React 19 + TS 5 | RSC where it helps; Tailwind 4 for styles (theme in `globals.css`, no config file); the request hook is `src/proxy.ts`; `next/image` unused and its optimizer off |
 | Backend | NestJS 11 + Fastify 5 adapter | WS via Socket.io, RBAC guard, audit interceptor |
 | DB | CockroachDB v24 or YugabyteDB YSQL (2024.2+) | Postgres wire; SQL must run on both (see ## Database) |
 | ORM | Drizzle ORM + drizzle-kit | Schema-as-code TS; migrations checked into `apps/api/migrations/` |
@@ -212,6 +212,8 @@ Short forms of rules whose detail is in the area files.
 **Web**
 - Polling uses `usePoll`. Proxied calls use `apiFetch` / `forwardToApi` / `streamToApi`, never a hand-rolled `fetch`.
 - A new inline `<script>` takes the CSP nonce.
+- A rule in `globals.css` that sets what a utility class also sets goes in `@layer utilities`: outside a layer it beats every
+  utility, `hover:` and `dark:` included. The palette, font list and line heights there are Tailwind 3's on purpose.
 - New screens pass the axe sweep (light and dark, 390 px); icon-only buttons have names; overlays use `DialogFrame`/`useModal`
   or a portal.
 - When Signage behavior changes, update its in-app Guide as well as `docs/signage.md`.

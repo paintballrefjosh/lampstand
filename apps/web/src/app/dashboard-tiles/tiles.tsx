@@ -23,10 +23,10 @@ type Tone = "brand" | "amber" | "sky" | "emerald";
 // Solid, dark-enough gradients so white text is always readable (no per-theme
 // tuning, no color clash) — the whole tile becomes a colored touch button.
 const TONE: Record<Tone, string> = {
-  brand: "bg-gradient-to-br from-brand-600 to-brand-800",
-  amber: "bg-gradient-to-br from-amber-600 to-orange-700",
-  sky: "bg-gradient-to-br from-sky-600 to-blue-700",
-  emerald: "bg-gradient-to-br from-emerald-600 to-teal-700",
+  brand: "bg-linear-to-br from-brand-600 to-brand-800",
+  amber: "bg-linear-to-br from-amber-600 to-orange-700",
+  sky: "bg-linear-to-br from-sky-600 to-blue-700",
+  emerald: "bg-linear-to-br from-emerald-600 to-teal-700",
 };
 
 // Text shadow keeps the number/label crisp where they overlap the watermark.
@@ -57,7 +57,7 @@ function CountCard({
       className={`relative flex h-full w-full flex-col items-center justify-center gap-0.5 overflow-hidden rounded-3xl text-white shadow-md transition hover:brightness-110 active:scale-[0.97] ${TONE[tone]}`}
     >
       <span className="pointer-events-none absolute inset-0 flex items-center justify-center" aria-hidden>
-        <Icon className="h-1/2 w-1/2 text-white/[0.18]" />
+        <Icon className="h-1/2 w-1/2 text-white/18" />
       </span>
       <span className={`relative text-4xl font-bold tabular-nums ${TEXT_SHADOW}`}>{value}</span>
       <span className={`relative px-3 text-center text-sm font-semibold ${TEXT_SHADOW}`}>{label}</span>
@@ -538,7 +538,7 @@ export function PlanningCenterNextServiceTile() {
         {times.length > 0 ? (
           <div className="mt-1 flex flex-wrap gap-2 text-[10px] uppercase tracking-wide text-slate-500 dark:text-slate-400">
             {times.slice(0, 3).map((t) => (
-              <span key={t.id} className="rounded bg-slate-100 px-1.5 py-0.5 dark:bg-slate-800">
+              <span key={t.id} className="rounded-sm bg-slate-100 px-1.5 py-0.5 dark:bg-slate-800">
                 {t.startsAt ? new Date(t.startsAt).toLocaleString(undefined, {
                   weekday: "short",
                   hour: "numeric",

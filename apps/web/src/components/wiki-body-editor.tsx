@@ -258,7 +258,7 @@ export const WikiBodyEditor = forwardRef<
         "aria-multiline": "true",
         "aria-label": ariaLabel,
         class:
-          "prose prose-slate max-w-none dark:prose-invert min-h-[18rem] px-4 py-3 focus:outline-none prose-headings:font-semibold prose-a:text-brand-600 prose-pre:bg-slate-900 prose-pre:text-slate-100 dark:prose-pre:bg-slate-950 prose-code:before:content-none prose-code:after:content-none",
+          "prose prose-slate max-w-none dark:prose-invert min-h-72 px-4 py-3 focus:outline-hidden prose-headings:font-semibold prose-a:text-brand-600 prose-pre:bg-slate-900 prose-pre:text-slate-100 dark:prose-pre:bg-slate-950 prose-code:before:content-none prose-code:after:content-none",
       },
       // Triple-click in a table cell: prosemirror-tables turns it into a
       // CellSelection, which hides the text selection and (unstyled) looks like
@@ -688,7 +688,7 @@ function cellBgAttributes(this: { parent?: () => Record<string, unknown> }) {
           rows={18}
           maxLength={200_000}
           spellCheck
-          className="block w-full resize-y border-0 bg-transparent px-4 py-3 font-mono text-sm leading-6 outline-none focus:ring-0 dark:bg-transparent"
+          className="block w-full resize-y border-0 bg-transparent px-4 py-3 font-mono text-sm leading-6 outline-hidden focus:ring-0 dark:bg-transparent"
         />
       ) : (
         <div className="relative">
@@ -710,7 +710,7 @@ function cellBgAttributes(this: { parent?: () => Record<string, unknown> }) {
       {pickingPage ? <WikiPagePicker onPick={insertPageLink} onClose={() => setPickingPage(false)} /> : null}
 
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-b-md border-t border-slate-300 bg-slate-50 px-3 py-1 text-[11px] text-slate-500 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-400">
-        <span>Type <code className="rounded bg-slate-200 px-1 dark:bg-slate-800">/</code> on a blank line for blocks</span>
+        <span>Type <code className="rounded-sm bg-slate-200 px-1 dark:bg-slate-800">/</code> on a blank line for blocks</span>
         <span>Ctrl/Cmd+B bold · Ctrl/Cmd+I italic · Ctrl/Cmd+K link</span>
         <span>Click inside a table for row/column controls</span>
         {onUpload ? <span>Drop or paste any file — it lands at the cursor</span> : null}
@@ -741,7 +741,7 @@ const Toolbar = forwardRef<
     [editor],
   );
   return (
-    <div ref={ref} className="sticky top-[var(--header-h,0px)] z-10 flex flex-wrap items-center gap-0.5 rounded-t-md border-b border-slate-300 bg-slate-50 px-2 py-1.5 dark:border-slate-800 dark:bg-slate-900">
+    <div ref={ref} className="sticky top-(--header-h,0px) z-10 flex flex-wrap items-center gap-0.5 rounded-t-md border-b border-slate-300 bg-slate-50 px-2 py-1.5 dark:border-slate-800 dark:bg-slate-900">
       <ToolBtn
         title="Bold (Ctrl/Cmd+B)"
         onClick={c((chain) => chain.toggleBold())}
@@ -912,7 +912,7 @@ function ToolBtn({
       onMouseDown={(e) => e.preventDefault()}
       onClick={onClick}
       className={
-        "inline-flex h-7 w-7 items-center justify-center rounded text-slate-600 hover:bg-slate-200 disabled:opacity-40 dark:text-slate-300 dark:hover:bg-slate-700 " +
+        "inline-flex h-7 w-7 items-center justify-center rounded-sm text-slate-600 hover:bg-slate-200 disabled:opacity-40 dark:text-slate-300 dark:hover:bg-slate-700 " +
         (active ? "bg-slate-200 text-slate-900 dark:bg-slate-700 dark:text-white" : "")
       }
     >
@@ -948,7 +948,7 @@ function ModeBtn({
       onMouseDown={(e) => e.preventDefault()}
       onClick={() => set(mode)}
       className={
-        "inline-flex h-6 w-7 items-center justify-center rounded " +
+        "inline-flex h-6 w-7 items-center justify-center rounded-sm " +
         (active
           ? "bg-brand-600 text-white"
           : "text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800")
@@ -1236,7 +1236,7 @@ function TablePadInput({ editor, pad }: { editor: Editor; pad: number | null }) 
     <label
       onMouseDown={(e) => e.stopPropagation()}
       title={`Cell padding for the whole table, 0 to ${MAX_TABLE_PAD} px (blank = ${DEFAULT_TABLE_PAD})`}
-      className="inline-flex h-6 items-center gap-1 rounded px-1 text-[11px] text-slate-600 dark:text-slate-300"
+      className="inline-flex h-6 items-center gap-1 rounded-sm px-1 text-[11px] text-slate-600 dark:text-slate-300"
     >
       Padding
       <input
@@ -1257,7 +1257,7 @@ function TablePadInput({ editor, pad }: { editor: Editor; pad: number | null }) 
             editor.commands.focus();
           }
         }}
-        className="h-5 w-12 rounded border border-slate-300 bg-white px-1 py-0 text-[11px] tabular-nums dark:border-slate-600 dark:bg-slate-950"
+        className="h-5 w-12 rounded-sm border border-slate-300 bg-white px-1 py-0 text-[11px] tabular-nums dark:border-slate-600 dark:bg-slate-950"
       />
     </label>
   );
@@ -1309,7 +1309,7 @@ function CellColorMenu({ editor }: { editor: Editor }) {
       >
         <PaintBucket className="h-3.5 w-3.5" />
         <span
-          className="ml-0.5 h-2.5 w-2.5 rounded-sm border border-slate-400"
+          className="ml-0.5 h-2.5 w-2.5 rounded-xs border border-slate-400"
           style={current ? { background: cellBackgroundCss(current) } : undefined}
         />
       </TableBtn>
@@ -1337,7 +1337,7 @@ function CellColorMenu({ editor }: { editor: Editor }) {
               aria-label="Custom color"
               value={color}
               onChange={(e) => apply(e.target.value, opacity)}
-              className="h-5 w-7 cursor-pointer rounded border border-slate-300 bg-transparent p-0 dark:border-slate-600"
+              className="h-5 w-7 cursor-pointer rounded-sm border border-slate-300 bg-transparent p-0 dark:border-slate-600"
             />
           </div>
           <label className="flex items-center gap-2 text-slate-600 dark:text-slate-300">
@@ -1357,7 +1357,7 @@ function CellColorMenu({ editor }: { editor: Editor }) {
           <button
             type="button"
             onClick={() => editor.chain().focus().setCellAttribute("bg", null).run()}
-            className="mt-2 w-full rounded border border-slate-300 py-0.5 text-slate-600 hover:bg-slate-100 dark:border-slate-600 dark:text-slate-300 dark:hover:bg-slate-800"
+            className="mt-2 w-full rounded-sm border border-slate-300 py-0.5 text-slate-600 hover:bg-slate-100 dark:border-slate-600 dark:text-slate-300 dark:hover:bg-slate-800"
           >
             No color
           </button>
@@ -1389,7 +1389,7 @@ function TableBtn({
       disabled={disabled}
       onMouseDown={(e) => e.preventDefault()}
       onClick={onClick}
-      className={`inline-flex h-6 items-center gap-0 rounded px-1 ${pressed ? "bg-slate-200 dark:bg-slate-700" : ""} text-slate-600 hover:bg-slate-200 disabled:opacity-30 disabled:hover:bg-transparent dark:text-slate-300 dark:hover:bg-slate-700`}
+      className={`inline-flex h-6 items-center gap-0 rounded-sm px-1 ${pressed ? "bg-slate-200 dark:bg-slate-700" : ""} text-slate-600 hover:bg-slate-200 disabled:opacity-30 disabled:hover:bg-transparent dark:text-slate-300 dark:hover:bg-slate-700`}
     >
       {children}
     </button>

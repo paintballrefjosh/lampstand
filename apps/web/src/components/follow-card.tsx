@@ -118,6 +118,6 @@ export function FollowCardNote({ children }: { children: ReactNode }) {
 export function FollowCardPicture({ url, width, height }: { url: string; width: number; height: number }) {
   return (
     // eslint-disable-next-line @next/next/no-img-element -- the admin's own picture, served by the API
-    <img src={url} width={width} height={height} alt="" className="h-auto max-h-64 w-full rounded object-contain" draggable={false} />
+    <img src={url} width={width} height={height} alt="" className="h-auto max-h-64 w-full rounded-sm object-contain" draggable={false} />
   );
 }

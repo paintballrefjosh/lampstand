@@ -123,7 +123,7 @@ export function StationsAdminClient({ initial }: { initial: ChecklistStation[] }
                   const v = e.target.value.trim();
                   if (v && v !== s.name) void patch(s, { name: v });
                 }}
-                className="min-w-[10rem] flex-1 rounded border border-transparent bg-transparent px-1.5 py-0.5 text-sm hover:border-slate-300 focus:border-slate-400 focus:outline-none dark:hover:border-slate-700 dark:focus:border-slate-600"
+                className="min-w-40 flex-1 rounded-sm border border-transparent bg-transparent px-1.5 py-0.5 text-sm hover:border-slate-300 focus:border-slate-400 focus:outline-hidden dark:hover:border-slate-700 dark:focus:border-slate-600"
               />
               <input
                 defaultValue={s.pcAlias ?? ""}
@@ -134,7 +134,7 @@ export function StationsAdminClient({ initial }: { initial: ChecklistStation[] }
                   const v = e.target.value.trim() || null;
                   if (v !== s.pcAlias) void patch(s, { pcAlias: v });
                 }}
-                className="w-44 rounded border border-slate-300 px-1.5 py-0.5 text-xs dark:border-slate-700 dark:bg-slate-950"
+                className="w-44 rounded-sm border border-slate-300 px-1.5 py-0.5 text-xs dark:border-slate-700 dark:bg-slate-950"
               />
               <button
                 type="button"

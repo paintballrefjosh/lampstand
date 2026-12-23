@@ -90,7 +90,7 @@ function PlaceMenu({ kind, noun, current, emptyText, items, selectedId, canWrite
   }, [open]);
 
   const close = () => { setPinned(false); setHover(false); };
-  const itemBtn = "inline-flex h-7 w-7 items-center justify-center rounded text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800";
+  const itemBtn = "inline-flex h-7 w-7 items-center justify-center rounded-sm text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800";
 
   return (
     <div
@@ -129,7 +129,7 @@ function PlaceMenu({ kind, noun, current, emptyText, items, selectedId, canWrite
                 <button
                   type="button"
                   aria-current={it.id === selectedId ? "true" : undefined}
-                  className={`min-h-[32px] flex-1 truncate rounded px-2 py-1 text-left text-sm hover:bg-slate-100 dark:hover:bg-slate-800 ${it.id === selectedId ? "font-semibold text-brand-700 dark:text-brand-300" : "text-slate-800 dark:text-slate-100"}`}
+                  className={`min-h-[32px] flex-1 truncate rounded-sm px-2 py-1 text-left text-sm hover:bg-slate-100 dark:hover:bg-slate-800 ${it.id === selectedId ? "font-semibold text-brand-700 dark:text-brand-300" : "text-slate-800 dark:text-slate-100"}`}
                   onClick={() => { close(); onSelect(it.id); }}
                 >
                   {it.name}
@@ -344,7 +344,7 @@ export default function SignageFloorPlanPage() {
                     aria-pressed={selected === p.screenId}
                     aria-label={`${s.name}, ${STATUS_TEXT[st]}${perms.write ? ". Arrow keys move it, Delete takes it off the floor" : ""}`}
                     title={`${s.name}: ${STATUS_TEXT[st]}${s.check?.issues.length ? ` (${s.check.issues.map((i) => i.message).join("; ")})` : ""}`}
-                    className={`absolute flex min-h-[24px] max-w-[9rem] -translate-x-1/2 -translate-y-1/2 touch-none items-center gap-1 rounded border px-1.5 py-0.5 text-xs font-medium ${STATUS_CLS[st]} ${selected === p.screenId ? "outline outline-2 outline-offset-2 outline-brand-600" : ""} ${perms.write ? "cursor-grab" : ""}`}
+                    className={`absolute flex min-h-[24px] max-w-36 -translate-x-1/2 -translate-y-1/2 touch-none items-center gap-1 rounded-sm border px-1.5 py-0.5 text-xs font-medium ${STATUS_CLS[st]} ${selected === p.screenId ? "outline-solid outline-2 outline-offset-2 outline-brand-600" : ""} ${perms.write ? "cursor-grab" : ""}`}
                     style={{ left: `${p.x * 100}%`, top: `${p.y * 100}%` }}
                     onClick={() => setSelected(p.screenId)}
                     onKeyDown={(e) => onKey(e, p)}
@@ -380,7 +380,7 @@ export default function SignageFloorPlanPage() {
             {unplaced.length === 0 ? <p className="text-sm text-slate-500 dark:text-slate-400">Every screen is placed.</p> : null}
             <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
               {unplaced.map((s) => (
-                <li key={s.id} className="flex items-center justify-between gap-2 rounded border border-slate-300 px-2 py-1 text-sm dark:border-slate-800">
+                <li key={s.id} className="flex items-center justify-between gap-2 rounded-sm border border-slate-300 px-2 py-1 text-sm dark:border-slate-800">
                   <span className="truncate">{s.name}</span>
                   {perms.write ? (
                     <button type="button" className={btnCls} aria-label={`Place ${s.name} on ${floor.name}`} onClick={() => { move(s.id, freePlacement(placements), 0); setSelected(s.id); }}>

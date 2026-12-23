@@ -121,7 +121,7 @@ function AssetsList() {
       </div>
 
       <div className="flex flex-wrap items-end gap-2">
-        <label className="relative min-w-[14rem] flex-1">
+        <label className="relative min-w-56 flex-1">
           <span className="sr-only">Search equipment</span>
           <Search className="pointer-events-none absolute left-2.5 top-2.5 h-4 w-4 text-slate-500 dark:text-slate-400" aria-hidden />
           <input className={`${inputCls} w-full pl-8`} value={q} onChange={(e) => setQ(e.target.value)} placeholder="Tag, name, make, model or serial" />

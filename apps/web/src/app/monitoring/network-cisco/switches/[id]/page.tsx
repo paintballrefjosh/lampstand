@@ -118,7 +118,7 @@ function PortDetails({
         {rows.map(([k, v]) => (
           <div key={k} className="contents">
             <dt className="text-slate-500 dark:text-slate-400">{k}</dt>
-            <dd className="break-words">{v}</dd>
+            <dd className="wrap-break-word">{v}</dd>
           </div>
         ))}
       </dl>
@@ -652,7 +652,7 @@ export default function CiscoSwitchDetailPage() {
               </Field>
             </div>
             <label className="inline-flex items-center gap-2">
-              <input type="checkbox" checked={form.adminEnabled} onChange={(e) => setForm({ ...form, adminEnabled: e.target.checked })} className="h-4 w-4 rounded border-slate-300 text-brand-600 dark:text-brand-400 dark:border-slate-700" />
+              <input type="checkbox" checked={form.adminEnabled} onChange={(e) => setForm({ ...form, adminEnabled: e.target.checked })} className="h-4 w-4 rounded-sm border-slate-300 text-brand-600 dark:text-brand-400 dark:border-slate-700" />
               <span>Admin enabled (desired)</span>
             </label>
             <div className="flex items-center justify-end gap-2 pt-1">

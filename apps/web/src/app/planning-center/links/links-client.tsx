@@ -223,7 +223,7 @@ function AddLinkPanel({
             className="mt-1 w-full rounded-md border border-slate-300 px-2 py-1.5 text-sm dark:border-slate-700 dark:bg-slate-950 disabled:opacity-50"
           />
           {pickedUser && people.length > 0 ? (
-            <ul className="mt-1 max-h-48 overflow-y-auto rounded border border-slate-300 dark:border-slate-700">
+            <ul className="mt-1 max-h-48 overflow-y-auto rounded-sm border border-slate-300 dark:border-slate-700">
               {people.map((p) => (
                 <li key={p.id}>
                   <button
@@ -242,7 +242,7 @@ function AddLinkPanel({
                     {p.email &&
                     pickedUser.email &&
                     p.email.toLowerCase() === pickedUser.email.toLowerCase() ? (
-                      <span className="rounded bg-brand-100 px-1.5 py-0.5 text-[9px] font-semibold uppercase text-brand-700 dark:bg-brand-900/40 dark:text-brand-300">
+                      <span className="rounded-sm bg-brand-100 px-1.5 py-0.5 text-[9px] font-semibold uppercase text-brand-700 dark:bg-brand-900/40 dark:text-brand-300">
                         match
                       </span>
                     ) : null}

@@ -170,7 +170,7 @@ export function ModulePlacementEditor({
                     onPointerMove={(e) => onMove(e, p)}
                     onPointerUp={onUp}
                     onPointerCancel={onUp}
-                    className={`absolute touch-none outline-offset-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-500 ${readOnly ? "" : "cursor-move"} ${on ? "ring-2 ring-brand-500" : "ring-1 ring-sky-500"}`}
+                    className={`absolute touch-none outline-offset-2 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-brand-500 ${readOnly ? "" : "cursor-move"} ${on ? "ring-2 ring-brand-500" : "ring-1 ring-sky-500"}`}
                     style={{ left: `${p.x * 100}%`, top: `${p.y * 100}%`, width: `${p.w * 100}%`, height: `${p.h * 100}%` }}
                   >
                     {m && imageId ? (
@@ -184,7 +184,7 @@ export function ModulePlacementEditor({
                         onPointerMove={(e) => onMove(e, p)}
                         onPointerUp={onUp}
                         onPointerCancel={onUp}
-                        className="absolute -bottom-1.5 -right-1.5 h-3 w-3 cursor-nwse-resize rounded-sm border border-white bg-brand-600"
+                        className="absolute -bottom-1.5 -right-1.5 h-3 w-3 cursor-nwse-resize rounded-xs border border-white bg-brand-600"
                       />
                     ) : null}
                   </div>

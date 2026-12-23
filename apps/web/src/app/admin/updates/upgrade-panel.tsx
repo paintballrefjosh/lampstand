@@ -147,7 +147,7 @@ export function UpgradePanel() {
           {blockers.map((b) => (
             <li key={b.id} className={`${BOX} border-slate-300 dark:border-slate-700`}>
               <p className="font-medium">{b.reason}</p>
-              <p className="break-words">{b.fix}</p>
+              <p className="wrap-break-word">{b.fix}</p>
               {b.link ? (
                 <Link href={b.link.href} className="underline">
                   {b.link.label}

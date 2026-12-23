@@ -94,7 +94,7 @@ export default function CamerasPage() {
           <li key={c.id} className="rounded-md border border-slate-300 p-3 dark:border-slate-800">
             <div className="flex items-start justify-between gap-2">
               <div>
-                <div className="font-medium">{c.name} {!c.enabled ? <span className="ml-1 rounded bg-slate-200 px-1.5 py-0.5 text-xs dark:bg-slate-700">off</span> : null}</div>
+                <div className="font-medium">{c.name} {!c.enabled ? <span className="ml-1 rounded-sm bg-slate-200 px-1.5 py-0.5 text-xs dark:bg-slate-700">off</span> : null}</div>
                 <div className="text-xs text-slate-600 dark:text-slate-300">{c.locationName} · {c.unifiCameraId ? "UniFi Protect" : "address saved"} · every {c.intervalSec} s · confidence {Math.round(c.confidence * 100)}%{c.fisheye ? " · ceiling fisheye" : c.zone ? " · zone set" : ""}</div>
               </div>
               {admin ? (
@@ -105,7 +105,7 @@ export default function CamerasPage() {
                 </div>
               ) : null}
             </div>
-            {c.hasPicture ? <CameraPicture camera={c} stamp={stamp} /> : <p className="mt-2 rounded bg-slate-100 p-6 text-center text-sm text-slate-600 dark:bg-slate-900 dark:text-slate-400">No picture yet.{admin ? " Press the refresh button to read it now." : ""}</p>}
+            {c.hasPicture ? <CameraPicture camera={c} stamp={stamp} /> : <p className="mt-2 rounded-sm bg-slate-100 p-6 text-center text-sm text-slate-600 dark:bg-slate-900 dark:text-slate-400">No picture yet.{admin ? " Press the refresh button to read it now." : ""}</p>}
             {c.fisheye ? (
               <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-slate-600 dark:text-slate-300">
                 <span>{c.hasReference && c.referenceAt ? `Empty-room picture kept ${fmtTime(c.referenceAt)}.` : "No empty-room picture: a seat with a coat or bag on it reads as free."}</span>
@@ -128,7 +128,7 @@ export default function CamerasPage() {
 /** The last picture with a box on each person counted (green) and each one left out (gray: unsure, or outside the zone). A fisheye camera marks each person with a dot where they stand instead. */
 export function CameraPicture({ camera, stamp = 0 }: { camera: AttendanceCamera; stamp?: number }) {
   return (
-    <div className="relative mt-2 overflow-hidden rounded bg-black">
+    <div className="relative mt-2 overflow-hidden rounded-sm bg-black">
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img src={`/api/attendance/cameras/${camera.id}/picture?t=${encodeURIComponent(camera.lastReadAt ?? "")}${stamp}`} alt={`${camera.name}, last picture`} className="block h-auto w-full" />
       <svg viewBox="0 0 1 1" preserveAspectRatio="none" className="absolute inset-0 h-full w-full" aria-hidden>

@@ -163,7 +163,7 @@ export function CategoriesAdminClient({
                 maxLength={64}
                 aria-label={`Rename ${c.name}`}
                 onBlur={(e) => void rename(c, e.target.value)}
-                className="flex-1 min-w-[10rem] rounded border border-transparent bg-transparent px-1.5 py-0.5 text-sm hover:border-slate-300 focus:border-slate-400 focus:outline-none dark:hover:border-slate-700 dark:focus:border-slate-600"
+                className="flex-1 min-w-40 rounded-sm border border-transparent bg-transparent px-1.5 py-0.5 text-sm hover:border-slate-300 focus:border-slate-400 focus:outline-hidden dark:hover:border-slate-700 dark:focus:border-slate-600"
               />
               <span className="text-xs text-slate-500 dark:text-slate-400">
                 created {new Date(c.createdAt).toLocaleDateString()}
@@ -171,7 +171,7 @@ export function CategoriesAdminClient({
               <select
                 value={c.color}
                 onChange={(e) => void recolor(c, e.target.value as TicketCategoryColor)}
-                className="rounded border border-slate-300 px-1.5 py-0.5 text-xs dark:border-slate-700 dark:bg-slate-950"
+                className="rounded-sm border border-slate-300 px-1.5 py-0.5 text-xs dark:border-slate-700 dark:bg-slate-950"
                 aria-label={`Color for ${c.name}`}
               >
                 {TICKET_CATEGORY_COLORS.map((cc) => (

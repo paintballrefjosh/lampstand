@@ -5,7 +5,7 @@ paths:
   - "**/.dockerignore"
   - "apps/web/entrypoint.sh"
   - "apps/web/next.config.mjs"
-  - "apps/web/src/middleware.ts"
+  - "apps/web/src/proxy.ts"
   - "infra/caddy/Caddyfile"
   - "apps/web/src/lib/{auth,load-module-settings}.ts"
   - "apps/api/src/{net,settings,propresenter,planning-center}/**"
@@ -50,7 +50,7 @@ A reference such as "see ## Search" means the section of that name in CLAUDE.md 
   editing a test rebuilds nothing. A `docker builder prune` empties the Next cache (the next web build is cold, about 3 minutes).
   What is left in a web build (~2 minutes): compile ~35 s, type check ~26 s, build traces ~25 s, page data ~10 s. Measured with a
   throwaway compose file; there is no `docker buildx` on the dev host, so `docker build` does not work, only `docker compose build`.
-- **Content-Security-Policy:** `apps/web/src/middleware.ts` gives every page a per-request script nonce
+- **Content-Security-Policy:** `apps/web/src/proxy.ts` gives every page a per-request script nonce
   (`script-src 'nonce-...' 'strict-dynamic'`, no `unsafe-eval`) and Next applies it to its scripts; the layout hands it
   to the theme bootstrap. Caddy sends a looser baseline on every response as well (the browser enforces both). **A new
   inline `<script>` must take the nonce** (read `x-nonce` from `headers()`); the smoke suite fails on a bare one.

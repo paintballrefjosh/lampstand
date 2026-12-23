@@ -308,7 +308,7 @@ function CameraPanel({ camera, setup, stamp, busy, onPatch, onSnapshot, onUpload
         <input ref={fileRef} type="file" accept="image/jpeg" className="sr-only" aria-label={`A JPEG picture for ${camera.name}`} tabIndex={-1} onChange={(e) => { const f = e.target.files?.[0]; if (f) onUpload(f); e.target.value = ""; }} />
       </div>
       {camera.hasPicture ? (
-        <div className="relative overflow-hidden rounded bg-black">
+        <div className="relative overflow-hidden rounded-sm bg-black">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src={`/api/attendance/cameras/${camera.id}/picture?v=${stamp}`} alt={`What ${camera.name} sees`} className="block h-auto w-full" onLoad={(e) => setSize({ w: e.currentTarget.naturalWidth, h: e.currentTarget.naturalHeight })} />
           {setup && size ? (

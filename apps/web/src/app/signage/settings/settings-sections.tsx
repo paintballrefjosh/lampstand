@@ -123,7 +123,7 @@ export function ReleasesSection() {
               <span>
                 <span className="font-medium text-slate-900 dark:text-slate-100">{r.version}</span>
                 {r.builtIn ? " (shipped with the dashboard)" : ` · ${bytes(r.sizeBytes)} · ${when(r.createdAt)}`} · on {r.devices} Pi{r.devices === 1 ? "" : "s"}
-                {r.isCurrent ? <span className="ml-2 rounded bg-brand-100 px-1.5 py-0.5 text-xs text-brand-800 dark:bg-brand-900 dark:text-brand-100">Current</span> : null}
+                {r.isCurrent ? <span className="ml-2 rounded-sm bg-brand-100 px-1.5 py-0.5 text-xs text-brand-800 dark:bg-brand-900 dark:text-brand-100">Current</span> : null}
                 {r.notes ? <span className="block text-xs text-slate-500 dark:text-slate-400">{r.notes}</span> : null}
               </span>
               {!r.isCurrent ? (

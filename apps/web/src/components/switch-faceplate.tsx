@@ -57,13 +57,13 @@ export function FaceLegend({ showPoe = false }: { showPoe?: boolean }) {
     <ul className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-600 dark:text-slate-400" aria-label="Port colors">
       {FACE_LEGEND.map((l) => (
         <li key={l.state} className="inline-flex items-center gap-1.5">
-          <span className="h-3 w-3 rounded-sm border-2" style={ringStyle(l.state)} aria-hidden />
+          <span className="h-3 w-3 rounded-xs border-2" style={ringStyle(l.state)} aria-hidden />
           {l.label}
         </li>
       ))}
       {showPoe ? (
         <li className="inline-flex items-center gap-1.5">
-          <span className="inline-flex h-3 w-3 items-center justify-center rounded-sm bg-slate-700" aria-hidden>
+          <span className="inline-flex h-3 w-3 items-center justify-center rounded-xs bg-slate-700" aria-hidden>
             <PoeBolt className="h-2.5 w-2.5" />
           </span>
           Powering a device (PoE)
@@ -240,7 +240,7 @@ export function SwitchFaceplate({
       ) : (
       <div tabIndex={0} role="region" aria-label={`${layout.title}, ports`} className="overflow-x-auto rounded-md border border-slate-300 bg-slate-100 p-3 dark:border-slate-800 dark:bg-slate-900">
         <div
-          className="relative mx-auto min-w-[760px] max-sm:min-w-[var(--phone-min-width)]"
+          className="relative mx-auto min-w-[760px] max-sm:min-w-(--phone-min-width)"
           style={{ aspectRatio: `${layout.width} / ${layout.height}`, maxWidth: 1400, ["--phone-min-width" as string]: `${phoneMinWidth}px` }}
         >
           {photo ? (
@@ -275,7 +275,7 @@ export function SwitchFaceplate({
             return portButton(
               item,
               { ...pos, ...ringStyle(item.state) },
-              "absolute flex items-center justify-center overflow-hidden rounded-[2px] border-2 outline-offset-2 transition-transform hover:z-10 hover:scale-110 focus-visible:z-10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-white",
+              "absolute flex items-center justify-center overflow-hidden rounded-[2px] border-2 outline-offset-2 transition-transform hover:z-10 hover:scale-110 focus-visible:z-10 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-white",
               item.poe ? <PoeBolt className="h-full max-h-4 w-auto max-w-full" /> : undefined,
             );
           })}
@@ -311,7 +311,7 @@ export function SwitchFaceplate({
               portButton(
                 item,
                 ringStyle(item.state),
-                "inline-flex items-center gap-1 rounded-md border-2 px-2 py-1 font-mono text-xs text-slate-900 outline-offset-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-600 dark:text-slate-100",
+                "inline-flex items-center gap-1 rounded-md border-2 px-2 py-1 font-mono text-xs text-slate-900 outline-offset-2 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-brand-600 dark:text-slate-100",
                 <>
                   {item.label}
                   {item.poe ? <PoeBolt className="h-3.5 w-3.5" /> : null}
@@ -335,7 +335,7 @@ export function SwitchFaceplate({
 function DrawnChassis({ layout, ports }: { layout: FaceplateLayout; ports: FaceplateLayout["ports"] }) {
   const ear = (14 / layout.width) * 100;
   return (
-    <div aria-hidden className="absolute inset-0 overflow-hidden rounded-[3px] bg-gradient-to-b from-slate-600 to-slate-800 shadow-inner">
+    <div aria-hidden className="absolute inset-0 overflow-hidden rounded-[3px] bg-linear-to-b from-slate-600 to-slate-800 shadow-inner">
       <div className="absolute inset-y-0 left-0 bg-slate-700" style={{ width: `${ear}%` }} />
       <div className="absolute inset-y-0 right-0 bg-slate-700" style={{ width: `${ear}%` }} />
       {ports.map((p) => (

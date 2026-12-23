@@ -185,7 +185,7 @@ export function PushPanel() {
               <div className="min-w-0 flex-1">
                 <div className="font-medium">
                   {d.label}
-                  {d.fingerprint === here ? <span className="ml-2 rounded bg-brand-50 px-1.5 py-0.5 text-xs font-normal text-brand-700 dark:bg-brand-900/30 dark:text-brand-300">this browser</span> : null}
+                  {d.fingerprint === here ? <span className="ml-2 rounded-sm bg-brand-50 px-1.5 py-0.5 text-xs font-normal text-brand-700 dark:bg-brand-900/30 dark:text-brand-300">this browser</span> : null}
                 </div>
                 <div className="text-xs text-slate-500 dark:text-slate-400">
                   Added {new Date(d.createdAt).toLocaleDateString()}
