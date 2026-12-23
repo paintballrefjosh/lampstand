@@ -123,7 +123,7 @@ export function TagPicker({
                 void createInline(filter);
               }
             }}
-            className="w-full rounded border border-slate-300 px-2 py-1 text-xs dark:border-slate-700 dark:bg-slate-950"
+            className="w-full rounded-sm border border-slate-300 px-2 py-1 text-xs dark:border-slate-700 dark:bg-slate-950"
           />
           {err ? <p className="mt-1 text-[10px] text-rose-600 dark:text-rose-400">{err}</p> : null}
           <ul className="mt-1 max-h-48 overflow-y-auto">
@@ -137,7 +137,7 @@ export function TagPicker({
                 <button
                   type="button"
                   onClick={() => add(t)}
-                  className="flex w-full items-center justify-between rounded px-2 py-1 text-left text-xs hover:bg-slate-100 dark:hover:bg-slate-800"
+                  className="flex w-full items-center justify-between rounded-sm px-2 py-1 text-left text-xs hover:bg-slate-100 dark:hover:bg-slate-800"
                 >
                   <TagBadge tag={t} />
                 </button>
@@ -149,7 +149,7 @@ export function TagPicker({
                   type="button"
                   disabled={busy}
                   onClick={() => void createInline(filter)}
-                  className="mt-1 flex w-full items-center gap-1 rounded px-2 py-1 text-left text-xs text-brand-700 hover:bg-brand-50 dark:text-brand-300 dark:hover:bg-brand-900/30"
+                  className="mt-1 flex w-full items-center gap-1 rounded-sm px-2 py-1 text-left text-xs text-brand-700 hover:bg-brand-50 dark:text-brand-300 dark:hover:bg-brand-900/30"
                 >
                   <Plus className="h-3 w-3" aria-hidden /> Create &ldquo;{filter.trim()}&rdquo;
                 </button>

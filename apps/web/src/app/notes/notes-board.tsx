@@ -784,7 +784,7 @@ function NoteCard({
       onDrop={onDrop}
       onDragOver={onDragOver}
       onDragLeave={onDragLeave}
-      className={`group relative flex h-full flex-col overflow-hidden rounded-lg border p-3 shadow-sm transition hover:shadow ${
+      className={`group relative flex h-full flex-col overflow-hidden rounded-lg border p-3 shadow-xs transition hover:shadow-sm ${
         COLOR_CLASS[note.color as NoteColor] ?? COLOR_CLASS.default
       } ${dragOver ? "ring-2 ring-brand-500" : ""}`}
     >
@@ -815,7 +815,7 @@ function NoteCard({
           onChange={(e) => setTitle(e.target.value)}
           onBlur={() => commit()}
           placeholder="Title"
-          className="flex-1 bg-transparent text-base font-semibold outline-none placeholder:text-slate-400 dark:placeholder:text-slate-500"
+          className="flex-1 bg-transparent text-base font-semibold outline-hidden placeholder:text-slate-400 dark:placeholder:text-slate-500"
         />
         <button
           type="button"
@@ -1025,7 +1025,7 @@ function TextBlock({
       placeholder={placeholder}
       rows={stretch ? 3 : 1}
       className={
-        "w-full resize-none bg-transparent text-sm outline-none placeholder:text-slate-400 dark:placeholder:text-slate-500 " +
+        "w-full resize-none bg-transparent text-sm outline-hidden placeholder:text-slate-400 dark:placeholder:text-slate-500 " +
         (stretch ? "min-h-0 flex-1" : "")
       }
     />
@@ -1138,8 +1138,8 @@ function DropTextOverlay({
         if (Number.isFinite(srcIdx)) onMediaDrop(srcIdx, lastOffset.current);
       }}
       className={
-        "relative w-full whitespace-pre-wrap break-words text-sm text-slate-700 dark:text-slate-200 " +
-        (stretch ? "min-h-0 flex-1" : "min-h-[1.25rem]")
+        "relative w-full whitespace-pre-wrap wrap-break-word text-sm text-slate-700 dark:text-slate-200 " +
+        (stretch ? "min-h-0 flex-1" : "min-h-5")
       }
     >
       {value.length > 0 ? (
@@ -1231,7 +1231,7 @@ function MediaBlock({
       }}
     >
       {dropSide === "before" ? (
-        <div className="pointer-events-none absolute left-0 right-0 top-0 z-20 h-0.5 rounded bg-brand-500" />
+        <div className="pointer-events-none absolute left-0 right-0 top-0 z-20 h-0.5 rounded-sm bg-brand-500" />
       ) : null}
       <NoteMedia
         url={mediaRef.url}
@@ -1243,7 +1243,7 @@ function MediaBlock({
         containerWidth={containerWidth}
       />
       {dropSide === "after" ? (
-        <div className="pointer-events-none absolute bottom-0 left-0 right-0 z-20 h-0.5 rounded bg-brand-500" />
+        <div className="pointer-events-none absolute bottom-0 left-0 right-0 z-20 h-0.5 rounded-sm bg-brand-500" />
       ) : null}
       {/* Grip handle — top-center. The only element of the media block that
           is HTML5-draggable, so accidental drags off the image/resize handle
@@ -1274,7 +1274,7 @@ function MediaBlock({
         }}
         aria-label="Drag to reorder attachment"
         title="Drag to reorder"
-        className="absolute left-1/2 top-2 z-10 inline-flex h-6 w-8 -translate-x-1/2 cursor-grab select-none items-center justify-center rounded bg-slate-900/60 text-white opacity-0 transition group-hover/media:opacity-100 hover:bg-slate-900 focus:opacity-100 active:cursor-grabbing"
+        className="absolute left-1/2 top-2 z-10 inline-flex h-6 w-8 -translate-x-1/2 cursor-grab select-none items-center justify-center rounded-sm bg-slate-900/60 text-white opacity-0 transition group-hover/media:opacity-100 hover:bg-slate-900 focus:opacity-100 active:cursor-grabbing"
       >
         <GripHorizontal className="h-3.5 w-3.5" aria-hidden />
       </div>

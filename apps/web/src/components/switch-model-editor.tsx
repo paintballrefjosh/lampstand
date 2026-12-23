@@ -221,9 +221,9 @@ export function SwitchModelEditor({ base: BASE }: { base: string }) {
         </div>
         {imageId ? (
           // eslint-disable-next-line @next/next/no-img-element -- the admin's own picture
-          <img src={switchModelImageUrl(model.id, side, imageId)} alt={`${model.name}, ${side}`} className="max-h-28 w-full rounded border border-slate-200 bg-slate-100 object-contain dark:border-slate-800 dark:bg-slate-900" />
+          <img src={switchModelImageUrl(model.id, side, imageId)} alt={`${model.name}, ${side}`} className="max-h-28 w-full rounded-sm border border-slate-200 bg-slate-100 object-contain dark:border-slate-800 dark:bg-slate-900" />
         ) : (
-          <p className="rounded border border-dashed border-slate-300 p-4 text-center text-xs text-slate-500 dark:border-slate-700 dark:text-slate-400">No {side} picture yet.</p>
+          <p className="rounded-sm border border-dashed border-slate-300 p-4 text-center text-xs text-slate-500 dark:border-slate-700 dark:text-slate-400">No {side} picture yet.</p>
         )}
         {w && h ? <p className="text-xs text-slate-500 dark:text-slate-400">{w} × {h} px</p> : null}
         {canWrite ? (

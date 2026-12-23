@@ -39,18 +39,18 @@ function Slide({ cue, src, live, onShow }: { cue: ProPresenterCue; src: string |
         )}
       </span>
       <span className="flex items-start justify-between gap-2 px-2 py-1 text-xs">
-        <span className="min-w-0 break-words text-slate-700 dark:text-slate-200">
+        <span className="min-w-0 wrap-break-word text-slate-700 dark:text-slate-200">
           <span className="font-semibold">{cue.index + 1}</span> {cue.group}
           {cue.label ? <span className="text-slate-500 dark:text-slate-400"> · {cue.label}</span> : null}
           {!cue.enabled ? <span className="text-slate-500 dark:text-slate-400"> · disabled</span> : null}
         </span>
-        {live ? <span className="shrink-0 rounded bg-amber-300 px-1.5 font-semibold text-slate-900">Showing</span> : null}
+        {live ? <span className="shrink-0 rounded-sm bg-amber-300 px-1.5 font-semibold text-slate-900">Showing</span> : null}
       </span>
     </>
   );
   const frame = `block w-full overflow-hidden rounded-md border text-left ${live ? "border-amber-500 ring-4 ring-amber-400" : "border-slate-300 dark:border-slate-700"}`;
   return onShow ? (
-    <button type="button" aria-current={live ? "true" : undefined} onClick={() => onShow(cue.index)} className={`${frame} hover:border-brand-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500`}>
+    <button type="button" aria-current={live ? "true" : undefined} onClick={() => onShow(cue.index)} className={`${frame} hover:border-brand-500 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500`}>
       <span className="sr-only">Show slide </span>
       {body}
     </button>

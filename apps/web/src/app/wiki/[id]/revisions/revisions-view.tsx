@@ -232,10 +232,10 @@ export function RevisionsView({
             {titleChanged ? (
               <p className="border-b border-slate-200 px-3 py-2 text-xs dark:border-slate-800" data-testid="diff-title">
                 <span className="font-medium">Title:</span>{" "}
-                <span className="rounded bg-rose-100 px-1 text-rose-900 line-through dark:bg-rose-900/40 dark:text-rose-100">{from?.title}</span>{" "}
+                <span className="rounded-sm bg-rose-100 px-1 text-rose-900 line-through dark:bg-rose-900/40 dark:text-rose-100">{from?.title}</span>{" "}
                 <span aria-hidden>&rarr;</span>
                 <span className="sr-only">changed to</span>{" "}
-                <span className="rounded bg-emerald-100 px-1 text-emerald-900 dark:bg-emerald-900/40 dark:text-emerald-100">{to.title}</span>
+                <span className="rounded-sm bg-emerald-100 px-1 text-emerald-900 dark:bg-emerald-900/40 dark:text-emerald-100">{to.title}</span>
               </p>
             ) : null}
             {unchanged ? (
@@ -301,11 +301,11 @@ function Row({ row }: { row: DiffRow }) {
       <span className="w-3 shrink-0 select-none font-bold" aria-hidden>
         {mark}
       </span>
-      <span className="min-w-0 flex-1 whitespace-pre-wrap break-words">
+      <span className="min-w-0 flex-1 whitespace-pre-wrap wrap-break-word">
         {row.kind !== "same" ? <span className="sr-only">{row.kind === "add" ? "Added: " : "Removed: "}</span> : null}
         {segments.map((s, i) =>
           s.changed && row.kind !== "same" && segments.length > 1 ? (
-            <span key={i} className={`rounded-sm ${hit}`}>
+            <span key={i} className={`rounded-xs ${hit}`}>
               {s.text}
             </span>
           ) : (

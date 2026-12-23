@@ -256,7 +256,7 @@ export function InfraTargetForm({ initial }: { initial?: InfraTarget }) {
               type="checkbox"
               checked={enabled}
               onChange={(e) => setEnabled(e.target.checked)}
-              className="h-4 w-4 rounded border-slate-300 text-brand-600 dark:text-brand-400 dark:border-slate-700 dark:bg-slate-900"
+              className="h-4 w-4 rounded-sm border-slate-300 text-brand-600 dark:text-brand-400 dark:border-slate-700 dark:bg-slate-900"
             />
             <span>Enabled</span>
           </label>
@@ -291,7 +291,7 @@ export function InfraTargetForm({ initial }: { initial?: InfraTarget }) {
                   type="checkbox"
                   checked={on}
                   onChange={() => toggleCapability(c.key)}
-                  className="mt-0.5 h-4 w-4 rounded border-slate-300 text-brand-600 dark:text-brand-400 dark:border-slate-700 dark:bg-slate-900"
+                  className="mt-0.5 h-4 w-4 rounded-sm border-slate-300 text-brand-600 dark:text-brand-400 dark:border-slate-700 dark:bg-slate-900"
                 />
                 <span>
                   <span className="block font-medium">{c.label}</span>
@@ -397,7 +397,7 @@ export function InfraTargetForm({ initial }: { initial?: InfraTarget }) {
                 type="checkbox"
                 checked={allowSelfSigned}
                 onChange={(e) => setAllowSelfSigned(e.target.checked)}
-                className="h-4 w-4 rounded border-slate-300 text-brand-600 dark:text-brand-400 dark:border-slate-700 dark:bg-slate-900"
+                className="h-4 w-4 rounded-sm border-slate-300 text-brand-600 dark:text-brand-400 dark:border-slate-700 dark:bg-slate-900"
               />
               <span>Allow self-signed TLS</span>
             </label>

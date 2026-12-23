@@ -66,7 +66,7 @@ export default async function AdminApiTokensPage({
             <Link
               key={f.key}
               href={f.key === "active" ? "/admin/api-tokens" : `/admin/api-tokens?status=${f.key}`}
-              className={`mb-[-1px] border-b-2 px-3 py-2 ${
+              className={`-mb-px border-b-2 px-3 py-2 ${
                 status === f.key
                   ? "border-brand-600 text-brand-700 dark:text-brand-300"
                   : "border-transparent text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200"

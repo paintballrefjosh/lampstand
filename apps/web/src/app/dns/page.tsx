@@ -173,7 +173,7 @@ function ServerHeader({ summary, onRefresh }: { summary: DnsSummary; onRefresh: 
       <button
         onClick={onRefresh}
         title="Refresh"
-        className="rounded p-1.5 text-slate-500 dark:text-slate-400 hover:bg-slate-100 hover:text-slate-800 dark:hover:bg-slate-800 dark:hover:text-slate-200"
+        className="rounded-sm p-1.5 text-slate-500 dark:text-slate-400 hover:bg-slate-100 hover:text-slate-800 dark:hover:bg-slate-800 dark:hover:text-slate-200"
       >
         <RefreshCw className="h-4 w-4" />
       </button>
@@ -403,8 +403,8 @@ function TopList({ title, rows, showDomain }: { title: string; rows: DnsTopEntry
                 </span>
                 <span className="shrink-0 tabular-nums text-slate-500 dark:text-slate-400">{fmtNum(r.hits)}</span>
               </div>
-              <div className="mt-0.5 h-1 rounded bg-slate-100 dark:bg-slate-800">
-                <div className="h-1 rounded bg-brand-500" style={{ width: `${max > 0 ? (r.hits / max) * 100 : 0}%` }} />
+              <div className="mt-0.5 h-1 rounded-sm bg-slate-100 dark:bg-slate-800">
+                <div className="h-1 rounded-sm bg-brand-500" style={{ width: `${max > 0 ? (r.hits / max) * 100 : 0}%` }} />
               </div>
             </li>
           ))}
@@ -414,7 +414,7 @@ function TopList({ title, rows, showDomain }: { title: string; rows: DnsTopEntry
   );
 }
 
-const ZONE_FLAG_CLS = "rounded bg-rose-100 px-1 text-[10px] font-medium text-rose-700 dark:bg-rose-900/40 dark:text-rose-300";
+const ZONE_FLAG_CLS = "rounded-sm bg-rose-100 px-1 text-[10px] font-medium text-rose-700 dark:bg-rose-900/40 dark:text-rose-300";
 
 /** Turn an API error body (Nest message string, or a zod `flatten()`) into one line. */
 function errorText(body: unknown, status: number): string {
@@ -618,7 +618,7 @@ function Records({ paramZone, paramQ, canWrite }: { paramZone: string | null; pa
           <button
             onClick={() => void loadRecords()}
             title="Reload records"
-            className="rounded p-2 text-slate-500 dark:text-slate-400 hover:bg-slate-100 hover:text-slate-800 dark:hover:bg-slate-800 dark:hover:text-slate-200"
+            className="rounded-sm p-2 text-slate-500 dark:text-slate-400 hover:bg-slate-100 hover:text-slate-800 dark:hover:bg-slate-800 dark:hover:text-slate-200"
           >
             <RefreshCw className="h-4 w-4" />
           </button>
@@ -673,7 +673,7 @@ function Records({ paramZone, paramQ, canWrite }: { paramZone: string | null; pa
                       <td className="px-3 py-1.5 font-mono text-xs" title={r.name}>
                         {rel(r.name)}
                         {r.managed ? (
-                          <span className="ml-1.5 rounded bg-indigo-100 px-1 font-sans text-[10px] font-medium text-indigo-700 dark:bg-indigo-900/40 dark:text-indigo-300">
+                          <span className="ml-1.5 rounded-sm bg-indigo-100 px-1 font-sans text-[10px] font-medium text-indigo-700 dark:bg-indigo-900/40 dark:text-indigo-300">
                             managed
                           </span>
                         ) : null}
@@ -694,7 +694,7 @@ function Records({ paramZone, paramQ, canWrite }: { paramZone: string | null; pa
                                   setEditing({ mode: "edit", record: r });
                                 }}
                                 title="Edit record"
-                                className="rounded p-1.5 text-slate-500 dark:text-slate-400 hover:bg-slate-100 hover:text-slate-800 dark:hover:bg-slate-800 dark:hover:text-slate-200"
+                                className="rounded-sm p-1.5 text-slate-500 dark:text-slate-400 hover:bg-slate-100 hover:text-slate-800 dark:hover:bg-slate-800 dark:hover:text-slate-200"
                               >
                                 <Pencil className="h-4 w-4" />
                               </button>
@@ -704,7 +704,7 @@ function Records({ paramZone, paramQ, canWrite }: { paramZone: string | null; pa
                                   setDeleting(r);
                                 }}
                                 title="Delete record"
-                                className="rounded p-1.5 text-slate-500 dark:text-slate-400 hover:bg-rose-100 hover:text-rose-700 dark:hover:bg-rose-900/40 dark:hover:text-rose-300"
+                                className="rounded-sm p-1.5 text-slate-500 dark:text-slate-400 hover:bg-rose-100 hover:text-rose-700 dark:hover:bg-rose-900/40 dark:hover:text-rose-300"
                               >
                                 <Trash2 className="h-4 w-4" />
                               </button>
@@ -909,7 +909,7 @@ function Switch({
         <span
           aria-hidden
           className={`inline-block h-5 w-5 transform rounded-full bg-white shadow transition-transform ${
-            checked ? "translate-x-[1.375rem]" : "translate-x-0.5"
+            checked ? "translate-x-5.5" : "translate-x-0.5"
           }`}
         />
       </button>
@@ -917,7 +917,7 @@ function Switch({
         <span id={`${id}-label`} className="text-sm font-medium">
           {label}
         </span>
-        <p id={`${id}-help`} className="break-words text-xs text-slate-500 dark:text-slate-400">
+        <p id={`${id}-help`} className="wrap-break-word text-xs text-slate-500 dark:text-slate-400">
           {help}
         </p>
       </div>
@@ -926,7 +926,7 @@ function Switch({
 }
 
 const warningCls =
-  "space-y-2 break-words rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-200";
+  "space-y-2 wrap-break-word rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-200";
 const secondaryBtnCls =
   "rounded-md border border-slate-300 px-3 py-2 text-sm font-medium hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-slate-800";
 const primaryBtnCls =
@@ -1049,7 +1049,7 @@ function DeleteRecordDialog({
     }
     const { name, editable, records } = state.ptr;
     const own = records.find((r) => sameHost(r.target, record.name));
-    const note = (text: string) => <p className="break-words text-xs text-slate-600 dark:text-slate-400">{text}</p>;
+    const note = (text: string) => <p className="wrap-break-word text-xs text-slate-600 dark:text-slate-400">{text}</p>;
     if (!own) {
       return note(
         records.length > 0
@@ -1072,7 +1072,7 @@ function DeleteRecordDialog({
   return (
     <Modal title={`Delete ${record.type} record`} onClose={onClose}>
       <div className="space-y-3">
-        <p className="break-words text-sm">
+        <p className="wrap-break-word text-sm">
           Delete <span className="font-mono">{relName(record.name)}</span> → <span className="font-mono">{record.value}</span>?
         </p>
         {ip ? reverse() : null}
@@ -1495,7 +1495,7 @@ function SyncView({ canWrite }: { canWrite: boolean }) {
           <button
             onClick={() => void load()}
             title="Refresh plan"
-            className="rounded p-2 text-slate-500 dark:text-slate-400 hover:bg-slate-100 hover:text-slate-800 dark:hover:bg-slate-800 dark:hover:text-slate-200"
+            className="rounded-sm p-2 text-slate-500 dark:text-slate-400 hover:bg-slate-100 hover:text-slate-800 dark:hover:bg-slate-800 dark:hover:text-slate-200"
           >
             <RefreshCw className="h-4 w-4" />
           </button>

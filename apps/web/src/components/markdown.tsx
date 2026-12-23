@@ -43,7 +43,7 @@ export function Markdown({ children }: { children: string }) {
             if (!className && text.startsWith("__MENTION__")) {
               const name = text.slice("__MENTION__".length);
               return (
-                <span className="mx-0.5 rounded bg-brand-100 px-1 font-medium text-brand-800 dark:bg-brand-900/40 dark:text-brand-200">
+                <span className="mx-0.5 rounded-sm bg-brand-100 px-1 font-medium text-brand-800 dark:bg-brand-900/40 dark:text-brand-200">
                   @{name}
                 </span>
               );

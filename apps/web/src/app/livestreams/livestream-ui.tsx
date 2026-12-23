@@ -40,7 +40,7 @@ export function destinationTone(state: LivestreamState, picked: boolean): string
 export function Tally({ s, className = "" }: { s: Pick<Livestream, "state" | "live">; className?: string }) {
   const label = s.state === "problem" && s.live ? "Live, problem" : STATE_LABEL[s.state];
   return (
-    <span className={`inline-flex items-center gap-1.5 rounded px-2 py-0.5 text-xs font-semibold uppercase tracking-wide ${STATE_CLS[s.state]} ${className}`}>
+    <span className={`inline-flex items-center gap-1.5 rounded-sm px-2 py-0.5 text-xs font-semibold uppercase tracking-wide ${STATE_CLS[s.state]} ${className}`}>
       {s.state === "live" || (s.state === "problem" && s.live) ? <span aria-hidden className="h-1.5 w-1.5 rounded-full bg-current motion-safe:animate-pulse" /> : null}
       {label}
     </span>
@@ -102,7 +102,7 @@ export function Picture({ s, d, size = "tile" }: { s: Livestream; d?: Livestream
       )}
       <Tally s={tally} className="absolute left-2 top-2" />
       {tally.live && tally.viewers !== null ? (
-        <span className="absolute right-2 top-2 rounded bg-black/75 px-2 py-0.5 text-xs font-medium text-white">
+        <span className="absolute right-2 top-2 rounded-sm bg-black/75 px-2 py-0.5 text-xs font-medium text-white">
           {tally.viewers.toLocaleString()} watching
         </span>
       ) : null}
@@ -145,7 +145,7 @@ export function Meter({
           {quiet ? " (silent)" : ""}
         </span>
       </div>
-      <div className="relative mt-1 h-2.5 overflow-hidden rounded-sm bg-slate-200 dark:bg-slate-800" aria-hidden>
+      <div className="relative mt-1 h-2.5 overflow-hidden rounded-xs bg-slate-200 dark:bg-slate-800" aria-hidden>
         {band ? (
           <div
             className="absolute inset-y-0 border-x border-slate-500/60 bg-slate-300/60 dark:border-slate-400/50 dark:bg-slate-700/70"

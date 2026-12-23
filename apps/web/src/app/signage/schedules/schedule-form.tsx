@@ -197,7 +197,7 @@ export function ScheduleModal({
             ).map(([v, label]) => {
               const on = v === "once" ? once : !once;
               return (
-                <label key={v} className={`inline-flex min-h-[30px] cursor-pointer items-center rounded px-3 text-sm ${on ? "bg-brand-600 text-white" : "text-slate-700 dark:text-slate-200"} has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-brand-500`}>
+                <label key={v} className={`inline-flex min-h-[30px] cursor-pointer items-center rounded-sm px-3 text-sm ${on ? "bg-brand-600 text-white" : "text-slate-700 dark:text-slate-200"} has-focus-visible:outline-solid has-focus-visible:outline-2 has-focus-visible:outline-brand-500`}>
                   <input type="radio" name={`${id}-kind`} className="sr-only" checked={on} onChange={() => setKind(v === "once" ? "once" : repeat)} />
                   {label}
                 </label>
@@ -365,7 +365,7 @@ function WeekPicker({ value, onChange, idPrefix }: { value: number[]; onChange: 
             <label
               key={w}
               htmlFor={`${idPrefix}-w${w}`}
-              className={`inline-flex min-h-[32px] min-w-[44px] cursor-pointer items-center justify-center rounded-md border px-2 text-sm has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-brand-500 ${
+              className={`inline-flex min-h-[32px] min-w-[44px] cursor-pointer items-center justify-center rounded-md border px-2 text-sm has-focus-visible:outline-solid has-focus-visible:outline-2 has-focus-visible:outline-brand-500 ${
                 on ? "border-brand-600 bg-brand-600 text-white" : "border-slate-300 text-slate-700 dark:border-slate-700 dark:text-slate-200"
               }`}
             >

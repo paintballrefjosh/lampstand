@@ -100,7 +100,7 @@ function GeneratedFace({ item, side, print }: { item: RackItemView; side: RackSi
     <div className={`relative flex h-full w-full items-center gap-2 overflow-hidden px-2 ${side === "rear" ? "flex-row-reverse text-right" : ""} ${palette}`}>
       {deco ? <div aria-hidden className="absolute inset-y-0 right-0 w-1/2 opacity-90" style={{ ...deco, ...(side === "rear" ? { right: "auto", left: 0 } : null) }} /> : null}
       {print ? null : (
-        <span className={`relative z-[1] min-w-0 truncate text-[11px] font-medium leading-tight ${tall ? "text-xs" : ""}`}>
+        <span className={`relative z-1 min-w-0 truncate text-[11px] font-medium leading-tight ${tall ? "text-xs" : ""}`}>
           {title}
           {side === "rear" ? <span className="ml-1 opacity-80">(rear)</span> : null}
         </span>
@@ -141,7 +141,7 @@ function PictureFace({ pic, heightU, print, name }: { pic: RackPicture; heightU:
         <img src={pic.url} alt="" loading="lazy" className="h-full w-full" style={{ objectFit: fill ? "fill" : "contain" }} />
       )}
       {print ? null : (
-        <span className="pointer-events-none absolute left-1 top-1/2 -translate-y-1/2 max-w-[70%] truncate rounded bg-slate-950/75 px-1.5 py-0.5 text-[10px] font-medium leading-none text-white">
+        <span className="pointer-events-none absolute left-1 top-1/2 -translate-y-1/2 max-w-[70%] truncate rounded-sm bg-slate-950/75 px-1.5 py-0.5 text-[10px] font-medium leading-none text-white">
           {name}
         </span>
       )}
@@ -164,7 +164,7 @@ export function RackElevation({ units, items, models, side, variant, pictures = 
     <div
       role="group"
       aria-label={label}
-      className={`rack-elevation grid overflow-hidden rounded-sm ${print ? "border border-slate-900" : "border-2 border-slate-900 bg-slate-950 dark:border-slate-700"}`}
+      className={`rack-elevation grid overflow-hidden rounded-xs ${print ? "border border-slate-900" : "border-2 border-slate-900 bg-slate-950 dark:border-slate-700"}`}
       style={gridStyle}
     >
       {nums.map((u) => (
@@ -237,8 +237,8 @@ export function RackElevation({ units, items, models, side, variant, pictures = 
             aria-label={`${item.live.name}, ${span}${item.live.missing ? ", no longer found" : ""}. Edit`}
             aria-pressed={selected}
             title={`${item.live.name} (${span})`}
-            className={`${frame} block text-left focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand-400 ${
-              selected ? "outline outline-2 -outline-offset-2 outline-brand-400" : "hover:brightness-110"
+            className={`${frame} block text-left focus-visible:outline-solid focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand-400 ${
+              selected ? "outline-solid outline-2 -outline-offset-2 outline-brand-400" : "hover:brightness-110"
             }`}
             style={cell}
           >

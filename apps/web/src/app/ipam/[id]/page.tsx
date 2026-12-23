@@ -226,10 +226,10 @@ export default function IpamSubnetPage() {
                               aria-label="DNS name override"
                               className={`${inputCls} w-36 px-2 py-1 font-mono text-xs`}
                             />
-                            <button onClick={() => void saveName()} title="Save" className="rounded p-1 text-emerald-700 dark:text-emerald-400 hover:bg-slate-100 dark:hover:bg-slate-800">
+                            <button onClick={() => void saveName()} title="Save" className="rounded-sm p-1 text-emerald-700 dark:text-emerald-400 hover:bg-slate-100 dark:hover:bg-slate-800">
                               <Check className="h-3.5 w-3.5" />
                             </button>
-                            <button onClick={() => setEditing(null)} title="Cancel" className="rounded p-1 text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800">
+                            <button onClick={() => setEditing(null)} title="Cancel" className="rounded-sm p-1 text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800">
                               <X className="h-3.5 w-3.5" />
                             </button>
                           </div>
@@ -248,7 +248,7 @@ export default function IpamSubnetPage() {
                                 <button
                                   onClick={() => setEditing({ id: h.id, value: h.dnsName ?? "", error: null })}
                                   title="Set the DNS name for this host"
-                                  className="rounded p-0.5 text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200"
+                                  className="rounded-sm p-0.5 text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200"
                                 >
                                   <Pencil className="h-3 w-3" />
                                 </button>

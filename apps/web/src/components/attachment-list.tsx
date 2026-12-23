@@ -152,8 +152,8 @@ export function AttachmentList({
                     title={a.filename}
                     className={
                       layout === "grid"
-                        ? "aspect-square h-full w-full rounded border border-slate-300 object-cover dark:border-slate-700"
-                        : "h-20 w-20 rounded border border-slate-300 object-cover dark:border-slate-700"
+                        ? "aspect-square h-full w-full rounded-sm border border-slate-300 object-cover dark:border-slate-700"
+                        : "h-20 w-20 rounded-sm border border-slate-300 object-cover dark:border-slate-700"
                     }
                     loading="lazy"
                     decoding="async"
@@ -168,8 +168,8 @@ export function AttachmentList({
                   preload="metadata"
                   className={
                     layout === "grid"
-                      ? "aspect-square h-full w-full rounded border border-slate-300 bg-slate-950 object-cover dark:border-slate-700"
-                      : "h-20 w-32 rounded border border-slate-300 bg-slate-950 object-cover dark:border-slate-700"
+                      ? "aspect-square h-full w-full rounded-sm border border-slate-300 bg-slate-950 object-cover dark:border-slate-700"
+                      : "h-20 w-32 rounded-sm border border-slate-300 bg-slate-950 object-cover dark:border-slate-700"
                   }
                 />
               ) : (
@@ -177,8 +177,8 @@ export function AttachmentList({
                   href={`${baseUrl}/${a.id}`}
                   className={
                     layout === "grid"
-                      ? "flex aspect-square w-full flex-col items-center justify-center rounded border border-slate-300 bg-slate-50 p-1 text-center text-[10px] text-slate-600 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700"
-                      : "flex items-center gap-1.5 rounded border border-slate-300 bg-slate-50 px-2 py-1 text-xs text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700"
+                      ? "flex aspect-square w-full flex-col items-center justify-center rounded-sm border border-slate-300 bg-slate-50 p-1 text-center text-[10px] text-slate-600 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700"
+                      : "flex items-center gap-1.5 rounded-sm border border-slate-300 bg-slate-50 px-2 py-1 text-xs text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700"
                   }
                   title={a.filename}
                 >
@@ -241,7 +241,7 @@ export function AttachmentList({
           <img
             src={`${baseUrl}/${preview.id}`}
             alt={preview.filename}
-            className="max-h-[90vh] max-w-[95vw] rounded shadow-2xl"
+            className="max-h-[90vh] max-w-[95vw] rounded-sm shadow-2xl"
           />
         </Lightbox>
       ) : null}

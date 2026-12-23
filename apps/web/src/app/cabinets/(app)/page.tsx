@@ -89,7 +89,7 @@ export default function CabinetsPage() {
                 <span
                   role="img"
                   aria-label={`${Math.round((r.usedUnits / Math.max(r.units, 1)) * 100)} percent full`}
-                  className="mt-2 block h-1.5 overflow-hidden rounded bg-slate-200 dark:bg-slate-800"
+                  className="mt-2 block h-1.5 overflow-hidden rounded-sm bg-slate-200 dark:bg-slate-800"
                 >
                   <span className="block h-full bg-brand-600" style={{ width: `${Math.min(100, (r.usedUnits / Math.max(r.units, 1)) * 100)}%` }} />
                 </span>

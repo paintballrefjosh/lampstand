@@ -39,7 +39,7 @@ function ItemsTable({ rows, items }: { rows: number; items: RackItemView[] }) {
   const freeUnits = Array.from({ length: rows }, (_, i) => i + 1).filter((u) => !taken.has(u));
   return (
     <div className="min-w-0 flex-1 text-slate-900">
-      <div className="grid h-[var(--h)] grid-cols-[11mm_minmax(0,1fr)_25mm] items-end border-b border-slate-900 pb-0.5 text-[9px] font-semibold uppercase tracking-wide">
+      <div className="grid h-(--h) grid-cols-[11mm_minmax(0,1fr)_25mm] items-end border-b border-slate-900 pb-0.5 text-[9px] font-semibold uppercase tracking-wide">
         <span>U</span>
         <span>Hostname</span>
         <span>IP address</span>
@@ -140,7 +140,7 @@ export function CabinetPrint() {
 
       {rack ? (
         <article
-          className="print-sheet mx-auto max-w-[210mm] bg-white p-[10mm] text-slate-900 shadow print:max-w-none print:p-0 print:shadow-none"
+          className="print-sheet mx-auto max-w-[210mm] bg-white p-[10mm] text-slate-900 shadow-sm print:max-w-none print:p-0 print:shadow-none"
           style={vars}
           aria-label={`Printable sheet for ${rack.name}`}
         >
@@ -167,7 +167,7 @@ export function CabinetPrint() {
 function Column({ title, rack, side, models, pictures }: { title: string; rack: RackDetail; side: RackSide; models: Parameters<typeof RackElevation>[0]["models"]; pictures: boolean }) {
   return (
     <div className="w-[56mm] shrink-0">
-      <div className="flex h-[var(--h)] items-end border-b border-slate-900 pb-0.5 text-[9px] font-semibold uppercase tracking-wide">{title}</div>
+      <div className="flex h-(--h) items-end border-b border-slate-900 pb-0.5 text-[9px] font-semibold uppercase tracking-wide">{title}</div>
       <RackElevation units={rack.units} items={rack.items} models={models} side={side} variant="print" pictures={pictures} label={`${rack.name}, ${side} view`} />
     </div>
   );

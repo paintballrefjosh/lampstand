@@ -107,7 +107,7 @@ function WorkerCard({
           {w.version ?? "unknown"}
         </span>
         {buildDiffers ? (
-          <span className="ml-auto shrink-0 rounded border border-rose-300 px-1 py-px text-[10px] font-medium uppercase tracking-wide text-rose-700 dark:border-rose-700 dark:text-rose-300">
+          <span className="ml-auto shrink-0 rounded-sm border border-rose-300 px-1 py-px text-[10px] font-medium uppercase tracking-wide text-rose-700 dark:border-rose-700 dark:text-rose-300">
             differs
           </span>
         ) : null}

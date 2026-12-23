@@ -29,7 +29,7 @@ export function Lightbox({ onClose, children }: { onClose: () => void; children:
       aria-modal="true"
       aria-label="Media preview"
       onClick={onClose}
-      className="fixed inset-0 z-[1000] flex items-center justify-center bg-black/85 p-4"
+      className="fixed inset-0 z-1000 flex items-center justify-center bg-black/85 p-4"
     >
       <button
         type="button"

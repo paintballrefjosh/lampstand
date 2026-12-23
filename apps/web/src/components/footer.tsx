@@ -17,7 +17,7 @@ export async function Footer() {
   const signedIn = !!(await auth())?.user;
 
   return (
-    <footer className={`${chrome.stickyFooter ? "app-footer " : ""}print:hidden border-t border-slate-300 bg-white/90 backdrop-blur text-xs text-slate-600 dark:border-slate-800 dark:bg-slate-950/90 dark:text-slate-400`}>
+    <footer className={`${chrome.stickyFooter ? "app-footer " : ""}print:hidden border-t border-slate-300 bg-white/90 backdrop-blur-sm text-xs text-slate-600 dark:border-slate-800 dark:bg-slate-950/90 dark:text-slate-400`}>
       <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-3">
         <span className="flex items-center gap-3">
           <span className="font-mono">{APP_VERSION}</span>

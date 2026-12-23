@@ -101,11 +101,11 @@ export default function CiscoDriftPage() {
       label: "Scope",
       render: (r) =>
         r.portId.startsWith("vlan:") ? (
-          <span className="rounded bg-sky-100 px-1.5 py-0.5 text-[10px] font-medium uppercase text-sky-700 dark:bg-sky-900/40 dark:text-sky-300">
+          <span className="rounded-sm bg-sky-100 px-1.5 py-0.5 text-[10px] font-medium uppercase text-sky-700 dark:bg-sky-900/40 dark:text-sky-300">
             VLAN {r.portId.slice(5)}
           </span>
         ) : r.portId === "__device__" ? (
-          <span className="rounded bg-purple-100 px-1.5 py-0.5 text-[10px] font-medium uppercase text-purple-700 dark:bg-purple-900/40 dark:text-purple-300">
+          <span className="rounded-sm bg-purple-100 px-1.5 py-0.5 text-[10px] font-medium uppercase text-purple-700 dark:bg-purple-900/40 dark:text-purple-300">
             device
           </span>
         ) : (
@@ -117,13 +117,13 @@ export default function CiscoDriftPage() {
     {
       key: "expected",
       label: "Expected",
-      render: (r) => <code className="rounded bg-emerald-50 px-1 text-xs text-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300">{showValue(r.field, r.expected)}</code>,
+      render: (r) => <code className="rounded-sm bg-emerald-50 px-1 text-xs text-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300">{showValue(r.field, r.expected)}</code>,
       sortValue: (r) => r.expected ?? "",
     },
     {
       key: "observed",
       label: "Observed",
-      render: (r) => <code className="rounded bg-rose-50 px-1 text-xs text-rose-800 dark:bg-rose-950/50 dark:text-rose-300">{showValue(r.field, r.observed)}</code>,
+      render: (r) => <code className="rounded-sm bg-rose-50 px-1 text-xs text-rose-800 dark:bg-rose-950/50 dark:text-rose-300">{showValue(r.field, r.observed)}</code>,
       sortValue: (r) => r.observed ?? "",
     },
     { key: "detected", label: "Detected", render: (r) => <span className="text-xs text-slate-500 dark:text-slate-400">{fmtTime(r.detectedAt)}</span>, sortValue: (r) => new Date(r.detectedAt).getTime() },

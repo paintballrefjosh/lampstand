@@ -43,7 +43,7 @@ export function AssistantPanel({ access }: { access: Record<string, "user" | "mo
             <Link href="/assistant" onClick={() => setOpen(null)} className="ml-auto inline-flex items-center gap-1 text-xs text-brand-600 hover:underline dark:text-brand-400">
               <Maximize2 className="h-3.5 w-3.5" aria-hidden /> Open full page
             </Link>
-            <button type="button" onClick={() => setOpen(null)} aria-label="Close the assistant" className="rounded p-1.5 hover:bg-slate-100 dark:hover:bg-slate-800">
+            <button type="button" onClick={() => setOpen(null)} aria-label="Close the assistant" className="rounded-sm p-1.5 hover:bg-slate-100 dark:hover:bg-slate-800">
               <X className="h-4 w-4" aria-hidden />
             </button>
           </div>

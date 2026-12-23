@@ -358,21 +358,21 @@ export default function IpamPage() {
                         <button
                           onClick={() => openEdit(s)}
                           title="Edit subnet"
-                          className="rounded p-1.5 text-slate-500 dark:text-slate-400 hover:bg-slate-100 hover:text-slate-800 dark:hover:bg-slate-800 dark:hover:text-slate-200"
+                          className="rounded-sm p-1.5 text-slate-500 dark:text-slate-400 hover:bg-slate-100 hover:text-slate-800 dark:hover:bg-slate-800 dark:hover:text-slate-200"
                         >
                           <Pencil className="h-4 w-4" />
                         </button>
                         <button
                           onClick={() => void scanNow(s)}
                           title="Scan now"
-                          className="rounded p-1.5 text-slate-500 dark:text-slate-400 hover:bg-slate-100 hover:text-slate-800 dark:hover:bg-slate-800 dark:hover:text-slate-200"
+                          className="rounded-sm p-1.5 text-slate-500 dark:text-slate-400 hover:bg-slate-100 hover:text-slate-800 dark:hover:bg-slate-800 dark:hover:text-slate-200"
                         >
                           <RefreshCw className="h-4 w-4" />
                         </button>
                         <button
                           onClick={() => void removeSubnet(s)}
                           title="Remove subnet"
-                          className="rounded p-1.5 text-slate-500 dark:text-slate-400 hover:bg-rose-100 hover:text-rose-700 dark:hover:bg-rose-900/40 dark:hover:text-rose-300"
+                          className="rounded-sm p-1.5 text-slate-500 dark:text-slate-400 hover:bg-rose-100 hover:text-rose-700 dark:hover:bg-rose-900/40 dark:hover:text-rose-300"
                         >
                           <Trash2 className="h-4 w-4" />
                         </button>

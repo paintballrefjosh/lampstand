@@ -103,7 +103,7 @@ export function RunLog({ runId, onFinished }: { runId: string; onFinished?: (run
             return (
               <li key={`${n}-${s.name}`} data-step-state={s.state} className={`rounded-md border border-l-4 border-slate-300 p-2 dark:border-slate-700 ${info.tone.edge} ${s.state === "waiting" ? "opacity-70" : ""}`}>
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className={`rounded px-2 py-0.5 text-xs font-semibold ${info.tone.pill}`}>{info.label}</span>
+                  <span className={`rounded-sm px-2 py-0.5 text-xs font-semibold ${info.tone.pill}`}>{info.label}</span>
                   <StepStateText state={s.state} />
                 </div>
                 {info.what ? <p className="mt-1 text-sm text-slate-700 dark:text-slate-200">{info.what}</p> : null}

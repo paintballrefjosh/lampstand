@@ -34,9 +34,9 @@ export default async function VoucherPrintPage({ searchParams }: { searchParams:
           <PrintButton />
         </span>
       </div>
-      <div className="mx-auto grid max-w-[210mm] grid-cols-2 gap-[4mm] bg-white p-[8mm] shadow print:max-w-none print:p-0 print:shadow-none">
+      <div className="mx-auto grid max-w-[210mm] grid-cols-2 gap-[4mm] bg-white p-[8mm] shadow-sm print:max-w-none print:p-0 print:shadow-none">
         {cards.map((v) => (
-          <section key={v.id} className="break-inside-avoid rounded border border-dashed border-slate-400 p-[5mm] text-center">
+          <section key={v.id} className="break-inside-avoid rounded-sm border border-dashed border-slate-400 p-[5mm] text-center">
             <p className="text-sm font-semibold">{siteName}</p>
             <p className="text-xs text-slate-600">Guest Wi-Fi{network ? `: join "${network}"` : ""}</p>
             <p className="my-[3mm] font-mono text-3xl font-bold tracking-wider">{v.code}</p>

@@ -54,7 +54,7 @@ export function ServicesSection({ targetId, canWrite }: { targetId: string; canW
             const breaching = s.checks.filter((c) => c.breaching);
             return (
               <li key={s.id} className="py-2">
-                <Link href={`/monitoring/infra/${targetId}/services/${s.id}`} className="flex flex-wrap items-center gap-x-4 gap-y-1 rounded px-1 py-0.5 hover:bg-slate-50 dark:hover:bg-slate-800/60">
+                <Link href={`/monitoring/infra/${targetId}/services/${s.id}`} className="flex flex-wrap items-center gap-x-4 gap-y-1 rounded-sm px-1 py-0.5 hover:bg-slate-50 dark:hover:bg-slate-800/60">
                   <span className="min-w-0 flex-1">
                     <span className="flex flex-wrap items-center gap-2 text-sm font-medium">
                       {s.name} <ServiceStatusPill status={s.status} />

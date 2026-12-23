@@ -26,7 +26,7 @@ function ChangeList({ items, label }: { items: LbChange[]; label: string }) {
       <p className="text-xs font-semibold uppercase tracking-wide text-slate-600 dark:text-slate-300">{label}</p>
       <ul className="space-y-2 text-sm">
         {items.map((c, i) => (
-          <li key={`${c.object}-${i}`} className="rounded border border-slate-200 p-2 dark:border-slate-800">
+          <li key={`${c.object}-${i}`} className="rounded-sm border border-slate-200 p-2 dark:border-slate-800">
             <div className="font-medium">{changeLine(c)}</div>
             {c.before !== null || c.after !== null ? (
               <pre tabIndex={0} aria-label={`Change to ${changeLine(c)}`} className="mt-1 max-h-40 overflow-auto whitespace-pre-wrap break-all font-mono text-xs text-slate-700 dark:text-slate-300">
@@ -301,7 +301,7 @@ function ApplyLog({ apply, nodeNames }: { apply: LbApply; nodeNames: Record<stri
   return (
     <ol role="log" aria-label="Apply log" className="max-h-80 space-y-1 overflow-y-auto rounded-md border border-slate-300 p-3 font-mono text-xs dark:border-slate-700">
       {apply.log.map((l, i) => (
-        <li key={`${l.ts}-${i}`} className="break-words">
+        <li key={`${l.ts}-${i}`} className="wrap-break-word">
           <span className="text-slate-500 dark:text-slate-400">{new Date(l.ts).toLocaleTimeString()}</span>{" "}
           {l.nodeId ? <span className="font-semibold">{nodeNames[l.nodeId] ?? "node"}: </span> : null}
           {l.message}

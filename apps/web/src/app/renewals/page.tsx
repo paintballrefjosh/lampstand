@@ -177,7 +177,7 @@ export default function RenewalsPage() {
                     </td>
                     <td className="whitespace-nowrap px-3 py-2">
                       <div>{r.renewsOn}</div>
-                      <span className={`mt-0.5 inline-block rounded px-1.5 py-0.5 text-xs font-medium ${STATE_CLS[state]}`}>{when(r, today)}</span>
+                      <span className={`mt-0.5 inline-block rounded-sm px-1.5 py-0.5 text-xs font-medium ${STATE_CLS[state]}`}>{when(r, today)}</span>
                     </td>
                     <td className="px-3 py-2">{r.ownerName ?? <span className="text-slate-500 dark:text-slate-400">Admin group</span>}</td>
                     <td className="px-3 py-2 text-right tabular-nums">{r.cost === null ? "—" : r.cost.toFixed(2)}</td>

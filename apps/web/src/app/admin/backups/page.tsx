@@ -63,7 +63,7 @@ export default async function BackupsPage({ searchParams }: { searchParams: Prom
             <Link
               key={t.key}
               href={t.key === "backups" ? "/admin/backups" : `/admin/backups?tab=${t.key}`}
-              className={`mb-[-1px] border-b-2 px-3 py-2 ${
+              className={`-mb-px border-b-2 px-3 py-2 ${
                 tab === t.key
                   ? "border-brand-600 text-brand-700 dark:text-brand-300"
                   : "border-transparent text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200"

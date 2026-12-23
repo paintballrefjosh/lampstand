@@ -121,7 +121,7 @@ function SidebarHeader({ busy, onNewFolder }: { busy: boolean; onNewFolder: () =
         disabled={busy}
         onClick={onNewFolder}
         title="New folder"
-        className="rounded p-1 text-slate-500 hover:bg-slate-100 hover:text-slate-900 disabled:opacity-60 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-white"
+        className="rounded-sm p-1 text-slate-500 hover:bg-slate-100 hover:text-slate-900 disabled:opacity-60 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-white"
       >
         <FolderPlus className="h-3.5 w-3.5" aria-hidden />
       </button>
@@ -163,7 +163,7 @@ function TreeList({
         return (
           <li key={n.key} className="group">
             {n.kind === "folder" ? (
-              <div className="flex items-start gap-1 rounded px-1 py-0.5 hover:bg-slate-100 dark:hover:bg-slate-800">
+              <div className="flex items-start gap-1 rounded-sm px-1 py-0.5 hover:bg-slate-100 dark:hover:bg-slate-800">
                 <button
                   type="button"
                   onClick={() => onToggle(n.key)}
@@ -184,7 +184,7 @@ function TreeList({
                 <button
                   type="button"
                   onClick={() => onToggle(n.key)}
-                  className="min-w-0 flex-1 break-words text-left font-medium text-slate-700 dark:text-slate-300"
+                  className="min-w-0 flex-1 wrap-break-word text-left font-medium text-slate-700 dark:text-slate-300"
                 >
                   {n.label}
                 </button>
@@ -204,7 +204,7 @@ function TreeList({
                 </div>
               </div>
             ) : (
-              <div className="flex items-start gap-1 rounded px-1 py-0.5 hover:bg-slate-100 dark:hover:bg-slate-800">
+              <div className="flex items-start gap-1 rounded-sm px-1 py-0.5 hover:bg-slate-100 dark:hover:bg-slate-800">
                 {n.children.length > 0 ? (
                   <button
                     type="button"
@@ -223,7 +223,7 @@ function TreeList({
                 )}
                 <Link
                   href={`/wiki/${n.id}`}
-                  className={`min-w-0 flex-1 break-words rounded px-0.5 ${
+                  className={`min-w-0 flex-1 wrap-break-word rounded px-0.5 ${
                     n.id === activeId
                       ? "font-medium text-brand-700 dark:text-brand-200"
                       : "text-slate-700 dark:text-slate-300"
@@ -276,7 +276,7 @@ function IconButton({
         e.stopPropagation();
         onClick();
       }}
-      className="rounded p-0.5 text-slate-500 dark:text-slate-400 hover:bg-slate-200 hover:text-slate-900 dark:hover:bg-slate-700 dark:hover:text-white"
+      className="rounded-sm p-0.5 text-slate-500 dark:text-slate-400 hover:bg-slate-200 hover:text-slate-900 dark:hover:bg-slate-700 dark:hover:text-white"
     >
       {children}
     </button>

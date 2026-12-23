@@ -221,7 +221,7 @@ export function ServiceEditor({
                     type="checkbox"
                     checked={templateIds.includes(t.id)}
                     onChange={() => toggleTemplate(t.id)}
-                    className="h-4 w-4 rounded border-slate-300 dark:border-slate-700"
+                    className="h-4 w-4 rounded-sm border-slate-300 dark:border-slate-700"
                   />
                   {t.name}
                 </label>
@@ -294,7 +294,7 @@ export function ServiceEditor({
           <input value={description} onChange={(e) => setDescription(e.target.value)} className={inputCls} />
         </label>
         <label className="flex items-center gap-2 text-sm sm:col-span-2">
-          <input type="checkbox" checked={active} onChange={(e) => setActive(e.target.checked)} className="h-4 w-4 rounded border-slate-300 dark:border-slate-700" />
+          <input type="checkbox" checked={active} onChange={(e) => setActive(e.target.checked)} className="h-4 w-4 rounded-sm border-slate-300 dark:border-slate-700" />
           <span>Active — generate upcoming occurrences automatically</span>
         </label>
       </div>
@@ -317,7 +317,7 @@ export function ServiceEditor({
                       type="checkbox"
                       checked={p.include}
                       onChange={(e) => setPos(p.positionName, { include: e.target.checked })}
-                      className="h-4 w-4 rounded border-slate-300 dark:border-slate-700"
+                      className="h-4 w-4 rounded-sm border-slate-300 dark:border-slate-700"
                     />
                     {p.positionName}
                   </label>

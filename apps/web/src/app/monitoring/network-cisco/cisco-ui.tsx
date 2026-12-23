@@ -77,7 +77,7 @@ export function MonitoringToggle({
   const label = on ? "On" : "Off";
   if (!canWrite) {
     return (
-      <span className={`inline-block min-w-[4.5rem] text-xs font-medium ${on ? "text-emerald-700 dark:text-emerald-300" : "text-slate-500 dark:text-slate-400"}`}>
+      <span className={`inline-block min-w-18 text-xs font-medium ${on ? "text-emerald-700 dark:text-emerald-300" : "text-slate-500 dark:text-slate-400"}`}>
         {label}
       </span>
     );
@@ -113,14 +113,14 @@ export function MonitoringToggle({
       title={on ? "Monitoring is on. Click to stop polling this switch and silence its alerts." : "Monitoring is off. Click to start polling this switch again."}
       disabled={busy}
       onClick={() => void flip()}
-      className={`inline-flex min-w-[4.5rem] items-center gap-1.5 rounded-full border px-1.5 py-0.5 text-xs font-medium transition-colors disabled:opacity-50 ${
+      className={`inline-flex min-w-18 items-center gap-1.5 rounded-full border px-1.5 py-0.5 text-xs font-medium transition-colors disabled:opacity-50 ${
         on
           ? "border-emerald-300 bg-emerald-50 text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300"
           : "border-slate-300 bg-slate-100 text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-400"
       }`}
     >
       <span className={`relative inline-flex h-4 w-7 shrink-0 items-center rounded-full ${on ? "bg-emerald-500" : "bg-slate-400 dark:bg-slate-600"}`} aria-hidden>
-        <span className={`inline-block h-3 w-3 transform rounded-full bg-white shadow transition-transform ${on ? "translate-x-3.5" : "translate-x-0.5"}`} />
+        <span className={`inline-block h-3 w-3 transform rounded-full bg-white shadow-sm transition-transform ${on ? "translate-x-3.5" : "translate-x-0.5"}`} />
       </span>
       {label}
     </button>
@@ -209,7 +209,7 @@ function ErrorToast({ text, onDismiss }: { text: string; onDismiss: () => void }
         className="flex min-w-0 flex-1 items-start gap-2 rounded-md px-3 py-2 text-left"
       >
         {copied ? <Check className="mt-0.5 h-4 w-4 shrink-0" aria-hidden /> : <Copy className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />}
-        <span className="min-w-0 break-words">
+        <span className="min-w-0 wrap-break-word">
           {text}
           {copied === null ? null : (
             <span className="mt-1 block text-xs font-medium">{copied ? "Copied" : "This browser would not copy it"}</span>
@@ -217,7 +217,7 @@ function ErrorToast({ text, onDismiss }: { text: string; onDismiss: () => void }
         </span>
         <span className="sr-only">(copy)</span>
       </button>
-      <button type="button" onClick={onDismiss} aria-label="Dismiss" className="m-1 shrink-0 rounded p-1 hover:bg-rose-100 dark:hover:bg-rose-900">
+      <button type="button" onClick={onDismiss} aria-label="Dismiss" className="m-1 shrink-0 rounded-sm p-1 hover:bg-rose-100 dark:hover:bg-rose-900">
         <X className="h-4 w-4" aria-hidden />
       </button>
     </div>
@@ -232,7 +232,7 @@ export function ToastStack({ toasts, onDismiss }: { toasts: Toast[]; onDismiss: 
       data-testid="toast-stack"
       role="status"
       aria-live="polite"
-      className="pointer-events-none fixed bottom-[calc(var(--footer-h,0px)+1rem)] right-4 z-[1100] flex max-h-[calc(100dvh-var(--header-h,0px)-var(--footer-h,0px)-2rem)] w-96 max-w-[calc(100vw-2rem)] flex-col gap-2 overflow-y-auto"
+      className="pointer-events-none fixed bottom-[calc(var(--footer-h,0px)+1rem)] right-4 z-1100 flex max-h-[calc(100dvh-var(--header-h,0px)-var(--footer-h,0px)-2rem)] w-96 max-w-[calc(100vw-2rem)] flex-col gap-2 overflow-y-auto"
     >
       {toasts.map((t) =>
         t.pending ? (
@@ -335,7 +335,7 @@ export function BigModal({
       role="dialog"
       aria-modal="true"
       aria-label={title}
-      className="fixed inset-0 z-[900] flex items-center justify-center bg-black/60 p-3 sm:p-6"
+      className="fixed inset-0 z-900 flex items-center justify-center bg-black/60 p-3 sm:p-6"
       onClick={onClose}
     >
       <div
@@ -354,7 +354,7 @@ export function BigModal({
               type="button"
               onClick={onClose}
               aria-label="Close"
-              className="rounded p-1.5 text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"
+              className="rounded-sm p-1.5 text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"
             >
               <X className="h-5 w-5" aria-hidden />
             </button>

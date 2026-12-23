@@ -88,13 +88,13 @@ export function TimelineChart({ points, onOpen }: { points: AttendanceDashboardP
                   }
                 }}
                 style={{ cursor: onOpen ? "pointer" : "default", outline: "none" }}
-                className="focus-visible:[stroke-width:4]"
+                className="focus-visible:stroke-4"
               />
             );
           })}
         </svg>
         {active ? (
-          <div role="status" className="pointer-events-none absolute left-1/2 top-1 -translate-x-1/2 rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs shadow dark:border-slate-700 dark:bg-slate-900">
+          <div role="status" className="pointer-events-none absolute left-1/2 top-1 -translate-x-1/2 rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs shadow-sm dark:border-slate-700 dark:bg-slate-900">
             <strong>{active.title}</strong> · {fmtWhen(active.startsAt)} · <strong>{active.figure}</strong> people{active.manual === null ? " (camera)" : ""}
             {active.locationName ? ` · ${active.locationName}` : ""}
           </div>

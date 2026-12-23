@@ -1,6 +1,49 @@
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
+@import "tailwindcss";
+
+@plugin "@tailwindcss/typography";
+
+@custom-variant dark (&:is(.dark *));
+
+@theme {
+  --color-brand-50: #f5f7ff;
+  --color-brand-100: #e9ecfb;
+  --color-brand-200: #ccd4f6;
+  --color-brand-300: #a7b0ec;
+  --color-brand-400: #818de1;
+  --color-brand-500: #5b6bd6;
+  --color-brand-600: #4554c1;
+  --color-brand-700: #3741a5;
+  --color-brand-800: #2f3888;
+  --color-brand-900: #27306a;
+  --color-brand-950: #171b3c;
+}
+
+/*
+  The default border color has changed to `currentcolor` in Tailwind CSS v4,
+  so we've added these compatibility styles to make sure everything still
+  looks the same as it did with Tailwind CSS v3.
+
+  If we ever want to remove these styles, we need to add an explicit border
+  color utility to any element that depends on these defaults.
+*/
+@layer base {
+  *,
+  ::after,
+  ::before,
+  ::backdrop,
+  ::file-selector-button {
+    border-color: var(--color-gray-200, currentcolor);
+  }
+  /* Also as in v3: a pointer over buttons, and gray placeholder text. */
+  button:not(:disabled),
+  [role="button"]:not(:disabled) {
+    cursor: pointer;
+  }
+  input::placeholder,
+  textarea::placeholder {
+    color: var(--color-gray-400);
+  }
+}
 
 :root {
   color-scheme: light;
@@ -452,7 +495,7 @@ html[data-page-width="custom"] :is(.max-w-sm, .max-w-md, .max-w-lg, .max-w-xl, .
  */
 .ProseMirror :is(img, video, audio).ProseMirror-selectednode,
 .ProseMirror .ProseMirror-selectednode {
-  outline: 2px solid theme("colors.brand.500");
+  outline: 2px solid var(--color-brand-500);
   outline-offset: 2px;
   border-radius: 6px;
 }
@@ -487,7 +530,7 @@ html[data-page-width="custom"] :is(.max-w-sm, .max-w-md, .max-w-lg, .max-w-xl, .
  * forcing a minimum block-level gap height keeps it crisp.
  */
 .ProseMirror {
-  caret-color: theme("colors.brand.600");
+  caret-color: var(--color-brand-600);
 }
 
 /*
@@ -515,11 +558,11 @@ html[data-page-width="custom"] :is(.max-w-sm, .max-w-md, .max-w-lg, .max-w-xl, .
  */
 .prose table.table-borders :is(th, td),
 .ProseMirror table[data-borders="true"] :is(th, td) {
-  border: 1px solid theme("colors.slate.300");
+  border: 1px solid var(--color-slate-300);
 }
 .dark .prose table.table-borders :is(th, td),
 .dark .ProseMirror table[data-borders="true"] :is(th, td) {
-  border-color: theme("colors.slate.700");
+  border-color: var(--color-slate-700);
 }
 
 /*
@@ -530,16 +573,16 @@ html[data-page-width="custom"] :is(.max-w-sm, .max-w-md, .max-w-lg, .max-w-xl, .
  */
 .prose table.table-header thead :is(th, td),
 .ProseMirror table[data-header="true"] tr:first-child > :is(th, td) {
-  background-color: theme("colors.slate.100");
-  color: theme("colors.slate.900");
+  background-color: var(--color-slate-100);
+  color: var(--color-slate-900);
   font-weight: 600;
-  border-bottom: 2px solid theme("colors.slate.300");
+  border-bottom: 2px solid var(--color-slate-300);
 }
 .dark .prose table.table-header thead :is(th, td),
 .dark .ProseMirror table[data-header="true"] tr:first-child > :is(th, td) {
-  background-color: theme("colors.slate.800");
-  color: theme("colors.slate.50");
-  border-bottom-color: theme("colors.slate.600");
+  background-color: var(--color-slate-800);
+  color: var(--color-slate-50);
+  border-bottom-color: var(--color-slate-600);
 }
 
 /*
@@ -607,7 +650,7 @@ html[data-page-width="custom"] :is(.max-w-sm, .max-w-md, .max-w-lg, .max-w-xl, .
 /* The next step the person has to take (load balancer review and apply): a ring that spreads from the button. The button
    itself does not fade, so its text keeps its contrast. With reduced motion the ring stays, still. */
 @keyframes lb-next {
-  0% { box-shadow: 0 0 0 0 theme("colors.brand.500"); }
+  0% { box-shadow: 0 0 0 0 var(--color-brand-500); }
   70%, 100% { box-shadow: 0 0 0 0.65rem transparent; }
 }
 .lb-next {
@@ -616,7 +659,7 @@ html[data-page-width="custom"] :is(.max-w-sm, .max-w-md, .max-w-lg, .max-w-xl, .
 @media (prefers-reduced-motion: reduce) {
   .lb-next {
     animation: none;
-    outline: 2px solid theme("colors.brand.500");
+    outline: 2px solid var(--color-brand-500);
     outline-offset: 3px;
   }
 }

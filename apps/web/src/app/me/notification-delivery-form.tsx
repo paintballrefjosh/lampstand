@@ -76,7 +76,7 @@ export function NotificationDeliveryForm() {
 
   if (!loaded) return <p className="text-sm text-slate-500 dark:text-slate-400">Loading...</p>;
 
-  const box = "h-4 w-4 rounded border-slate-300 text-brand-600 dark:text-brand-400 focus:ring-brand-500 dark:border-slate-700 dark:bg-slate-900";
+  const box = "h-4 w-4 rounded-sm border-slate-300 text-brand-600 dark:text-brand-400 focus:ring-brand-500 dark:border-slate-700 dark:bg-slate-900";
   const timeInput =
     "rounded-md border border-slate-300 bg-transparent px-2 py-1 text-sm disabled:opacity-50 dark:border-slate-700 dark:bg-slate-950";
 

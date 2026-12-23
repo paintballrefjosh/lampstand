@@ -29,7 +29,7 @@ export function GuidePage({ title, icon = BookOpen, intro, contents, children }:
           <ol className="space-y-1 text-sm">
             {contents.map((c) => (
               <li key={c.id}>
-                <a href={`#${c.id}`} className="block rounded px-2 py-1 text-brand-600 hover:underline dark:text-brand-400">
+                <a href={`#${c.id}`} className="block rounded-sm px-2 py-1 text-brand-600 hover:underline dark:text-brand-400">
                   {c.title}
                 </a>
               </li>
@@ -91,7 +91,7 @@ export function Callout({ kind = "note", children }: { kind?: "note" | "warning"
 export function Troubleshooting({ rows, label, heads = ["What you see", "What it means", "What to do"] }: { rows: Array<{ symptom: ReactNode; cause: ReactNode; fix: ReactNode }>; label: string; heads?: [string, string, string] }) {
   return (
     <div tabIndex={0} role="region" aria-label={label} className="overflow-x-auto rounded-md border border-slate-300 dark:border-slate-800">
-      <table className="w-full min-w-[34rem] text-left text-sm">
+      <table className="w-full min-w-136 text-left text-sm">
         <thead className="bg-slate-100 text-xs uppercase tracking-wide text-slate-600 dark:bg-slate-900 dark:text-slate-300">
           <tr>
             <th scope="col" className="px-3 py-2 font-semibold">
@@ -130,7 +130,7 @@ export function SettingsReference({ settings, label }: { settings: ReadonlyArray
   };
   return (
     <div tabIndex={0} role="region" aria-label={label} className="overflow-x-auto rounded-md border border-slate-300 dark:border-slate-800">
-      <table className="w-full min-w-[34rem] text-left text-sm">
+      <table className="w-full min-w-136 text-left text-sm">
         <thead className="bg-slate-100 text-xs uppercase tracking-wide text-slate-600 dark:bg-slate-900 dark:text-slate-300">
           <tr>
             <th scope="col" className="px-3 py-2 font-semibold">

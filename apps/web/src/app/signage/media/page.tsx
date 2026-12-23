@@ -430,7 +430,7 @@ function MediaTile({ m, width, height, where, selected, dragIds, canChange, onSe
       }}
       tabIndex={write ? undefined : 0}
       aria-label={write ? undefined : tooltip.replaceAll("\n", ". ")}
-      className={`group relative shrink-0 overflow-hidden rounded-md bg-slate-900 outline-none focus-visible:ring-2 focus-visible:ring-brand-500 ${selected ? "ring-4 ring-brand-500" : ""}`}
+      className={`group relative shrink-0 overflow-hidden rounded-md bg-slate-900 outline-hidden focus-visible:ring-2 focus-visible:ring-brand-500 ${selected ? "ring-4 ring-brand-500" : ""}`}
       style={{ width, height, marginBottom: GAP }}
       title={tooltip}
     >
@@ -441,12 +441,12 @@ function MediaTile({ m, width, height, where, selected, dragIds, canChange, onSe
         <div className="flex h-full items-center justify-center p-2 text-center text-xs text-slate-200">{STATUS_TEXT[m.status]}</div>
       )}
       {write ? (
-        <label className={`absolute left-1 top-1 inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded bg-black/75 ${selected ? "" : reveal}`}>
+        <label className={`absolute left-1 top-1 inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-sm bg-black/75 ${selected ? "" : reveal}`}>
           <input type="checkbox" className="h-4 w-4" checked={selected} onChange={() => onSelect(m.id)} aria-label={`Select ${m.name}`} />
         </label>
       ) : null}
-      {m.kind === "video" && m.durationS ? <span className="absolute bottom-12 right-1 rounded bg-black/75 px-1 text-xs text-white">{seconds(m.durationS)}</span> : null}
-      {problem ? <span className="absolute left-9 top-1 rounded bg-rose-700 px-1 text-xs text-white">{m.status === "missing" ? "File missing" : "Failed"}</span> : null}
+      {m.kind === "video" && m.durationS ? <span className="absolute bottom-12 right-1 rounded-sm bg-black/75 px-1 text-xs text-white">{seconds(m.durationS)}</span> : null}
+      {problem ? <span className="absolute left-9 top-1 rounded-sm bg-rose-700 px-1 text-xs text-white">{m.status === "missing" ? "File missing" : "Failed"}</span> : null}
       <div className={`absolute inset-x-0 bottom-0 bg-black/75 px-2 py-1 text-xs text-white ${problem ? "" : reveal}`}>
         <p className="truncate font-medium">{m.name}</p>
         <p className="truncate text-slate-200">{details}</p>
@@ -454,10 +454,10 @@ function MediaTile({ m, width, height, where, selected, dragIds, canChange, onSe
       </div>
       {write ? (
         <div className={`absolute right-1 top-1 flex gap-1 ${reveal}`}>
-          <button type="button" className="inline-flex h-7 w-7 items-center justify-center rounded bg-black/75 text-white hover:bg-black" onClick={() => onRename(m)} aria-label={`Rename ${m.name}`}>
+          <button type="button" className="inline-flex h-7 w-7 items-center justify-center rounded-sm bg-black/75 text-white hover:bg-black" onClick={() => onRename(m)} aria-label={`Rename ${m.name}`}>
             <Pencil className="h-3.5 w-3.5" aria-hidden />
           </button>
-          <button type="button" className="inline-flex h-7 w-7 items-center justify-center rounded bg-black/75 text-white hover:bg-rose-700" onClick={() => onDelete(m)} aria-label={`Delete ${m.name}`}>
+          <button type="button" className="inline-flex h-7 w-7 items-center justify-center rounded-sm bg-black/75 text-white hover:bg-rose-700" onClick={() => onDelete(m)} aria-label={`Delete ${m.name}`}>
             <Trash2 className="h-3.5 w-3.5" aria-hidden />
           </button>
         </div>

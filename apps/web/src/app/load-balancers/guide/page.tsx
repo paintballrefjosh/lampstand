@@ -252,7 +252,7 @@ export default function LoadBalancerGuidePage() {
           A failing node cannot be changed. The same checks run again before every change is applied. The check names are the ones shown on the node.
         </p>
         <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Node checks, scrolls sideways on small screens">
-          <table className="w-full min-w-[32rem] border-collapse text-sm">
+          <table className="w-full min-w-lg border-collapse text-sm">
             <caption className="sr-only">What each node check tests and its result</caption>
             <thead>
               <tr className="border-b border-slate-300 text-left dark:border-slate-700">

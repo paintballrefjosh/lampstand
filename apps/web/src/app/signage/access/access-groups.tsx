@@ -110,7 +110,7 @@ function GroupAreas({ group, choices, onSaved }: { group: SignageAccessGroup; ch
                         setPicked(on ? picked.filter((x) => x !== key) : [...picked, key]);
                       }}
                     />
-                    <span className="min-w-0 break-words">{c.label}</span>
+                    <span className="min-w-0 wrap-break-word">{c.label}</span>
                   </label>
                 );
               })}

@@ -323,7 +323,7 @@ export function NotificationPrefsForm({ kinds }: Props) {
                     type="checkbox"
                     checked={pref.enabled}
                     onChange={(e) => setEnabled(kind, e.target.checked)}
-                    className="h-4 w-4 rounded border-slate-300 text-brand-600 dark:text-brand-400 focus:ring-brand-500 dark:border-slate-700 dark:bg-slate-900"
+                    className="h-4 w-4 rounded-sm border-slate-300 text-brand-600 dark:text-brand-400 focus:ring-brand-500 dark:border-slate-700 dark:bg-slate-900"
                   />
                   <span>In-app</span>
                 </label>
@@ -339,7 +339,7 @@ export function NotificationPrefsForm({ kinds }: Props) {
                     checked={pref.email}
                     disabled={!pref.enabled}
                     onChange={(e) => setEmail(kind, e.target.checked)}
-                    className="h-4 w-4 rounded border-slate-300 text-brand-600 dark:text-brand-400 focus:ring-brand-500 disabled:opacity-50 dark:border-slate-700 dark:bg-slate-900"
+                    className="h-4 w-4 rounded-sm border-slate-300 text-brand-600 dark:text-brand-400 focus:ring-brand-500 disabled:opacity-50 dark:border-slate-700 dark:bg-slate-900"
                   />
                   <Mail className="h-3.5 w-3.5" aria-hidden />
                   <span>Email</span>
@@ -359,7 +359,7 @@ export function NotificationPrefsForm({ kinds }: Props) {
                       disabled={!pref.enabled || pushDevices === 0}
                       onChange={(e) => setPush(kind, e.target.checked)}
                       data-testid={`pref-push-${kind}`}
-                      className="h-4 w-4 rounded border-slate-300 text-brand-600 dark:text-brand-400 focus:ring-brand-500 disabled:opacity-50 dark:border-slate-700 dark:bg-slate-900"
+                      className="h-4 w-4 rounded-sm border-slate-300 text-brand-600 dark:text-brand-400 focus:ring-brand-500 disabled:opacity-50 dark:border-slate-700 dark:bg-slate-900"
                     />
                     <Smartphone className="h-3.5 w-3.5" aria-hidden />
                     <span>Push</span>

@@ -179,7 +179,7 @@ export function BackendsPanel({
                                   aria-label={`${STATE_LABEL[state]} ${s.name} in ${b.name}`}
                                   disabled={busyKey !== null}
                                   onClick={() => void setState(b, s.name, state)}
-                                  className="rounded border border-slate-300 px-2 py-0.5 text-xs hover:bg-slate-100 disabled:opacity-60 dark:border-slate-700 dark:hover:bg-slate-800"
+                                  className="rounded-sm border border-slate-300 px-2 py-0.5 text-xs hover:bg-slate-100 disabled:opacity-60 dark:border-slate-700 dark:hover:bg-slate-800"
                                 >
                                   {STATE_LABEL[state]}
                                 </button>

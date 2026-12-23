@@ -183,7 +183,7 @@ export default function CabinetPage() {
 
         <div className="min-w-0">
           <div tabIndex={0} role="region" aria-label="Items in this cabinet" className="overflow-x-auto">
-            <table className="w-full min-w-[34rem] text-left text-sm">
+            <table className="w-full min-w-136 text-left text-sm">
               <thead>
                 <tr className="border-b border-slate-300 text-xs text-slate-500 dark:border-slate-700 dark:text-slate-400">
                   <th scope="col" className="py-1.5 pr-3 font-medium">U</th>

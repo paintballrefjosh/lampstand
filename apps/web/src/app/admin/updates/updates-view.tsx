@@ -109,7 +109,7 @@ export function UpdatesView({ initial }: { initial: UpdateStatus }) {
                     {c.sha.slice(0, 7)}
                   </a>
                 </p>
-                {c.body ? <p className="mt-1 whitespace-pre-wrap break-words text-sm text-slate-700 dark:text-slate-300">{c.body}</p> : null}
+                {c.body ? <p className="mt-1 whitespace-pre-wrap wrap-break-word text-sm text-slate-700 dark:text-slate-300">{c.body}</p> : null}
               </li>
             ))}
           </ul>

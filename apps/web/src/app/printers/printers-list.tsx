@@ -191,11 +191,11 @@ function PrinterCard({
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2">
             <span className="truncate text-sm font-medium">{printer.name}</span>
-            <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] uppercase tracking-wide text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+            <span className="rounded-sm bg-slate-100 px-1.5 py-0.5 text-[10px] uppercase tracking-wide text-slate-600 dark:bg-slate-800 dark:text-slate-300">
               {printer.kind}
             </span>
             {!printer.enabled ? (
-              <span className="rounded bg-slate-200 px-1.5 py-0.5 text-[10px] uppercase text-slate-600 dark:bg-slate-700 dark:text-slate-200">
+              <span className="rounded-sm bg-slate-200 px-1.5 py-0.5 text-[10px] uppercase text-slate-600 dark:bg-slate-700 dark:text-slate-200">
                 disabled
               </span>
             ) : null}
@@ -455,7 +455,7 @@ function PrinterFormDrawer({
       aria-modal="true"
       aria-label={mode === "create" ? "Add printer" : `Edit ${printer?.name ?? ""}`}
       onClick={onClose}
-      className="fixed inset-0 z-[1000] flex items-start justify-end bg-black/40 p-4"
+      className="fixed inset-0 z-1000 flex items-start justify-end bg-black/40 p-4"
     >
       <aside
         onClick={(e) => e.stopPropagation()}
@@ -465,7 +465,7 @@ function PrinterFormDrawer({
           <h2 className="text-lg font-semibold">
             {mode === "create" ? "Add printer" : `Edit ${printer?.name ?? ""}`}
           </h2>
-          <button type="button" onClick={onClose} aria-label="Close" className="rounded p-1 hover:bg-slate-100 dark:hover:bg-slate-800">
+          <button type="button" onClick={onClose} aria-label="Close" className="rounded-sm p-1 hover:bg-slate-100 dark:hover:bg-slate-800">
             <X className="h-4 w-4" />
           </button>
         </header>

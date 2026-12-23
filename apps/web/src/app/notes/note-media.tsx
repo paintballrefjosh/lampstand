@@ -72,7 +72,7 @@ export function NoteMedia({
           <img
             src={url}
             alt={alt}
-            className="block h-auto w-full rounded border border-slate-300 dark:border-slate-700"
+            className="block h-auto w-full rounded-sm border border-slate-300 dark:border-slate-700"
             style={{ pointerEvents: "auto" }}
             loading="lazy"
             decoding="async"
@@ -83,7 +83,7 @@ export function NoteMedia({
             src={url}
             controls
             preload="metadata"
-            className="block h-auto w-full rounded border border-slate-300 dark:border-slate-700"
+            className="block h-auto w-full rounded-sm border border-slate-300 dark:border-slate-700"
             style={{ pointerEvents: "auto" }}
           />
         )}
@@ -100,7 +100,7 @@ export function NoteMedia({
           aria-label="Enlarge"
           title="Enlarge"
           style={{ pointerEvents: "auto" }}
-          className="absolute right-1 top-1 inline-flex h-6 w-6 items-center justify-center rounded bg-slate-900/60 text-white opacity-0 transition group-hover:opacity-100 hover:bg-slate-900 focus:opacity-100"
+          className="absolute right-1 top-1 inline-flex h-6 w-6 items-center justify-center rounded-sm bg-slate-900/60 text-white opacity-0 transition group-hover:opacity-100 hover:bg-slate-900 focus:opacity-100"
         >
           <Maximize2 className="h-3.5 w-3.5" aria-hidden />
         </button>
@@ -116,7 +116,7 @@ export function NoteMedia({
           aria-label="Remove attachment"
           title="Remove attachment"
           style={{ pointerEvents: "auto" }}
-          className="absolute left-1 top-1 inline-flex h-6 w-6 items-center justify-center rounded bg-slate-900/60 text-white opacity-0 transition group-hover:opacity-100 hover:bg-rose-600 focus:opacity-100"
+          className="absolute left-1 top-1 inline-flex h-6 w-6 items-center justify-center rounded-sm bg-slate-900/60 text-white opacity-0 transition group-hover:opacity-100 hover:bg-rose-600 focus:opacity-100"
         >
           <X className="h-3.5 w-3.5" aria-hidden />
         </button>
@@ -132,7 +132,7 @@ export function NoteMedia({
           onPointerUp={onPointerUp}
           onPointerCancel={onPointerUp}
           style={{ pointerEvents: "auto" }}
-          className="absolute -bottom-1 -right-1 inline-flex h-5 w-5 cursor-se-resize items-center justify-center rounded-full border border-slate-300 bg-white text-slate-500 opacity-0 shadow transition group-hover:opacity-100 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-300"
+          className="absolute -bottom-1 -right-1 inline-flex h-5 w-5 cursor-se-resize items-center justify-center rounded-full border border-slate-300 bg-white text-slate-500 opacity-0 shadow-sm transition group-hover:opacity-100 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-300"
         >
           <GripHorizontal className="h-3 w-3 rotate-45" aria-hidden />
         </span>
@@ -142,13 +142,13 @@ export function NoteMedia({
         <Lightbox onClose={() => setOpen(false)}>
           {kind === "image" ? (
             /* eslint-disable-next-line @next/next/no-img-element */
-            <img src={url} alt={alt} className="max-h-[90vh] max-w-[95vw] rounded shadow-2xl" />
+            <img src={url} alt={alt} className="max-h-[90vh] max-w-[95vw] rounded-sm shadow-2xl" />
           ) : (
             <video
               src={url}
               controls
               autoPlay
-              className="max-h-[90vh] max-w-[95vw] rounded shadow-2xl"
+              className="max-h-[90vh] max-w-[95vw] rounded-sm shadow-2xl"
             />
           )}
         </Lightbox>

@@ -19,7 +19,7 @@ function Thumbnail({ id, name, scheme }: { id: LookId; name: string; scheme: "li
     return (
       <div
         data-testid="look-thumb-fallback"
-        className="flex aspect-[16/10] w-full flex-col items-center justify-center gap-1 rounded border border-slate-200 bg-slate-100 text-slate-500 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-400"
+        className="flex aspect-16/10 w-full flex-col items-center justify-center gap-1 rounded-sm border border-slate-200 bg-slate-100 text-slate-500 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-400"
       >
         <LayoutTemplate className="h-6 w-6" aria-hidden />
         <span className="text-xs font-medium">{name}</span>
@@ -33,7 +33,7 @@ function Thumbnail({ id, name, scheme }: { id: LookId; name: string; scheme: "li
       alt=""
       loading="lazy"
       onError={() => setFailedSrc(src)}
-      className="aspect-[16/10] w-full rounded border border-slate-200 object-cover object-top dark:border-slate-700"
+      className="aspect-16/10 w-full rounded-sm border border-slate-200 object-cover object-top dark:border-slate-700"
     />
   );
 }
@@ -104,7 +104,7 @@ export function LookPickerButton({ className }: { className?: string }) {
         data-testid="look-picker-open"
         className={
           className ??
-          "inline-flex items-center gap-1.5 rounded-md border border-slate-300 px-3 py-1.5 text-sm hover:bg-slate-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600 dark:border-slate-700 dark:hover:bg-slate-800"
+          "inline-flex items-center gap-1.5 rounded-md border border-slate-300 px-3 py-1.5 text-sm hover:bg-slate-100 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600 dark:border-slate-700 dark:hover:bg-slate-800"
         }
       >
         <Palette className="h-4 w-4" aria-hidden /> Change look
@@ -236,7 +236,7 @@ function LookPickerDialog({ onClose }: { onClose: () => void }) {
           type="button"
           onClick={onClose}
           aria-label="Close"
-          className="rounded-md p-1.5 hover:bg-slate-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-600 dark:hover:bg-slate-800"
+          className="rounded-md p-1.5 hover:bg-slate-100 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-brand-600 dark:hover:bg-slate-800"
         >
           <X className="h-5 w-5" aria-hidden />
         </button>
@@ -253,7 +253,7 @@ function LookPickerDialog({ onClose }: { onClose: () => void }) {
               type="button"
               disabled={busy}
               onClick={stopDeviceLook}
-              className="rounded-md border border-slate-300 bg-white px-2.5 py-1 text-xs hover:bg-slate-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-600 disabled:opacity-50 dark:border-slate-600 dark:bg-slate-900 dark:hover:bg-slate-800"
+              className="rounded-md border border-slate-300 bg-white px-2.5 py-1 text-xs hover:bg-slate-100 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-brand-600 disabled:opacity-50 dark:border-slate-600 dark:bg-slate-900 dark:hover:bg-slate-800"
             >
               Stop using a look just on this device
             </button>
@@ -277,7 +277,7 @@ function LookPickerDialog({ onClose }: { onClose: () => void }) {
                   aria-current={isCurrent ? "true" : undefined}
                   data-testid={`look-option-${l.id}`}
                   className={
-                    "block w-full rounded-lg border p-2 text-left transition motion-reduce:transition-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600 disabled:opacity-60 " +
+                    "block w-full rounded-lg border p-2 text-left transition motion-reduce:transition-none focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600 disabled:opacity-60 " +
                     (isCurrent
                       ? "border-brand-600 bg-brand-50 dark:border-brand-500 dark:bg-brand-700/20"
                       : "border-slate-300 hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-slate-800")
@@ -313,13 +313,13 @@ function LookPickerDialog({ onClose }: { onClose: () => void }) {
             </p>
             <div className="grid gap-x-4 gap-y-1 sm:grid-cols-2">
               {sections.map((sec) => (
-                <label key={sec.id} className="flex min-h-[2rem] items-center gap-2 text-sm">
+                <label key={sec.id} className="flex min-h-8 items-center gap-2 text-sm">
                   <input
                     type="checkbox"
                     checked={!hiddenIds.includes(sec.id)}
                     onChange={(e) => void toggleSection(sec.id, e.target.checked)}
                     data-testid={`look-section-${sec.id}`}
-                    className="h-4 w-4 accent-brand-600 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600"
+                    className="h-4 w-4 accent-brand-600 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600"
                   />
                   Show {sec.label.charAt(0).toLowerCase() + sec.label.slice(1)}
                 </label>
@@ -333,7 +333,7 @@ function LookPickerDialog({ onClose }: { onClose: () => void }) {
             type="checkbox"
             checked={deviceOnly}
             onChange={(e) => setDeviceOnly(e.target.checked)}
-            className="h-4 w-4 accent-brand-600 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600"
+            className="h-4 w-4 accent-brand-600 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600"
           />
           Use on this device only
         </label>
@@ -343,12 +343,12 @@ function LookPickerDialog({ onClose }: { onClose: () => void }) {
             type="button"
             disabled={busy}
             onClick={useSiteDefault}
-            className="rounded-md border border-slate-300 px-3 py-1.5 text-sm hover:bg-slate-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-600 disabled:opacity-50 dark:border-slate-700 dark:hover:bg-slate-800"
+            className="rounded-md border border-slate-300 px-3 py-1.5 text-sm hover:bg-slate-100 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-brand-600 disabled:opacity-50 dark:border-slate-700 dark:hover:bg-slate-800"
           >
             Use the site default
           </button>
           <span className="text-xs text-slate-500 dark:text-slate-400">The site default is {siteDefaultName}.</span>
-          <span role="alert" className="min-h-[1.25rem] text-sm text-rose-600 dark:text-rose-400">
+          <span role="alert" className="min-h-5 text-sm text-rose-600 dark:text-rose-400">
             {err}
           </span>
         </div>

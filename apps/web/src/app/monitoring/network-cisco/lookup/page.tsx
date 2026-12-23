@@ -56,7 +56,7 @@ export default function CiscoMacPage() {
       render: (r) => (
         <span className="font-mono text-xs">
           {r.portId ?? "—"}
-          {r.uplinkNeighbor ? <span className="ml-1 rounded bg-purple-100 px-1 text-[10px] text-purple-700 dark:bg-purple-900/40 dark:text-purple-300">uplink</span> : null}
+          {r.uplinkNeighbor ? <span className="ml-1 rounded-sm bg-purple-100 px-1 text-[10px] text-purple-700 dark:bg-purple-900/40 dark:text-purple-300">uplink</span> : null}
         </span>
       ),
       sortValue: (r) => r.portId ?? "",
@@ -80,7 +80,7 @@ export default function CiscoMacPage() {
               setExcludeUplinks(e.target.checked);
               setPage(0);
             }}
-            className="h-4 w-4 rounded border-slate-300 text-brand-600 dark:text-brand-400 dark:border-slate-700"
+            className="h-4 w-4 rounded-sm border-slate-300 text-brand-600 dark:text-brand-400 dark:border-slate-700"
           />
           Exclude uplinks
         </label>

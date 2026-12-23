@@ -317,7 +317,7 @@ export function SchedulesPanel({ initialSchedules, runningOperation }: { initial
                 <div>
                   <div className="flex items-center gap-2 font-medium">
                     <CalendarClock aria-hidden className="h-4 w-4 text-brand-600 dark:text-brand-400" /> {s.name}
-                    {!s.enabled ? <span className="rounded border border-slate-300 px-1.5 py-0.5 text-[10px] uppercase tracking-wide text-slate-500 dark:text-slate-400 dark:border-slate-700">Paused</span> : null}
+                    {!s.enabled ? <span className="rounded-sm border border-slate-300 px-1.5 py-0.5 text-[10px] uppercase tracking-wide text-slate-500 dark:text-slate-400 dark:border-slate-700">Paused</span> : null}
                   </div>
                   <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">{describeSchedule(s)}</p>
                   <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">

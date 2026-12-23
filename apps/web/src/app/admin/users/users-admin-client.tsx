@@ -240,17 +240,17 @@ export function UsersAdminClient({
                 ) : null}
               </div>
               {u.approvalStatus === "pending" ? (
-                <span className="rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-medium text-amber-800 dark:bg-amber-900/40 dark:text-amber-200">
+                <span className="rounded-sm bg-amber-100 px-1.5 py-0.5 text-[10px] font-medium text-amber-800 dark:bg-amber-900/40 dark:text-amber-200">
                   pending approval
                 </span>
               ) : null}
               {u.isExternal ? (
-                <span className="rounded bg-violet-100 px-1.5 py-0.5 text-[10px] font-medium text-violet-800 dark:bg-violet-900/40 dark:text-violet-200">
+                <span className="rounded-sm bg-violet-100 px-1.5 py-0.5 text-[10px] font-medium text-violet-800 dark:bg-violet-900/40 dark:text-violet-200">
                   external
                 </span>
               ) : null}
               {u.deletedAt ? (
-                <span className="rounded bg-rose-100 px-1.5 py-0.5 text-[10px] font-medium text-rose-800 dark:bg-rose-900/40 dark:text-rose-200">
+                <span className="rounded-sm bg-rose-100 px-1.5 py-0.5 text-[10px] font-medium text-rose-800 dark:bg-rose-900/40 dark:text-rose-200">
                   deleted
                 </span>
               ) : (
@@ -265,7 +265,7 @@ export function UsersAdminClient({
                 </span>
               )}
               {u.totpEnabled ? (
-                <span className="rounded bg-sky-100 px-1.5 py-0.5 text-[10px] font-medium text-sky-800 dark:bg-sky-900/40 dark:text-sky-200">
+                <span className="rounded-sm bg-sky-100 px-1.5 py-0.5 text-[10px] font-medium text-sky-800 dark:bg-sky-900/40 dark:text-sky-200">
                   TOTP
                 </span>
               ) : null}
@@ -1090,7 +1090,7 @@ function TabButton({
     <button
       type="button"
       onClick={onClick}
-      className={`mb-[-1px] border-b-2 px-3 py-2 ${
+      className={`-mb-px border-b-2 px-3 py-2 ${
         active
           ? "border-brand-600 text-brand-700 dark:text-brand-300"
           : "border-transparent text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200"
@@ -1124,7 +1124,7 @@ function DrawerShell({
       aria-modal="true"
       aria-label={title}
       onClick={onClose}
-      className={`fixed inset-0 z-[1000] flex bg-black/40 p-4 ${
+      className={`fixed inset-0 z-1000 flex bg-black/40 p-4 ${
         wide ? "items-center justify-center" : "items-start justify-end"
       }`}
     >
@@ -1147,7 +1147,7 @@ function DrawerShell({
             type="button"
             onClick={onClose}
             aria-label="Close"
-            className="rounded p-1 hover:bg-slate-100 dark:hover:bg-slate-800"
+            className="rounded-sm p-1 hover:bg-slate-100 dark:hover:bg-slate-800"
           >
             <X className="h-4 w-4" />
           </button>

@@ -287,12 +287,12 @@ export function CommandPalette({ access }: { access: Access }) {
                     value={q}
                     onValueChange={setQ}
                     placeholder="Search, jump to a page or run a command..."
-                    className="flex-1 bg-transparent text-sm outline-none placeholder:text-slate-400"
+                    className="flex-1 bg-transparent text-sm outline-hidden placeholder:text-slate-400"
                     autoFocus
                   />
-                  <kbd className="rounded border border-slate-300 px-1 text-[10px] text-slate-500 dark:text-slate-400 dark:border-slate-600">esc</kbd>
+                  <kbd className="rounded-sm border border-slate-300 px-1 text-[10px] text-slate-500 dark:text-slate-400 dark:border-slate-600">esc</kbd>
                 </div>
-                <Command.List className="max-h-[24rem] overflow-y-auto p-1 text-sm">
+                <Command.List className="max-h-96 overflow-y-auto p-1 text-sm">
                   <Command.Empty className="p-4 text-center text-xs text-slate-500 dark:text-slate-400">No results.</Command.Empty>
 
                   {hits.length > 0 ? (
@@ -305,12 +305,12 @@ export function CommandPalette({ access }: { access: Access }) {
                             key={h.id}
                             value={`${h.kind} ${h.title}`}
                             onSelect={() => go(hrefForHit(h))}
-                            className="flex cursor-pointer items-center gap-2 rounded px-2 py-1.5 aria-selected:bg-slate-100 dark:aria-selected:bg-slate-800"
+                            className="flex cursor-pointer items-center gap-2 rounded-sm px-2 py-1.5 aria-selected:bg-slate-100 dark:aria-selected:bg-slate-800"
                           >
                             <Icon className="h-4 w-4 shrink-0 text-slate-500 dark:text-slate-400" aria-hidden />
                             <span className="truncate">{h.title}</span>
                             {h.archived ? (
-                              <span className="shrink-0 rounded bg-slate-200 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-slate-700 dark:bg-slate-700 dark:text-slate-200">
+                              <span className="shrink-0 rounded-sm bg-slate-200 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-slate-700 dark:bg-slate-700 dark:text-slate-200">
                                 Archived
                               </span>
                             ) : null}
@@ -333,7 +333,7 @@ export function CommandPalette({ access }: { access: Access }) {
                             value={`${c.group} ${c.label} ${c.keywords}`}
                             onSelect={() => choose(c)}
                             data-testid={`palette-${c.id}`}
-                            className="flex cursor-pointer items-center gap-2 rounded px-2 py-1.5 aria-selected:bg-slate-100 dark:aria-selected:bg-slate-800"
+                            className="flex cursor-pointer items-center gap-2 rounded-sm px-2 py-1.5 aria-selected:bg-slate-100 dark:aria-selected:bg-slate-800"
                           >
                             <c.icon className="h-4 w-4 shrink-0 text-slate-500 dark:text-slate-400" aria-hidden />
                             <span>{c.label}</span>
@@ -352,7 +352,7 @@ export function CommandPalette({ access }: { access: Access }) {
                         value={ASK_VALUE}
                         onSelect={() => choose(askCommand)}
                         data-testid={`palette-${ASK_ID}`}
-                        className="flex cursor-pointer items-center gap-2 rounded px-2 py-1.5 aria-selected:bg-slate-100 dark:aria-selected:bg-slate-800"
+                        className="flex cursor-pointer items-center gap-2 rounded-sm px-2 py-1.5 aria-selected:bg-slate-100 dark:aria-selected:bg-slate-800"
                       >
                         <askCommand.icon className="h-4 w-4 shrink-0 text-slate-500 dark:text-slate-400" aria-hidden />
                         <span className="truncate">Ask the assistant: {q.trim()}</span>

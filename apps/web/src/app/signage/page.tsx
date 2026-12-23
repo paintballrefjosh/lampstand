@@ -134,7 +134,7 @@ function ScreenTile({ s }: { s: SignageScreen }) {
       data-check={failing ? "failing" : issues.length ? "warning" : "ok"}
       className={`flex flex-col gap-3 rounded-lg border p-4 ${failing ? "border-rose-600 bg-rose-50 dark:border-rose-500 dark:bg-rose-950/40" : issues.length ? "border-amber-500 dark:border-amber-500" : "border-slate-300 dark:border-slate-800"}`}
     >
-      <Link href={`/signage/screens/${s.id}`} aria-label={`${frame}: open ${s.name}`} className="block focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-500">
+      <Link href={`/signage/screens/${s.id}`} aria-label={`${frame}: open ${s.name}`} className="block focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-brand-500">
         <TvFrame orientation={s.orientation} view={view} thumb={thumb} label={shotFresh ? `The TV as the Pi last saw it` : first ? `Now showing ${first.name}` : "Nothing showing"} />
       </Link>
       <div>

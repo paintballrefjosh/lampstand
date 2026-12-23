@@ -275,7 +275,7 @@ function Sparkline({ history }: { history: MonitorCheck[] }) {
             <div
               key={c.id}
               title={`${new Date(c.ts).toLocaleString()} · ${label} · ${c.latencyMs ?? "?"}ms · ${c.info ?? ""}${c.nodeId ? ` · via ${c.nodeId}` : ""}`}
-              className={`min-w-[2px] flex-1 rounded-sm ${color}`}
+              className={`min-w-[2px] flex-1 rounded-xs ${color}`}
               style={{ height: `${Math.max(8, pct)}%` }}
             />
           );
@@ -293,7 +293,7 @@ function Sparkline({ history }: { history: MonitorCheck[] }) {
 function SparklineKey({ color, label }: { color: string; label: string }) {
   return (
     <span className="inline-flex items-center gap-1">
-      <span className={`inline-block h-2 w-2 rounded-sm ${color}`} aria-hidden />
+      <span className={`inline-block h-2 w-2 rounded-xs ${color}`} aria-hidden />
       {label}
     </span>
   );

@@ -301,7 +301,7 @@ export function RestorePanel({
               </div>
               {mode === "uploading" ? (
                 <div className="mt-2" role="status">
-                  <div className="h-1.5 overflow-hidden rounded bg-brand-100 dark:bg-brand-900">
+                  <div className="h-1.5 overflow-hidden rounded-sm bg-brand-100 dark:bg-brand-900">
                     <div className="h-full bg-brand-600 transition-all" style={{ width: `${Math.round(uploadFraction * 100)}%` }} />
                   </div>
                   <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">Uploading... {Math.round(uploadFraction * 100)}% (large files take a while: keep this page open)</p>

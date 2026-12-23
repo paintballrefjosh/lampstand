@@ -41,9 +41,9 @@ export default async function AssetLabelsPage({ searchParams }: { searchParams: 
           <PrintButton />
         </span>
       </div>
-      <div className="mx-auto grid max-w-[210mm] grid-cols-3 gap-[2mm] bg-white p-[6mm] shadow print:max-w-none print:p-0 print:shadow-none">
+      <div className="mx-auto grid max-w-[210mm] grid-cols-3 gap-[2mm] bg-white p-[6mm] shadow-sm print:max-w-none print:p-0 print:shadow-none">
         {items.map((a, i) => (
-          <section key={a.id} data-testid="asset-label" className="flex h-[33mm] break-inside-avoid items-center gap-[2.5mm] overflow-hidden rounded border border-dashed border-slate-400 p-[2.5mm]">
+          <section key={a.id} data-testid="asset-label" className="flex h-[33mm] break-inside-avoid items-center gap-[2.5mm] overflow-hidden rounded-sm border border-dashed border-slate-400 p-[2.5mm]">
             <div className="h-[26mm] w-[26mm] shrink-0 [&>svg]:h-full [&>svg]:w-full" aria-hidden dangerouslySetInnerHTML={{ __html: codes[i]! }} />
             <div className="min-w-0">
               <p className="font-mono text-lg font-bold leading-tight">{a.tag}</p>

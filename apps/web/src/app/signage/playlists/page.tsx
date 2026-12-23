@@ -113,9 +113,9 @@ function Playlists() {
               {p.items.slice(0, 8).map((it) =>
                 it.thumbMediaId ? (
                   // eslint-disable-next-line @next/next/no-img-element
-                  <img key={it.id} src={`/api/signage/media/${it.thumbMediaId}/thumb`} alt="" draggable={false} className="h-10 w-16 rounded object-cover" loading="lazy" />
+                  <img key={it.id} src={`/api/signage/media/${it.thumbMediaId}/thumb`} alt="" draggable={false} className="h-10 w-16 rounded-sm object-cover" loading="lazy" />
                 ) : (
-                  <span key={it.id} className="h-10 w-16 rounded bg-slate-200 dark:bg-slate-800" />
+                  <span key={it.id} className="h-10 w-16 rounded-sm bg-slate-200 dark:bg-slate-800" />
                 ),
               )}
             </div>
