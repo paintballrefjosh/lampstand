@@ -6,6 +6,8 @@ import { SignageService } from "./signage.service";
 import { SignageCompiler } from "./compiler.service";
 import { SignageMediaService } from "./media.service";
 import { SignageFolderService } from "./folders.service";
+import { SignageAccess } from "./access.service";
+import { SignageAccessController } from "./access.controller";
 import { SignageDevices } from "./devices.service";
 import { SignageDiscovery } from "./discovery.service";
 import { SignageSetup } from "./setup.service";
@@ -22,8 +24,8 @@ import { PropresenterModule } from "../propresenter/propresenter.module";
 /** Signage (docs/signage.md). DB, settings, notifications, rooms and cluster jobs come from global modules. */
 @Module({
   imports: [UnifiModule, PropresenterModule],
-  controllers: [SignageController, SignageDevicesController, SignageSummaryController, SignageLiveController, SignageFloorController],
-  providers: [SignageService, SignageCompiler, SignageMediaService, SignageFolderService, SignageDevices, SignageDiscovery, SignageSetup, SignageSync, SignagePoller, SignageReleases, SignageLive, SignageNavAlerts, SignageFloorService],
+  controllers: [SignageController, SignageDevicesController, SignageSummaryController, SignageLiveController, SignageFloorController, SignageAccessController],
+  providers: [SignageService, SignageCompiler, SignageMediaService, SignageFolderService, SignageAccess, SignageDevices, SignageDiscovery, SignageSetup, SignageSync, SignagePoller, SignageReleases, SignageLive, SignageNavAlerts, SignageFloorService],
   exports: [SignageService, SignageCompiler, SignageMediaService, SignageDevices, SignageDiscovery],
 })
 export class SignageModule {}

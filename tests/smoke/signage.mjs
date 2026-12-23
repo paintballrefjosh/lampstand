@@ -237,6 +237,27 @@ export async function signageTests({ test, assert, fetchWithCookies, jar }) {
       assert(list.res.status === 200, `volunteer screens ${list.res.status}`);
       const edit = await fetchWithCookies(`/api/v1/signage/screens/${screen.id}`, { method: "PATCH", ...json({ name: "x" }) }, j);
       assert(edit.res.status === 403, `volunteer edit gave ${edit.res.status}`);
+      // Areas (docs/signage.md "Editing only some screens"): with none a viewer changes nothing; with a folder, only what is in it.
+      const send = (path, method, body) => fetchWithCookies(`/api/v1/signage/${path}`, { method, ...json(body) }, j);
+      assert((await send("playlists", "POST", { name: "x" })).res.status === 403, "a viewer with no areas made a playlist");
+      assert((await send(`access/${volunteer.groupId}`, "PUT", { areas: [] })).res.status === 403, "a viewer set areas");
+      const folder = await admin("/api/v1/signage/playlist-folders", { method: "POST", ...json({ name: `Smoke areas ${stamp}` }) }).then(({ res }) => res.json());
+      let own = null;
+      try {
+        const given = await admin(`/api/v1/signage/access/${volunteer.groupId}`, { method: "PUT", ...json({ areas: [{ type: "playlist_folder", id: folder.id }] }) });
+        assert(given.res.status === 200, `give areas ${given.res.status}`);
+        const mine = await fetchWithCookies("/api/v1/signage/access/me", {}, j).then(({ res }) => res.json());
+        assert(mine.all === false && mine.playlistFolders.includes(folder.id), `areas read ${JSON.stringify(mine)}`);
+        assert((await send("playlists", "POST", { name: "x" })).res.status === 403, "made a playlist outside the folder");
+        const created2 = await send("playlists", "POST", { name: `Smoke own ${stamp}`, folderId: folder.id });
+        assert(created2.res.status === 201, `own playlist ${created2.res.status}`);
+        own = (await created2.res.json()).id;
+        assert((await send(`playlists/${own}`, "PATCH", { folderId: null })).res.status === 403, "moved a playlist out of the folder");
+        assert((await send("schedules", "POST", { name: "x", kind: "weekly", items: [{ targetType: "all", targetId: null, playlistId: own }], daysOfWeek: [1], startTime: "01:00", endTime: "02:00" })).res.status === 403, "scheduled on every screen");
+      } finally {
+        if (own) await admin(`/api/v1/signage/playlists/${own}`, { method: "DELETE" });
+        await admin(`/api/v1/signage/playlist-folders/${folder.id}`, { method: "DELETE" });
+      }
       const devices = await fetchWithCookies("/api/v1/signage/devices", {}, j);
       assert(devices.res.status === 403, `volunteer devices gave ${devices.res.status}`);
       const key = await fetchWithCookies("/api/v1/signage/key", {}, j);

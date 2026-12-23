@@ -127,6 +127,8 @@ export const createSignagePlaylistSchema = z
     description: description.default(""),
     defaultImageDurationS: z.number().min(SIGNAGE_LIMITS.minItemSeconds).max(3600).default(8),
     isAdhoc: z.boolean().default(false),
+    /** The playlist folder it is in; null = the top level. */
+    folderId: uuid.nullable().default(null),
     items: z.array(signagePlaylistItemInputSchema).max(SIGNAGE_LIMITS.maxItems).default([]),
   })
   .strict();
@@ -138,6 +140,7 @@ export const updateSignagePlaylistSchema = z
     description: description.optional(),
     defaultImageDurationS: z.number().min(SIGNAGE_LIMITS.minItemSeconds).max(3600).optional(),
     isAdhoc: z.boolean().optional(),
+    folderId: uuid.nullable().optional(),
     /** The whole item list, in order (reordering is sending it in the new order). */
     items: z.array(signagePlaylistItemInputSchema).max(SIGNAGE_LIMITS.maxItems).optional(),
   })
@@ -175,6 +178,7 @@ export interface SignagePlaylist {
   description: string;
   defaultImageDurationS: number;
   isAdhoc: boolean;
+  folderId: string | null;
   items: SignagePlaylistItem[];
   /** Seconds one loop takes with every item that is on today. */
   loopSeconds: number;

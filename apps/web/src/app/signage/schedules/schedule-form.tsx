@@ -2,7 +2,7 @@
 
 import { useId, useRef, useState } from "react";
 import { Info, Plus, X } from "lucide-react";
-import { SIGNAGE_MONTH_WEEKS, SIGNAGE_PRIORITIES, SIGNAGE_PRIORITY_DEFAULT, SIGNAGE_SCHEDULE_ITEMS_MAX, localDate, type SignagePlaylist, type SignageSchedule, type SignageScheduleKind, type SignageScreen, type SignageScreenGroup } from "@lampstand/shared";
+import { SIGNAGE_MONTH_WEEKS, SIGNAGE_PRIORITIES, SIGNAGE_PRIORITY_DEFAULT, SIGNAGE_SCHEDULE_ITEMS_MAX, localDate, mayChangeSignageTarget, type SignagePlaylist, type SignageSchedule, type SignageScheduleKind, type SignageScreen, type SignageScreenGroup, type SignageWriteScope } from "@lampstand/shared";
 import { sendJson } from "@/components/assets-ui";
 import { HoverTip } from "@/components/hover-tip";
 import { Modal } from "../../monitoring/network-cisco/cisco-ui";
@@ -34,8 +34,9 @@ export function ScheduleModal({
   initial,
   start,
   tz,
-  screens,
-  groups,
+  scope,
+  screens: allScreens,
+  groups: allGroups,
   playlists,
   onClose,
   onSaved,
@@ -43,6 +44,8 @@ export function ScheduleModal({
   initial: SignageSchedule | null;
   start: ModalStart;
   tz: string;
+  /** What the person may change: only those screens and groups can be picked. */
+  scope: SignageWriteScope;
   screens: SignageScreen[];
   groups: SignageScreenGroup[];
   playlists: SignagePlaylist[];
@@ -52,6 +55,8 @@ export function ScheduleModal({
   const id = useId();
   const urgent = !initial && start.kind === "urgent";
   // Defaults for a new one-time entry: the picked day (or today) at the next hour, for two hours; a notice starts now.
+  const screens = allScreens.filter((s) => mayChangeSignageTarget(scope, { targetType: "screen", targetId: s.id }));
+  const groups = allGroups.filter((g) => mayChangeSignageTarget(scope, { targetType: "group", targetId: g.id }));
   const nowMs = Date.now();
   const nh = nextHour(tz);
   const pickedDay = start.kind === "new" && start.day ? start.day : null;
@@ -157,7 +162,7 @@ export function ScheduleModal({
                 <label htmlFor={`${id}-t${r.key}`} className={n === 0 ? "block text-xs text-slate-600 dark:text-slate-300" : "sr-only"}>
                   Screens{items.length > 1 ? ` (${n + 1} of ${items.length})` : ""}
                 </label>
-                <TargetPicker id={`${id}-t${r.key}`} targetType={r.targetType} targetId={r.targetId} onChange={(t, tid) => setRow(r.key, { targetType: t, targetId: tid })} screens={screens} groups={groups} allowAll />
+                <TargetPicker id={`${id}-t${r.key}`} targetType={r.targetType} targetId={r.targetId} onChange={(t, tid) => setRow(r.key, { targetType: t, targetId: tid })} screens={screens} groups={groups} allowAll={scope.all} />
               </div>
               <div>
                 <label htmlFor={`${id}-p${r.key}`} className={n === 0 ? "block text-xs text-slate-600 dark:text-slate-300" : "sr-only"}>

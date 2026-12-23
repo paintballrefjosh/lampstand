@@ -10,7 +10,8 @@ import { defineTool } from "../bridge.types";
 
 const id = z.string().uuid();
 const READ = PERMISSIONS.SIGNAGE_READ_ANY;
-const WRITE = PERMISSIONS.SIGNAGE_WRITE_ANY;
+/** The routes also hold a person who was only given areas to their own screens and folders (SignageAccess). */
+const WRITE = PERMISSIONS.SIGNAGE_WRITE_AREA;
 // The create schema carries cross-field checks (the route still applies them); the tool's input is the plain object.
 
 /**
@@ -99,6 +100,16 @@ export const SIGNAGE_TOOLS = [
     input: z.object({}),
   }),
   defineTool({
+    name: "signage_playlist_folders_list",
+    title: "Signage playlist folders",
+    description: "The folders playlists are kept in (parentId null = top level). signage_playlists_list gives each playlist's folderId. They only organize; a separate tree from the media folders.",
+    cls: "read",
+    method: "GET",
+    path: "/signage/playlist-folders",
+    permissions: [READ],
+    input: z.object({}),
+  }),
+  defineTool({
     name: "signage_playlists_list",
     title: "Signage playlists",
     description: "Every playlist with its items in order (media, seconds each, enabled, date window).",
@@ -121,7 +132,7 @@ export const SIGNAGE_TOOLS = [
   defineTool({
     name: "signage_playlists_create",
     title: "Add a signage playlist",
-    description: "Add a playlist, in order. Each item names one file (mediaId from signage_media_list) or a whole folder with its subfolders (folderId from signage_folders_list), with an optional number of seconds (pictures; videos play their length).",
+    description: "Add a playlist, in order. Each item names one file (mediaId from signage_media_list) or a whole folder with its subfolders (folderId from signage_folders_list), with an optional number of seconds (pictures; videos play their length). The playlist's own folderId is a playlist folder (signage_playlist_folders_list; null = top level); someone who may change only some areas must name one of theirs.",
     cls: "write",
     method: "POST",
     path: "/signage/playlists",
@@ -131,7 +142,7 @@ export const SIGNAGE_TOOLS = [
   defineTool({
     name: "signage_playlists_update",
     title: "Change a signage playlist",
-    description: "Rename a playlist or replace its items (the whole list, in the new order).",
+    description: "Rename a playlist, move it to another playlist folder (folderId) or replace its items (the whole list, in the new order).",
     cls: "write",
     method: "PATCH",
     path: "/signage/playlists/:id",

@@ -195,7 +195,7 @@ export const MODULES: readonly ModuleDefinition[] = [
     tiers: ["user", "moderator", "admin"],
     permissionsByTier: {
       user: [PERMISSIONS.SIGNAGE_READ_ANY],
-      moderator: [PERMISSIONS.SIGNAGE_WRITE_ANY],
+      moderator: [PERMISSIONS.SIGNAGE_WRITE_ANY, PERMISSIONS.SIGNAGE_WRITE_AREA],
       admin: [PERMISSIONS.SIGNAGE_ADMIN],
     },
   },

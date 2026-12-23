@@ -4,7 +4,7 @@ import { Suspense, useCallback, useEffect, useId, useMemo, useRef, useState } fr
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Clapperboard, Folder, FolderInput, FolderPlus, Pencil, Trash2, Upload } from "lucide-react";
-import { SIGNAGE_LIMITS, signageFolderChain, signageFolderMedia, signageFolderPath, signageFolderSubtree, sortSignageFolders, type SignageFolder, type SignageMedia } from "@lampstand/shared";
+import { SIGNAGE_LIMITS, signageFolderChain, signageFolderMedia, mayChangeInSignageFolder, mayChangeSignageFolder, signageFolderPath, sortSignageFolders, type SignageFolder, type SignageMedia } from "@lampstand/shared";
 import { PageTitle } from "@/components/page-title";
 import { sendJson } from "@/components/assets-ui";
 import { usePoll } from "@/lib/use-poll";
@@ -12,7 +12,7 @@ import { aspectOf, justifiedRows } from "@/lib/justified-rows";
 import { Modal } from "../../monitoring/network-cisco/cisco-ui";
 import { ErrorLine, Forbidden, Label, btnCls, bytes, dangerCls, inputCls, primaryCls, seconds, useSignagePerms } from "../signage-ui";
 import { UploadList, useFileDrop, useMediaUploads } from "../media-upload";
-import { FolderSelect, TOP_LEVEL } from "../media-folders";
+import { FolderModal, FolderSelect, TOP_LEVEL } from "../media-folders";
 import { FolderTree, MEDIA_DRAG, folderHref } from "./folder-tree";
 
 const STATUS_TEXT: Record<SignageMedia["status"], string> = {
@@ -65,7 +65,12 @@ function MediaLibrary() {
   const current = folders.find((f) => f.id === asked) ?? null;
   const here = current?.id ?? null;
   useEffect(() => setSelected([]), [here, filter]);
-  const drop = useFileDrop(perms.write, (files) => upload(files, here));
+  // Everything, or what is in the folders the person's groups were given.
+  const mayChange = (folderId: string | null) => mayChangeInSignageFolder(perms.scope, "media", folderId);
+  const only = perms.scope.all ? undefined : perms.scope.mediaFolders;
+  const anyFolder = perms.scope.all || perms.scope.mediaFolders.length > 0;
+  const canHere = mayChange(here);
+  const drop = useFileDrop(canHere, (files) => upload(files, here));
 
   async function remove(m: SignageMedia) {
     const plays = m.usedBy.filter((u) => u.viaFolder).map((u) => u.playlistName);
@@ -112,7 +117,8 @@ function MediaLibrary() {
   const q = filter.trim().toLowerCase();
   const shown = (rows ?? []).filter((m) => (q ? m.name.toLowerCase().includes(q) : m.folderId === here));
   const shownFolders = sortSignageFolders(folders).filter((f) => (q ? f.name.toLowerCase().includes(q) : f.parentId === here));
-  const picked = selected.filter((id) => shown.some((m) => m.id === id));
+  const changeable = shown.filter((m) => mayChange(m.folderId));
+  const picked = selected.filter((id) => changeable.some((m) => m.id === id));
 
   return (
     <div className="space-y-6">
@@ -123,7 +129,7 @@ function MediaLibrary() {
             Pictures (JPEG, PNG, WebP, HEIC) and videos (MP4, MOV, most others) up to {bytes(SIGNAGE_LIMITS.maxUploadBytes)}. Each is converted once to suit a 1080p TV; sound is removed.
           </p>
         </div>
-        {perms.write ? (
+        {canHere ? (
           <div className="flex gap-2">
             <button type="button" className={btnCls} onClick={() => setFolderForm("new")}>
               <FolderPlus className="h-4 w-4" aria-hidden /> New folder
@@ -135,7 +141,21 @@ function MediaLibrary() {
         ) : null}
       </div>
 
-      {perms.write ? (
+      {!canHere && anyFolder ? (
+        <p className="text-sm text-slate-600 dark:text-slate-300">
+          You can see all media and change what is in:{" "}
+          {sortSignageFolders(folders.filter((f) => mayChange(f.id) && !mayChange(f.parentId))).map((f, i) => (
+            <span key={f.id}>
+              {i ? ", " : ""}
+              <Link href={folderHref(f.id)} className="text-brand-600 underline hover:no-underline dark:text-brand-400">
+                {signageFolderPath(f.id, folders)}
+              </Link>
+            </span>
+          ))}
+          . Open one to upload into it.
+        </p>
+      ) : null}
+      {canHere ? (
         <div
           {...drop.props}
           className={`rounded-md border-2 border-dashed p-4 text-center text-sm ${drop.dragging ? "border-brand-500 bg-brand-50 text-slate-700 dark:bg-brand-950 dark:text-slate-200" : "border-slate-300 text-slate-600 dark:border-slate-700 dark:text-slate-300"}`}
@@ -165,8 +185,8 @@ function MediaLibrary() {
 
       <div className="flex flex-col gap-4 md:flex-row md:items-start">
         <div className="md:sticky md:top-[calc(var(--header-h,0px)+1rem)] md:w-64 md:shrink-0">
-          <FolderTree folders={folders} media={rows ?? []} current={here} onOpen={() => setFilter("")} onDrop={perms.write ? (folderId, ids) => void moveTo(folderId, ids) : undefined} />
-          {perms.write ? <p className="mt-1 hidden text-xs text-slate-500 dark:text-slate-400 md:block">Drag media onto a folder to move it there.</p> : null}
+          <FolderTree folders={folders} countIn={(id) => (id ? signageFolderMedia(id, folders, rows ?? []).length : (rows?.length ?? 0))} current={here} onOpen={() => setFilter("")} onDrop={anyFolder ? (folderId, ids) => void moveTo(folderId, ids) : undefined} canDrop={mayChange} />
+          {anyFolder ? <p className="mt-1 hidden text-xs text-slate-500 dark:text-slate-400 md:block">Drag media onto a folder to move it there.</p> : null}
           <p role="status" className="mt-1 text-xs text-slate-600 dark:text-slate-300">
             {movedNote}
           </p>
@@ -188,7 +208,7 @@ function MediaLibrary() {
               )}
             </span>
           ))}
-          {current && perms.write ? (
+          {current && mayChangeSignageFolder(perms.scope, "media", current) ? (
             <span className="ml-2 inline-flex gap-1">
               <button type="button" className={btnCls} onClick={() => setFolderForm(current)}>
                 <Pencil className="h-3.5 w-3.5" aria-hidden /> Rename or move folder
@@ -226,10 +246,10 @@ function MediaLibrary() {
         </ul>
       ) : null}
 
-      {perms.write && shown.length ? (
+      {changeable.length ? (
         <div className="flex flex-wrap items-center gap-2 text-sm" aria-live="polite">
-          <button type="button" className={btnCls} onClick={() => setSelected(picked.length === shown.length ? [] : shown.map((m) => m.id))}>
-            {picked.length === shown.length ? "Clear selection" : "Select all"}
+          <button type="button" className={btnCls} onClick={() => setSelected(picked.length === changeable.length ? [] : changeable.map((m) => m.id))}>
+            {picked.length === changeable.length ? "Clear selection" : "Select all"}
           </button>
           {picked.length ? (
             <button type="button" className={primaryCls} onClick={() => setMoving(picked)}>
@@ -249,7 +269,7 @@ function MediaLibrary() {
         <MediaRows
           items={shown}
           folders={q ? folders : null}
-          write={perms.write}
+          canChange={(m) => mayChange(m.folderId)}
           selected={picked}
           onSelect={(id) => setSelected((x) => (x.includes(id) ? x.filter((y) => y !== id) : [...x, id]))}
           onRename={setEditing}
@@ -274,6 +294,7 @@ function MediaLibrary() {
           folder={folderForm === "new" ? null : folderForm}
           parent={here}
           folders={folders}
+          only={only}
           onClose={() => setFolderForm(null)}
           onSaved={() => {
             setFolderForm(null);
@@ -286,6 +307,7 @@ function MediaLibrary() {
           ids={moving}
           from={here}
           folders={folders}
+          only={only}
           onClose={() => setMoving(null)}
           onSaved={() => {
             setMoving(null);
@@ -298,51 +320,12 @@ function MediaLibrary() {
   );
 }
 
-function FolderModal({ folder, parent, folders, onClose, onSaved }: { folder: SignageFolder | null; parent: string | null; folders: SignageFolder[]; onClose: () => void; onSaved: () => void }) {
-  const ids = { name: useId(), parent: useId() };
-  const [name, setName] = useState(folder?.name ?? "");
-  const [parentId, setParentId] = useState(folder ? folder.parentId : parent);
-  const [err, setErr] = useState<string | null>(null);
-  async function submit(e: React.FormEvent) {
-    e.preventDefault();
-    try {
-      await sendJson(folder ? `/api/signage/folders/${folder.id}` : "/api/signage/folders", folder ? "PATCH" : "POST", { name: name.trim(), parentId });
-      onSaved();
-    } catch (e2) {
-      setErr((e2 as Error).message);
-    }
-  }
-  return (
-    <Modal title={folder ? "Rename or move folder" : "New folder"} onClose={onClose}>
-      <form onSubmit={submit} className="space-y-3">
-        <div>
-          <Label htmlFor={ids.name}>Name</Label>
-          <input id={ids.name} className={inputCls} value={name} onChange={(e) => setName(e.target.value)} maxLength={120} required />
-        </div>
-        <div>
-          <Label htmlFor={ids.parent}>Inside</Label>
-          <FolderSelect id={ids.parent} folders={folders} value={parentId} onChange={setParentId} exclude={folder ? signageFolderSubtree(folder.id, folders) : undefined} />
-        </div>
-        <ErrorLine text={err} />
-        <div className="flex justify-end gap-2">
-          <button type="button" className={btnCls} onClick={onClose}>
-            Cancel
-          </button>
-          <button type="submit" className={primaryCls} disabled={!name.trim()}>
-            Save
-          </button>
-        </div>
-      </form>
-    </Modal>
-  );
-}
-
 /** The API takes 500 at a time. */
 async function sendMove(ids: string[], folderId: string | null) {
   for (let i = 0; i < ids.length; i += 500) await sendJson("/api/signage/media/move", "POST", { mediaIds: ids.slice(i, i + 500), folderId });
 }
 
-function MoveModal({ ids, from, folders, onClose, onSaved }: { ids: string[]; from: string | null; folders: SignageFolder[]; onClose: () => void; onSaved: () => void }) {
+function MoveModal({ ids, from, folders, only, onClose, onSaved }: { ids: string[]; from: string | null; folders: SignageFolder[]; only?: readonly string[]; onClose: () => void; onSaved: () => void }) {
   const id = useId();
   const [folderId, setFolderId] = useState(from);
   const [err, setErr] = useState<string | null>(null);
@@ -360,7 +343,7 @@ function MoveModal({ ids, from, folders, onClose, onSaved }: { ids: string[]; fr
       <form onSubmit={submit} className="space-y-3">
         <div>
           <Label htmlFor={id}>To</Label>
-          <FolderSelect id={id} folders={folders} value={folderId} onChange={setFolderId} />
+          <FolderSelect id={id} folders={folders} value={folderId} onChange={setFolderId} only={only} />
         </div>
         <p className="text-xs text-slate-500 dark:text-slate-400">A playlist that includes a folder follows what is in it, so screens may change.</p>
         <ErrorLine text={err} />
@@ -400,7 +383,7 @@ function useWidth<T extends HTMLElement>(): [React.RefObject<T | null>, number] 
  * always on touch screens, which have no hover; a problem (conversion failed, file missing) is always shown.
  */
 interface TileActions {
-  write: boolean;
+  canChange: (m: SignageMedia) => boolean;
   onSelect: (id: string) => void;
   onRename: (m: SignageMedia) => void;
   onDelete: (m: SignageMedia) => void;
@@ -430,7 +413,8 @@ function MediaRows({ items, folders, selected, ...actions }: { items: SignageMed
 
 const reveal = "opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100 [@media(hover:none)]:opacity-100";
 
-function MediaTile({ m, width, height, where, selected, dragIds, write, onSelect, onRename, onDelete }: { m: SignageMedia; width: number; height: number; where: string | null; selected: boolean; dragIds: string[] } & TileActions) {
+function MediaTile({ m, width, height, where, selected, dragIds, canChange, onSelect, onRename, onDelete }: { m: SignageMedia; width: number; height: number; where: string | null; selected: boolean; dragIds: string[] } & TileActions) {
+  const write = canChange(m);
   const problem = m.status === "failed" || m.status === "missing";
   const kindDims = [m.kind === "video" ? "Video" : "Picture", m.width && m.height ? `${m.width}x${m.height}` : null].filter(Boolean).join(" ");
   const used = m.usedBy.length ? `In ${m.usedBy.map((u) => u.playlistName).join(", ")}` : "Not in a playlist";
