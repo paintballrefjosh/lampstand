@@ -1,4 +1,6 @@
 /**
+ * Folders of media and of playlists (two separate trees with the same rules). Playlist folders only organize.
+ *
  * Media folders (docs/signage.md "Media folders"). A folder only organizes the library, except that a playlist item may
  * name one: it then plays every file in it and in its subfolders, as the folder is at the time. Pure, used by the API
  * (compiler, playlist answers) and by the pages.

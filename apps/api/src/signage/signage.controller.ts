@@ -27,6 +27,7 @@ import { SignageService } from "./signage.service";
 import { SignageCompiler } from "./compiler.service";
 import { SignageMediaService } from "./media.service";
 import { SignageFolderService } from "./folders.service";
+import { SignageAccess } from "./access.service";
 import { SignageDevices } from "./devices.service";
 
 export function parse<T>(schema: { safeParse: (v: unknown) => { success: true; data: T } | { success: false; error: { flatten: () => unknown } } }, body: unknown): T {
@@ -53,7 +54,8 @@ function parseRange(header: string | undefined): { start: number; end?: number }
 /**
  * Signage content (docs/signage.md section 9): media, playlists, screens, screen groups, schedules (one-time and repeating) and power
  * schedules. Reading is the module's user tier, changing content the moderator tier; screens (which TV, which Roku) are
- * the admin tier because they describe equipment.
+ * the admin tier because they describe equipment. A route asking for SIGNAGE_WRITE_AREA also lets a viewer in whose group
+ * was given areas, so it must ask `access` what they may touch before it writes.
  */
 @Controller("signage")
 export class SignageController {
@@ -63,6 +65,7 @@ export class SignageController {
     private readonly media: SignageMediaService,
     private readonly folders: SignageFolderService,
     private readonly devices: SignageDevices,
+    private readonly access: SignageAccess,
   ) {}
 
   /** The screens with their screen check (a screen with no Pi has none). */
@@ -83,9 +86,10 @@ export class SignageController {
   @Post("media")
   @SessionOnly()
   @HttpCode(202)
-  @RequirePermissions(PERMISSIONS.SIGNAGE_WRITE_ANY)
+  @RequirePermissions(PERMISSIONS.SIGNAGE_WRITE_AREA)
   @Audited({ action: "signage.media.upload", resourceType: "signage_media" })
   async upload(@CurrentUser() user: AuthenticatedUser, @Req() req: FastifyRequest, @Query("folderId", new ParseUUIDPipe({ optional: true })) folderId?: string) {
+    await this.access.inFolders(user, "media", folderId ?? null);
     const part = await (req as FastifyRequest & {
       file: (opts?: { limits?: { fileSize?: number } }) => Promise<{ filename: string; mimetype: string; file: NodeJS.ReadableStream & { truncated?: boolean } } | undefined>;
     }).file({ limits: { fileSize: SIGNAGE_LIMITS.maxUploadBytes } });
@@ -100,10 +104,12 @@ export class SignageController {
 
   @Post("media/move")
   @HttpCode(200)
-  @RequirePermissions(PERMISSIONS.SIGNAGE_WRITE_ANY)
+  @RequirePermissions(PERMISSIONS.SIGNAGE_WRITE_AREA)
   @Audited({ action: "signage.media.move", resourceType: "signage_media" })
-  moveMedia(@Body() body: unknown) {
-    return this.folders.moveMedia(parse(moveSignageMediaSchema, body));
+  async moveMedia(@Body() body: unknown, @CurrentUser() user: AuthenticatedUser) {
+    const input = parse(moveSignageMediaSchema, body);
+    await this.access.media(user, input.mediaIds, input.folderId);
+    return this.folders.moveMedia(input);
   }
 
   // ------------------------------------------------------------ media folders
@@ -115,23 +121,28 @@ export class SignageController {
   }
 
   @Post("folders")
-  @RequirePermissions(PERMISSIONS.SIGNAGE_WRITE_ANY)
+  @RequirePermissions(PERMISSIONS.SIGNAGE_WRITE_AREA)
   @Audited({ action: "signage.folder.create", resourceType: "signage_folder" })
-  createFolder(@Body() body: unknown) {
-    return this.folders.create(parse(createSignageFolderSchema, body));
+  async createFolder(@Body() body: unknown, @CurrentUser() user: AuthenticatedUser) {
+    const input = parse(createSignageFolderSchema, body);
+    await this.access.inFolders(user, "media", input.parentId);
+    return this.folders.create(input);
   }
 
   @Patch("folders/:id")
-  @RequirePermissions(PERMISSIONS.SIGNAGE_WRITE_ANY)
+  @RequirePermissions(PERMISSIONS.SIGNAGE_WRITE_AREA)
   @Audited({ action: "signage.folder.update", resourceType: "signage_folder", resourceIdFromParams: idParam })
-  updateFolder(@Param("id", ParseUUIDPipe) id: string, @Body() body: unknown) {
-    return this.folders.update(id, parse(updateSignageFolderSchema, body));
+  async updateFolder(@Param("id", ParseUUIDPipe) id: string, @Body() body: unknown, @CurrentUser() user: AuthenticatedUser) {
+    const input = parse(updateSignageFolderSchema, body);
+    await this.access.folder(user, "media", id, input.parentId);
+    return this.folders.update(id, input);
   }
 
   @Delete("folders/:id")
-  @RequirePermissions(PERMISSIONS.SIGNAGE_WRITE_ANY)
+  @RequirePermissions(PERMISSIONS.SIGNAGE_WRITE_AREA)
   @Audited({ action: "signage.folder.delete", resourceType: "signage_folder", resourceIdFromParams: idParam })
-  async deleteFolder(@Param("id", ParseUUIDPipe) id: string) {
+  async deleteFolder(@Param("id", ParseUUIDPipe) id: string, @CurrentUser() user: AuthenticatedUser) {
+    await this.access.folder(user, "media", id);
     await this.folders.remove(id);
     return { ok: true };
   }
@@ -143,16 +154,19 @@ export class SignageController {
   }
 
   @Patch("media/:id")
-  @RequirePermissions(PERMISSIONS.SIGNAGE_WRITE_ANY)
+  @RequirePermissions(PERMISSIONS.SIGNAGE_WRITE_AREA)
   @Audited({ action: "signage.media.update", resourceType: "signage_media", resourceIdFromParams: idParam })
-  renameMedia(@Param("id", ParseUUIDPipe) id: string, @Body() body: unknown) {
-    return this.media.rename(id, parse(updateSignageMediaSchema, body).name);
+  async renameMedia(@Param("id", ParseUUIDPipe) id: string, @Body() body: unknown, @CurrentUser() user: AuthenticatedUser) {
+    const { name } = parse(updateSignageMediaSchema, body);
+    await this.access.media(user, [id]);
+    return this.media.rename(id, name);
   }
 
   @Delete("media/:id")
-  @RequirePermissions(PERMISSIONS.SIGNAGE_WRITE_ANY)
+  @RequirePermissions(PERMISSIONS.SIGNAGE_WRITE_AREA)
   @Audited({ action: "signage.media.delete", resourceType: "signage_media", resourceIdFromParams: idParam })
-  async deleteMedia(@Param("id", ParseUUIDPipe) id: string) {
+  async deleteMedia(@Param("id", ParseUUIDPipe) id: string, @CurrentUser() user: AuthenticatedUser) {
+    await this.access.media(user, [id]);
     await this.media.remove(id);
     return { ok: true };
   }
@@ -190,10 +204,12 @@ export class SignageController {
   }
 
   @Post("playlists")
-  @RequirePermissions(PERMISSIONS.SIGNAGE_WRITE_ANY)
+  @RequirePermissions(PERMISSIONS.SIGNAGE_WRITE_AREA)
   @Audited({ action: "signage.playlist.create", resourceType: "signage_playlist" })
-  createPlaylist(@Body() body: unknown, @CurrentUser() user: AuthenticatedUser) {
-    return this.content.createPlaylist(parse(createSignagePlaylistSchema, body), user.id);
+  async createPlaylist(@Body() body: unknown, @CurrentUser() user: AuthenticatedUser) {
+    const input = parse(createSignagePlaylistSchema, body);
+    await this.access.inFolders(user, "playlist", input.folderId);
+    return this.content.createPlaylist(input, user.id);
   }
 
   @Get("playlists/:id")
@@ -203,17 +219,55 @@ export class SignageController {
   }
 
   @Patch("playlists/:id")
-  @RequirePermissions(PERMISSIONS.SIGNAGE_WRITE_ANY)
+  @RequirePermissions(PERMISSIONS.SIGNAGE_WRITE_AREA)
   @Audited({ action: "signage.playlist.update", resourceType: "signage_playlist", resourceIdFromParams: idParam })
-  updatePlaylist(@Param("id", ParseUUIDPipe) id: string, @Body() body: unknown) {
-    return this.content.updatePlaylist(id, parse(updateSignagePlaylistSchema, body));
+  async updatePlaylist(@Param("id", ParseUUIDPipe) id: string, @Body() body: unknown, @CurrentUser() user: AuthenticatedUser) {
+    const input = parse(updateSignagePlaylistSchema, body);
+    await this.access.playlist(user, id, input.folderId);
+    return this.content.updatePlaylist(id, input);
   }
 
   @Delete("playlists/:id")
-  @RequirePermissions(PERMISSIONS.SIGNAGE_WRITE_ANY)
+  @RequirePermissions(PERMISSIONS.SIGNAGE_WRITE_AREA)
   @Audited({ action: "signage.playlist.delete", resourceType: "signage_playlist", resourceIdFromParams: idParam })
-  async deletePlaylist(@Param("id", ParseUUIDPipe) id: string) {
+  async deletePlaylist(@Param("id", ParseUUIDPipe) id: string, @CurrentUser() user: AuthenticatedUser) {
+    await this.access.deletePlaylist(user, id);
     await this.content.deletePlaylist(id);
+    return { ok: true };
+  }
+
+  // ------------------------------------------------------------ playlist folders
+
+  @Get("playlist-folders")
+  @RequirePermissions(PERMISSIONS.SIGNAGE_READ_ANY)
+  listPlaylistFolders() {
+    return this.folders.list("playlist");
+  }
+
+  @Post("playlist-folders")
+  @RequirePermissions(PERMISSIONS.SIGNAGE_WRITE_AREA)
+  @Audited({ action: "signage.playlist_folder.create", resourceType: "signage_playlist_folder" })
+  async createPlaylistFolder(@Body() body: unknown, @CurrentUser() user: AuthenticatedUser) {
+    const input = parse(createSignageFolderSchema, body);
+    await this.access.inFolders(user, "playlist", input.parentId);
+    return this.folders.create(input, "playlist");
+  }
+
+  @Patch("playlist-folders/:id")
+  @RequirePermissions(PERMISSIONS.SIGNAGE_WRITE_AREA)
+  @Audited({ action: "signage.playlist_folder.update", resourceType: "signage_playlist_folder", resourceIdFromParams: idParam })
+  async updatePlaylistFolder(@Param("id", ParseUUIDPipe) id: string, @Body() body: unknown, @CurrentUser() user: AuthenticatedUser) {
+    const input = parse(updateSignageFolderSchema, body);
+    await this.access.folder(user, "playlist", id, input.parentId);
+    return this.folders.update(id, input, "playlist");
+  }
+
+  @Delete("playlist-folders/:id")
+  @RequirePermissions(PERMISSIONS.SIGNAGE_WRITE_AREA)
+  @Audited({ action: "signage.playlist_folder.delete", resourceType: "signage_playlist_folder", resourceIdFromParams: idParam })
+  async deletePlaylistFolder(@Param("id", ParseUUIDPipe) id: string, @CurrentUser() user: AuthenticatedUser) {
+    await this.access.folder(user, "playlist", id);
+    await this.folders.remove(id, "playlist");
     return { ok: true };
   }
 
@@ -325,32 +379,36 @@ export class SignageController {
   }
 
   @Post("schedules")
-  @RequirePermissions(PERMISSIONS.SIGNAGE_WRITE_ANY)
+  @RequirePermissions(PERMISSIONS.SIGNAGE_WRITE_AREA)
   @Audited({ action: "signage.schedule.create", resourceType: "signage_schedule" })
-  createSchedule(@Body() body: unknown, @CurrentUser() user: AuthenticatedUser) {
-    return this.content.createSchedule(parse(createSignageScheduleSchema, body), user.id);
+  async createSchedule(@Body() body: unknown, @CurrentUser() user: AuthenticatedUser) {
+    const input = parse(createSignageScheduleSchema, body);
+    (await this.access.entryCheck(user))(input.items);
+    return this.content.createSchedule(input, user.id);
   }
 
   @Patch("schedules/:id")
-  @RequirePermissions(PERMISSIONS.SIGNAGE_WRITE_ANY)
+  @RequirePermissions(PERMISSIONS.SIGNAGE_WRITE_AREA)
   @Audited({ action: "signage.schedule.update", resourceType: "signage_schedule", resourceIdFromParams: idParam })
-  updateSchedule(@Param("id", ParseUUIDPipe) id: string, @Body() body: unknown) {
-    return this.content.updateSchedule(id, parse(updateSignageScheduleSchema, body));
+  async updateSchedule(@Param("id", ParseUUIDPipe) id: string, @Body() body: unknown, @CurrentUser() user: AuthenticatedUser) {
+    return this.content.updateSchedule(id, parse(updateSignageScheduleSchema, body), await this.access.entryCheck(user));
   }
 
   @Delete("schedules/:id")
-  @RequirePermissions(PERMISSIONS.SIGNAGE_WRITE_ANY)
+  @RequirePermissions(PERMISSIONS.SIGNAGE_WRITE_AREA)
   @Audited({ action: "signage.schedule.delete", resourceType: "signage_schedule", resourceIdFromParams: idParam })
-  async deleteSchedule(@Param("id", ParseUUIDPipe) id: string) {
+  async deleteSchedule(@Param("id", ParseUUIDPipe) id: string, @CurrentUser() user: AuthenticatedUser) {
+    await this.access.schedule(user, id);
     await this.content.deleteSchedule(id);
     return { ok: true };
   }
 
   /** "End now" for a one-time entry: its end moves to this moment (one that has not started is removed instead). */
   @Post("schedules/:id/end")
-  @RequirePermissions(PERMISSIONS.SIGNAGE_WRITE_ANY)
+  @RequirePermissions(PERMISSIONS.SIGNAGE_WRITE_AREA)
   @Audited({ action: "signage.schedule.end", resourceType: "signage_schedule", resourceIdFromParams: idParam })
-  endSchedule(@Param("id", ParseUUIDPipe) id: string) {
+  async endSchedule(@Param("id", ParseUUIDPipe) id: string, @CurrentUser() user: AuthenticatedUser) {
+    await this.access.schedule(user, id);
     return this.content.endSchedule(id);
   }
 

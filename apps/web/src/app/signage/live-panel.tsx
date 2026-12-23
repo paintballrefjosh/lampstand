@@ -87,15 +87,16 @@ export function LivePanel({ screen, write }: { screen: SignageScreen; write: boo
   );
 }
 
-/** Both buttons for every screen with a live feed, or one screen group's. */
-export function LiveAllBar({ screens, groups }: { screens: SignageScreen[]; groups: SignageScreenGroup[] }) {
+/** Both buttons for every screen with a live feed, or one screen group's. `only`: the groups the person may switch (then never every screen). */
+export function LiveAllBar({ screens, groups, only }: { screens: SignageScreen[]; groups: SignageScreenGroup[]; only?: readonly string[] }) {
   const live = screens.filter((s) => s.liveInput && s.enabled);
-  const usable = groups.filter((g) => live.some((s) => s.groupIds.includes(g.id)));
-  const [groupId, setGroupId] = useState("");
+  const usable = groups.filter((g) => live.some((s) => s.groupIds.includes(g.id)) && (!only || only.includes(g.id)));
+  const [picked, setGroupId] = useState("");
+  const groupId = picked || (only ? (usable[0]?.id ?? "") : "");
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
-  if (!live.length) return null;
+  if (!live.length || (only && !usable.length)) return null;
 
   async function go(target: SignageLiveTarget) {
     setBusy(true);
@@ -114,12 +115,12 @@ export function LiveAllBar({ screens, groups }: { screens: SignageScreen[]; grou
   }
 
   return (
-    <section aria-label="Live feed on every screen" className="space-y-2 rounded-lg border border-slate-300 p-4 dark:border-slate-800">
+    <section aria-label={only ? "Live feed on your screen groups" : "Live feed on every screen"} className="space-y-2 rounded-lg border border-slate-300 p-4 dark:border-slate-800">
       <div className="flex flex-wrap items-center gap-2">
         <h2 className="mr-2 text-base font-semibold text-slate-900 dark:text-slate-100">Live feed</h2>
         {usable.length ? (
           <select aria-label="Which screens" className={`${inputCls} w-auto`} value={groupId} onChange={(e) => setGroupId(e.target.value)}>
-            <option value="">Every screen with a live feed ({live.length})</option>
+            {only ? null : <option value="">Every screen with a live feed ({live.length})</option>}
             {usable.map((g) => (
               <option key={g.id} value={g.id}>
                 {g.name}

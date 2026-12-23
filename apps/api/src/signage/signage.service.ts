@@ -40,6 +40,7 @@ import {
   expandSignagePlaylistItems,
   signageFolderMedia,
   signageFolderPath,
+  type SignageAreaType,
   type SignageFolder,
 } from "@lampstand/shared";
 import { DB, type Db } from "../db/db.module";
@@ -55,6 +56,8 @@ import {
   signageOverrides,
   jobState,
   settings,
+  signageAccess,
+  signagePlaylistFolders,
   signagePlaylistItems,
   signageLiveStates,
   signagePlaylists,
@@ -129,6 +132,19 @@ export class SignageService {
     return this.db.select({ id: signageFolders.id, name: signageFolders.name, parentId: signageFolders.parentId }).from(signageFolders);
   }
 
+  playlistFolders(): Promise<SignageFolder[]> {
+    return this.db.select({ id: signagePlaylistFolders.id, name: signagePlaylistFolders.name, parentId: signagePlaylistFolders.parentId }).from(signagePlaylistFolders);
+  }
+
+  private async checkPlaylistFolder(id: string | null | undefined): Promise<void> {
+    if (id && !(await this.playlistFolders()).some((f) => f.id === id)) throw new BadRequestException("That folder no longer exists.");
+  }
+
+  /** The thing is gone, so nobody's areas name it any more. */
+  async removeAreas(type: SignageAreaType, id: string): Promise<void> {
+    await this.db.delete(signageAccess).where(and(eq(signageAccess.targetType, type), eq(signageAccess.targetId, id)));
+  }
+
   private async checkItemTargets(items: SignagePlaylistItemInput[]): Promise<void> {
     const ids = [...new Set(items.map((i) => i.mediaId).filter((x): x is string => !!x))];
     if (ids.length) {
@@ -179,6 +195,7 @@ export class SignageService {
         description: r.description,
         defaultImageDurationS: r.defaultImageDurationS,
         isAdhoc: r.isAdhoc,
+        folderId: r.folderId,
         items: mine.map((x) => {
           const inFolder = x.folderId ? signageFolderMedia(x.folderId, folders, library) : [];
           const m = x.mediaId ? mediaById.get(x.mediaId) : undefined;
@@ -222,7 +239,8 @@ export class SignageService {
 
   async createPlaylist(input: CreateSignagePlaylistInput, userId: string | null): Promise<SignagePlaylist> {
     await this.checkItemTargets(input.items);
-    const [r] = await this.db.insert(signagePlaylists).values({ name: input.name, description: input.description, defaultImageDurationS: input.defaultImageDurationS, isAdhoc: input.isAdhoc, createdBy: userId }).returning();
+    await this.checkPlaylistFolder(input.folderId);
+    const [r] = await this.db.insert(signagePlaylists).values({ name: input.name, description: input.description, defaultImageDurationS: input.defaultImageDurationS, isAdhoc: input.isAdhoc, folderId: input.folderId, createdBy: userId }).returning();
     await this.writeItems(r!.id, input.items);
     await this.markDirty();
     this.searchChanged();
@@ -233,6 +251,7 @@ export class SignageService {
     await this.getPlaylist(id);
     const { items, ...rest } = input;
     if (items) await this.checkItemTargets(items);
+    await this.checkPlaylistFolder(rest.folderId);
     await this.db.update(signagePlaylists).set({ ...rest, updatedAt: new Date() }).where(eq(signagePlaylists.id, id));
     if (items) await this.writeItems(id, items);
     await this.markDirty();
@@ -284,6 +303,7 @@ export class SignageService {
     const res = await this.db.delete(signageGroups).where(eq(signageGroups.id, id)).returning({ id: signageGroups.id });
     if (!res.length) throw new NotFoundException("Screen group not found");
     await this.removeTargetFromSchedules("group", id);
+    await this.removeAreas("screen_group", id);
     await this.db.delete(signagePowerSchedules).where(and(eq(signagePowerSchedules.targetType, "group"), eq(signagePowerSchedules.targetId, id)));
     await this.markDirty();
     this.searchChanged();
@@ -370,6 +390,7 @@ export class SignageService {
     await this.screenRow(id);
     await this.db.delete(signageScreens).where(eq(signageScreens.id, id));
     await this.removeTargetFromSchedules("screen", id);
+    await this.removeAreas("screen", id);
     await this.db.delete(signagePowerSchedules).where(and(eq(signagePowerSchedules.targetType, "screen"), eq(signagePowerSchedules.targetId, id)));
     this.searchChanged();
   }
@@ -486,7 +507,7 @@ export class SignageService {
     });
   }
 
-  private async scheduleDto(id: string): Promise<SignageSchedule> {
+  async scheduleDto(id: string): Promise<SignageSchedule> {
     const s = (await this.listSchedules()).find((x) => x.id === id);
     if (!s) throw new NotFoundException("Schedule entry not found");
     return s;
@@ -577,8 +598,10 @@ export class SignageService {
     return this.scheduleDto(id);
   }
 
-  async updateSchedule(id: string, input: UpdateSignageScheduleInput): Promise<SignageSchedule> {
+  /** `mayChange` is asked about the entry as it is and as it would become; it throws when the person may not. */
+  async updateSchedule(id: string, input: UpdateSignageScheduleInput, mayChange?: (items: SignageScheduleItem[]) => void): Promise<SignageSchedule> {
     const before = await this.scheduleDto(id);
+    mayChange?.(before.items);
     let items: SignageScheduleItem[] = before.items.map(({ targetType, targetId, playlistId }) => ({ targetType, targetId, playlistId }));
     const short = input.targetType !== undefined || input.targetId !== undefined || input.playlistId !== undefined;
     if (input.items && short) throw new BadRequestException("Send either items or targetType, targetId and playlistId, not both");
@@ -589,6 +612,7 @@ export class SignageService {
       const targetType = input.targetType ?? one.targetType;
       items = [{ targetType, targetId: targetType === "all" ? null : input.targetId === undefined ? (input.targetType !== undefined && input.targetType !== one.targetType ? null : one.targetId) : input.targetId, playlistId: input.playlistId ?? one.playlistId }];
     }
+    mayChange?.(items);
     const { items: _i, targetType: _t, targetId: _g, playlistId: _p, ...fields } = input;
     const merged = normaliseSignageSchedule({ ...before, ...fields, items });
     const problem = signageScheduleProblem(merged);

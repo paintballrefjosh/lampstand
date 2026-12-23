@@ -12,6 +12,7 @@ import {
   groups,
   groupMemberships,
   groupModuleAccess,
+  signageAccess,
   userSessions,
 } from "../db/schema";
 import type { AuthenticatedUser } from "./current-user.decorator";
@@ -20,6 +21,7 @@ import { decryptStoredSecret, encryptSecret, isEncrypted } from "../settings/cry
 import {
   MODULES,
   ALL_PERMISSIONS,
+  PERMISSIONS,
   permissionsFor,
   tierRank,
   type ModuleTier,
@@ -175,6 +177,11 @@ export class AuthService implements OnModuleInit {
       const set = new Set<string>();
       for (const [moduleKey, tier] of Object.entries(access)) {
         for (const p of permissionsFor(moduleKey, tier)) set.add(p);
+      }
+      // A Signage viewer whose group was given areas may change content there (SignageAccess says where).
+      if (set.has(PERMISSIONS.SIGNAGE_READ_ANY) && !set.has(PERMISSIONS.SIGNAGE_WRITE_AREA)) {
+        const [area] = await this.db.select({ id: signageAccess.id }).from(signageAccess).where(inArray(signageAccess.groupId, groupIds)).limit(1);
+        if (area) set.add(PERMISSIONS.SIGNAGE_WRITE_AREA);
       }
       permissions = [...set];
     }

@@ -1,16 +1,17 @@
 "use client";
 
-import { use, useCallback, useEffect, useRef, useState } from "react";
+import { use, useCallback, useEffect, useId, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowDown, ArrowLeft, ArrowUp, Folder, ListVideo, Pencil, Plus, Trash2, Upload } from "lucide-react";
-import { SIGNAGE_LIMITS, expandSignagePlaylistItems, signageFolderMedia, signageFolderPath, type SignageFolder, type SignageMedia, type SignagePlaylist, type SignagePlaylistItemInput } from "@lampstand/shared";
+import { SIGNAGE_LIMITS, expandSignagePlaylistItems, mayChangeInSignageFolder, signageFolderMedia, signageFolderPath, sortSignageFolders, type SignageFolder, type SignageMedia, type SignagePlaylist, type SignagePlaylistItemInput } from "@lampstand/shared";
 import { PageTitle } from "@/components/page-title";
 import { GoneNotice } from "@/components/gone-notice";
 import { sendJson } from "@/components/assets-ui";
 import { usePoll } from "@/lib/use-poll";
 import { ErrorLine, Forbidden, Label, btnCls, dangerCls, inputCls, primaryCls, seconds, useSignagePerms } from "../../signage-ui";
 import { UploadList, useFileDrop, useMediaUploads } from "../../media-upload";
+import { FolderSelect } from "../../media-folders";
 import { MediaPicker } from "./media-picker";
 import { PlaylistModal } from "./playlist-modal";
 import { useItemSaving } from "./use-item-saving";
@@ -70,13 +71,20 @@ export default function SignagePlaylistPage({ params }: { params: Promise<{ id: 
   }, []);
   usePoll(loadLibrary, media?.some((m) => m.status === "uploaded" || m.status === "processing") ? 4_000 : 30_000);
 
-  // Files dropped or chosen here go to the top level of the library and onto the end of this playlist.
+  const ro = !pl || !mayChangeInSignageFolder(perms.scope, "playlist", pl.folderId);
+  // Files dropped or chosen here go to the top level of the library (someone who may change only some folders: one of
+  // theirs) and onto the end of this playlist.
+  const mine = perms.scope.all ? null : sortSignageFolders(folders.filter((f) => perms.scope.mediaFolders.includes(f.id)));
+  const [uploadTo, setUploadTo] = useState<string | null>(null);
+  const uploadFolder = mine ? (uploadTo ?? mine[0]?.id ?? null) : null;
+  const canUpload = !ro && (!mine || uploadFolder !== null);
+  const uploadToId = useId();
   const fileRef = useRef<HTMLInputElement>(null);
   const { uploads, upload, busy: uploading, dismiss } = useMediaUploads((m) => {
     setMedia((all) => [...(all ?? []).filter((x) => x.id !== m.id), m]);
     change((r) => (r.length >= SIGNAGE_LIMITS.maxItems ? r : [...r, newRow({ mediaId: m.id, folderId: null })]));
   }, true);
-  const drop = useFileDrop(perms.write, (files) => upload(files, null));
+  const drop = useFileDrop(canUpload, (files) => upload(files, uploadFolder));
 
   const move = (i: number, d: number) =>
     change((r) => {
@@ -89,7 +97,6 @@ export default function SignagePlaylistPage({ params }: { params: Promise<{ id: 
   if (state === "forbidden") return <Forbidden />;
   if (state === "gone") return <GoneNotice what="playlist" backHref="/signage/playlists" backLabel="Playlists" />;
   if (!pl) return <p className="text-sm text-slate-500 dark:text-slate-400">Loading…</p>;
-  const ro = !perms.write;
   const imageS = pl.defaultImageDurationS;
   const byId = new Map((media ?? []).map((m) => [m.id, m]));
   const loop = expandSignagePlaylistItems(rows, folders, media ?? [])
@@ -228,10 +235,22 @@ export default function SignagePlaylistPage({ params }: { params: Promise<{ id: 
             <button type="button" className={btnCls} onClick={() => setPicking(true)}>
               <Plus className="h-4 w-4" aria-hidden /> Add media from library
             </button>
-            <button type="button" className={btnCls} onClick={() => fileRef.current?.click()}>
-              <Upload className="h-4 w-4" aria-hidden /> Upload to this playlist
-            </button>
-            <span className="text-sm text-slate-500 dark:text-slate-400">or drop files anywhere on this page. They are kept at the top level of the Media page.</span>
+            {canUpload ? (
+              <>
+                <button type="button" className={btnCls} onClick={() => fileRef.current?.click()}>
+                  <Upload className="h-4 w-4" aria-hidden /> Upload to this playlist
+                </button>
+                <span className="text-sm text-slate-500 dark:text-slate-400">or drop files anywhere on this page. {mine ? "They are kept in the media folder" : "They are kept at the top level of the Media page."}</span>
+                {mine ? (
+                  <span className="w-56">
+                    <label htmlFor={uploadToId} className="sr-only">
+                      Media folder for uploads
+                    </label>
+                    <FolderSelect id={uploadToId} folders={folders} value={uploadFolder} onChange={setUploadTo} only={perms.scope.mediaFolders} />
+                  </span>
+                ) : null}
+              </>
+            ) : null}
             <input
               ref={fileRef}
               type="file"
@@ -240,7 +259,7 @@ export default function SignagePlaylistPage({ params }: { params: Promise<{ id: 
               className="sr-only"
               aria-label="Choose files to upload to this playlist"
               onChange={(e) => {
-                if (e.target.files?.length) upload(e.target.files, null);
+                if (e.target.files?.length) upload(e.target.files, uploadFolder);
                 e.target.value = "";
               }}
             />
@@ -251,6 +270,7 @@ export default function SignagePlaylistPage({ params }: { params: Promise<{ id: 
       {editing ? (
         <PlaylistModal
           playlist={pl}
+          only={perms.scope.all ? undefined : perms.scope.playlistFolders}
           onClose={() => setEditing(false)}
           onSaved={(p) => {
             setPl(p);

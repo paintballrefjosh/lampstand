@@ -44,7 +44,7 @@ const ROUTES = [
   "/wiki", "/wiki/new", "/wiki/review", "/wiki/templates", "/wiki/import",
   "/checklists", "/printers", "/printers/settings", "/propresenter", "/propresenter/settings", "/planning-center", "/planning-center/settings", "/planning-center/links", "/dns", "/ipam", "/cabinets", "/device-profiles", "/status",
   "/monitoring", "/monitoring/new", "/monitoring/infra", "/monitoring/infra/new", "/monitoring/infra/service-templates", "/monitoring/infra/service-groups", "/monitoring/network", "/monitoring/ups", "/monitoring/alert-channels", "/renewals", "/monitoring/network/vouchers", "/monitoring/settings", "/monitoring/network/settings", "/monitoring/ups/settings", "/dns/settings", "/ipam/settings", "/reports/monthly", "/assistant", "/assets", "/assets/import", "/rooms", "/livestreams", "/livestreams/settings", "/attendance", "/attendance/events", "/attendance/plans", "/attendance/cameras", "/attendance/settings",
-  "/signage", "/signage/schedules", "/signage/playlists", "/signage/media", "/signage/power", "/signage/devices", "/signage/devices?find=1", "/signage/settings", "/signage/security", "/signage/guide",
+  "/signage", "/signage/schedules", "/signage/playlists", "/signage/media", "/signage/power", "/signage/devices", "/signage/devices?find=1", "/signage/settings", "/signage/security", "/signage/access", "/signage/guide",
   "/monitoring/network-cisco", "/monitoring/network-cisco/backups", "/monitoring/network-cisco/drift",
   "/monitoring/network-cisco/lookup", "/monitoring/network-cisco/topology", "/monitoring/network-cisco/vlans",
   "/me", "/me/security", "/me/api-tokens",

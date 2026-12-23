@@ -3,7 +3,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { ChevronLeft, ChevronRight, Plus } from "lucide-react";
-import { describeSignageRepeat, localDate, signagePriorityLabel, type SignagePlaylist, type SignageSchedule, type SignageScreen, type SignageScreenGroup } from "@lampstand/shared";
+import { mayChangeSignageEntry, mayChangeSignageTarget, describeSignageRepeat, localDate, signagePriorityLabel, type SignagePlaylist, type SignageSchedule, type SignageScreen, type SignageScreenGroup } from "@lampstand/shared";
 import { usePoll } from "@/lib/use-poll";
 import { btnCls, entryWhere, useSignageJson, useSignagePerms } from "../signage-ui";
 import { ScheduleModal, type ModalStart } from "./schedule-form";
@@ -69,7 +69,7 @@ export function MonthGrid({
   selected,
   onSelect,
   onPick,
-  canEdit = false,
+  canEdit,
   onAdd,
 }: {
   month: string;
@@ -79,12 +79,13 @@ export function MonthGrid({
   selected: string | null;
   onSelect: (day: string) => void;
   onPick: (o: Occurrence, day: string) => void;
-  /** Someone who may change the schedule: a double click on a day adds to it, and a right click offers the same in a menu. */
-  canEdit?: boolean;
+  /** Whether the person may change this entry (its menu then offers it). */
+  canEdit: (e: SignageSchedule) => boolean;
+  /** Given to someone who may add: a double click on a day adds to it, and a right click offers the same in a menu. */
   onAdd?: (day: string) => void;
 }) {
   const [menu, setMenu] = useState<CalendarMenu | null>(null);
-  const addOn = canEdit && onAdd ? onAdd : null;
+  const addOn = onAdd ?? null;
   return (
     <div className="hidden sm:block">
       <div className="grid grid-cols-7 gap-px overflow-hidden rounded-lg border border-slate-300 bg-slate-300 dark:border-slate-800 dark:bg-slate-800">
@@ -139,7 +140,7 @@ export function MonthGrid({
                   day={day}
                   onPick={onPick}
                   onMenu={
-                    canEdit
+                    canEdit(o.entry)
                       ? (occ, d, at) => {
                           onSelect(d);
                           setMenu({ ...at, title: occ.entry.name, items: [{ label: "Edit event", run: () => onPick(occ, d) }, { label: "Cancel", run: () => undefined }] });
@@ -316,14 +317,14 @@ export function whenText(e: SignageSchedule, tz: string): string {
   return `${describeSignageRepeat(e)}${range}`;
 }
 
-export function DayPanel({ day, items, tz, canEdit, onEdit, onAdd }: { day: string; items: Occurrence[]; tz: string; canEdit: boolean; onEdit: (e: SignageSchedule) => void; onAdd: () => void }) {
+export function DayPanel({ day, items, tz, canEdit, onEdit, onAdd }: { day: string; items: Occurrence[]; tz: string; canEdit: (e: SignageSchedule) => boolean; onEdit: (e: SignageSchedule) => void; onAdd?: () => void }) {
   return (
     <section aria-labelledby="day-panel-title" className="rounded-lg border border-slate-300 p-4 dark:border-slate-800">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 id="day-panel-title" className="text-base font-semibold text-slate-900 dark:text-slate-100">
           {dayTitle(day)}
         </h2>
-        {canEdit ? (
+        {onAdd ? (
           <button type="button" className={btnCls} onClick={onAdd}>
             <Plus className="h-4 w-4" aria-hidden /> Add on this day
           </button>
@@ -349,7 +350,7 @@ export function DayPanel({ day, items, tz, canEdit, onEdit, onAdd }: { day: stri
                   {o.entry.offAtEnd ? " · switches TVs off after" : ""}
                 </p>
               </div>
-              {canEdit ? (
+              {canEdit(o.entry) ? (
                 <button type="button" className={`${btnCls} bg-white/70 dark:bg-slate-900/60`} onClick={() => onEdit(o.entry)} aria-label={`Edit ${o.entry.name}`}>
                   Edit
                 </button>
@@ -362,9 +363,11 @@ export function DayPanel({ day, items, tz, canEdit, onEdit, onAdd }: { day: stri
   );
 }
 
-/** The full month calendar of ONE screen: what plays on it, from its own entries, its groups' and the all-screens ones. Editing needs Signage write. */
+/** The full month calendar of ONE screen: what plays on it, from its own entries, its groups' and the all-screens ones. Editing needs the right to change this screen. */
 export function ScreenCalendar({ screen }: { screen: SignageScreen }) {
   const perms = useSignagePerms();
+  const canEdit = (e: SignageSchedule) => mayChangeSignageEntry(perms.scope, e.items);
+  const canAdd = mayChangeSignageTarget(perms.scope, { targetType: "screen", targetId: screen.id });
   const summary = useSignageJson<{ timezone: string }>("summary");
   const screens = useSignageJson<SignageScreen[]>("screens");
   const groups = useSignageJson<SignageScreenGroup[]>("groups");
@@ -396,7 +399,7 @@ export function ScreenCalendar({ screen }: { screen: SignageScreen }) {
   const open = (entry: SignageSchedule | null, start: ModalStart = { kind: "new", day: selected ?? today ?? undefined, screenId: screen.id }) => setEditing({ entry, start });
   const pick = (o: Occurrence, day: string) => {
     setSelected(day);
-    if (perms.write) open(o.entry);
+    if (canEdit(o.entry)) open(o.entry);
   };
 
   return (
@@ -438,9 +441,9 @@ export function ScreenCalendar({ screen }: { screen: SignageScreen }) {
         <p className="text-sm text-slate-500 dark:text-slate-400">Loading…</p>
       ) : (
         <>
-          <MonthGrid month={month} grid={grid} days={days} today={today!} selected={selected} onSelect={setSelected} onPick={pick} canEdit={perms.write} onAdd={(day) => open(null, { kind: "new", day, screenId: screen.id })} />
+          <MonthGrid month={month} grid={grid} days={days} today={today!} selected={selected} onSelect={setSelected} onPick={pick} canEdit={canEdit} onAdd={canAdd ? (day) => open(null, { kind: "new", day, screenId: screen.id }) : undefined} />
           <MonthAgenda month={month} grid={grid} days={days} today={today!} onPick={pick} />
-          {selected ? <DayPanel day={selected} items={days.get(selected) ?? []} tz={tz} canEdit={perms.write} onEdit={(e) => open(e)} onAdd={() => open(null, { kind: "new", day: selected, screenId: screen.id })} /> : null}
+          {selected ? <DayPanel day={selected} items={days.get(selected) ?? []} tz={tz} canEdit={canEdit} onEdit={(e) => open(e)} onAdd={canAdd ? () => open(null, { kind: "new", day: selected, screenId: screen.id }) : undefined} /> : null}
           <p className="text-xs text-slate-500 dark:text-slate-400">Times are on the site&apos;s clock ({tz}).</p>
         </>
       )}
@@ -450,6 +453,7 @@ export function ScreenCalendar({ screen }: { screen: SignageScreen }) {
           initial={editing.entry}
           start={editing.start}
           tz={tz}
+          scope={perms.scope}
           screens={screens.data ?? []}
           groups={groups.data ?? []}
           playlists={playlists.data ?? []}

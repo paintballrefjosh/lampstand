@@ -159,6 +159,9 @@ export const PERMISSIONS = {
   // groups, TV power/input now, agent releases and the module's settings (the `signage` settings category).
   SIGNAGE_READ_ANY: "signage:read:any",
   SIGNAGE_WRITE_ANY: "signage:write:any",
+  // Change content somewhere: the moderator tier everywhere, and a viewer whose group was given areas (signage_access rows, added
+  // by loadUserById) only there. A route that asks for this must also ask SignageAccess what the person may touch.
+  SIGNAGE_WRITE_AREA: "signage:write:area",
   SIGNAGE_ADMIN: "signage:admin",
 } as const;
 

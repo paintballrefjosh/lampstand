@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useMemo, useState } from "react";
 import { CalendarDays, CalendarRange, ChevronLeft, ChevronRight, List, Megaphone, Plus, Power } from "lucide-react";
-import { localDate, scheduleItemsSummary, type SignagePlaylist, type SignageSchedule, type SignageScreen, type SignageScreenGroup } from "@lampstand/shared";
+import { localDate, mayChangeSignageEntry, scheduleItemsSummary, type SignagePlaylist, type SignageSchedule, type SignageScreen, type SignageScreenGroup } from "@lampstand/shared";
 import { PageTitle } from "@/components/page-title";
 import { sendJson } from "@/components/assets-ui";
 import { usePoll } from "@/lib/use-poll";
@@ -16,6 +16,8 @@ const VIEW_KEY = "lampstand_signage_schedule_view";
 /** One schedule for everything a screen shows: one-time entries and weekly or monthly repeats, drawn as a month calendar. */
 export default function SignageSchedulePage() {
   const perms = useSignagePerms();
+  const canEdit = (e: SignageSchedule) => mayChangeSignageEntry(perms.scope, e.items);
+  const canAdd = perms.scope.all || perms.scope.screens.length + perms.scope.screenGroups.length > 0;
   const [entries, setEntries] = useState<SignageSchedule[] | null>(null);
   const [forbidden, setForbidden] = useState(false);
   const summary = useSignageJson<{ timezone: string }>("summary");
@@ -70,7 +72,7 @@ export default function SignageSchedulePage() {
   const open = (entry: SignageSchedule | null, start: ModalStart = { kind: "new", day: selected ?? today ?? undefined }) => setEditing({ entry, start });
   const pick = (o: Occurrence, day: string) => {
     setSelected(day);
-    if (perms.write) open(o.entry);
+    if (canEdit(o.entry)) open(o.entry);
   };
 
   return (
@@ -82,12 +84,15 @@ export default function SignageSchedulePage() {
             What each screen shows and when: one-time entries (a wedding, a conference, a notice) and weekly or monthly repeats. Where two meet on a screen the higher priority shows, and two at the same
             priority cannot overlap. Outside every entry a screen shows its fallback playlist.
           </p>
+          {canAdd && !perms.write ? <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">You can see every entry and change the ones that are only on your own screens.</p> : null}
         </div>
-        {perms.write ? (
+        {canAdd ? (
           <div className="flex flex-wrap gap-2">
-            <button type="button" className={dangerCls} onClick={() => open(null, { kind: "urgent" })}>
-              <Megaphone className="h-4 w-4" aria-hidden /> Notice on every screen now
-            </button>
+            {perms.write ? (
+              <button type="button" className={dangerCls} onClick={() => open(null, { kind: "urgent" })}>
+                <Megaphone className="h-4 w-4" aria-hidden /> Notice on every screen now
+              </button>
+            ) : null}
             <button type="button" className={primaryCls} onClick={() => open(null)}>
               <Plus className="h-4 w-4" aria-hidden /> Add to the schedule
             </button>
@@ -161,12 +166,12 @@ export default function SignageSchedulePage() {
       {entries === null || !tz || !month ? (
         <p className="text-sm text-slate-500 dark:text-slate-400">Loading…</p>
       ) : view === "list" ? (
-        <ScheduleList entries={shown} tz={tz} canEdit={perms.write} onEdit={(e) => open(e)} />
+        <ScheduleList entries={shown} tz={tz} canEdit={canEdit} onEdit={(e) => open(e)} />
       ) : (
         <>
-          <MonthGrid month={month} grid={grid} days={days} today={today!} selected={selected} onSelect={setSelected} onPick={pick} canEdit={perms.write} onAdd={(day) => open(null, { kind: "new", day })} />
+          <MonthGrid month={month} grid={grid} days={days} today={today!} selected={selected} onSelect={setSelected} onPick={pick} canEdit={canEdit} onAdd={canAdd ? (day) => open(null, { kind: "new", day }) : undefined} />
           <MonthAgenda month={month} grid={grid} days={days} today={today!} onPick={pick} />
-          {selected ? <DayPanel day={selected} items={days.get(selected) ?? []} tz={tz} canEdit={perms.write} onEdit={(e) => open(e)} onAdd={() => open(null, { kind: "new", day: selected })} /> : null}
+          {selected ? <DayPanel day={selected} items={days.get(selected) ?? []} tz={tz} canEdit={canEdit} onEdit={(e) => open(e)} onAdd={canAdd ? () => open(null, { kind: "new", day: selected }) : undefined} /> : null}
           <p className="text-xs text-slate-500 dark:text-slate-400">Times are on the site&apos;s clock ({tz}).</p>
         </>
       )}
@@ -176,6 +181,7 @@ export default function SignageSchedulePage() {
           initial={editing.entry}
           start={editing.start}
           tz={tz}
+          scope={perms.scope}
           screens={screens.data ?? []}
           groups={groups.data ?? []}
           playlists={playlists.data ?? []}
@@ -190,7 +196,7 @@ export default function SignageSchedulePage() {
   );
 }
 
-function ScheduleList({ entries, tz, canEdit, onEdit }: { entries: SignageSchedule[]; tz: string; canEdit: boolean; onEdit: (e: SignageSchedule) => void }) {
+function ScheduleList({ entries, tz, canEdit, onEdit }: { entries: SignageSchedule[]; tz: string; canEdit: (e: SignageSchedule) => boolean; onEdit: (e: SignageSchedule) => void }) {
   const [showEnded, setShowEnded] = useState(false);
   const rows = entries
     .filter((e) => showEnded || e.state !== "ended")
@@ -252,7 +258,7 @@ function ScheduleList({ entries, tz, canEdit, onEdit }: { entries: SignageSchedu
                   <PriorityBadge p={e.priority} />
                 </td>
                 <td className="py-2 text-right">
-                  {canEdit ? (
+                  {canEdit(e) ? (
                     <button type="button" className={btnCls} onClick={() => onEdit(e)} aria-label={`Edit ${e.name}`}>
                       Edit
                     </button>

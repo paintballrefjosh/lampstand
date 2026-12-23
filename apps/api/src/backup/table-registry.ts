@@ -202,6 +202,7 @@ export const TABLE_REGISTRY: Record<string, TableInfo> = {
   // whose file is gone after a restore shows as "missing" and its items are left out of the screens' playlists.
   signage_folders: { policy: "data", group: SIGNAGE, title: "Signage media folders", label: ["name"] },
   signage_media: { policy: "data", group: SIGNAGE, title: "Signage media", label: ["name"], volatile: ["claimed_until"] },
+  signage_playlist_folders: { policy: "data", group: SIGNAGE, title: "Signage playlist folders", label: ["name"] },
   signage_playlists: { policy: "data", group: SIGNAGE, title: "Signage playlists", label: ["name"] },
   signage_playlist_items: { policy: "data", group: SIGNAGE, title: "Signage playlist items", label: ["position"] },
   signage_screens: { policy: "data", group: SIGNAGE, title: "Signage screens", label: ["name"], volatile: ["manifest_dirty_at", "manifest_version", "manifest_compiled_at", "roku_serial"] },
@@ -210,6 +211,7 @@ export const TABLE_REGISTRY: Record<string, TableInfo> = {
   signage_floor_screens: { policy: "data", group: SIGNAGE, title: "Screens placed on floors" },
   signage_groups: { policy: "data", group: SIGNAGE, title: "Screen groups", label: ["name"] },
   signage_screen_groups: { policy: "data", group: SIGNAGE, title: "Screen group members" },
+  signage_access: { policy: "data", group: SIGNAGE, title: "Signage areas groups may change", label: ["target_type"] },
   signage_schedules: { policy: "data", group: SIGNAGE, title: "Signage schedules", label: ["name"] },
   signage_schedule_items: { policy: "data", group: SIGNAGE, title: "Signage schedule items", label: ["target_type"] },
   signage_overrides: { policy: "data", group: SIGNAGE, title: "Signage events (before the merge into schedules)", label: ["name"] },

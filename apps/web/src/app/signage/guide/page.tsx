@@ -20,12 +20,14 @@ export default async function SignageGuidePage() {
   const perms = await viewerPermissions();
   const admin = perms.has(PERMISSIONS.SIGNAGE_ADMIN);
   const write = perms.has(PERMISSIONS.SIGNAGE_WRITE_ANY);
+  const some = !write && perms.has(PERMISSIONS.SIGNAGE_WRITE_AREA);
 
   const contents: GuideEntry[] = [
     { id: "overview", title: "What Signage does" },
     ...(admin ? [{ id: "quick-start", title: "Quick start" }, { id: "provisioning", title: "Adopting a Raspberry Pi" }] : []),
     { id: "day-to-day", title: "Day to day" },
     { id: "live-feed", title: "Switching to the live feed" },
+    ...(admin ? [{ id: "who-may", title: "Letting a group change only some screens" }] : []),
     ...(admin ? [{ id: "device-buttons", title: "The device page buttons" }] : []),
     { id: "troubleshooting", title: "When something is wrong" },
     ...(admin ? [{ id: "settings", title: "Settings reference" }] : []),
@@ -54,7 +56,7 @@ export default async function SignageGuidePage() {
             <strong>Media</strong> are the pictures and videos you upload. They are converted once so every Pi can play them. Folders (and folders inside them) keep a large library tidy: they are shown as a tree beside the files. Make one with <em>New folder</em>. Drag files onto a folder in the tree to move them (dragging a ticked file takes every ticked one), or tick files and use <em>Move</em>. Uploads made inside a folder stay there. <em>Find</em> looks through every folder.
           </li>
           <li>
-            <strong>Playlists</strong> put media in order, with how long each item shows. Add them with <em>Add media from library</em>; changes to the items are saved as you make them, and <em>Edit</em> changes the name, description and default picture time, or deletes the playlist. An item is one file or a whole folder. A folder plays everything in it and in its folders as they are at that moment (its own files first, by name, then each folder inside), so adding, moving or deleting files there changes the screens without editing the playlist. You can also drop files onto a playlist page: they are stored at the top level of Media and added to the end.
+            <strong>Playlists</strong> put media in order, with how long each item shows. Add them with <em>Add media from library</em>; changes to the items are saved as you make them, and <em>Edit</em> changes the name, description and default picture time, or deletes the playlist. An item is one file or a whole folder. A folder plays everything in it and in its folders as they are at that moment (its own files first, by name, then each folder inside), so adding, moving or deleting files there changes the screens without editing the playlist. You can also drop files onto a playlist page: they are stored at the top level of Media (or in your own media folder, if you may change only some) and added to the end. Playlists have folders of their own, which only keep a long list tidy: make one with <em>New folder</em> on the Playlists page, then drag playlists onto it or choose the folder under <em>Edit</em>.
           </li>
           <li>
             <strong>Screens</strong> are the places a TV hangs (Foyer, Cafe). A screen is what you plan for; the Pi behind it can be swapped without changing the plan.
@@ -166,7 +168,13 @@ export default async function SignageGuidePage() {
             : when each TV turns on and off (only when <em>Use power times</em> is on in Signage settings).
           </li>
         </Bullets>
-        {!write ? <p>You can look at all of this; changing it needs the moderator level on Signage.</p> : null}
+        {some ? (
+          <p>
+            You can look at all of this and change your own part: the screens and folders a Signage administrator gave your groups. The buttons appear where you may use them. A schedule entry can be changed when every screen in it is yours; any playlist can play on your screens, but only the playlists and media in your folders can be edited. If one of your playlists is also used on another screen, your changes show there too.
+          </p>
+        ) : !write ? (
+          <p>You can look at all of this; changing it needs the moderator level on Signage, or a Signage administrator can give your group some screens and folders.</p>
+        ) : null}
       </GuideSection>
 
       <GuideSection id="checks" title="Screens that are not doing what is scheduled">
@@ -223,6 +231,21 @@ export default async function SignageGuidePage() {
           <li>A switch that fails is tried three times, then everyone with Signage access is notified: use the TV remote. The screen&apos;s page shows the last switch and anything that would stop the next one.</li>
         </Bullets>
       </GuideSection>
+
+      {admin ? (
+        <GuideSection id="who-may" title="Letting a group change only some screens" adminOnly>
+          <p>
+            Give the group the user level on Signage (Admin, Groups), then choose its areas under <Link href="/signage/access" className={lk}>Settings, Who may change what</Link>: screens, screen groups, playlist folders and media folders. Its members then see everything and change only that.
+          </p>
+          <Bullets>
+            <li>A <strong>screen or screen group</strong> lets them add and change schedule entries that are only on those screens, and switch those screens to and from the live feed. Entries for all screens stay with moderators.</li>
+            <li>A <strong>playlist or media folder</strong> lets them change what is in it and in the folders inside it. The folder itself stays where you put it.</li>
+            <li>A playlist in their folder can be playing on other screens too; their changes show there. Keep playlists used everywhere in a folder of their own.</li>
+            <li>They cannot change screens, screen groups, the floor plan, power times, Pis or settings.</li>
+            <li>Moderators and administrators change everything, whatever is chosen here.</li>
+          </Bullets>
+        </GuideSection>
+      ) : null}
 
       {admin ? (
         <GuideSection id="device-buttons" title="The device page buttons" adminOnly>

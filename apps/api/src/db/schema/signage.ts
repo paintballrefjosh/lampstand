@@ -1,5 +1,6 @@
 import { pgTable, text, boolean, timestamp, uuid, integer, real, jsonb, bigint, index, uniqueIndex, primaryKey, type AnyPgColumn } from "drizzle-orm/pg-core";
 import { users } from "./users";
+import { groups } from "./groups";
 import { locations } from "./assets";
 import type { SignageManifest, SignagePiStatus } from "@lampstand/shared";
 
@@ -50,12 +51,25 @@ export const signageMedia = pgTable(
   (t) => ({ shaIdx: index("signage_media_sha_idx").on(t.sha256), statusIdx: index("signage_media_status_idx").on(t.status) }),
 );
 
+/** A folder of playlists: only for finding them and for giving a group its own (`signage_access`). */
+export const signagePlaylistFolders = pgTable(
+  "signage_playlist_folders",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    name: text("name").notNull(),
+    parentId: uuid("parent_id").references((): AnyPgColumn => signagePlaylistFolders.id),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+  },
+  (t) => ({ parentIdx: index("signage_playlist_folders_parent_idx").on(t.parentId) }),
+);
+
 export const signagePlaylists = pgTable("signage_playlists", {
   id: uuid("id").defaultRandom().primaryKey(),
   name: text("name").notNull(),
   description: text("description").notNull().default(""),
   defaultImageDurationS: real("default_image_duration_s").notNull().default(8),
   isAdhoc: boolean("is_adhoc").notNull().default(false),
+  folderId: uuid("folder_id").references(() => signagePlaylistFolders.id, { onDelete: "set null" }),
   createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
   createdAt: timestamp("created_at").notNull().defaultNow(),
   updatedAt: timestamp("updated_at").notNull().defaultNow(),
@@ -128,6 +142,24 @@ export const signageScreenGroups = pgTable(
       .references(() => signageGroups.id, { onDelete: "cascade" }),
   },
   (t) => ({ pk: primaryKey({ columns: [t.screenId, t.groupId] }), groupIdx: index("signage_screen_groups_group_idx").on(t.groupId) }),
+);
+
+/**
+ * What a group that only views Signage may change (docs/signage.md "Editing only some screens"). `target_id` is a screen, a
+ * screen group, a playlist folder or a media folder (no foreign key: four tables; deleting one removes its rows).
+ */
+export const signageAccess = pgTable(
+  "signage_access",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    groupId: uuid("group_id")
+      .notNull()
+      .references(() => groups.id, { onDelete: "cascade" }),
+    targetType: text("target_type").notNull(),
+    targetId: uuid("target_id").notNull(),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+  },
+  (t) => ({ groupIdx: uniqueIndex("signage_access_group_target_idx").on(t.groupId, t.targetType, t.targetId), targetIdx: index("signage_access_target_idx").on(t.targetType, t.targetId) }),
 );
 
 /**
