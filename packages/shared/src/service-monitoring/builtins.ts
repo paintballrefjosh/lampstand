@@ -8,7 +8,7 @@ import type { ServiceTemplateBody } from "./template";
  *
  * `BUILTIN_TEMPLATE_VERSION` goes up when any built-in changes, so an instance page can say "the template changed".
  */
-export const BUILTIN_TEMPLATE_VERSION = 6;
+export const BUILTIN_TEMPLATE_VERSION = 7;
 
 const port = (def: number) => ({ key: "port", label: "Port", type: "number" as const, default: def });
 const verify = { key: "verify_tls", label: "Check the TLS certificate", type: "bool" as const, default: true, help: "Turn off for a self-signed certificate." };
@@ -937,6 +937,114 @@ const mdadmDetail: ServiceTemplateBody = {
   display: { cards: ["arrays", "inactive", "degraded", "failed_disks", "syncing", "spares"] },
 };
 
+/**
+ * Turns `smartctl -n standby -i -H -A` (ATA, SAS or NVMe text output) into one tab-separated line: key, disk, model, serial,
+ * size, health (passed, failed, asleep or unknown), temperature F, power-on hours, reallocated sectors (SAS: grown defects),
+ * pending sectors, uncorrectable sectors (NVMe: media errors), NVMe wear %, attributes at or below their threshold, NVMe
+ * critical warning (1/0). `-v d=` the device, `t=` its smartctl type, `us=` udev's serial.
+ */
+export const SMART_AWK = String.raw`function val(s) { sub(/^[^:]*: */, "", s); gsub(/\t/, " ", s); return s }
+function int0(s) { gsub(/,/, "", s); return match(s, /^[0-9]+/) ? substr(s, 1, RLENGTH) : "" }
+function f(c) { return c == "" ? "" : int(c * 9 / 5 + 32.5) }
+BEGIN { h = "unknown" }
+/STANDBY|SLEEP mode/ { h = "asleep"; next }
+/^(Device Model|Model Number|Product) *:/ { m = val($0); next }
+/^Serial [Nn]umber *:/ { sn = val($0); next }
+/^(User Capacity|Total NVM Capacity|Namespace 1 Size\/Capacity) *:/ { if (sz == "" && match($0, /\[.*\]/)) sz = substr($0, RSTART + 1, RLENGTH - 2); next }
+/^SMART overall-health self-assessment test result *:/ { h = (val($0) ~ /^PASSED/) ? "passed" : "failed"; next }
+/^SMART Health Status *:/ { h = (val($0) ~ /^OK/) ? "passed" : "failed"; next }
+/^Critical Warning *:/ { cw = (val($0) ~ /^0x0+$/) ? 0 : 1; next }
+/^(Temperature|Current Drive Temperature) *:/ { c = int0(val($0)); next }
+/^Percentage Used *:/ { wear = int0(val($0)); next }
+/^Media and Data Integrity Errors *:/ { un = int0(val($0)); next }
+/^Elements in grown defect list *:/ { re = int0(val($0)); next }
+/^Power On Hours *:/ { hr = int0(val($0)); next }
+/^Accumulated power on time, hours:minutes/ { x = $0; sub(/^.*minutes */, "", x); hr = int0(x); next }
+/^ *[0-9]+ +[A-Za-z_0-9-]+ +0x[0-9a-f]+ / {
+  if ($9 == "FAILING_NOW") bad = bad (bad == "" ? "" : ", ") $2
+  if ($1 == 5) re = int0($10)
+  else if ($1 == 9) hr = int0($10)
+  else if ($1 == 194 || ($1 == 190 && c == "")) c = int0($10)
+  else if ($1 == 197) pe = int0($10)
+  else if ($1 == 198) un = int0($10)
+}
+END {
+  dev = d; sub(/^\/dev\//, "", dev); if (t != "") dev = dev " (" t ")"
+  key = us != "" ? us : (sn != "" ? sn : dev)
+  printf "%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n", key, dev, m, sn != "" ? sn : us, sz, h, f(c), hr, re, pe, un, wear, bad, cw
+}`;
+
+/**
+ * Every disk `smartctl --scan` lists. `-d scsi` is what the scan says of an ordinary SATA disk too, and passing it on would
+ * hide the ATA attributes, so that one is left for smartctl to work out; the others (nvme, megaraid,N, sat) are needed.
+ * udev's serial is the disk's key: a sleeping disk answers with no serial, and device letters move at a restart.
+ */
+export const SMART_COMMAND = String.raw`command -v smartctl >/dev/null || { echo "smartctl is not installed: install the smartmontools package" >&2; exit 1; }; smartctl --scan | while read -r d o t r; do case "$d" in /dev/*) ;; *) continue ;; esac; [ "$o" = "-d" ] && [ "$t" != "scsi" ] || t=; us=$(udevadm info -q property -n "$d" 2>/dev/null </dev/null | sed -n "s/^ID_SERIAL_SHORT=//p" | head -n 1); timeout 15 smartctl -n standby -i -H -A `+"${t:+-d \"$t\"}"+String.raw` "$d" 2>/dev/null </dev/null | awk -v d="$d" -v t="$t" -v us="$us" '`+SMART_AWK+String.raw`'; done`;
+
+const smart: ServiceTemplateBody = {
+  name: "Disk health (SMART, needs sudo)",
+  description:
+    "Each disk's own health report from smartctl (SATA, SAS and NVMe): whether it says it is failing, reallocated, pending and unreadable sectors, wear, temperature and hours, with model and serial number so the right drive is pulled.",
+  needs:
+    "The smartmontools package, and passwordless sudo: sudo commands run as sudo -n sh -c ..., so a sudoers rule can only be written for sh itself, which is root; give the login NOPASSWD only if that is acceptable for it. Nothing is tested or changed on the disks. A sleeping disk is not woken, so while it sleeps its health is not known and an alert about it clears until it wakes. Disks behind a hardware RAID card show only if smartctl --scan lists them.",
+  detect: { units: ["smartmontools", "smartd"] },
+  inputs: [
+    { key: "max_reallocated", label: "Alert above this many reallocated sectors on a disk", type: "number", default: 10, help: "A few that stay the same are common on an old disk; a growing number is not." },
+    { key: "max_temp", label: "Alert when a hard disk or SATA SSD is hotter than (F)", type: "number", default: 131, help: "NVMe disks run hotter and report overheating themselves." },
+    { key: "max_wear", label: "Alert when an NVMe disk has used this much of its rated life (%)", type: "number", default: 90 },
+  ],
+  collect: { disks: { transport: "ssh", command: SMART_COMMAND, sudo: true, timeoutSec: 110, parse: { type: "csv", delimiter: "\t", header: false } } },
+  metrics: {
+    disks: { label: "Disks", from: "disks", agg: "count" },
+    failing: { label: "Failing", from: "disks", where: "c6 == 'failed' || c14 == '1'", agg: "count" },
+    below: { label: "With an attribute at its limit", from: "disks", where: "c13 != ''", agg: "count" },
+    unreadable: { label: "With pending or unreadable sectors", from: "disks", where: "num(c10) > 0 || num(c11) > 0", agg: "count" },
+    reallocated: { label: "Reallocated sectors (most on one disk)", from: "disks", field: "c9", where: "c9 != ''", agg: "max" },
+    hottest: { label: "Hottest disk (not NVMe)", from: "disks", field: "c7", where: "c7 != '' && c14 == ''", agg: "max", unit: "F" },
+    wear: { label: "NVMe wear (highest)", from: "disks", field: "c12", where: "c12 != ''", agg: "max", unit: "%" },
+    asleep: { label: "Asleep", from: "disks", where: "c6 == 'asleep'", agg: "count" },
+    unknown: { label: "Without a health report", from: "disks", where: "c6 == 'unknown'", agg: "count" },
+  },
+  members: {
+    label: "Disks",
+    from: "disks",
+    key: "c1",
+    // A disk that dropped off the bus is no longer listed at all: it stays here marked missing.
+    gone: true,
+    ok: "c6 != 'failed' && c14 != '1' && c13 == '' && !(num(c10) > 0) && !(num(c11) > 0)",
+    columns: {
+      disk: "c2",
+      health: "c14 == '1' ? 'critical warning' : c6",
+      model: "c3 + (c5 != '' ? ', ' + c5 : '')",
+      serial: "c4",
+      reallocated: "c9 != '' ? c9 : '-'",
+      pending: "c10 != '' ? c10 : '-'",
+      unreadable: "c11 != '' ? c11 : '-'",
+      temperature: "c7 != '' ? c7 + ' F' : '-'",
+      hours: "c8 != '' ? c8 : '-'",
+      wear: "c12 != '' ? c12 + '%' : '-'",
+      "at its limit": "c13 != '' ? c13 : '-'",
+    },
+    tone: {
+      health: { critical: "c6 == 'failed' || c14 == '1'" },
+      pending: { warning: "num(c10) > 0" },
+      unreadable: { warning: "num(c11) > 0" },
+      "at its limit": { warning: "c13 != ''" },
+    },
+  },
+  checks: [
+    { id: "failing", expr: "failing > 0", severity: "critical", for: 0, text: "{{failing}} disk(s) report that they are failing: back up and replace" },
+    { id: "gone", expr: "gone > 0", severity: "critical", for: 60, text: "{{gone}} disk(s) no longer listed: failed, unplugged or removed" },
+    { id: "unreadable", expr: "unreadable > 0", severity: "warning", for: 300, text: "{{unreadable}} disk(s) have sectors they cannot read" },
+    { id: "below", expr: "below > 0", severity: "warning", for: 0, text: "{{below}} disk(s) have a SMART attribute at its limit" },
+    { id: "reallocated", expr: "reallocated > inputs.max_reallocated", severity: "warning", for: 0, text: "A disk has {{reallocated}} reallocated sectors" },
+    { id: "wear", expr: "wear >= inputs.max_wear", severity: "warning", for: 0, text: "An NVMe disk has used {{wear}}% of its rated life" },
+    { id: "hot", expr: "hottest > inputs.max_temp", severity: "warning", for: 900, text: "A disk is at {{hottest}} F" },
+    { id: "none", expr: "disks == 0", severity: "warning", for: 300, text: "smartctl lists no disks (a virtual machine has none to report)" },
+  ],
+  display: { cards: ["disks", "failing", "unreadable", "reallocated", "hottest", "wear"], charts: [{ title: "Reallocated sectors", metrics: ["reallocated"] }, { title: "Hottest disk", metrics: ["hottest"] }] },
+};
+
 const zfs: ServiceTemplateBody = {
   name: "ZFS pools",
   description: "Every pool's health and how full it is, from zpool list.",
@@ -1092,6 +1200,7 @@ export const BUILTIN_TEMPLATES: Record<string, ServiceTemplateBody> = {
   postfix,
   mdadm,
   "mdadm-detail": mdadmDetail,
+  smart,
   zfs,
   "systemd-failed": systemdFailed,
   garage,

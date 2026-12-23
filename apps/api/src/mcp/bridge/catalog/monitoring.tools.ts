@@ -482,7 +482,7 @@ export const MONITORING_TOOLS = [
     name: "services_list",
     title: "Monitored services",
     description:
-      "Services watched on infrastructure hosts through templates (HAProxy, keepalived, PostgreSQL, MariaDB, CockroachDB, YugabyteDB, Apache, nginx, Kea, Technitium, Redis/Valkey, RabbitMQ, chrony, Postfix, mdadm, ZFS, systemd failed units, Garage, Meilisearch, custom ones): status (up, degraded, down), the latest metrics, members (backends, standbys, subnets) and which checks hold. Give targetId for one host. Secrets are never returned.",
+      "Services watched on infrastructure hosts through templates (HAProxy, keepalived, PostgreSQL, MariaDB, CockroachDB, YugabyteDB, Apache, nginx, Kea, Technitium, Redis/Valkey, RabbitMQ, chrony, Postfix, mdadm, SMART disk health, ZFS, systemd failed units, Garage, Meilisearch, custom ones): status (up, degraded, down), the latest metrics, members (backends, standbys, subnets) and which checks hold. Give targetId for one host. Secrets are never returned.",
     cls: "read",
     method: "GET",
     path: "/service-monitoring/instances",

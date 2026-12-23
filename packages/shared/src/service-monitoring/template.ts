@@ -75,7 +75,7 @@ export const collectorSchema = z.discriminatedUnion("transport", [
   }),
   z.object({
     transport: z.literal("ssh"),
-    command: text(2000).min(1),
+    command: text(4000).min(1),
     /** The command needs root: it runs through `sudo -n` (passwordless sudo for the host's login), never elevated silently. */
     sudo: z.boolean().optional(),
     parse: parserSchema,
