@@ -317,6 +317,7 @@ async function main() {
   });
 
   // ---- browser sessions ("where you are signed in") ----
+  const { soon } = await import("./soon.mjs");
   async function signInFresh() {
     const j = new Map();
     const { res: csrfRes } = await fetchWithCookies("/api/auth/csrf", {}, j);
@@ -358,7 +359,7 @@ async function main() {
     assert(theirs, `the second browser should be listed with its user agent: ${JSON.stringify(list.map((x) => x.browser))}`);
     const { res: del } = await fetchWithCookies(`/api/v1/me/sessions/${theirs.id}`, { method: "DELETE" }, jar);
     assert(del.status === 200, `DELETE session status ${del.status}`);
-    assert((await fetchWithCookies("/api/v1/me", {}, other)).res.status === 401, "the ended browser should be refused");
+    assert(await soon(async () => (await fetchWithCookies("/api/v1/me", {}, other)).res.status === 401), "the ended browser should be refused");
     assert((await fetchWithCookies("/api/v1/me", {}, jar)).res.status === 200, "this browser must stay signed in");
     const { res: again } = await fetchWithCookies(`/api/v1/me/sessions/${theirs.id}`, { method: "DELETE" }, jar);
     assert(again.status === 404, `ending it twice should be 404, got ${again.status}`);
@@ -373,8 +374,8 @@ async function main() {
     const { res } = await fetchWithCookies("/api/v1/me/sessions/revoke-others", { method: "POST" }, jar);
     assert(res.status === 200 || res.status === 201, `status ${res.status}`);
     assert((await res.json()).ended >= 2, "should have ended the two new browsers");
-    assert((await fetchWithCookies("/api/v1/me", {}, a)).res.status === 401, "browser a should be refused");
-    assert((await fetchWithCookies("/api/v1/me", {}, b)).res.status === 401, "browser b should be refused");
+    assert(await soon(async () => (await fetchWithCookies("/api/v1/me", {}, a)).res.status === 401), "browser a should be refused");
+    assert(await soon(async () => (await fetchWithCookies("/api/v1/me", {}, b)).res.status === 401), "browser b should be refused");
     assert((await fetchWithCookies("/api/v1/me", {}, jar)).res.status === 200, "this browser must stay signed in");
   });
 

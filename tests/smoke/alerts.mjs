@@ -3,6 +3,8 @@
  * Every monitor made here is deleted before the block ends (their incidents go with them). The one monitor that
  * is allowed to fail points at a closed port on the probe worker's own host, so nothing else is touched.
  */
+import { soon } from "./soon.mjs";
+
 export async function alertTests({ test, assert, fetchWithCookies, jar }) {
   const json = (body) => ({ headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
   const session = (path, init = {}) => fetchWithCookies(path, init, jar);
@@ -147,15 +149,16 @@ export async function alertTests({ test, assert, fetchWithCookies, jar }) {
       const put = (value) => session("/api/v1/settings/monitoring.status_public", { method: "PUT", ...json({ value }) });
       try {
         assert((await put(false)).res.status === 200, "switch off");
-        assert((await fetchWithCookies("/api/v1/status/public")).res.status === 404, "public copy while off");
-        assert((await fetchWithCookies("/public-status")).res.status === 404, "public page while off");
+        assert(await soon(async () => (await fetchWithCookies("/api/v1/status/public")).res.status === 404), "public copy while off");
+        assert(await soon(async () => (await fetchWithCookies("/public-status")).res.status === 404), "public page while off");
         assert((await put(true)).res.status === 200, "switch on");
-        const { res } = await fetchWithCookies("/api/v1/status/public");
+        let res; // keep the answer waited for: another read could be served by a node that has not heard yet
+        await soon(async () => ({ res } = await fetchWithCookies("/api/v1/status/public")).res.status === 200);
         assert(res.status === 200, `public copy ${res.status}`);
         const body = await res.json();
         assert(Array.isArray(body.items) && body.items.every((i) => !("id" in i)), `ids leaked: ${JSON.stringify(body.items)}`);
         assert(body.items.some((i) => i.name === listed.statusName || i.name === listed.name), "the listed monitor is missing");
-        assert((await fetchWithCookies("/public-status")).res.status === 200, "public page while on");
+        assert(await soon(async () => (await fetchWithCookies("/public-status")).res.status === 200), "public page while on");
       } finally {
         await put(false);
       }

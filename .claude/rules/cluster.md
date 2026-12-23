@@ -220,7 +220,7 @@ must keep a second node working:
   sixty other handlers dropped it). Proxy uploads with `streamToApi`, never a hand-rolled `fetch`: that also forwards the
   person's address and browser, which a raw fetch lost (uploads were audited as the web container, agent "node"). Cross-node
   test: "changes made through the web routes ... carry the consistency cookie". Cookie-less clients (API
-  tokens) get "within about a second": write tests for them to allow for it.
+  tokens) get "within about a second": write tests for them to allow for it. So does any OTHER browser than the one that made the change (an ended session is refused by the other node after up to about a second, measured 2026-12-23): a smoke check made by a second client uses `soon` (`tests/smoke/soon.mjs`).
 - **The admin Cluster page** (`apps/api/src/cluster-admin/`, `/admin/cluster`) reads the same tables the
   coordination uses (`cluster_nodes`, `cluster_leases`) plus a database and object-store probe and, for the
   bundled Garage, its admin API (`GARAGE_ADMIN_URL`/`TOKEN`, set by `compose.sh`). What counts as a problem
