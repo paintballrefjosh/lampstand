@@ -59,7 +59,7 @@ export async function generateViewport(): Promise<Viewport> {
 }
 
 export default async function RootLayout({ children }: { children: ReactNode }) {
-  // The per-request script nonce the middleware put in the Content-Security-Policy (see middleware.ts). Next
+  // The per-request script nonce the proxy put in the Content-Security-Policy (see proxy.ts). Next
   // adds it to its own scripts; the one inline script that is ours (the theme bootstrap) is given it here.
   const nonce = (await headers()).get("x-nonce") ?? undefined;
   const { colorTheme = "dark" } = await siteIdentity();

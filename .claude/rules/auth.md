@@ -4,7 +4,7 @@ paths:
   - "apps/web/src/components/presence-beat.tsx"
   - "apps/web/src/app/api/presence/**"
   - "apps/web/src/lib/{auth,db,db-schema,signin-failure,signin-failure.test}.ts"
-  - "apps/web/src/middleware.ts"
+  - "apps/web/src/proxy.ts"
   - "apps/web/src/app/{signin,change-password,forgot-password,set-password,pending,me}/**"
   - "apps/web/src/app/admin/{users,groups,permissions,api-tokens,security}/**"
   - "apps/web/src/app/api/{auth,me,users,groups,admin}/**"

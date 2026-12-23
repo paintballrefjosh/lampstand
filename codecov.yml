@@ -31,7 +31,7 @@ ignore:
   # about the code CI does test. Left out on purpose, not because they are untested; apps/web/src/lib stays counted.
   - "apps/web/src/app/**"
   - "apps/web/src/components/**"
-  - "apps/web/src/middleware.ts"
+  - "apps/web/src/proxy.ts"
   - "apps/web/public/**"
 
 component_management:
