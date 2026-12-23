@@ -173,7 +173,7 @@
 
 <header class="top">
   <div class="wrap">
-    <a class="brand" href="#"><span class="glyph" aria-hidden="true"><i style="background:var(--cobalt)"></i><i style="background:var(--amber)"></i><i style="background:var(--ruby)"></i><i style="background:var(--emerald)"></i></span>NorthPointe</a>
+    <a class="brand" href="#"><span class="glyph" aria-hidden="true"><i style="background:var(--cobalt)"></i><i style="background:var(--amber)"></i><i style="background:var(--ruby)"></i><i style="background:var(--emerald)"></i></span>Grace Church</a>
     <nav class="nav" aria-label="Main">
       <a href="#">IT <svg class="icon"><use href="#i-down"/></svg></a>
       <a href="#">Docs <svg class="icon"><use href="#i-down"/></svg></a>
@@ -183,7 +183,7 @@
     <div class="top-right">
       <div class="search"><svg class="icon"><use href="#i-search"/></svg>Search everything<kbd>Ctrl K</kbd></div>
       <button class="iconbtn" aria-label="Notifications, 3 unread"><svg class="icon"><use href="#i-bell"/></svg><span class="dot"></span></button>
-      <span class="avatar" aria-label="Josh Scarbrough">JS</span>
+      <span class="avatar" aria-label="Alex Morgan">AM</span>
     </div>
   </div>
 </header>
@@ -191,7 +191,7 @@
 <main class="wrap">
   <section class="intro">
     <div>
-      <p class="hi">Good evening, Josh.</p>
+      <p class="hi">Good evening, Alex.</p>
       <h1>Everything is running except one <a href="#">Wi-Fi access point</a> in the kids wing.</h1>
     </div>
     <div class="legend" aria-hidden="true">
@@ -278,15 +278,15 @@
   // Systems, grouped by kind. Each gets one column of 12 hourly panes.
   const GROUPS = [
     { key: "Servers", c: "--cobalt", shades: ["#4f7cff", "#6590ff", "#3d68e8", "#7ba0ff", "#3159d0"],
-      names: ["web01.scartech.us", "docker01.scarbrough.xyz", "docker-1", "docker-2", "docker-3", "ipam.scarbrough.xyz", "YugaByteDB-1", "YugaByteDB-2", "YugaByteDB-3", "nas-backup", "ns1.scartech.us", "ns2.scartech.us", "Scarbrough UDM Pro", "haproxy01.scarbrough.xyz", "haproxy01.scartech.us", "pve1.northpointe.local", "pve2.northpointe.local", "pve3.northpointe.local", "web01.scarbrough.xyz", "plex.scarbrough.xyz", "sql01.scarbrough.xyz", "mail02.scarbrough.xyz", "propresenter-mac", "stream-encoder", "foh-mixer-bridge"],
+      names: ["web01.example.org", "docker01.example.org", "docker-1", "docker-2", "docker-3", "ipam.example.org", "db-1", "db-2", "db-3", "nas-backup", "ns1.example.org", "ns2.example.org", "Church UDM Pro", "lb01.example.org", "lb02.example.org", "pve1.example.org", "pve2.example.org", "pve3.example.org", "web02.example.org", "media.example.org", "sql01.example.org", "mail01.example.org", "propresenter-mac", "stream-encoder", "foh-mixer-bridge"],
       out: { "docker-2": [4] } },
     { key: "Internet", c: "--emerald", shades: ["#22c493", "#2fd9a5", "#17a97c", "#4be3b3"],
-      names: ["NorthPointe Church Fiber Internet", "Fiber Gateway (Pathway)", "www.nplife.com", "google.com", "1.1.1.1"] },
+      names: ["Church Fiber Internet", "Fiber Gateway", "www.example.org", "google.com", "1.1.1.1"] },
     { key: "Wi-Fi and network", c: "--amethyst", shades: ["#9a68ee", "#ab7df7", "#8553dd", "#b891fa", "#7646cc"],
       names: Array.from({ length: 24 }, (_, i) => ["AP-Sanctuary-1", "AP-Sanctuary-2", "AP-Lobby", "AP-Kids-Wing", "AP-Cafe", "AP-Offices", "AP-Youth", "AP-Gym", "USW-Booth", "USW-Stage", "USW-Office", "UDM-Pro"][i] || `AP-${i + 1}`),
       out: { "AP-Kids-Wing": [0] } },
     { key: "Switches", c: "--amber", shades: ["#f2b034", "#ffc24d", "#dc9a1d", "#ffd06e"],
-      names: ["House-Server-SW01", "Josh-Office-SW01", "House-User-SW01"] },
+      names: ["Server-SW01", "Office-SW01", "User-SW01"] },
     { key: "DNS", c: "--ruby", shades: ["#e4506e", "#f2647f", "#cc3d5b"],
       names: ["ns1", "ns2"] },
   ];
