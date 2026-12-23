@@ -92,7 +92,7 @@ services in compose.
 
 | Layer | Choice | Notes |
 |---|---|---|
-| Frontend | Next.js 16.4 (App Router, Turbopack) + React 19 + TS 5 | RSC where it helps; Tailwind 4 for styles (theme in `globals.css`, no config file); the request hook is `src/proxy.ts`; `next/image` unused and its optimizer off |
+| Frontend | Next.js 16.5 (App Router, Turbopack) + React 19 + TS 5 | RSC where it helps; Tailwind 4 for styles (theme in `globals.css`, no config file); the request hook is `src/proxy.ts`; `next/image` unused and its optimizer off |
 | Backend | NestJS 11 + Fastify 5 adapter | WS via Socket.io, RBAC guard, audit interceptor |
 | DB | CockroachDB v24 or YugabyteDB YSQL (2024.2+) | Postgres wire; SQL must run on both (see ## Database) |
 | ORM | Drizzle ORM + drizzle-kit | Schema-as-code TS; migrations checked into `apps/api/migrations/` |
