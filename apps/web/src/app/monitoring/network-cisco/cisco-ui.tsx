@@ -7,6 +7,7 @@ import type { CiscoSwitch } from "@lampstand/shared";
 import { DialogFrame, useModal } from "@/components/modal";
 import { MONITORING_HEALTH_REFRESH } from "../section-tabs";
 import { copyText } from "@/lib/clipboard";
+import { useHydrated } from "@/lib/use-hydrated";
 
 /** True when the current user holds the monitoring admin tier ("network admin"). */
 export function useCanWrite(): boolean {
@@ -226,7 +227,8 @@ function ErrorToast({ text, onDismiss }: { text: string; onDismiss: () => void }
 
 /** The toasts, stacked in the lower right of the window, over the page so that nothing on it moves. */
 export function ToastStack({ toasts, onDismiss }: { toasts: Toast[]; onDismiss: (id: number) => void }) {
-  if (typeof document === "undefined") return null;
+  // On the page from the start, so not before React has taken over the server's HTML.
+  if (!useHydrated()) return null;
   return createPortal(
     <div
       data-testid="toast-stack"

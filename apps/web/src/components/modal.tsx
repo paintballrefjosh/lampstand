@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, type ReactNode, type RefObject } from "react";
 import { createPortal } from "react-dom";
+import { useHydrated } from "@/lib/use-hydrated";
 
 const FOCUSABLE =
   'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
@@ -85,17 +86,13 @@ export function useModal<T extends HTMLElement>(onClose: () => void, options: { 
  * the containing block of its `fixed` descendants, so a dialog opened from inside a card was dimmed and placed within that
  * card only, and the cards below it drew on top.
  */
-export function DialogFrame({
-  onClose,
-  label,
-  labelledBy,
-  overlayClassName = "fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4",
-  className,
-  closeOnBackdrop = true,
-  escape = true,
-  testId,
-  children,
-}: {
+export function DialogFrame(props: DialogFrameProps) {
+  // A dialog can be open when the page loads (a link such as /signage/devices?find=1). The open dialog is its own component so
+  // that `useModal`, which looks for the panel once, starts when the panel is there.
+  return useHydrated() ? <OpenDialog {...props} /> : null;
+}
+
+interface DialogFrameProps {
   onClose: () => void;
   label?: string;
   labelledBy?: string;
@@ -105,9 +102,20 @@ export function DialogFrame({
   escape?: boolean;
   testId?: string;
   children: ReactNode;
-}) {
+}
+
+function OpenDialog({
+  onClose,
+  label,
+  labelledBy,
+  overlayClassName = "fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4",
+  className,
+  closeOnBackdrop = true,
+  escape = true,
+  testId,
+  children,
+}: DialogFrameProps) {
   const ref = useModal<HTMLDivElement>(onClose, { escape });
-  if (typeof document === "undefined") return null;
   return createPortal(
     <div
       className={overlayClassName}

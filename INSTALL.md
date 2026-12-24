@@ -1145,7 +1145,7 @@ organization); only the machine that publishes can write, and each node only rea
 4. **Set the prefix** in `.env` on the publishing machine and on every node:
 
    ```bash
-   IMAGE_REGISTRY=ghcr.io/<owner>/church
+   IMAGE_REGISTRY=ghcr.io/<owner>/lampstand
    ```
 
 5. **Publish and check.** From a clean checkout on the commit to ship:

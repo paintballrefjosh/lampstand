@@ -11,6 +11,8 @@ const TEST_NEW_PASSWORD = "regression-changed-pwd-1";
 //  1. An axe-core sweep over every screen a person can reach (and the menus and dialogs that open on them), in the light and
 //     the dark scheme, on a desktop and a phone-sized window. axe finds contrast, names, roles, landmarks, duplicate ids and
 //     heading order: roughly a third of what can go wrong. The test fails on ANY violation, so a new screen cannot add one.
+//     The same sweep fails on a script error and on a script the Content-Security-Policy blocked. React's error 418 is one: the
+//     browser's first render differed from the server's HTML, so the page was thrown away and built again.
 //  2. Keyboard tests for what axe cannot see: the skip link, and where focus goes when the palette and menus open and close.
 // A violation that cannot be fixed (a third-party widget) is named in ACCEPTED with the reason, never silenced wholesale.
 test.describe.configure({ mode: "serial" });
@@ -113,6 +115,16 @@ async function scan(page: Page, where: string, scheme: string, size: string, opt
   }
 }
 
+/** Notes script errors and blocked scripts on every page this window opens, for the same list as the axe findings. */
+function watchErrors(page: Page, scheme: string, size: string) {
+  const note = (rule: string, text: string) =>
+    found.push({ where: new URL(page.url()).pathname, scheme, size, rule, impact: "", help: text.slice(0, 300), nodes: [] });
+  page.on("pageerror", (e) => note("page-error", e.message));
+  page.on("console", (m) => {
+    if (m.type() === "error" && m.text().includes("Content Security Policy")) note("blocked-by-csp", m.text());
+  });
+}
+
 async function visit(page: Page, route: string): Promise<boolean> {
   const res = await page.goto(route, { waitUntil: "domcontentloaded" });
   if (!res || res.status() >= 400) {
@@ -161,6 +173,7 @@ for (const size of SIZES) {
         await context.addInitScript((t) => localStorage.setItem("theme", t), scheme);
         page = await context.newPage();
         await signInAsTestUser(page);
+        watchErrors(page, scheme, size.name);
       });
       test.afterAll(async () => {
         await context.close();
@@ -272,6 +285,20 @@ test.describe("the keyboard", () => {
     await page.keyboard.press("Escape");
     await expect(dialog).toBeHidden();
     await expect(opener).toBeFocused();
+  });
+
+  test("a dialog that is open when the page loads takes focus, keeps it and closes on Escape", async () => {
+    await visit(page, "/signage/devices?find=1");
+    const dialog = page.getByRole("dialog");
+    await expect(dialog).toBeVisible();
+    const inside = () => page.evaluate(() => document.activeElement?.closest('[role="dialog"]') !== null);
+    await expect.poll(inside).toBe(true);
+    for (let i = 0; i < 20; i++) {
+      await page.keyboard.press("Tab");
+      expect(await inside()).toBe(true);
+    }
+    await page.keyboard.press("Escape");
+    await expect(dialog).toBeHidden();
   });
 
   test("a drop-down menu opens from the keyboard and Escape returns to its button", async () => {
