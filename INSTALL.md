@@ -1265,7 +1265,7 @@ to the people who may use it.
 | `/wiki/settings` | How long before a page is flagged for review; links to templates | Wiki admins |
 | `/monitoring/settings` | Check timing, history retention, alert rules (flapping, reminders, escalation, status notice, public status) | Monitoring admins |
 | `/monitoring/network/settings`, `/dns/settings`, `/ipam/settings`, `/monitoring/ups/settings` | The UniFi controller, the Technitium DNS server (and the IPAM sync), IPAM scanning, UPS SNMP defaults | Monitoring admins |
-| `/printers/settings`, `/propresenter/settings`, `/planning-center/settings` | SNMP defaults, the ProPresenter host and password, the Planning Center credentials (`/planning-center/links` maps people) | that module's admins |
+| `/printers/settings`, `/propresenter/settings`, `/planning-center/settings` | SNMP defaults, the ProPresenter computers (one or several, each with its address and password), the Planning Center credentials (`/planning-center/links` maps people) | that module's admins |
 | `/livestreams/settings` | Optional YouTube, Twitch, Facebook and Resi keys, how many samples at once | Livestreams admins |
 | `/signage/settings`, `/signage/security` | OS update window, NTP, discovery; the Pi setup login, lock-down options, key rotation and agent releases | Signage admins |
 | `/assistant/settings` | Provider, key, limits, budget, retention, Test connection, privacy acknowledgement and the on/off switch | Assistant admins |
@@ -1547,7 +1547,7 @@ The endpoint only accepts API tokens; a browser session is refused. Set **Site U
 | `infra_*`, `unifi_*`, `printers_*`, `ups_*` | Hosts, UniFi devices and clients (acknowledge an offline device), printers, UPS units: reading. Logins and SNMP communities are never shown |
 | `ipam_*`, `dns_*`, `cisco_*` | Subnets and hosts, DNS zones, records and the IPAM sync preview, Cisco switches, ports, config backups, drift, MAC/ARP lookup, VLANs and each switch's VLAN list: reading (`dns_create_health_monitors` only adds monitors; `cisco_accept_drift` and `cisco_resolve_drift` only change the dashboard's records) |
 | `tickets_`, `notes_`, `wiki_` + `list_attachments` / `get_attachment` / `add_attachment` | Files on tickets, notes and wiki pages: list them, read one (an image comes back as an image, a text file as text; other types are described only) and add one (`text`, or `contentBase64` up to 1 MiB; the same allowed file types as the web app). No tool removes a file |
-| `planning_center_*`, `propresenter_get_*` | Planning Center plans and people, ProPresenter status: reading |
+| `planning_center_*`, `propresenter_list`, `propresenter_get_*` | Planning Center plans and people, the ProPresenter computers and their status: reading. With several computers, every ProPresenter tool needs the `propresenter` id |
 | `users_*`, `groups_*`, `settings_*`, `audit_list`, `cluster_get_status`, `planning_center_list_links` | Read-only administration: accounts, groups and what each may do, settings, the audit log, cluster health. Secrets in settings and in audit snapshots are hidden |
 | `propresenter_next` and 2 more, `cisco_toggle_port` and 9 more, `dns_create_record` and 4 more, `ipam_create_subnet` and 4 more, `*_poll*` | **Equipment tools**, offered only to a token with the *Read, write and equipment* level: slides, switch ports and pushes, DNS records and sync, subnets and scans, "poll now" |
 

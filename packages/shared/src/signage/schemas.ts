@@ -201,6 +201,8 @@ export const createSignageScreenSchema = z
     tvSilentWhenOff: z.boolean().default(false),
     /** The TV input carrying the live feed (null = no live feed), and the ProPresenter timer that switches to it. */
     liveInput: z.enum(SIGNAGE_TV_INPUTS).nullable().optional(),
+    /** The ProPresenter computer the timer is on. Needed only when several are set up. */
+    liveProPresenterId: uuid.nullable().optional(),
     liveTimerUuid: z.string().max(100).nullable().optional(),
     liveTimerName: z.string().max(200).nullable().optional(),
     fallbackPlaylistId: uuid.nullable().default(null),
@@ -224,6 +226,8 @@ export const updateSignageScreenSchema = z
     hdmiInput: z.enum(SIGNAGE_TV_INPUTS).nullable().optional(),
     tvSilentWhenOff: z.boolean().optional(),
     liveInput: z.enum(SIGNAGE_TV_INPUTS).nullable().optional(),
+    /** The ProPresenter computer the timer is on. Needed only when several are set up. */
+    liveProPresenterId: uuid.nullable().optional(),
     liveTimerUuid: z.string().max(100).nullable().optional(),
     liveTimerName: z.string().max(200).nullable().optional(),
     fallbackPlaylistId: uuid.nullable().optional(),
@@ -277,6 +281,7 @@ export interface SignageScreen {
   /** The TV says nothing while it is off, so an unanswered question means off (see `screenTvView`). */
   tvSilentWhenOff: boolean;
   liveInput: SignageTvInput | null;
+  liveProPresenterId: string | null;
   liveTimerUuid: string | null;
   liveTimerName: string | null;
   fallbackPlaylistId: string | null;

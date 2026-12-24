@@ -834,6 +834,13 @@
       "when": 1796400030000,
       "tag": "0118_signage_areas",
       "breakpoints": true
+    },
+    {
+      "idx": 119,
+      "version": "7",
+      "when": 1796400040000,
+      "tag": "0119_propresenters",
+      "breakpoints": true
     }
   ]
 }

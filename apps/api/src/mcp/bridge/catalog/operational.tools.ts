@@ -18,6 +18,7 @@ import {
 import { defineTool } from "../bridge.types";
 
 const id = z.string().uuid();
+const ppInput = z.object({ propresenter: z.string().uuid().optional().describe("Which ProPresenter computer (an id from propresenter_list). Needed when several are set up.") });
 const WRITE = PERMISSIONS.MONITORS_WRITE_ANY;
 const READ = PERMISSIONS.MONITORS_READ_ANY;
 
@@ -31,32 +32,35 @@ export const OPERATIONAL_TOOLS = [
   defineTool({
     name: "propresenter_next",
     title: "ProPresenter: next slide",
-    description: "Advance ProPresenter to the next slide. This changes what the congregation sees on the screens: use it only when asked, and check propresenter_get_status first.",
+    description: "Advance ProPresenter to the next slide. This changes what the congregation sees on the screens: use it only when asked, and check propresenter_get_status first. With several set up, be sure it is the right room's.",
     cls: "operational",
     method: "POST",
     path: "/propresenter/next",
     permissions: [PERMISSIONS.PROPRESENTER_ADMIN],
-    input: z.object({}),
+    input: ppInput,
+    queryKeys: ["propresenter"],
   }),
   defineTool({
     name: "propresenter_previous",
     title: "ProPresenter: previous slide",
-    description: "Go back to the previous ProPresenter slide. This changes what the congregation sees on the screens: use it only when asked, and check propresenter_get_status first.",
+    description: "Go back to the previous ProPresenter slide. This changes what the congregation sees on the screens: use it only when asked, and check propresenter_get_status first. With several set up, be sure it is the right room's.",
     cls: "operational",
     method: "POST",
     path: "/propresenter/previous",
     permissions: [PERMISSIONS.PROPRESENTER_ADMIN],
-    input: z.object({}),
+    input: ppInput,
+    queryKeys: ["propresenter"],
   }),
   defineTool({
     name: "propresenter_clear",
     title: "ProPresenter: clear all layers",
-    description: "Clear everything ProPresenter is showing, so the screens go blank. This is visible to the congregation: use it only when asked.",
+    description: "Clear everything ProPresenter is showing, so the screens go blank. This is visible to the congregation: use it only when asked, and be sure it is the right room's.",
     cls: "operational",
     method: "POST",
     path: "/propresenter/clear",
     permissions: [PERMISSIONS.PROPRESENTER_ADMIN],
-    input: z.object({}),
+    input: ppInput,
+    queryKeys: ["propresenter"],
     idempotent: true,
   }),
 

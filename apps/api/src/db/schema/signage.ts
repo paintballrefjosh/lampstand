@@ -2,6 +2,7 @@ import { pgTable, text, boolean, timestamp, uuid, integer, real, jsonb, bigint, 
 import { users } from "./users";
 import { groups } from "./groups";
 import { locations } from "./assets";
+import { propresenters } from "./propresenter";
 import type { SignageManifest, SignagePiStatus } from "@lampstand/shared";
 
 /**
@@ -112,6 +113,7 @@ export const signageScreens = pgTable("signage_screens", {
   hdmiInput: text("hdmi_input"),
   tvSilentWhenOff: boolean("tv_silent_when_off").notNull().default(false),
   liveInput: text("live_input"),
+  liveProPresenterId: uuid("live_propresenter_id").references(() => propresenters.id, { onDelete: "set null" }),
   liveTimerUuid: text("live_timer_uuid"),
   liveTimerName: text("live_timer_name"),
   fallbackPlaylistId: uuid("fallback_playlist_id").references(() => signagePlaylists.id, { onDelete: "set null" }),

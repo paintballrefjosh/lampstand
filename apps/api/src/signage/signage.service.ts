@@ -45,6 +45,7 @@ import {
 } from "@lampstand/shared";
 import { DB, type Db } from "../db/db.module";
 import {
+  propresenters,
   groupMemberships,
   groupModuleAccess,
   groups,
@@ -354,7 +355,8 @@ export class SignageService {
     await this.checkScreenLinks(input);
     this.checkLive({ tvControl: input.tvControl, hdmiInput: input.hdmiInput, liveInput: input.liveInput ?? null, liveTimerUuid: input.liveTimerUuid ?? null });
     const { groupIds, resolution, ...rest } = input;
-    const [r] = await this.db.insert(signageScreens).values({ ...rest, ...resolutionColumns(resolution), manifestDirtyAt: new Date() }).returning();
+    const liveProPresenterId = await this.timerSource(input.liveTimerUuid ?? null, input.liveProPresenterId ?? null, true);
+    const [r] = await this.db.insert(signageScreens).values({ ...rest, liveProPresenterId, ...resolutionColumns(resolution), manifestDirtyAt: new Date() }).returning();
     await this.setGroups(r!.id, groupIds);
     this.searchChanged();
     return r!;
@@ -371,14 +373,32 @@ export class SignageService {
     };
     this.checkLive(merged);
     const { groupIds, resolution, ...rest } = input;
+    const liveProPresenterId = await this.timerSource(
+      merged.liveTimerUuid,
+      input.liveProPresenterId === undefined ? before.liveProPresenterId : input.liveProPresenterId,
+      merged.liveTimerUuid !== before.liveTimerUuid || input.liveProPresenterId !== undefined,
+    );
     // A different feed or timer starts afresh: what was seen of the old one says nothing about it.
-    if (merged.liveInput !== before.liveInput || merged.liveTimerUuid !== before.liveTimerUuid) {
+    if (merged.liveInput !== before.liveInput || merged.liveTimerUuid !== before.liveTimerUuid || liveProPresenterId !== before.liveProPresenterId) {
       await this.db.delete(signageLiveStates).where(eq(signageLiveStates.screenId, id));
     }
-    await this.db.update(signageScreens).set({ ...rest, ...(resolution ? resolutionColumns(resolution) : {}), updatedAt: new Date(), manifestDirtyAt: new Date() }).where(eq(signageScreens.id, id));
+    await this.db.update(signageScreens).set({ ...rest, liveProPresenterId, ...(resolution ? resolutionColumns(resolution) : {}), updatedAt: new Date(), manifestDirtyAt: new Date() }).where(eq(signageScreens.id, id));
     if (groupIds) await this.setGroups(id, groupIds);
     this.searchChanged();
     return this.screenRow(id);
+  }
+
+  /** The ProPresenter a screen's timer is on. Left out, it is the only one; with several it has to be said (`changed` = the timer was chosen now). */
+  private async timerSource(timer: string | null, id: string | null, changed: boolean): Promise<string | null> {
+    if (!timer) return null;
+    if (!changed) return id;
+    const rows = await this.db.select({ id: propresenters.id }).from(propresenters);
+    if (id) {
+      if (!rows.some((r) => r.id === id)) throw new BadRequestException("That ProPresenter is no longer set up.");
+      return id;
+    }
+    if (rows.length > 1) throw new BadRequestException("Say which ProPresenter the timer is on.");
+    return rows[0]?.id ?? null;
   }
 
   private checkLive(s: Parameters<typeof signageLiveProblem>[0]): void {

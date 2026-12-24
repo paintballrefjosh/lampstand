@@ -38,6 +38,7 @@ export * from "./assets";
 export * from "./livestreams";
 export * from "./attendance";
 export * from "./service-monitoring";
+export * from "./propresenter";
 export * from "./signage";
 export * from "./load-balancers";
 export * from "./upgrade";

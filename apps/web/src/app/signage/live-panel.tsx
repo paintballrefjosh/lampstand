@@ -50,8 +50,8 @@ export function LivePanel({ screen, write }: { screen: SignageScreen; write: boo
             {!timer
               ? "Follows no timer: use the buttons."
               : timer.proPresenter === "ok" && timer.found
-                ? `Timer "${timer.name}": ${timer.running === null ? "in a state the dashboard does not know" : timer.running ? "running" : "stopped"}.`
-                : `Timer "${timer.name}": cannot be read.`}
+                ? `Timer "${timer.name}"${timer.machine ? ` on ${timer.machine}` : ""}: ${timer.running === null ? "in a state the dashboard does not know" : timer.running ? "running" : "stopped"}.`
+                : `Timer "${timer.name}"${timer.machine ? ` on ${timer.machine}` : ""}: cannot be read.`}
           </p>
           {s.problems.length ? (
             <ul className="list-disc space-y-1 pl-5 text-sm text-amber-800 dark:text-amber-200">

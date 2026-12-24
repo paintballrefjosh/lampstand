@@ -352,6 +352,7 @@ export async function mcpTests({ test, assert, fetchWithCookies, jar }) {
         ["planning_center_get_health", {}],
         ["planning_center_list_service_types", {}],
         ["planning_center_get_my_link", {}],
+        ["propresenter_list", {}],
         ["propresenter_get_health", {}],
         ["propresenter_get_status", {}],
       ];

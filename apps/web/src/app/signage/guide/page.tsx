@@ -213,13 +213,13 @@ export default async function SignageGuidePage() {
         {admin ? (
           <Steps>
             <li>
-              In ProPresenter, turn on the network setting, and set up the connection on the <Link href="/propresenter/settings" className={lk}>ProPresenter settings</Link> page.
+              In ProPresenter, turn on the network setting, and add the computer on the <Link href="/propresenter/settings" className={lk}>ProPresenter settings</Link> page. There can be several, one for each room.
             </li>
             <li>
               In ProPresenter, make an <strong>elapsed time</strong> timer used for nothing else (for example <em>Lobby TV Live Feed</em>), a macro that starts it and a macro that stops it. Put the first macro on the slide where the TVs should go live and the second where they should come back.
             </li>
             <li>
-              Edit each screen: set <em>TV control</em>, the <em>TV input the Pi is plugged into</em>, the <em>Live feed input</em>, and choose the timer under <em>Follow a ProPresenter timer</em>.
+              Edit each screen: set <em>TV control</em>, the <em>TV input the Pi is plugged into</em>, the <em>Live feed input</em>, and choose the timer under <em>Follow a ProPresenter timer</em> (with several ProPresenters the list is grouped by computer).
             </li>
             <li>Before a service, try both buttons on each screen and watch the TV, then start and stop the timer.</li>
           </Steps>

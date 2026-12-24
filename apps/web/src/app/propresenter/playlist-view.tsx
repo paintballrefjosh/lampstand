@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { ChevronDown, ChevronRight, Film, ListMusic, Music, Presentation } from "lucide-react";
 import { flattenPlaylists, type ProPresenterActivePlaylist, type ProPresenterDeck, type ProPresenterPlaylist, type ProPresenterPlaylistItem, type ProPresenterPlaylistNode, type ProPresenterPosition } from "@lampstand/shared";
 import { usePoll } from "@/lib/use-poll";
+import { ppUrl } from "./pp-url";
 import { SlideGrid } from "./slide-grid";
 
 async function getJson<T>(url: string): Promise<T | null> {
@@ -17,7 +18,7 @@ async function getJson<T>(url: string): Promise<T | null> {
  * its live slide is followed. Look only: slides are not clickable here (every cue trigger in ProPresenter's API would take it out
  * of the playlist, see .claude/rules/church-apps.md).
  */
-export function PlaylistView({ position }: { position: ProPresenterPosition | null }) {
+export function PlaylistView({ machineId, position }: { machineId: string; position: ProPresenterPosition | null }) {
   const [tree, setTree] = useState<ProPresenterPlaylistNode[] | null>(null);
   const [chosen, setChosen] = useState<string | null>(null);
   const [playlist, setPlaylist] = useState<ProPresenterPlaylist | null>(null);
@@ -25,12 +26,12 @@ export function PlaylistView({ position }: { position: ProPresenterPosition | nu
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    void getJson<{ playlists: ProPresenterPlaylistNode[] }>("/api/propresenter/playlists").then((b) => {
+    void getJson<{ playlists: ProPresenterPlaylistNode[] }>(ppUrl(machineId, "playlists")).then((b) => {
       if (b) setTree(b.playlists);
       else setError("The playlists could not be read from ProPresenter.");
     });
   }, []);
-  usePoll(async () => setActive(await getJson<ProPresenterActivePlaylist>("/api/propresenter/playlists/active")), 2_000);
+  usePoll(async () => setActive(await getJson<ProPresenterActivePlaylist>(ppUrl(machineId, "playlists/active"))), 2_000);
 
   const options = useMemo(() => flattenPlaylists(tree ?? []), [tree]);
   // The playlist that is playing is the one shown until the person picks another.
@@ -38,7 +39,7 @@ export function PlaylistView({ position }: { position: ProPresenterPosition | nu
 
   const loadPlaylist = async () => {
     if (!shown) return;
-    const p = await getJson<ProPresenterPlaylist>(`/api/propresenter/playlists/${shown}`);
+    const p = await getJson<ProPresenterPlaylist>(ppUrl(machineId, `playlists/${shown}`));
     if (p) {
       setPlaylist(p);
       setError(null);
@@ -80,7 +81,7 @@ export function PlaylistView({ position }: { position: ProPresenterPosition | nu
       {playlist ? (
         <ol aria-label={`Items in ${playlist.name}`} className="space-y-2">
           {playlist.items.map((item) => (
-            <Item key={item.uuid} playlist={playlist} item={item} playing={active?.playlistUuid === playlist.uuid && active.itemUuid === item.uuid} position={position} />
+            <Item key={item.uuid} machineId={machineId} playlist={playlist} item={item} playing={active?.playlistUuid === playlist.uuid && active.itemUuid === item.uuid} position={position} />
           ))}
         </ol>
       ) : shown ? (
@@ -91,14 +92,14 @@ export function PlaylistView({ position }: { position: ProPresenterPosition | nu
   );
 }
 
-function Item({ playlist, item, playing, position }: { playlist: ProPresenterPlaylist; item: ProPresenterPlaylistItem; playing: boolean; position: ProPresenterPosition | null }) {
+function Item({ machineId, playlist, item, playing, position }: { machineId: string; playlist: ProPresenterPlaylist; item: ProPresenterPlaylistItem; playing: boolean; position: ProPresenterPosition | null }) {
   const [open, setOpen] = useState(false);
   const [deck, setDeck] = useState<ProPresenterDeck | null | undefined>(undefined);
   const expanded = open || playing;
   const canOpen = item.kind === "presentation" && !!item.presentationUuid;
 
   const load = async () => {
-    const b = await getJson<{ deck: ProPresenterDeck | null }>(`/api/propresenter/playlists/${playlist.uuid}/items/${item.index}/deck`);
+    const b = await getJson<{ deck: ProPresenterDeck | null }>(ppUrl(machineId, `playlists/${playlist.uuid}/items/${item.index}/deck`));
     if (b) setDeck(b.deck);
   };
   // Read when opened; the playing item is read again as it is edited.
@@ -147,7 +148,7 @@ function Item({ playlist, item, playing, position }: { playlist: ProPresenterPla
           ) : deck === null ? (
             <p className="text-sm text-slate-600 dark:text-slate-300">ProPresenter did not give this presentation&apos;s slides.</p>
           ) : (
-            <SlideGrid deck={deck} current={live} onShow={null} />
+            <SlideGrid machineId={machineId} deck={deck} current={live} onShow={null} />
           )}
         </div>
       ) : null}

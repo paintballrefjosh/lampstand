@@ -1,21 +1,56 @@
-import { Body, Controller, Get, Param, ParseIntPipe, Post, Res, BadRequestException } from "@nestjs/common";
+import { BadRequestException, Body, Controller, Delete, Get, Param, ParseIntPipe, ParseUUIDPipe, Patch, Post, Query, Res } from "@nestjs/common";
 import type { FastifyReply } from "fastify";
-import { z } from "zod";
-import { PERMISSIONS, propresenterTriggerSchema } from "@lampstand/shared";
+import type { ZodError } from "zod";
+import { PERMISSIONS, createProPresenterSchema, propresenterTriggerSchema, testProPresenterSchema, updateProPresenterSchema } from "@lampstand/shared";
 import { RequirePermissions } from "../auth/permissions.decorator";
 import { OperationalOnly } from "../auth/operational-only.decorator";
 import { Audited } from "../audit/audit.decorator";
+import { CurrentUser, type AuthenticatedUser } from "../auth/current-user.decorator";
+import type { ProPresenterMachine } from "./propresenter-machine";
 import { PropresenterService } from "./propresenter.service";
 
-const testBodySchema = z.object({
-  host: z.string().max(255).optional(),
-  port: z.union([z.number().int().min(1).max(65535), z.string()]).optional(),
-  password: z.string().max(256).optional(),
-});
+/** `?propresenter=<id>`: which computer. It may be left out only while one is set up (PropresenterService.pick). */
+const Which = () => Query("propresenter", new ParseUUIDPipe({ optional: true }));
+
+function parse<T>(schema: { safeParse(v: unknown): { success: true; data: T } | { success: false; error: ZodError } }, body: unknown): T {
+  const r = schema.safeParse(body ?? {});
+  if (!r.success) throw new BadRequestException(r.error.issues.map((i) => i.message).join("; "));
+  return r.data;
+}
+
+const NOWHERE = { configured: false, reachable: false } as const;
 
 @Controller("propresenter")
 export class PropresenterController {
   constructor(private readonly pp: PropresenterService) {}
+
+  /** Every ProPresenter computer. Everyone with access sees all of them; the addresses are for admins. */
+  @Get("machines")
+  @RequirePermissions(PERMISSIONS.PROPRESENTER_READ_ANY)
+  machines(@CurrentUser() user: AuthenticatedUser) {
+    return this.pp.list(user.permissions.includes(PERMISSIONS.PROPRESENTER_ADMIN));
+  }
+
+  @Post("machines")
+  @RequirePermissions(PERMISSIONS.PROPRESENTER_ADMIN)
+  @Audited({ action: "propresenter.create", resourceType: "propresenter" })
+  create(@Body() body: unknown) {
+    return this.pp.create(parse(createProPresenterSchema, body));
+  }
+
+  @Patch("machines/:id")
+  @RequirePermissions(PERMISSIONS.PROPRESENTER_ADMIN)
+  @Audited({ action: "propresenter.update", resourceType: "propresenter", resourceIdFromParams: (p) => p.id ?? null })
+  update(@Param("id", ParseUUIDPipe) id: string, @Body() body: unknown) {
+    return this.pp.update(id, parse(updateProPresenterSchema, body));
+  }
+
+  @Delete("machines/:id")
+  @RequirePermissions(PERMISSIONS.PROPRESENTER_ADMIN)
+  @Audited({ action: "propresenter.delete", resourceType: "propresenter", resourceIdFromParams: (p) => p.id ?? null })
+  remove(@Param("id", ParseUUIDPipe) id: string) {
+    return this.pp.remove(id);
+  }
 
   @Get("health")
   @RequirePermissions(PERMISSIONS.PROPRESENTER_READ_ANY)
@@ -25,53 +60,56 @@ export class PropresenterController {
 
   @Get("status")
   @RequirePermissions(PERMISSIONS.PROPRESENTER_READ_ANY)
-  status() {
-    return this.pp.status();
+  async status(@Which() which?: string) {
+    const m = await this.pp.pick(which);
+    return m ? { propresenter: m.name, ...(await m.machine.status()) } : { propresenter: null, slide: null, presentation: null };
   }
 
   @Get("position")
   @RequirePermissions(PERMISSIONS.PROPRESENTER_READ_ANY)
-  position() {
-    return this.pp.position();
+  async position(@Which() which?: string) {
+    const m = await this.pp.pick(which);
+    return m ? m.machine.position() : { ...NOWHERE, error: null, presentationUuid: null, index: null, totalCues: null };
   }
 
   @Get("deck")
   @RequirePermissions(PERMISSIONS.PROPRESENTER_READ_ANY)
-  async deck() {
-    return { deck: await this.pp.deck() };
+  async deck(@Which() which?: string) {
+    return { deck: await (await this.pp.require(which)).machine.deck() };
   }
 
   /** The playlist picker: every playlist, folders nested. Read only. */
   @Get("playlists")
   @RequirePermissions(PERMISSIONS.PROPRESENTER_READ_ANY)
-  playlists() {
-    return this.pp.playlists().then((playlists) => ({ playlists }));
+  async playlists(@Which() which?: string) {
+    return { playlists: await (await this.pp.require(which)).machine.playlists() };
   }
 
   /** Which playlist and item is playing now (polled by the playlist view). */
   @Get("playlists/active")
   @RequirePermissions(PERMISSIONS.PROPRESENTER_READ_ANY)
-  activePlaylist() {
-    return this.pp.activePlaylist();
+  async activePlaylist(@Which() which?: string) {
+    const m = await this.pp.pick(which);
+    return m ? m.machine.activePlaylist() : { ...NOWHERE, playlistUuid: null, itemUuid: null, itemIndex: null };
   }
 
   @Get("playlists/:uuid")
   @RequirePermissions(PERMISSIONS.PROPRESENTER_READ_ANY)
-  playlist(@Param("uuid") uuid: string) {
-    return this.pp.playlist(uuid);
+  async playlist(@Param("uuid") uuid: string, @Which() which?: string) {
+    return (await this.pp.require(which)).machine.playlist(uuid);
   }
 
   /** The slides of one presentation item, in the arrangement the item plays. For looking only. */
   @Get("playlists/:uuid/items/:index/deck")
   @RequirePermissions(PERMISSIONS.PROPRESENTER_READ_ANY)
-  async itemDeck(@Param("uuid") uuid: string, @Param("index", ParseIntPipe) index: number) {
-    return { deck: await this.pp.playlistItemDeck(uuid, index) };
+  async itemDeck(@Param("uuid") uuid: string, @Param("index", ParseIntPipe) index: number, @Which() which?: string) {
+    return { deck: await (await this.pp.require(which)).machine.playlistItemDeck(uuid, index) };
   }
 
   @Get("thumbnail/:uuid/:index")
   @RequirePermissions(PERMISSIONS.PROPRESENTER_READ_ANY)
-  async thumbnail(@Param("uuid") uuid: string, @Param("index", ParseIntPipe) index: number, @Res() reply: FastifyReply) {
-    const t = await this.pp.thumbnail(uuid, index);
+  async thumbnail(@Param("uuid") uuid: string, @Param("index", ParseIntPipe) index: number, @Which() which: string | undefined, @Res() reply: FastifyReply) {
+    const t = await (await this.pp.require(which)).machine.thumbnail(uuid, index);
     return reply.header("content-type", t.type).header("cache-control", "private, max-age=60").header("x-content-type-options", "nosniff").send(t.data);
   }
 
@@ -80,57 +118,45 @@ export class PropresenterController {
   @OperationalOnly()
   @RequirePermissions(PERMISSIONS.PROPRESENTER_ADMIN)
   @Audited({ action: "propresenter.trigger", resourceType: "propresenter" })
-  trigger(@Body() body: unknown) {
-    const parsed = propresenterTriggerSchema.safeParse(body ?? {});
-    if (!parsed.success) throw new BadRequestException(parsed.error.flatten());
-    return this.pp.triggerCue(parsed.data.uuid, parsed.data.index, parsed.data.version);
+  trigger(@Body() body: unknown, @Which() which?: string) {
+    const cue = parse(propresenterTriggerSchema, body);
+    return this.command(which, (m) => m.triggerCue(cue.uuid, cue.index, cue.version));
   }
 
   @Post("next")
   @OperationalOnly()
   @RequirePermissions(PERMISSIONS.PROPRESENTER_ADMIN)
   @Audited({ action: "propresenter.next", resourceType: "propresenter" })
-  next() {
-    return this.pp.next();
+  next(@Which() which?: string) {
+    return this.command(which, (m) => m.next());
   }
 
   @Post("previous")
   @OperationalOnly()
   @RequirePermissions(PERMISSIONS.PROPRESENTER_ADMIN)
   @Audited({ action: "propresenter.previous", resourceType: "propresenter" })
-  previous() {
-    return this.pp.previous();
+  previous(@Which() which?: string) {
+    return this.command(which, (m) => m.previous());
   }
 
   @Post("clear")
   @OperationalOnly()
   @RequirePermissions(PERMISSIONS.PROPRESENTER_ADMIN)
   @Audited({ action: "propresenter.clear", resourceType: "propresenter" })
-  clear() {
-    return this.pp.clearAll();
+  clear(@Which() which?: string) {
+    return this.command(which, (m) => m.clearAll());
   }
 
-  /**
-   * Admin "Test connection" button on the ProPresenter settings page. Accepts
-   * an optional override of host/port/password so the operator can verify
-   * unsaved form values; anything missing falls back to the stored config.
-   */
+  /** The answer names the computer, so the audit log says which one was told. */
+  private async command(which: string | undefined, send: (m: ProPresenterMachine) => Promise<{ ok: true }>) {
+    const m = await this.pp.require(which);
+    return { ...(await send(m.machine)), id: m.id, name: m.name };
+  }
+
+  /** "Test connection" on the settings page, with what is in the form. */
   @Post("test")
   @RequirePermissions(PERMISSIONS.PROPRESENTER_ADMIN)
   test(@Body() body: unknown) {
-    const parsed = testBodySchema.safeParse(body ?? {});
-    if (!parsed.success) throw new BadRequestException(parsed.error.flatten());
-    const rawPort = parsed.data.port;
-    const port =
-      typeof rawPort === "number"
-        ? rawPort
-        : typeof rawPort === "string" && rawPort.trim() !== ""
-          ? parseInt(rawPort, 10)
-          : undefined;
-    return this.pp.testConnection({
-      host: parsed.data.host,
-      port: typeof port === "number" && Number.isFinite(port) ? port : undefined,
-      password: parsed.data.password,
-    });
+    return this.pp.test(parse(testProPresenterSchema, body));
   }
 }

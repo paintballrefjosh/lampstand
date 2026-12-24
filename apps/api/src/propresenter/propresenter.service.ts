@@ -1,323 +1,239 @@
-import { ConflictException, Injectable, Logger, NotFoundException, ServiceUnavailableException } from "@nestjs/common";
+import { BadRequestException, ConflictException, Inject, Injectable, NotFoundException, ServiceUnavailableException, type OnModuleInit } from "@nestjs/common";
+import { and, asc, eq, isNotNull, isNull } from "drizzle-orm";
 import {
-  PROPRESENTER_MAX_CUES,
-  PROPRESENTER_UUID,
-  contactHostProblem,
-  parseProPresenterTimers,
-  propresenterActivePlaylist,
-  propresenterDeck,
-  propresenterItemDeck,
-  propresenterPlaylist,
-  propresenterPlaylists,
-  propresenterSlideIndex,
-  type ProPresenterActivePlaylist,
-  type ProPresenterDeck,
-  type ProPresenterPlaylist,
-  type ProPresenterPlaylistNode,
-  type ProPresenterPosition,
+  PROPRESENTER_DEFAULT_PORT,
+  PROPRESENTER_MAX_MACHINES,
+  PROPRESENTER_SAVED,
+  proPresenterHostProblem,
+  type CreateProPresenterInput,
+  type ProPresenterHealth,
+  type ProPresenterMachineInfo,
+  type SignageLiveTimerSource,
   type SignageLiveTimers,
+  type TestProPresenterInput,
+  type UpdateProPresenterInput,
 } from "@lampstand/shared";
+import { DB, type Db } from "../db/db.module";
+import { locations, propresenters, signageScreens } from "../db/schema";
+import { ClusterJobs } from "../cluster/cluster-jobs.service";
 import { SettingsService } from "../settings/settings.service";
-import { outboundBlockedMessage, outboundFetch } from "../net/outbound";
+import { decryptStoredSecret, encryptSecret } from "../settings/crypto";
+import { ProPresenterMachine } from "./propresenter-machine";
 
-/** The URL for one call, or null when the host is not a plain host name or address (a path or fragment in it would choose where the call goes). */
-export function propresenterUrl(host: string, port: number, path: string): string | null {
-  const h = host.trim();
-  if (!/^[A-Za-z0-9.-]{1,253}$/.test(h) || contactHostProblem(h, { allowShortNames: true })) return null;
-  if (!Number.isInteger(port) || port < 1 || port > 65535) return null;
-  return `http://${h}:${port}${path}`;
-}
+type Row = typeof propresenters.$inferSelect;
 
-/** Every layer `/v1/clear/layer/{layer}` accepts. "Clear output" clears each, whatever clear groups the operator has set up. */
-export const PROPRESENTER_LAYERS = ["audio", "props", "messages", "announcements", "slide", "media", "video_input"] as const;
-
-const THUMBNAIL_WIDTH = 400;
-const MAX_THUMBNAIL_BYTES = 2 * 1024 * 1024;
-
-interface PpConfig {
-  host: string;
-  port: number;
-  password: string;
-}
+/** The row made from the old one-computer settings: always this id, so making it twice is one row. */
+export const ADOPTED_PROPRESENTER_ID = "0119a000-0000-4000-8000-000000000001";
 
 /**
- * ProPresenter 7 HTTP API client. PP7 exposes a REST API on the
- * "Network → Enable Network" port (default 1025). Optional password sent as
- * Basic auth (username left empty).
- *
- * Endpoints used:
- *   GET  /v1/status/slide                — current slide info
- *   GET  /v1/presentation/active         — active presentation
- *   GET  /v1/presentation/slide_index    — which cue is showing
- *   GET  /v1/presentation/{uuid}/thumbnail/{index} — a slide's picture
- *   GET  /v1/presentation/active/{index}/trigger   — show a slide
- *   GET  /v1/timers/current              — timers and whether each runs (Signage live feed)
- *   GET  /v1/trigger/next                — advance one slide
- *   GET  /v1/trigger/previous            — back one slide
- *   GET  /v1/clear/layer/{layer}         — clear one output layer (there is no "all")
- *
- * The commands are GETs in ProPresenter's API (openapi.propresenter.com), so a "read" method does not mean harmless.
- *
- * Settings are re-read on every request so an operator can change the host
- * mid-session without restarting the API.
+ * The ProPresenter computers: their list, and `machine(id)` to talk to one. **Which one is never guessed:** a request that
+ * names none is answered only while there is exactly one, because a command changes what a room full of people sees.
  */
 @Injectable()
-export class PropresenterService {
-  private readonly logger = new Logger(PropresenterService.name);
+export class PropresenterService implements OnModuleInit {
+  constructor(
+    @Inject(DB) private readonly db: Db,
+    private readonly settings: SettingsService,
+    private readonly jobs: ClusterJobs,
+  ) {}
 
-  constructor(private readonly settings: SettingsService) {}
-
-  private async config(): Promise<PpConfig | null> {
-    const host = (await this.settings.get("propresenter.host")) as string | undefined;
-    const portRaw = await this.settings.get("propresenter.port");
-    const password = ((await this.settings.get("propresenter.password")) as string | undefined) ?? "";
-    const port = typeof portRaw === "number" ? portRaw : parseInt(String(portRaw ?? "1025"), 10);
-    if (!host) return null;
-    return { host, port: Number.isFinite(port) ? port : 1025, password };
+  onModuleInit(): void {
+    this.jobs.register({ name: "propresenter-adopt", everyMs: 60_000, initialDelayMs: 2_000, run: () => this.adoptSettings() });
   }
 
-  private async request<T = unknown>(
-    method: "GET" | "POST",
-    path: string,
-    read?: (res: Response) => Promise<T>,
-  ): Promise<T> {
-    const cfg = await this.config();
-    if (!cfg) {
-      throw new ServiceUnavailableException("ProPresenter is not configured");
+  private rows(): Promise<Row[]> {
+    return this.db.select().from(propresenters).orderBy(asc(propresenters.name));
+  }
+
+  /** The computer a request means, or null when none is set up. */
+  async pick(id?: string | null): Promise<{ id: string; name: string; machine: ProPresenterMachine } | null> {
+    let row: Row | undefined;
+    if (id) {
+      [row] = await this.db.select().from(propresenters).where(eq(propresenters.id, id));
+      if (!row) throw new NotFoundException("This ProPresenter is no longer set up.");
+    } else {
+      const rows = await this.rows();
+      if (rows.length > 1) throw new BadRequestException(`Several ProPresenters are set up (${rows.map((r) => r.name).join(", ")}): say which one with "propresenter" and its id.`);
+      row = rows[0];
     }
-    const url = propresenterUrl(cfg.host, cfg.port, path);
-    if (!url) throw new ServiceUnavailableException("The ProPresenter host or port in the settings is not valid");
-    const headers: Record<string, string> = { accept: read ? "image/*" : "application/json" };
-    if (cfg.password) {
-      headers["authorization"] = `Basic ${Buffer.from(`:${cfg.password}`).toString("base64")}`;
+    return row ? { id: row.id, name: row.name, machine: this.machineOf(row) } : null;
+  }
+
+  async require(id?: string | null): Promise<{ id: string; name: string; machine: ProPresenterMachine }> {
+    const m = await this.pick(id);
+    if (!m) throw new ServiceUnavailableException("ProPresenter is not configured");
+    return m;
+  }
+
+  private machineOf(row: Row): ProPresenterMachine {
+    return new ProPresenterMachine({ host: row.host, port: row.port, password: () => (row.passwordEnc ? decryptStoredSecret(row.passwordEnc, "ProPresenter password") : "") });
+  }
+
+  // ---------------------------------------------------------------- the list
+
+  /** Everyone with ProPresenter access sees every computer; its address is for admins (`full`). */
+  async list(full: boolean): Promise<ProPresenterMachineInfo[]> {
+    const rows = await this.db
+      .select({ m: propresenters, locationName: locations.name })
+      .from(propresenters)
+      .leftJoin(locations, eq(locations.id, propresenters.locationId))
+      .orderBy(asc(propresenters.name));
+    return rows.map(({ m, locationName }) => ({
+      id: m.id,
+      name: m.name,
+      locationId: m.locationId,
+      locationName: locationName ?? null,
+      host: full ? m.host : null,
+      port: full ? m.port : null,
+      password: full && m.passwordEnc ? PROPRESENTER_SAVED : null,
+    }));
+  }
+
+  private async one(id: string): Promise<ProPresenterMachineInfo> {
+    const m = (await this.list(true)).find((x) => x.id === id);
+    if (!m) throw new NotFoundException("This ProPresenter is no longer set up.");
+    return m;
+  }
+
+  private async check(input: { name?: string; locationId?: string | null }, self?: string): Promise<void> {
+    if (input.name !== undefined) {
+      const wanted = input.name.toLowerCase();
+      if ((await this.rows()).some((r) => r.id !== self && r.name.toLowerCase() === wanted)) throw new ConflictException(`There is already a ProPresenter called "${input.name}".`);
     }
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 5_000);
-    try {
-      const res = await outboundFetch(url, { method, headers, signal: controller.signal, allowShortNames: true });
-      if (!res.ok) {
-        throw new ServiceUnavailableException(`ProPresenter ${res.status} ${res.statusText}`);
-      }
-      if (read) return await read(res);
-      const ct = res.headers.get("content-type") ?? "";
-      if (ct.includes("application/json")) return (await res.json()) as T;
-      return (await res.text()) as unknown as T;
-    } catch (err) {
-      // ProPresenter answered and said no: not the same as not reaching it.
-      if (err instanceof ServiceUnavailableException) throw err;
-      if ((err as { name?: string }).name === "AbortError") {
-        throw new ServiceUnavailableException("ProPresenter timed out");
-      }
-      this.logger.debug(`ProPresenter ${method} ${path} failed: ${(err as Error).message}`);
-      throw new ServiceUnavailableException(
-        `ProPresenter unreachable: ${outboundBlockedMessage(err) ?? (err as Error).message}`,
-      );
-    } finally {
-      clearTimeout(timer);
+    if (input.locationId) {
+      const [room] = await this.db.select({ id: locations.id }).from(locations).where(eq(locations.id, input.locationId));
+      if (!room) throw new BadRequestException("That room does not exist.");
     }
   }
 
-  /**
-   * Connection probe used by the admin settings page's "Test" button. Any
-   * field left undefined in `overrides` falls back to the saved settings so
-   * a partially-typed form (e.g. host changed but password left as
-   * "(unchanged)") still gets a realistic test. Always resolves — never
-   * throws — so the UI can surface the message verbatim.
-   */
-  async testConnection(overrides: {
-    host?: string;
-    port?: number;
-    password?: string;
-  }): Promise<{ ok: boolean; message: string }> {
-    const stored = await this.config();
-    const host = overrides.host?.trim() || stored?.host || "";
-    const port =
-      typeof overrides.port === "number" && Number.isFinite(overrides.port)
-        ? overrides.port
-        : stored?.port ?? 1025;
-    // Empty string means "the form's secret input was left blank" — fall back
-    // to whatever's saved (the form shows "(unchanged)" placeholder for this).
-    const password = overrides.password || stored?.password || "";
-    if (!host) return { ok: false, message: "Host is required" };
-    const url = propresenterUrl(host, port, "/version");
-    if (!url) return { ok: false, message: "Enter just the host name or address (no http://, port or path), and a port from 1 to 65535." };
-    const headers: Record<string, string> = { accept: "application/json" };
-    if (password) {
-      headers["authorization"] = `Basic ${Buffer.from(`:${password}`).toString("base64")}`;
+  async create(input: CreateProPresenterInput): Promise<ProPresenterMachineInfo> {
+    if (input.password === PROPRESENTER_SAVED) throw new BadRequestException("Enter the password.");
+    // Before the first one is typed by hand, bring over the one from the old settings: it would never be adopted afterwards.
+    await this.adoptSettings();
+    if ((await this.rows()).length >= PROPRESENTER_MAX_MACHINES) throw new BadRequestException(`At most ${PROPRESENTER_MAX_MACHINES} ProPresenters can be set up.`);
+    await this.check(input);
+    const { password, ...rest } = input;
+    const [r] = await this.db
+      .insert(propresenters)
+      .values({ ...rest, passwordEnc: password ? encryptSecret(password) : null })
+      .returning({ id: propresenters.id });
+    return this.one(r!.id);
+  }
+
+  async update(id: string, input: UpdateProPresenterInput): Promise<ProPresenterMachineInfo> {
+    const [before] = await this.db.select().from(propresenters).where(eq(propresenters.id, id));
+    if (!before) throw new NotFoundException("This ProPresenter is no longer set up.");
+    await this.check(input, id);
+    const { password, ...rest } = input;
+    const typed = password !== undefined && password !== PROPRESENTER_SAVED;
+    if (!typed) this.assertSameAddress(before, input.host ?? before.host, input.port ?? before.port);
+    await this.db
+      .update(propresenters)
+      .set({ ...rest, ...(typed ? { passwordEnc: password ? encryptSecret(password) : null } : {}), updatedAt: new Date() })
+      .where(eq(propresenters.id, id));
+    return this.one(id);
+  }
+
+  /** A stored password is never sent to an address it was not typed for. */
+  private assertSameAddress(row: Row, host: string, port: number): void {
+    if (row.passwordEnc && (host.trim().toLowerCase() !== row.host.toLowerCase() || port !== row.port)) throw new BadRequestException("The address changed: enter the password again (or clear it).");
+  }
+
+  /** Refused while a screen follows one of its timers: the TV would silently stop switching. */
+  async remove(id: string): Promise<{ ok: true; id: string; name: string }> {
+    const [row] = await this.db.select().from(propresenters).where(eq(propresenters.id, id));
+    if (!row) throw new NotFoundException("This ProPresenter is no longer set up.");
+    const screens = await this.db
+      .select({ name: signageScreens.name })
+      .from(signageScreens)
+      .where(and(eq(signageScreens.liveProPresenterId, id), isNotNull(signageScreens.liveTimerUuid)))
+      .orderBy(asc(signageScreens.name));
+    if (screens.length) {
+      throw new ConflictException(`${screens.map((s) => s.name).join(", ")} follow${screens.length === 1 ? "s" : ""} a timer on this ProPresenter. Choose another timer for ${screens.length === 1 ? "that screen" : "those screens"} first (Signage, Edit).`);
     }
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 5_000);
-    try {
-      const res = await outboundFetch(url, { method: "GET", headers, signal: controller.signal, allowShortNames: true });
-      if (!res.ok) {
-        return { ok: false, message: `Connected, but server returned HTTP ${res.status} ${res.statusText}` };
-      }
-      let detail = "";
+    // The old settings go first: with no computer left they would bring this one back.
+    if ((await this.rows()).length === 1 && (await this.settings.get("propresenter.host"))) await this.settings.set("propresenter.host", "", null);
+    await this.db.delete(propresenters).where(eq(propresenters.id, id));
+    return { ok: true, id, name: row.name };
+  }
+
+  async test(input: TestProPresenterInput): Promise<{ ok: boolean; message: string }> {
+    const host = input.host.trim();
+    const problem = host ? proPresenterHostProblem(host) : "Enter the host name or address.";
+    if (problem) return { ok: false, message: problem };
+    let password = () => input.password;
+    if (input.password === PROPRESENTER_SAVED) {
+      const [row] = input.id ? await this.db.select().from(propresenters).where(eq(propresenters.id, input.id)) : [];
+      if (!row) return { ok: false, message: "Enter the password." };
       try {
-        const body = (await res.json()) as { name?: string; version?: string };
-        if (body && (body.name || body.version)) {
-          detail = ` — ${body.name ?? "ProPresenter"}${body.version ? ` ${body.version}` : ""}`;
-        }
-      } catch {
-        /* version body isn't JSON in some PP versions; the 200 alone is fine */
+        this.assertSameAddress(row, host, input.port);
+      } catch (err) {
+        return { ok: false, message: (err as Error).message };
       }
-      return { ok: true, message: `Connected to ${host}:${port}${detail}` };
-    } catch (err) {
-      const e = err as { name?: string; message?: string };
-      if (e.name === "AbortError") return { ok: false, message: "Connection timed out" };
-      return { ok: false, message: outboundBlockedMessage(err) ?? (e.message || String(err)) };
-    } finally {
-      clearTimeout(timer);
+      password = () => (row.passwordEnc ? decryptStoredSecret(row.passwordEnc, "ProPresenter password") : "");
     }
-  }
-
-  async health(): Promise<{ configured: boolean; reachable: boolean; error: string | null }> {
-    const cfg = await this.config();
-    if (!cfg) return { configured: false, reachable: false, error: null };
-    try {
-      // Probing /version is the lightest call; it's the canonical "is the
-      // remote API alive" endpoint and doesn't depend on a presentation
-      // being open.
-      await this.request("GET", "/version");
-      return { configured: true, reachable: true, error: null };
-    } catch (err) {
-      return { configured: true, reachable: false, error: (err as Error).message };
-    }
-  }
-
-  async status(): Promise<{
-    slide: unknown | null;
-    presentation: unknown | null;
-  }> {
-    const [slide, presentation] = await Promise.allSettled([
-      this.request("GET", "/v1/status/slide"),
-      this.request("GET", "/v1/presentation/active"),
-    ]);
-    return {
-      slide: slide.status === "fulfilled" ? slide.value : null,
-      presentation: presentation.status === "fulfilled" ? presentation.value : null,
-    };
-  }
-
-  /** The active presentation's slides in the order they play, or null when nothing is active. */
-  async deck(): Promise<ProPresenterDeck | null> {
-    return (await this.playing()).deck;
-  }
-
-  private async playing() {
-    const [active, slideIndex, playlist] = await Promise.all([
-      this.request("GET", "/v1/presentation/active"),
-      this.request("GET", "/v1/presentation/slide_index"),
-      // undefined = could not be asked: the slides can still be listed, but not clicked.
-      this.request("GET", "/v1/playlist/active").catch(() => undefined),
-    ]);
-    return { deck: propresenterDeck(active, slideIndex, playlist), position: propresenterSlideIndex(slideIndex), playlistKnown: playlist !== undefined };
-  }
-
-  /** Asked every second by an open page, so it is one small call that also answers "is it there?". Never throws. */
-  async position(): Promise<ProPresenterPosition> {
-    const none = { presentationUuid: null, index: null, totalCues: null };
-    if (!(await this.config())) return { configured: false, reachable: false, error: null, ...none };
-    try {
-      return { configured: true, reachable: true, error: null, ...propresenterSlideIndex(await this.request("GET", "/v1/presentation/slide_index")) };
-    } catch (err) {
-      return { configured: true, reachable: false, error: (err as Error).message, ...none };
-    }
-  }
-
-  async thumbnail(uuid: string, index: number): Promise<{ data: Buffer; type: string }> {
-    if (!PROPRESENTER_UUID.test(uuid) || !Number.isInteger(index) || index < 0 || index >= PROPRESENTER_MAX_CUES) throw new NotFoundException("No such slide");
-    return this.request("GET", `/v1/presentation/${uuid}/thumbnail/${index}?quality=${THUMBNAIL_WIDTH}`, async (res) => {
-      const type = (res.headers.get("content-type") ?? "").split(";")[0]!.trim();
-      // Passed on to browsers from our own origin: only ever a picture.
-      if (type !== "image/jpeg" && type !== "image/png") throw new ServiceUnavailableException("ProPresenter did not answer with a picture");
-      const chunks: Buffer[] = [];
-      let size = 0;
-      for await (const chunk of res.body as unknown as AsyncIterable<Uint8Array>) {
-        size += chunk.length;
-        if (size > MAX_THUMBNAIL_BYTES) throw new ServiceUnavailableException("The slide picture is too large");
-        chunks.push(Buffer.from(chunk));
-      }
-      return { data: Buffer.concat(chunks), type };
-    });
+    return new ProPresenterMachine({ host, port: input.port, password }).test();
   }
 
   /**
-   * Show a slide of the active presentation. Refused while it plays from a playlist: every cue trigger in ProPresenter's API
-   * switches to the library copy, losing the playlist and its arrangement. Also refused unless it is still the presentation,
-   * with the same slides in the same order, as the person clicked in, and ProPresenter counts as many: otherwise the same
-   * number would show something else.
+   * The computer from before there could be several (the `propresenter.*` settings), while there is none; and the screens that
+   * follow a timer without saying on which computer, which can only mean that one (or the only one).
    */
-  async triggerCue(uuid: string, index: number, version: string): Promise<{ ok: true }> {
-    const { deck, position, playlistKnown } = await this.playing();
-    if (!deck || deck.uuid !== uuid) throw new ConflictException("ProPresenter has moved to another presentation, so nothing was sent.");
-    if (deck.version !== version || index >= deck.cues.length) throw new ConflictException("The slides have changed in ProPresenter, so nothing was sent.");
-    if (!playlistKnown) throw new ConflictException("ProPresenter did not say whether a playlist is playing, so nothing was sent.");
-    if (deck.playlist !== null) throw new ConflictException("ProPresenter is playing from a playlist, which a slide click would leave, so nothing was sent.");
-    if (position.presentationUuid === uuid && position.totalCues !== null && position.totalCues !== deck.cues.length) {
-      throw new ConflictException("ProPresenter counts a different number of slides, so nothing was sent.");
+  async adoptSettings(): Promise<void> {
+    let rows = await this.rows();
+    if (!rows.length) {
+      const host = String((await this.settings.get("propresenter.host")) ?? "").trim();
+      if (!host || proPresenterHostProblem(host)) return;
+      const port = Number((await this.settings.get("propresenter.port")) ?? PROPRESENTER_DEFAULT_PORT);
+      const password = (await this.settings.get("propresenter.password")) as string | null | undefined;
+      await this.db
+        .insert(propresenters)
+        .values({
+          id: ADOPTED_PROPRESENTER_ID,
+          name: "ProPresenter",
+          host,
+          port: Number.isInteger(port) && port >= 1 && port <= 65535 ? port : PROPRESENTER_DEFAULT_PORT,
+          passwordEnc: password ? encryptSecret(password) : null,
+        })
+        .onConflictDoNothing();
+      rows = await this.rows();
     }
-    return this.command(`/v1/presentation/active/${index}/trigger`);
+    const only = rows.find((r) => r.id === ADOPTED_PROPRESENTER_ID) ?? (rows.length === 1 ? rows[0] : undefined);
+    if (!only) return;
+    await this.db
+      .update(signageScreens)
+      .set({ liveProPresenterId: only.id })
+      .where(and(isNotNull(signageScreens.liveTimerUuid), isNull(signageScreens.liveProPresenterId)));
   }
 
-  /** Every playlist, folders nested (read only). Never sends a command. */
-  async playlists(): Promise<ProPresenterPlaylistNode[]> {
-    return propresenterPlaylists(await this.request("GET", "/v1/playlists"));
+  // ---------------------------------------------------------------- all of them at once
+
+  async health(): Promise<ProPresenterHealth> {
+    const rows = await this.rows();
+    const machines = await Promise.all(
+      rows.map(async (r) => {
+        const error = await this.machineOf(r).problem();
+        return { id: r.id, name: r.name, reachable: error === null, error };
+      }),
+    );
+    const bad = machines.find((m) => !m.reachable);
+    return { configured: rows.length > 0, reachable: rows.length > 0 && !bad, error: bad ? (rows.length > 1 ? `${bad.name}: ${bad.error}` : bad.error) : null, machines };
   }
 
-  async playlist(uuid: string): Promise<ProPresenterPlaylist> {
-    if (!PROPRESENTER_UUID.test(uuid)) throw new NotFoundException("No such playlist");
-    const p = propresenterPlaylist(await this.request("GET", `/v1/playlist/${uuid}`));
-    if (!p) throw new ServiceUnavailableException("ProPresenter did not answer with a playlist");
-    return p;
+  /** The timers of one computer (null = the only one). Never throws for a computer that is away or gone. */
+  async timersOf(id: string | null): Promise<SignageLiveTimers> {
+    const rows = await this.rows();
+    const row = id ? rows.find((r) => r.id === id) : rows.length === 1 ? rows[0] : undefined;
+    return row ? this.machineOf(row).timers() : { configured: false, reachable: false, error: null, timers: [] };
   }
 
-  /** Where the playing presentation sits in its playlist. Never throws (a page polls it). */
-  async activePlaylist(): Promise<ProPresenterActivePlaylist> {
-    const none = { playlistUuid: null, itemUuid: null, itemIndex: null };
-    if (!(await this.config())) return { configured: false, reachable: false, ...none };
-    try {
-      return { configured: true, reachable: true, ...propresenterActivePlaylist(await this.request("GET", "/v1/playlist/active")) };
-    } catch {
-      return { configured: true, reachable: false, ...none };
-    }
+  async allTimers(): Promise<SignageLiveTimerSource[]> {
+    return Promise.all((await this.rows()).map(async (r) => ({ id: r.id, name: r.name, ...(await this.machineOf(r).timers()) })));
   }
 
-  /** The slides of one presentation item of a playlist, in the arrangement the item plays. */
-  async playlistItemDeck(playlistUuid: string, index: number): Promise<ProPresenterDeck | null> {
-    const pl = await this.playlist(playlistUuid);
-    const item = pl.items.find((i) => i.index === index);
-    if (!item) throw new NotFoundException("No such item");
-    if (!item.presentationUuid) return null;
-    return propresenterItemDeck(await this.request("GET", `/v1/presentation/${item.presentationUuid}`), item, pl.name);
-  }
-
-  /** Every timer and its state. Never throws: the answer says why there is none. */
-  async timers(): Promise<SignageLiveTimers> {
-    if (!(await this.config())) return { configured: false, reachable: false, error: null, timers: [] };
-    try {
-      const timers = parseProPresenterTimers(await this.request("GET", "/v1/timers/current"));
-      if (!timers) return { configured: true, reachable: false, error: "ProPresenter did not answer with a list of timers", timers: [] };
-      return { configured: true, reachable: true, error: null, timers };
-    } catch (err) {
-      return { configured: true, reachable: false, error: (err as Error).message, timers: [] };
-    }
-  }
-
-  next() {
-    return this.command("/v1/trigger/next");
-  }
-  previous() {
-    return this.command("/v1/trigger/previous");
-  }
-  async clearAll(): Promise<{ ok: true }> {
-    await Promise.all(PROPRESENTER_LAYERS.map((layer) => this.request("GET", `/v1/clear/layer/${layer}`)));
-    return { ok: true };
-  }
-
-  /** ProPresenter answers a command with an empty 204. */
-  private async command(path: string): Promise<{ ok: true }> {
-    await this.request("GET", path);
-    return { ok: true };
+  async nameOf(id: string | null): Promise<string | null> {
+    if (!id) return null;
+    const [r] = await this.db.select({ name: propresenters.name }).from(propresenters).where(eq(propresenters.id, id));
+    return r?.name ?? null;
   }
 }

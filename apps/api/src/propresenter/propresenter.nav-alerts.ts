@@ -5,7 +5,7 @@ import type { NavAlert } from "../nav-alerts/nav-alerts.types";
 import { PropresenterService } from "./propresenter.service";
 
 /**
- * The ProPresenter entry: the machine not answering. A warning a person can dismiss, since the machine is often switched
+ * The ProPresenter entry: a computer not answering, one alert each. A warning a person can dismiss, since the machine is often switched
  * off between services; it shows again once ProPresenter has answered and then stops. The registry caches the answer, so
  * the probe runs at most every few seconds however many people have a page open.
  */
@@ -22,7 +22,13 @@ export class PropresenterNavAlerts implements OnModuleInit {
 
   async collect(): Promise<NavAlert[]> {
     const h = await this.propresenter.health();
-    if (!h.configured || h.reachable) return [];
-    return [{ id: "unreachable", severity: "warning", text: `ProPresenter is not answering${h.error ? `: ${h.error}` : ""}`.slice(0, 160), dismissible: true }];
+    return h.machines
+      .filter((m) => !m.reachable)
+      .map((m) => ({
+        id: `unreachable:${m.id}`,
+        severity: "warning" as const,
+        text: `${h.machines.length > 1 ? `ProPresenter "${m.name}"` : "ProPresenter"} is not answering${m.error ? `: ${m.error}` : ""}`.slice(0, 160),
+        dismissible: true,
+      }));
   }
 }

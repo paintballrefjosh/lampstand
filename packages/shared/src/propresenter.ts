@@ -1,4 +1,64 @@
 import { z } from "zod";
+import { contactHostProblem } from "./contact-host";
+
+/** Several ProPresenter computers can be set up (docs/propresenter.md). */
+export const PROPRESENTER_MAX_MACHINES = 20;
+export const PROPRESENTER_DEFAULT_PORT = 1025;
+/** Stands in for a stored password: sent back unchanged, it keeps the stored one. */
+export const PROPRESENTER_SAVED = "[saved]";
+
+/** Why this is not a plain host name or address the dashboard may connect to; null = fine. */
+export function proPresenterHostProblem(host: string): string | null {
+  if (!/^[A-Za-z0-9.-]{1,253}$/.test(host.trim())) return "Enter just the host name or address, without a scheme, port or path.";
+  return contactHostProblem(host, { allowShortNames: true });
+}
+
+const machineName = z.string().trim().min(1, "Enter a name.").max(80);
+const machineHost = z
+  .string()
+  .trim()
+  .superRefine((v, ctx) => {
+    const problem = proPresenterHostProblem(v);
+    if (problem) ctx.addIssue({ code: "custom", message: problem });
+  });
+const machinePort = z.number().int().min(1, "Enter a port from 1 to 65535.").max(65535, "Enter a port from 1 to 65535.");
+/** "" = no password, "[saved]" = keep the stored one. */
+const machinePassword = z.string().max(256);
+
+export const createProPresenterSchema = z
+  .object({ name: machineName, host: machineHost, port: machinePort.default(PROPRESENTER_DEFAULT_PORT), password: machinePassword.default(""), locationId: z.string().uuid().nullable().default(null) })
+  .strict();
+export type CreateProPresenterInput = z.infer<typeof createProPresenterSchema>;
+
+export const updateProPresenterSchema = z
+  .object({ name: machineName.optional(), host: machineHost.optional(), port: machinePort.optional(), password: machinePassword.optional(), locationId: z.string().uuid().nullable().optional() })
+  .strict();
+export type UpdateProPresenterInput = z.infer<typeof updateProPresenterSchema>;
+
+/** The form's "Test connection": `id` = the entry being edited, whose stored password "[saved]" stands for. */
+export const testProPresenterSchema = z.object({ id: z.string().uuid().optional(), host: z.string().max(255), port: machinePort.default(PROPRESENTER_DEFAULT_PORT), password: machinePassword.default("") }).strict();
+export type TestProPresenterInput = z.infer<typeof testProPresenterSchema>;
+
+/** One ProPresenter computer. The address is only in the answer to a ProPresenter admin (null for anyone else). */
+export interface ProPresenterMachineInfo {
+  id: string;
+  name: string;
+  locationId: string | null;
+  locationName: string | null;
+  host: string | null;
+  port: number | null;
+  /** "[saved]" when one is stored; never the password. */
+  password: string | null;
+}
+
+export interface ProPresenterHealth {
+  configured: boolean;
+  /** Every one of them answers. */
+  reachable: boolean;
+  /** The first problem, with the computer's name when there are several. */
+  error: string | null;
+  machines: Array<{ id: string; name: string; reachable: boolean; error: string | null }>;
+}
 
 /** One slide as it can be shown: `index` is the cue number ProPresenter takes in its thumbnail and trigger addresses. */
 export interface ProPresenterCue {

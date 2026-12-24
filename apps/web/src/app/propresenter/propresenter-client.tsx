@@ -4,13 +4,15 @@ import { useRef, useState } from "react";
 import { ChevronLeft, ChevronRight, Square, CircleCheck, AlertTriangle, Lock, LockOpen } from "lucide-react";
 import type { ProPresenterDeck, ProPresenterPosition } from "@lampstand/shared";
 import { usePoll } from "@/lib/use-poll";
+import { ppUrl } from "./pp-url";
 import { SlideGrid } from "./slide-grid";
 import { PlaylistView } from "./playlist-view";
 
 /** The slides are read again this often (an edit in ProPresenter), and at once when the presentation changes. */
 const DECK_EVERY_MS = 5_000;
 
-export function PropresenterClient({ canControl }: { canControl: boolean }) {
+/** One ProPresenter computer. The page gives it a `key`, so choosing another drops everything here, the unlocked controls included. */
+export function PropresenterClient({ machine, several, canControl }: { machine: { id: string; name: string }; several: boolean; canControl: boolean }) {
   const [position, setPosition] = useState<ProPresenterPosition | null>(null);
   const [deck, setDeck] = useState<ProPresenterDeck | null | undefined>(undefined);
   // Every visit starts view-only: a stray click goes straight to the screens in the building.
@@ -22,7 +24,8 @@ export function PropresenterClient({ canControl }: { canControl: boolean }) {
   const confirmed = useRef("");
 
   async function refresh(force = false) {
-    const r = await fetch("/api/propresenter/position", { credentials: "same-origin", cache: "no-store" });
+    const r = await fetch(ppUrl(machine.id, "position"), { credentials: "same-origin", cache: "no-store" });
+    if (r.status === 404) setErr("This ProPresenter is no longer set up. Reload the page.");
     if (!r.ok) return;
     const p = (await r.json()) as ProPresenterPosition;
     setPosition(p);
@@ -30,7 +33,7 @@ export function PropresenterClient({ canControl }: { canControl: boolean }) {
     const key = `${p.presentationUuid}:${p.totalCues}`;
     if (!force && key === read.current.key && Date.now() - read.current.at < DECK_EVERY_MS) return;
     read.current = { key, at: Date.now() };
-    const d = await fetch("/api/propresenter/deck", { credentials: "same-origin", cache: "no-store" });
+    const d = await fetch(ppUrl(machine.id, "deck"), { credentials: "same-origin", cache: "no-store" });
     if (d.ok) setDeck(((await d.json()) as { deck: ProPresenterDeck | null }).deck);
     else read.current.key = "";
   }
@@ -43,7 +46,7 @@ export function PropresenterClient({ canControl }: { canControl: boolean }) {
     setErr(null);
     setBusy(true);
     try {
-      const r = await fetch(`/api/propresenter/${path}`, {
+      const r = await fetch(ppUrl(machine.id, path), {
         method: "POST",
         credentials: "same-origin",
         headers: body ? { "content-type": "application/json" } : undefined,
@@ -59,17 +62,6 @@ export function PropresenterClient({ canControl }: { canControl: boolean }) {
     } finally {
       setBusy(false);
     }
-  }
-
-  if (position && !position.configured) {
-    return (
-      <p className="rounded-md border border-amber-300 bg-amber-50 p-4 text-sm text-amber-800 dark:border-amber-700 dark:bg-amber-950 dark:text-amber-300">
-        ProPresenter isn&apos;t configured. Set <code className="mx-0.5">propresenter.host</code> /{" "}
-        <code className="mx-0.5">propresenter.port</code> (default 1025) and
-        optionally <code className="mx-0.5">propresenter.password</code> in{" "}
-        <a className="underline" href="/propresenter/settings">Settings</a>.
-      </p>
-    );
   }
 
   const same = !!deck && position?.presentationUuid === deck.uuid;
@@ -89,11 +81,11 @@ export function PropresenterClient({ canControl }: { canControl: boolean }) {
             <span className="text-slate-500 dark:text-slate-400">Connecting…</span>
           ) : position.reachable ? (
             <span className="inline-flex items-center gap-1.5 text-emerald-700 dark:text-emerald-400">
-              <CircleCheck className="h-4 w-4" aria-hidden /> Connected
+              <CircleCheck className="h-4 w-4" aria-hidden /> Connected{several ? ` to ${machine.name}` : ""}
             </span>
           ) : (
             <span className="inline-flex items-center gap-1.5 text-rose-700 dark:text-rose-400">
-              <AlertTriangle className="h-4 w-4" aria-hidden /> Unreachable
+              <AlertTriangle className="h-4 w-4" aria-hidden /> {several ? `${machine.name} is unreachable` : "Unreachable"}
               {position.error ? <span className="text-xs">: {position.error}</span> : null}
             </span>
           )}
@@ -107,7 +99,7 @@ export function PropresenterClient({ canControl }: { canControl: boolean }) {
               className={`inline-flex items-center gap-1.5 rounded-md border px-4 py-2 text-sm disabled:cursor-not-allowed ${unlocked ? "border-amber-500 bg-amber-100 font-medium text-amber-900 dark:bg-amber-950 dark:text-amber-200" : "border-slate-300 hover:bg-slate-100 dark:border-slate-700 dark:hover:bg-slate-800"}`}
             >
               {unlocked ? <LockOpen className="h-4 w-4" aria-hidden /> : <Lock className="h-4 w-4" aria-hidden />}
-              {unlocked ? "Controls unlocked" : "Unlock controls"}
+              {several ? (unlocked ? `Controlling ${machine.name}` : `Unlock ${machine.name}`) : unlocked ? "Controls unlocked" : "Unlock controls"}
             </button>
             <button type="button" disabled={!ready || busy} onClick={() => void send("previous")} className="inline-flex items-center gap-1.5 rounded-md border px-4 py-2 text-sm disabled:cursor-not-allowed border-slate-300 enabled:hover:bg-slate-100 disabled:text-slate-500 dark:border-slate-700 dark:enabled:hover:bg-slate-800 dark:disabled:text-slate-400">
               <ChevronLeft className="h-5 w-5" aria-hidden /> Previous
@@ -133,7 +125,7 @@ export function PropresenterClient({ canControl }: { canControl: boolean }) {
         ))}
       </div>
 
-      {view === "playlist" ? <PlaylistView position={position} /> : null}
+      {view === "playlist" ? <PlaylistView machineId={machine.id} position={position} /> : null}
 
       <section hidden={view !== "slides"} aria-labelledby="pp-presentation" className="space-y-3 rounded-md border border-slate-300 p-4 dark:border-slate-800">
         <div>
@@ -159,7 +151,7 @@ export function PropresenterClient({ canControl }: { canControl: boolean }) {
             ProPresenter counts {position?.totalCues} slides and this list has {deck?.cues.length}, so clicking a slide is switched off: it might show a different one.
           </p>
         ) : null}
-        {deck ? <SlideGrid deck={deck} current={same && !mismatch ? (position?.index ?? null) : null} onShow={
+        {deck ? <SlideGrid machineId={machine.id} deck={deck} current={same && !mismatch ? (position?.index ?? null) : null} onShow={
               clickable
                 ? (index) => {
                     if (!busy) void send("trigger", { uuid: deck.uuid, index, version: deck.version });

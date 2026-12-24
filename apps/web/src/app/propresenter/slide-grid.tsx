@@ -2,9 +2,10 @@
 
 import { useEffect, useRef, useState } from "react";
 import type { ProPresenterCue, ProPresenterDeck } from "@lampstand/shared";
+import { ppUrl } from "./pp-url";
 
 /** Every slide of the active presentation in cue order. `onShow` is set only while clicking is allowed. */
-export function SlideGrid({ deck, current, onShow }: { deck: ProPresenterDeck; current: number | null; onShow: ((index: number) => void) | null }) {
+export function SlideGrid({ machineId, deck, current, onShow }: { machineId: string; deck: ProPresenterDeck; current: number | null; onShow: ((index: number) => void) | null }) {
   const list = useRef<HTMLOListElement>(null);
 
   // Keep the live slide in view as the operator moves through the presentation.
@@ -17,7 +18,7 @@ export function SlideGrid({ deck, current, onShow }: { deck: ProPresenterDeck; c
     <ol ref={list} aria-label="Slides" className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
       {deck.cues.map((c) => (
         <li key={c.index} data-cue={c.index} className="scroll-mt-28 scroll-mb-4">
-          <Slide cue={c} src={c.thumbnail === null ? null : `/api/propresenter/thumbnail/${deck.uuid}/${c.thumbnail}?v=${deck.version}`} live={c.index === current} onShow={onShow} />
+          <Slide cue={c} src={c.thumbnail === null ? null : ppUrl(machineId, `thumbnail/${deck.uuid}/${c.thumbnail}?v=${deck.version}`)} live={c.index === current} onShow={onShow} />
         </li>
       ))}
     </ol>
