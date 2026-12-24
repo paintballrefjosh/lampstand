@@ -130,3 +130,14 @@ export function siteInstant(day: string, hm: string, tz: string): string {
   const [h, mi] = hm.split(":").map(Number);
   return zonedTimeToUtc(tz, y!, m!, d!, h!, mi!).toISOString();
 }
+
+/**
+ * The day and time a new one-time entry starts with: the next full hour, or 09:00 on another day that was picked. Today counts
+ * as "the next hour" even after 23:00, when that hour is tomorrow's: today at 09:00 would already be over.
+ */
+export function defaultStart(pickedDay: string | null, nowMs: number, tz: string): { day: string; hm: string } {
+  const next = Math.ceil(nowMs / 3_600_000) * 3_600_000;
+  const nextDay = ymdOf(next, tz);
+  if (pickedDay && pickedDay !== nextDay && pickedDay !== ymdOf(nowMs, tz)) return { day: pickedDay, hm: "09:00" };
+  return { day: nextDay, hm: hmOf(next, tz) };
+}

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { SignageSchedule } from "@lampstand/shared";
-import { addDays, byDay, dayTitle, entryMatches, monthGrid, occurrences, siteInstant, timeOnDay } from "./schedule-model";
+import { addDays, byDay, dayTitle, defaultStart, entryMatches, monthGrid, occurrences, siteInstant, timeOnDay } from "./schedule-model";
 
 const TZ = "America/Chicago";
 const S1 = "00000000-0000-4000-8000-000000000001";
@@ -80,5 +80,22 @@ describe("schedule month model", () => {
     });
     expect(entryMatches(several, `screen:${S1}`, screens)).toBe(true);
     expect(entryMatches(several, "screen:00000000-0000-4000-8000-0000000000aa", screens)).toBe(false);
+  });
+});
+
+describe("defaultStart", () => {
+  const at = (day: string, hm: string) => Date.parse(siteInstant(day, hm, TZ));
+
+  it("is the next hour for today or no picked day, and 09:00 on another day", () => {
+    const now = at("2026-12-23", "14:20");
+    expect(defaultStart(null, now, TZ)).toEqual({ day: "2026-12-23", hm: "15:00" });
+    expect(defaultStart("2026-12-23", now, TZ)).toEqual({ day: "2026-12-23", hm: "15:00" });
+    expect(defaultStart("2026-12-26", now, TZ)).toEqual({ day: "2026-12-26", hm: "09:00" });
+  });
+
+  it("after 23:00 today starts at midnight, not at 09:00 this morning", () => {
+    const now = at("2026-12-23", "23:38");
+    expect(defaultStart("2026-12-23", now, TZ)).toEqual({ day: "2026-12-24", hm: "00:00" });
+    expect(defaultStart("2026-12-24", now, TZ)).toEqual({ day: "2026-12-24", hm: "00:00" });
   });
 });

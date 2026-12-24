@@ -93,7 +93,7 @@ services in compose.
 | Layer | Choice | Notes |
 |---|---|---|
 | Frontend | Next.js 16.5 (App Router, Turbopack) + React 19 + TS 5 | RSC where it helps; Tailwind 4 for styles (theme in `globals.css`, no config file); the request hook is `src/proxy.ts`; `next/image` unused and its optimizer off |
-| Backend | NestJS 11 + Fastify 5 adapter | WS via Socket.io, RBAC guard, audit interceptor |
+| Backend | NestJS 12 + Fastify 5 adapter | WS via Socket.io, RBAC guard, audit interceptor |
 | DB | CockroachDB v24 or YugabyteDB YSQL (2024.2+) | Postgres wire; SQL must run on both (see ## Database) |
 | ORM | Drizzle ORM + drizzle-kit | Schema-as-code TS; migrations checked into `apps/api/migrations/` |
 | Auth | Auth.js v5 (NextAuth) | Google + Microsoft Entra OAuth + Credentials (argon2id) + TOTP; providers configured in DB `settings`, not env |
@@ -473,7 +473,7 @@ change. `make rebuild` does the right thing in all cases.
 - **Assistant (chatbot) — phases 1-3 built (2026-10-25/26)** — see ## Assistant and section 0 of [docs/assistant.md](docs/assistant.md); embeddings, replayed evaluation, API-token access and other channels are not built; do not start them without an explicit ask.
 - **Service monitoring templates — built (2026-10-26)** — see "Service monitoring" under ## Access control; service groups across hosts, the home-page Services area and catalog wave two also built (2026-10-26); group roles per template, the redundancy warning, groups on the status page, in search and in the availability history (2026-10-27).
 - **Signage — built against simulated Pis (2026-11-08)** — see **Signage** under ## Access control and section 0 of [docs/signage.md](docs/signage.md); untested on real Pis and TVs until hardware arrives.
-- **Attendance — built (2026-12-06), branch `attendance`, not yet merged** — manual and camera counting, floor plans, count boxes, dashboard; see [docs/attendance.md](docs/attendance.md). Raises the app to v2.0 at commit.
+- **Attendance — built (2026-12-06), merged** — manual and camera counting, floor plans, count boxes, dashboard; see [docs/attendance.md](docs/attendance.md).
 - **Phase 4 — deferred** — bespoke church-specific modules. Do not start without an explicit ask.
 
 Infra threshold *actions* (running something when a rule breaches) are deferred: see

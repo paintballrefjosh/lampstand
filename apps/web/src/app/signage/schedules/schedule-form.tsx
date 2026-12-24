@@ -7,7 +7,7 @@ import { sendJson } from "@/components/assets-ui";
 import { HoverTip } from "@/components/hover-tip";
 import { Modal } from "../../monitoring/network-cisco/cisco-ui";
 import { DayPicker, ErrorLine, Label, PlaylistSelect, TargetPicker, btnCls, dangerCls, inputCls, primaryCls } from "../signage-ui";
-import { addDays, hmOf, siteInstant, ymdOf } from "./schedule-model";
+import { defaultStart, addDays, hmOf, siteInstant, ymdOf } from "./schedule-model";
 
 /** How the dialog opens: editing, a new entry (on a picked day), or the "notice on every screen now" shortcut. */
 export type ModalStart = { kind: "new"; day?: string; screenId?: string } | { kind: "urgent" };
@@ -21,11 +21,6 @@ interface ItemRow {
 }
 
 const WEEK_WORDS: Record<number, string> = { 1: "First", 2: "Second", 3: "Third", 4: "Fourth", [-1]: "Last" };
-
-function nextHour(tz: string): { day: string; hm: string } {
-  const t = Math.ceil(Date.now() / 3_600_000) * 3_600_000;
-  return { day: ymdOf(t, tz), hm: hmOf(t, tz) };
-}
 
 const OFF_AT_END_TIP =
   "A TV is not switched off if another entry is on for its screen when this one ends: with 9:00-10:00 followed by 10:00-12:00, it stays on at 10:00. Otherwise it goes off, even during a power time. A later entry brings it back if a power time covers it or that entry has \"Switch the TVs on for it\".";
@@ -58,10 +53,8 @@ export function ScheduleModal({
   const screens = allScreens.filter((s) => mayChangeSignageTarget(scope, { targetType: "screen", targetId: s.id }));
   const groups = allGroups.filter((g) => mayChangeSignageTarget(scope, { targetType: "group", targetId: g.id }));
   const nowMs = Date.now();
-  const nh = nextHour(tz);
   const pickedDay = start.kind === "new" && start.day ? start.day : null;
-  const defStartDay = urgent ? ymdOf(nowMs, tz) : (pickedDay && pickedDay !== nh.day ? pickedDay : nh.day);
-  const defStartHm = urgent ? hmOf(nowMs, tz) : pickedDay && pickedDay !== nh.day ? "09:00" : nh.hm;
+  const { day: defStartDay, hm: defStartHm } = urgent ? { day: ymdOf(nowMs, tz), hm: hmOf(nowMs, tz) } : defaultStart(pickedDay, nowMs, tz);
   const defEnd = Date.parse(siteInstant(defStartDay, defStartHm, tz)) + 2 * 3_600_000;
 
   const [name, setName] = useState(initial?.name ?? (urgent ? "Notice" : ""));
