@@ -197,6 +197,8 @@ export const TABLE_REGISTRY: Record<string, TableInfo> = {
     volatile: ["claimed_until", "next_read_at", "last_count", "last_read_at", "last_error", "detections", "people", "seat_change"],
   },
   attendance_camera_pictures: runtime("Camera pictures", "The latest picture of each camera (and its empty-room picture, which is taken again after a restore); the next reading makes a new one."),
+  // Under Settings, where the one connection was kept before there could be several.
+  propresenters: { policy: "data", group: SETTINGS, title: "ProPresenter computers", label: ["name", "host"], sensitive: ["password_enc"] },
   // ---- signage (docs/signage.md) ----
   // Media rows are always kept; the files themselves only when a backup asks for them ("Include signage media"). A row
   // whose file is gone after a restore shows as "missing" and its items are left out of the screens' playlists.
@@ -348,7 +350,7 @@ const SECTION_ORDER = [PEOPLE, SETTINGS, HELPDESK, WIKI, NOTES, CHECKLISTS, MONI
 
 const SECTION_BLURBS: Record<string, string> = {
   [PEOPLE]: "Users, groups and who can do what, sign-in links, passwords, two-factor secrets and API tokens.",
-  [SETTINGS]: "Site settings, dashboard layouts, saved views, notification preferences and Planning Center links.",
+  [SETTINGS]: "Site settings, ProPresenter computers, dashboard layouts, saved views, notification preferences and Planning Center links.",
   [HELPDESK]: "Tickets, their comments and categories.",
   [WIKI]: "Wiki pages, folders, who may see them and each page's history.",
   [NOTES]: "Notes, tags, notifications and the activity feed.",

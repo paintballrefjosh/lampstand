@@ -9,13 +9,13 @@ paths:
   - "apps/web/src/lib/{qr,signage}*"
   - "packages/shared/src/signage/**"
   - "packages/shared/src/schemas/{asset,location,livestream,attendance}.ts"
-  - "apps/api/src/db/schema/{assets,livestreams,signage,attendance}.ts"
+  - "apps/api/src/db/schema/{assets,livestreams,signage,attendance,propresenter}.ts"
   - "apps/api/test/{assets,livestreams,signage,attendance}*"
   - "apps/api/test/fixtures/livestreams/**"
   - "apps/api/livestream-tools.txt"
   - "tests/signage/**"
   - "tests/smoke/{assets,livestreams,signage}.mjs"
-  - "tests/e2e/tests/{assets,livestreams,signage}*"
+  - "tests/e2e/tests/{assets,livestreams,signage,propresenter}*"
   - "apps/api/src/propresenter/**"
   - "apps/web/src/app/{propresenter,api/propresenter}/**"
   - "packages/shared/src/propresenter.ts"
@@ -105,6 +105,12 @@ smoke `tests/smoke/signage.mjs` (never reaches a Pi), e2e `signage.spec.ts`.
 
 ## ProPresenter
 
+- **There can be several computers** (table `propresenters`, migration 0119, [docs/propresenter.md](../../docs/propresenter.md)). `PropresenterService`
+  holds the list, `ProPresenterMachine` talks to one. **Which one is never guessed**: a route takes `@Which()` (`?propresenter=<id>`) and goes
+  through `pick`/`require`, which refuse when several are set up and none is named; the web always names it (`ppUrl`). A new feature that
+  uses ProPresenter stores the computer's id beside whatever it points at, and does not let one that is off delay another
+  (`SignageLive.look`). The `propresenter.*` settings are only read by the `propresenter-adopt` job. Everyone with access uses all of
+  them; finer permissions are undecided (`TODO.md`).
 - **The commands are GETs** in ProPresenter's API (openapi.propresenter.com): trigger next/previous/cue and clear layer change the
   screens. There is no "clear all" layer; `clearAll` clears each of `PROPRESENTER_LAYERS`.
 - **Cue numbers follow the arrangement being played**, which repeats and reorders groups and is not always the presentation's

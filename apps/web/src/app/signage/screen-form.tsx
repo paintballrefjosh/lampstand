@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useId, useState } from "react";
-import { SIGNAGE_RESOLUTIONS, SIGNAGE_RESOLUTION_MODES, type SignageLiveTimers, type SignagePlaylist, type SignageResolution, type SignageScreen, type SignageScreenGroup } from "@lampstand/shared";
+import { SIGNAGE_RESOLUTIONS, SIGNAGE_RESOLUTION_MODES, type SignageLiveTimerSource, type SignagePlaylist, type SignageResolution, type SignageScreen, type SignageScreenGroup } from "@lampstand/shared";
 import { sendJson } from "@/components/assets-ui";
 import { Modal } from "../monitoring/network-cisco/cisco-ui";
 import { ErrorLine, Label, PlaylistSelect, btnCls, inputCls, primaryCls } from "./signage-ui";
@@ -28,8 +28,8 @@ export function ScreenFormModal({
   const [hdmiInput, setHdmiInput] = useState<string>(initial?.hdmiInput ?? "");
   const [silentWhenOff, setSilentWhenOff] = useState(initial?.tvSilentWhenOff ?? false);
   const [liveInput, setLiveInput] = useState<string>(initial?.liveInput ?? "");
-  const [timer, setTimer] = useState<{ uuid: string; name: string }>({ uuid: initial?.liveTimerUuid ?? "", name: initial?.liveTimerName ?? "" });
-  const [timers, setTimers] = useState<SignageLiveTimers | null>(null);
+  const [timer, setTimer] = useState({ machine: initial?.liveProPresenterId ?? "", uuid: initial?.liveTimerUuid ?? "", name: initial?.liveTimerName ?? "" });
+  const [timers, setTimers] = useState<SignageLiveTimerSource[] | "failed" | null>(null);
   const [fallback, setFallback] = useState<string | null>(initial?.fallbackPlaylistId ?? null);
   const [groupIds, setGroupIds] = useState<string[]>(initial?.groupIds ?? []);
   const [resolution, setResolution] = useState<SignageResolution>(initial?.resolution ?? "1080p");
@@ -47,13 +47,19 @@ export function ScreenFormModal({
     let canceled = false;
     setTimers(null);
     fetch("/api/signage/live/timers", { credentials: "same-origin", cache: "no-store" })
-      .then((r) => (r.ok ? (r.json() as Promise<SignageLiveTimers>) : Promise.reject(new Error(String(r.status)))))
-      .catch((): SignageLiveTimers => ({ configured: true, reachable: false, error: "the list could not be read", timers: [] }))
+      .then((r) => (r.ok ? (r.json() as Promise<SignageLiveTimerSource[]>) : Promise.reject(new Error(String(r.status)))))
+      .catch(() => "failed" as const)
       .then((t) => !canceled && setTimers(t));
     return () => {
       canceled = true;
     };
   }, [wantTimers, timersAsked]);
+
+  // A timer is chosen as "computer/timer": two computers can have timers of the same name.
+  const sources = Array.isArray(timers) ? timers : [];
+  const timerKey = timer.uuid ? `${timer.machine}/${timer.uuid}` : "";
+  const listed = sources.flatMap((s) => s.timers.map((t) => ({ key: `${s.id}/${t.uuid}`, machine: s.id, uuid: t.uuid, name: t.name })));
+  const chosen = listed.find((t) => t.key === timerKey);
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -67,8 +73,9 @@ export function ScreenFormModal({
       hdmiInput: hdmiInput || null,
       tvSilentWhenOff: tvControl !== "none" && silentWhenOff,
       liveInput: tvControl !== "none" && liveInput ? liveInput : null,
+      liveProPresenterId: tvControl !== "none" && liveInput && timer.uuid && timer.machine ? timer.machine : null,
       liveTimerUuid: tvControl !== "none" && liveInput && timer.uuid ? timer.uuid : null,
-      liveTimerName: tvControl !== "none" && liveInput && timer.uuid ? (timers?.timers.find((t) => t.uuid === timer.uuid)?.name ?? timer.name) : null,
+      liveTimerName: tvControl !== "none" && liveInput && timer.uuid ? (chosen?.name ?? timer.name) : null,
       fallbackPlaylistId: fallback,
       resolution,
       volume,
@@ -191,16 +198,30 @@ export function ScreenFormModal({
                   <select
                     id={`${id}-timer`}
                     className={inputCls}
-                    value={timer.uuid}
-                    onChange={(e) => setTimer({ uuid: e.target.value, name: timers?.timers.find((t) => t.uuid === e.target.value)?.name ?? "" })}
+                    value={timerKey}
+                    onChange={(e) => {
+                      const t = listed.find((x) => x.key === e.target.value);
+                      setTimer(t ? { machine: t.machine, uuid: t.uuid, name: t.name } : { machine: "", uuid: "", name: "" });
+                    }}
                   >
                     <option value="">None (buttons only)</option>
-                    {timer.uuid && !timers?.timers.some((t) => t.uuid === timer.uuid) ? <option value={timer.uuid}>{timer.name || "The saved timer"} (not in the list)</option> : null}
-                    {timers?.timers.map((t) => (
-                      <option key={t.uuid} value={t.uuid}>
-                        {t.name}
-                      </option>
-                    ))}
+                    {timerKey && !chosen ? <option value={timerKey}>{timer.name || "The saved timer"} (not in the list)</option> : null}
+                    {sources
+                      .filter((s) => s.timers.length)
+                      .map((s) => {
+                        const options = s.timers.map((t) => (
+                          <option key={t.uuid} value={`${s.id}/${t.uuid}`}>
+                            {t.name}
+                          </option>
+                        ));
+                        return sources.length > 1 ? (
+                          <optgroup key={s.id} label={s.name}>
+                            {options}
+                          </optgroup>
+                        ) : (
+                          options
+                        );
+                      })}
                   </select>
                   <button type="button" className={btnCls} onClick={() => setTimersAsked((n) => n + 1)}>
                     Reload timers
@@ -209,13 +230,14 @@ export function ScreenFormModal({
                 <p role="status" className="mt-1 text-xs text-slate-500 dark:text-slate-400">
                   {timers === null
                     ? "Asking ProPresenter for its timers…"
-                    : !timers.configured
-                      ? "ProPresenter is not set up: add its address on the ProPresenter settings page."
-                      : !timers.reachable
-                        ? `ProPresenter did not answer: ${timers.error ?? "unknown reason"}`
-                        : timers.timers.length === 0
-                          ? "ProPresenter has no timers yet."
-                          : ""}
+                    : timers === "failed"
+                      ? "The list of timers could not be read."
+                      : sources.length === 0
+                        ? "No ProPresenter is set up: add one on the ProPresenter settings page."
+                        : sources
+                            .filter((s) => !s.reachable || s.timers.length === 0)
+                            .map((s) => `${sources.length > 1 ? s.name : "ProPresenter"} ${s.reachable ? "has no timers yet." : `did not answer: ${s.error ?? "unknown reason"}.`}`)
+                            .join(" ")}
                 </p>
               </div>
             ) : null}

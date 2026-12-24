@@ -9,6 +9,7 @@ import {
   type SignageLiveAllResult,
   type SignageLiveStatus,
   type SignageLiveTarget,
+  type SignageLiveTimerSource,
   type SignageLiveTimers,
 } from "@lampstand/shared";
 import { DB, type Db } from "../db/db.module";
@@ -28,6 +29,20 @@ const IDLE_MS = 10_000;
 /** Longer than the slowest switch (two SSH commands of 30 s each, and the Roku fallback). */
 const CLAIM_MS = 90_000;
 const RETRY_MS = 5_000;
+/** How long one look waits for a ProPresenter that answered last time, and for one that did not. */
+const TIMERS_WAIT_MS = 1_500;
+const TIMERS_AWAY_WAIT_MS = 250;
+/** A late answer older than this is thrown away: another node may have been watching meanwhile, and the timer has moved on. */
+const TIMERS_STALE_MS = 10_000;
+const NO_TIMERS: SignageLiveTimers = { configured: true, reachable: false, error: null, timers: [] };
+
+/** One ProPresenter as the watcher knows it: a question under way, an answer that came too late for its look, and how the last went. */
+interface TimerWatch {
+  asking: boolean;
+  answer: SignageLiveTimers | null;
+  answeredAt: number;
+  ok: boolean;
+}
 export const LIVE_MAX_ATTEMPTS = 3;
 /** A switch nobody carried out for this long (the dashboard was down) is dropped: the moment has passed. */
 const STALE_MS = 5 * 60_000;
@@ -48,6 +63,7 @@ const REASONS: Record<string, string> = {
 export class SignageLive implements OnModuleInit {
   private readonly logger = new Logger(SignageLive.name);
   private following = false;
+  private readonly watched = new Map<string, TimerWatch>();
 
   constructor(
     @Inject(DB) private readonly db: Db,
@@ -72,8 +88,43 @@ export class SignageLive implements OnModuleInit {
     });
   }
 
-  timers(): Promise<SignageLiveTimers> {
-    return this.propresenter.timers();
+  timers(): Promise<SignageLiveTimerSource[]> {
+    return this.propresenter.allTimers();
+  }
+
+  /**
+   * The timers of one ProPresenter for this look. One that is off or slow takes its full time-out to say so, and must not delay
+   * the screens that follow another: the look goes on without it (which switches nothing) and a late answer counts next time.
+   */
+  private async look(id: string | null): Promise<SignageLiveTimers> {
+    const key = id ?? "";
+    const w = this.watched.get(key) ?? { asking: false, answer: null, answeredAt: 0, ok: true };
+    this.watched.set(key, w);
+    if (w.answer && Date.now() - w.answeredAt > TIMERS_STALE_MS) w.answer = null;
+    if (!w.answer) {
+      let done: () => void = () => undefined;
+      const answered = new Promise<void>((resolve) => (done = resolve));
+      if (!w.asking) {
+        w.asking = true;
+        void this.propresenter
+          .timersOf(id)
+          .catch((err: unknown): SignageLiveTimers => ({ ...NO_TIMERS, error: (err as Error).message }))
+          .then((t) => {
+            w.asking = false;
+            w.answer = t;
+            w.answeredAt = Date.now();
+            w.ok = t.reachable;
+            done();
+          });
+      }
+      let timeout: NodeJS.Timeout | undefined;
+      await Promise.race([answered, new Promise<void>((resolve) => (timeout = setTimeout(resolve, w.ok ? TIMERS_WAIT_MS : TIMERS_AWAY_WAIT_MS)))]);
+      clearTimeout(timeout);
+    }
+    const t = w.answer;
+    w.answer = null;
+    if (!t) w.ok = false;
+    return t ?? NO_TIMERS;
   }
 
   async maxMinutes(): Promise<number> {
@@ -91,13 +142,14 @@ export class SignageLive implements OnModuleInit {
     const screens = (await this.liveScreens()).filter((s) => !signageLiveProblem(s));
     this.following = screens.length > 0;
     if (!screens.length) return [];
-    const pp = screens.some((s) => s.liveTimerUuid) ? await this.propresenter.timers() : null;
+    const machines = [...new Set(screens.filter((s) => s.liveTimerUuid).map((s) => s.liveProPresenterId))];
+    const timers = new Map(await Promise.all(machines.map(async (id) => [id, await this.look(id)] as const)));
     const max = await this.maxMinutes();
     const states = new Map((await this.db.select().from(signageLiveStates)).map((r) => [r.screenId, r]));
     const due: string[] = [];
     for (const s of screens) {
       const prev = states.get(s.id) ?? null;
-      const timer = s.liveTimerUuid ? pp?.timers.find((t) => t.uuid === s.liveTimerUuid) : undefined;
+      const timer = s.liveTimerUuid ? timers.get(s.liveProPresenterId)?.timers.find((t) => t.uuid === s.liveTimerUuid) : undefined;
       const running = timer ? proPresenterTimerRunning(timer.state) : null;
       const step = liveStep(
         prev ? { target: prev.target as SignageLiveTarget, timerRunning: prev.timerRunning, liveSince: prev.liveSince } : null,
@@ -257,18 +309,20 @@ export class SignageLive implements OnModuleInit {
       if (!pi && !(s.tvControl === "roku_ecp" && s.rokuIp)) problems.push("No working Pi drives this screen, and it is not a Roku TV with an address, so the TV cannot be switched.");
       if (!s.enabled) problems.push("The screen is switched off in the dashboard, so it is not switched.");
       if (s.liveTimerUuid) {
-        const pp = await this.propresenter.timers();
+        const [pp, machine] = await Promise.all([this.propresenter.timersOf(s.liveProPresenterId), this.propresenter.nameOf(s.liveProPresenterId)]);
+        const which = machine ? `ProPresenter "${machine}"` : "ProPresenter";
         const found = pp.timers.find((t) => t.uuid === s.liveTimerUuid);
         timer = {
           name: found?.name ?? s.liveTimerName ?? "the chosen timer",
+          machine,
           proPresenter: !pp.configured ? "not_configured" : pp.reachable ? "ok" : "unreachable",
           found: !!found,
           running: found ? proPresenterTimerRunning(found.state) : null,
           error: pp.error,
         };
-        if (!pp.configured) problems.push("ProPresenter is not set up (ProPresenter settings).");
-        else if (!pp.reachable) problems.push(`ProPresenter cannot be reached: ${pp.error ?? "no answer"}.`);
-        else if (!found) problems.push(`ProPresenter has no timer like the chosen one (${s.liveTimerName ?? "unnamed"}). Choose it again under Edit.`);
+        if (!pp.configured) problems.push("The ProPresenter with the chosen timer is not set up (ProPresenter settings). Choose the timer again under Edit.");
+        else if (!pp.reachable) problems.push(`${which} cannot be reached: ${pp.error ?? "no answer"}.`);
+        else if (!found) problems.push(`${which} has no timer like the chosen one (${s.liveTimerName ?? "unnamed"}). Choose it again under Edit.`);
       }
     }
     const max = await this.maxMinutes();

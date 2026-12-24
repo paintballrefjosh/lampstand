@@ -368,7 +368,8 @@ one folder or at the top level (`signage_media.folder_id`). A playlist item name
 
 A screen may have a **live input** (`live_input`; needs TV control and a different Pi input, `signageLiveProblem`) and may
 **follow a ProPresenter timer** (`live_timer_uuid`, with the name kept for display; matched by uuid, so a rename is safe and a
-deleted-and-remade timer must be chosen again). Migration 0097. The macro-and-timer design is because no documented way was found
+deleted-and-remade timer must be chosen again). Migration 0097. With several ProPresenter computers the timer is on one of them
+(`live_propresenter_id`, migration 0119, [propresenter.md](propresenter.md)); one that is off does not delay the screens of another. The macro-and-timer design is because no documented way was found
 for ProPresenter to report that a macro fired; `GET /v1/timers/current` was checked against a real install by hand (states
 `running` and `stopped` for an elapsed-time timer). The rest has run only against a fake ProPresenter and stand-in TVs.
 

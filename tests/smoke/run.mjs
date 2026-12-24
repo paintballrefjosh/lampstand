@@ -1960,6 +1960,34 @@ async function main() {
     const body = await res.json();
     assert(typeof body.configured === "boolean", `configured missing: ${JSON.stringify(body)}`);
     propresenterConfigured = body.configured;
+    assert(Array.isArray(body.machines), "machines missing");
+  });
+  await test("ProPresenter computers: add two, a command that names none is refused, addresses are checked, remove", async () => {
+    // Never on an install with a real one, and nothing listens at these addresses (TEST-NET-1).
+    if (propresenterConfigured) return;
+    const send = (path, method, body) =>
+      fetchWithCookies(`/api/v1/propresenter/${path}`, { method, ...(body ? { headers: { "content-type": "application/json" }, body: JSON.stringify(body) } : {}) }, jar);
+    const bad = await send("machines", "POST", { name: "smoke bad", host: "api:3001/x" });
+    assert(bad.res.status === 400, `bad host: ${bad.res.status}`);
+    const made = [];
+    try {
+      for (const name of ["smoke one", "smoke two"]) {
+        const { res } = await send("machines", "POST", { name, host: "192.0.2.10", password: "smoke-secret" });
+        const text = await res.text();
+        assert(res.status === 201, `create: ${res.status} ${text}`);
+        assert(!text.includes("smoke-secret"), "the password came back");
+        made.push(JSON.parse(text).id);
+      }
+      const none = await send("next", "POST");
+      assert(none.res.status === 400, `next without a computer: ${none.res.status}`);
+      const gone = await send("next?propresenter=00000000-0000-4000-8000-000000000000", "POST");
+      assert(gone.res.status === 404, `next on an unknown computer: ${gone.res.status}`);
+    } finally {
+      for (const id of made) {
+        const { res } = await send(`machines/${id}`, "DELETE");
+        assert(res.status === 200, `remove: ${res.status}`);
+      }
+    }
   });
   await test("POST /api/v1/propresenter/next (unconfigured) returns 503", async () => {
     // NEVER send this to a configured ProPresenter: it would advance the

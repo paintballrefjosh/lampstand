@@ -36,6 +36,8 @@ Built 2026-12-07. mdadm: built-in `mdadm-detail` (see `docs/service-monitoring.m
 - [ ] ProPresenter: open the Playlist view against the real ProPresenter (the parsers follow the published API, not a capture): playlist tree, items, the arrangement per item
 - [ ] ProPresenter: thumbnails of an item that is not active use the presentation's own picture numbers; check they match what the item plays
 - [ ] ProPresenter, with someone watching: does triggering a playlist item (`/v1/playlist/{playlist}/{index}/trigger`) keep ProPresenter in the playlist? If so, offer jumping to the start of an item. Commands there are GETs: never try one without the operator's go-ahead (21.4.2)
+- [ ] ProPresenter: decide whether access should be finer than all or nothing. Since 2026-12-24 there can be several computers, and everyone with ProPresenter access can use all of them (`docs/propresenter.md`). The model to copy would be Signage areas (`signage_access`, "Editing only some screens" in `docs/signage.md`): a group limited to chosen computers
+- [ ] ProPresenter: try two real computers at once: switching between them on the page, and screens that follow timers on different ones
 - [ ] ProPresenter: decide about remote extras: clear single layers, timers, macros, looks, stage messages
 
 ## Upgrades from the web interface: left to try

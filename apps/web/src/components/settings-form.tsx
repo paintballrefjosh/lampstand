@@ -63,14 +63,6 @@ const TEST_HANDLERS: Record<string, TestHandler[]> = {
       clientSecret: v["google.oauth.client_secret"],
     }),
   }],
-  propresenter: [{
-    label: "Test ProPresenter",
-    build: (v) => ({
-      host: v["propresenter.host"],
-      port: v["propresenter.port"],
-      password: v["propresenter.password"],
-    }),
-  }],
   unifi: [{
     label: "Test UniFi connection",
     build: (v) => ({

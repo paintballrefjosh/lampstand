@@ -2,7 +2,7 @@ import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { OutboundBlockedError, assertOutboundHost, guardedLookup, headersForRedirect, outboundBlockedMessage, outboundFetch } from "../src/net/outbound";
-import { propresenterUrl } from "../src/propresenter/propresenter.service";
+import { propresenterUrl } from "../src/propresenter/propresenter-machine";
 import { lanAddress } from "./lan-address";
 
 describe("guardedLookup", () => {

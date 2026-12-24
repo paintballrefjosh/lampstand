@@ -71,9 +71,19 @@ export const CHURCH_TOOLS = [
   }),
 
   defineTool({
+    name: "propresenter_list",
+    title: "ProPresenter computers",
+    description: "The ProPresenter computers that are set up: id, name and room. The other ProPresenter tools take the id as `propresenter`.",
+    cls: "read",
+    method: "GET",
+    path: "/propresenter/machines",
+    permissions: [PERMISSIONS.PROPRESENTER_READ_ANY],
+    input: z.object({}),
+  }),
+  defineTool({
     name: "propresenter_get_health",
     title: "ProPresenter connection",
-    description: "Whether the ProPresenter integration is configured and the machine answers.",
+    description: "Whether ProPresenter is set up and whether each computer answers.",
     cls: "read",
     method: "GET",
     path: "/propresenter/health",
@@ -83,12 +93,12 @@ export const CHURCH_TOOLS = [
   defineTool({
     name: "propresenter_get_status",
     title: "ProPresenter status",
-    description: "What ProPresenter is showing now, as reported by the machine. Read-only: moving slides is not offered to agents yet.",
+    description: "What one ProPresenter is showing now, as reported by the computer. Read-only: moving slides is not offered to agents yet.",
     cls: "read",
     method: "GET",
     path: "/propresenter/status",
     permissions: [PERMISSIONS.PROPRESENTER_READ_ANY],
-    input: z.object({}),
+    input: z.object({ propresenter: z.string().uuid().optional().describe("Which ProPresenter computer (an id from propresenter_list). Needed when several are set up.") }),
   }),
   // ---- Livestreams (docs/livestreams.md): reads only; streams are set up in the web app ----
   defineTool({

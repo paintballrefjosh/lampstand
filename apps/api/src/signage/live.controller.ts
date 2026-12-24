@@ -20,7 +20,7 @@ export class SignageLiveController {
     private readonly access: SignageAccess,
   ) {}
 
-  /** ProPresenter's timers, for the screen form's list. */
+  /** The timers of every ProPresenter, for the screen form's list. */
   @Get("live/timers")
   @RequirePermissions(PERMISSIONS.SIGNAGE_ADMIN)
   timers() {

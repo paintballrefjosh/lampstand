@@ -13,6 +13,7 @@ import { DEFAULT_UPDATE_INTERVAL, DEFAULT_UPDATE_REPOSITORY, UPDATE_KEYS, parseU
 import { DEFAULT_LOOK, LOOK_IDS } from "./dashboard/themes";
 import { INBOUND_AUTH_MODES, INBOUND_KEYS } from "./inbound-mail";
 import { contactHostProblem, contactUrlProblem } from "./contact-host";
+import { proPresenterHostProblem } from "./propresenter";
 import { TEMPERATURE_UNIT_KEY, TEMPERATURE_UNITS } from "./temperature";
 import { CLIENT_IP_KEYS, trustedProxiesProblem } from "./client-ip";
 import { WIKI_REVIEW_DAYS_KEY, WIKI_REVIEW_DEFAULT_DAYS, WIKI_REVIEW_MAX_DAYS } from "./wiki-pages";
@@ -1052,7 +1053,9 @@ export const KNOWN_SETTINGS: ReadonlyArray<KnownSetting> = [
     defaultValue: 5000,
     category: "printers",
   },
-  // ProPresenter (Phase 2.3). HTTP/WebSocket adapter for the live remote.
+  // ProPresenter, as set up before there could be several (migration 0119). The computers are rows of `propresenters` now; the
+  // `propresenter-adopt` job makes the first one from these while there is none, which also covers an older backup. They stay
+  // here for that, for the release before this one, and so that a stored password is still known to be a secret. No page shows them.
   {
     key: "propresenter.host",
     type: "string",
@@ -1872,8 +1875,7 @@ export function validateSettingValue(key: string, value: unknown): string | null
     // connecting code asks again on the address DNS gives (`outboundFetch` in the API).
     case "propresenter.host":
       if (typeof value !== "string") return "Enter just the host name or address, without a scheme, port or path.";
-      if (value.trim() !== "" && !/^[A-Za-z0-9.-]{1,253}$/.test(value.trim())) return "Enter just the host name or address, without a scheme, port or path.";
-      return contactHostProblem(value, { allowShortNames: true });
+      return value.trim() === "" ? null : proPresenterHostProblem(value);
     case "propresenter.port":
       return typeof value === "number" && Number.isInteger(value) && value >= 1 && value <= 65535 ? null : "Enter a port from 1 to 65535.";
     case "unifi.controller_url":

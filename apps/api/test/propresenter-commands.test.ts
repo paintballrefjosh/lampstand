@@ -1,6 +1,6 @@
 import { createServer, type Server } from "node:http";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { PROPRESENTER_LAYERS, PropresenterService } from "../src/propresenter/propresenter.service";
+import { PROPRESENTER_LAYERS, ProPresenterMachine } from "../src/propresenter/propresenter-machine";
 import { lanAddress } from "./lan-address";
 
 /**
@@ -11,7 +11,7 @@ const DECK = "60693093-3b0d-4356-9ce0-8a5430f4055b";
 
 describe.skipIf(!lanAddress())("ProPresenter commands", () => {
   let server: Server;
-  let pp: PropresenterService;
+  let pp: ProPresenterMachine;
   let seen: string[] = [];
   let total = 2;
   let playlist: string | null | undefined = null;
@@ -45,8 +45,7 @@ describe.skipIf(!lanAddress())("ProPresenter commands", () => {
     });
     await new Promise<void>((resolve) => server.listen(0, lanAddress()!, resolve));
     const port = (server.address() as { port: number }).port;
-    const settings: Record<string, unknown> = { "propresenter.host": lanAddress(), "propresenter.port": port };
-    pp = new PropresenterService({ get: async (k: string) => settings[k] } as never);
+    pp = new ProPresenterMachine({ host: lanAddress(), port, password: () => "" });
   });
   afterAll(() => {
     server?.close();

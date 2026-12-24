@@ -8,7 +8,6 @@ import { apiFetch } from "@/lib/api";
  * the front-end never needs to know the internal route shape.
  */
 const ROUTES: Record<string, string> = {
-  propresenter: "/api/v1/propresenter/test",
   smtp: "/api/v1/mailer/test",
   google: "/api/v1/auth/google/test",
   printers: "/api/v1/printers/test",

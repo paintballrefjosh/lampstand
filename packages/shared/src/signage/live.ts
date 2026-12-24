@@ -99,13 +99,19 @@ export interface SignageLiveTimers {
   timers: ProPresenterTimer[];
 }
 
+/** The screen form's list: each ProPresenter computer and its timers. */
+export interface SignageLiveTimerSource extends SignageLiveTimers {
+  id: string;
+  name: string;
+}
+
 export interface SignageLiveStatus {
   /** The screen has a live input. */
   enabled: boolean;
   /** Things that stop switching from working, in words. */
   problems: string[];
   /** null = the screen follows no timer. */
-  timer: { name: string; proPresenter: "ok" | "unreachable" | "not_configured"; found: boolean; running: boolean | null; error: string | null } | null;
+  timer: { name: string; /** The ProPresenter computer it is on. */ machine: string | null; proPresenter: "ok" | "unreachable" | "not_configured"; found: boolean; running: boolean | null; error: string | null } | null;
   target: SignageLiveTarget;
   liveSince: string | null;
   /** When the time limit switches back (null = not live, or no limit). */

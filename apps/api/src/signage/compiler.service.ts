@@ -268,6 +268,7 @@ export class SignageCompiler implements OnModuleInit {
         hdmiInput: s.hdmiInput as SignageTvInput | null,
         tvSilentWhenOff: s.tvSilentWhenOff,
         liveInput: s.liveInput as SignageTvInput | null,
+        liveProPresenterId: s.liveProPresenterId,
         liveTimerUuid: s.liveTimerUuid,
         liveTimerName: s.liveTimerName,
         fallbackPlaylistId: s.fallbackPlaylistId,

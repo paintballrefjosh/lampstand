@@ -20,6 +20,7 @@ describe.skipIf(!url)("signage live feed against a real database", () => {
   let live: SignageLive;
 
   let timers: SignageLiveTimers;
+  let timersOf: (id: string | null) => Promise<SignageLiveTimers>;
   let power = "on";
   let fail = false;
   let sent: string[] = [];
@@ -43,14 +44,15 @@ describe.skipIf(!url)("signage live feed against a real database", () => {
       },
     };
     const notifications = { createMany: async (n: Array<{ kind: string; title: string }>) => void notices.push(...n) };
-    live = new SignageLive(db as never, { register: () => undefined } as never, { get: async () => undefined } as never, notifications as never, content, devices as never, { timers: async () => timers } as never);
+    live = new SignageLive(db as never, { register: () => undefined } as never, { get: async () => undefined } as never, notifications as never, content, devices as never, { timersOf: (id: string | null) => timersOf(id), nameOf: async (id: string | null) => (id ? `PP ${id.slice(0, 1)}` : null) } as never);
   });
   afterAll(async () => {
     await pool?.end();
   });
   beforeEach(async () => {
-    for (const table of ["signage_live_states", "signage_devices", "signage_screen_groups", "signage_screens"]) await pool.query(`DELETE FROM ${table}`);
+    for (const table of ["signage_live_states", "signage_devices", "signage_screen_groups", "signage_screens", "propresenters"]) await pool.query(`DELETE FROM ${table}`);
     timers = timer("stopped");
+    timersOf = async () => timers;
     power = "on";
     fail = false;
     sent = [];
@@ -146,5 +148,85 @@ describe.skipIf(!url)("signage live feed against a real database", () => {
     expect((await pool.query("SELECT 1 FROM signage_live_states")).rowCount).toBe(0);
     await cycle();
     expect(sent).toEqual(["InputHDMI2"]);
+  });
+
+  describe("with two ProPresenters", () => {
+    const A = "a0000000-0000-4000-8000-000000000000";
+    const B = "b0000000-0000-4000-8000-000000000000";
+    beforeEach(async () => {
+      await pool.query("INSERT INTO propresenters (id, name, host) VALUES ($1, 'Sanctuary', '10.0.0.8'), ($2, 'Youth', '10.0.0.9')", [A, B]);
+    });
+
+    it("follows the timer of the chosen one only, even when both have a timer with the same id", async () => {
+      await content.createScreen({ ...base, liveProPresenterId: A });
+      const now: Record<string, SignageLiveTimers> = { [A]: timer("stopped"), [B]: timer("running") };
+      timersOf = async (id) => now[id!]!;
+      await cycle();
+      expect(sent).toEqual([]);
+      now[A] = timer("running");
+      await cycle();
+      expect(sent).toEqual(["InputHDMI2"]);
+    });
+
+    it("does not let one that is off delay the screens of the other", async () => {
+      const lobby = await content.createScreen({ ...base, liveProPresenterId: A });
+      await content.createScreen({ ...base, name: "Youth room", liveProPresenterId: B });
+      const a = { current: timer("stopped") };
+      let asked = 0;
+      let release: (t: SignageLiveTimers) => void = () => undefined;
+      timersOf = (id) => {
+        if (id === A) return Promise.resolve(a.current);
+        asked++;
+        return new Promise((resolve) => (release = resolve));
+      };
+      await cycle(); // B is given a little time the first time only
+      a.current = timer("running");
+      const start = Date.now();
+      await cycle();
+      expect(Date.now() - start).toBeLessThan(1_200);
+      expect(sent).toEqual(["InputHDMI2"]);
+      expect((await live.status(lobby.id)).timer).toMatchObject({ machine: "PP a", running: true });
+      expect(asked).toBe(1); // still the first question: no pile of them
+      // A late answer counts at the next look.
+      release(timer("running"));
+      await cycle();
+      expect(sent).toEqual(["InputHDMI2", "InputHDMI2"]);
+    });
+
+    it("throws away a late answer that is no longer news", async () => {
+      await content.createScreen({ ...base, liveProPresenterId: A });
+      let release: (t: SignageLiveTimers) => void = () => undefined;
+      timersOf = () => new Promise((resolve) => (release = resolve));
+      await cycle();
+      release(timer("running"));
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      timersOf = async () => timer("stopped");
+      const real = Date.now;
+      Date.now = () => real() + 60_000; // another node watched for a minute
+      try {
+        await cycle();
+      } finally {
+        Date.now = real;
+      }
+      expect(sent).toEqual([]);
+    });
+
+    it("needs to be told which one, and starts afresh when that changes", async () => {
+      await expect(content.createScreen(base)).rejects.toThrow(/which ProPresenter/);
+      await expect(content.createScreen({ ...base, liveProPresenterId: "c0000000-0000-4000-8000-000000000000" })).rejects.toThrow(/no longer set up/);
+      const s = await content.createScreen({ ...base, liveProPresenterId: A });
+      timers = timer("running");
+      await cycle();
+      await content.updateScreen(s.id, { notes: "x" });
+      expect((await pool.query("SELECT 1 FROM signage_live_states")).rowCount).toBe(1);
+      expect((await content.updateScreen(s.id, { liveProPresenterId: B })).liveProPresenterId).toBe(B);
+      expect((await pool.query("SELECT 1 FROM signage_live_states")).rowCount).toBe(0);
+      expect((await content.updateScreen(s.id, { liveTimerUuid: null })).liveProPresenterId).toBeNull();
+    });
+
+    it("takes the only one there is when none is named", async () => {
+      await pool.query("DELETE FROM propresenters WHERE id = $1", [B]);
+      expect((await content.createScreen(base)).liveProPresenterId).toBe(A);
+    });
   });
 });

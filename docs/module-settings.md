@@ -97,7 +97,7 @@ Each group needs its own category (`unifi`, `dns`, `ipam`, `ups`, `monitoring`) 
 `printers.*` (default SNMP version and community, timeout, poll interval, Fiery timeout), plus its Test connection. Gate `printers:admin`.
 
 ### 3.5 ProPresenter -> `/propresenter/settings` (DONE 2026-11-08)
-`propresenter.host/port/password` and Test connection. Today the page links to `/admin/settings/propresenter` in two places (`page.tsx`, `propresenter-client.tsx`). Gate `propresenter:admin`.
+Since 2026-12-24 a list of computers in its own table ([propresenter.md](propresenter.md)). Before that: `propresenter.host/port/password` and Test connection. At the time the page links to `/admin/settings/propresenter` in two places (`page.tsx`, `propresenter-client.tsx`). Gate `propresenter:admin`.
 
 ### 3.6 Planning Center -> `/planning-center/settings` and `/planning-center/links` (DONE 2026-11-08)
 | Item | From |
