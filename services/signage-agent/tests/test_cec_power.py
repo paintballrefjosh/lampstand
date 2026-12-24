@@ -72,3 +72,42 @@ def test_on_announces_the_pi_as_the_active_source():
     t = Addressed("standby", {"--image-view-on"})
     t.power("on")
     assert t.sent == ["--image-view-on", "phys-addr=2.0.0.0"]
+
+
+class InputCec(tv.Cec):
+    """Answers each active-source message with the next of `results` (True: it went out)."""
+
+    def __init__(self, results) -> None:
+        self.dev = "/dev/cec0"
+        self.results = list(results)
+        self.sent = []
+
+    def _ctl(self, *args: str) -> str:
+        if "--active-source" in args:
+            self.sent.append(args[-1])
+            if not self.results.pop(0):
+                raise tv.TvError(f"send {len(self.sent)} failed")
+        return ""
+
+
+def test_an_input_change_is_sent_three_times(monkeypatch):
+    gaps = []
+    monkeypatch.setattr(tv.time, "sleep", gaps.append)
+    t = InputCec([True, True, True])
+    t.input("InputHDMI2")
+    assert t.sent == ["phys-addr=2.0.0.0"] * 3
+    assert gaps == [2.0, 2.0]
+
+
+@pytest.mark.parametrize("results", [(True, False, False), (False, True, False), (False, False, True)])
+def test_one_input_message_that_goes_out_is_enough(results):
+    t = InputCec(results)
+    t.input("InputHDMI1")
+    assert len(t.sent) == 3
+
+
+def test_an_input_change_that_never_goes_out_is_an_error():
+    t = InputCec([False, False, False])
+    with pytest.raises(tv.TvError, match="send 3 failed"):
+        t.input("InputHDMI1")
+    assert len(t.sent) == 3

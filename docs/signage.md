@@ -382,6 +382,10 @@ for ProPresenter to report that a macro fired; `GET /v1/timers/current` was chec
   arrives while a start is still being sent follows it. The TV is asked for its state first and left alone in `standby`; then
   `tv input` (through the Pi, or straight to a Roku). Three tries 5 s apart, then `signage.live_failed` (urgent, to everyone with
   Signage access, silent in maintenance mode). A switch not carried out within 5 minutes is dropped.
+- **Over HDMI-CEC the agent sends an input change three times, 2 s apart** (`Cec.input`, agent 1.2.11; a Roku is told once). It is one
+  "active source" broadcast, and on 2026-12-23 one of two Sceptre TVs told at the same moment missed it. A TV cannot be asked which
+  input it is on, so the switch counts as done when any of the three goes out: **a TV that ignores all three is still recorded as
+  switched**. Needs the new agent uploaded as a release to reach the Pis.
 - **Routes**: `GET /signage/live/timers` (admin), `GET /signage/screens/:id/live` (read), `POST /signage/screens/:id/live` and
   `POST /signage/live` (`{target, groupId?}`), both **moderator** tier and `@OperationalOnly`: volunteers can only move a TV between
   the two inputs an admin chose. Not MCP tools.

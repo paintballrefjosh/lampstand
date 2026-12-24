@@ -21,6 +21,9 @@ CEC_INPUTS = {"InputHDMI1": "1.0.0.0", "InputHDMI2": "2.0.0.0", "InputHDMI3": "3
 CEC_KEY = {"off": "0x6c", "on": "0x6d"}
 CEC_SETTLE_POLLS = 4
 CEC_SETTLE_S = 2.0
+# An input change is one broadcast that a TV sometimes misses, and it cannot be asked afterwards: say it more than once.
+CEC_INPUT_SENDS = 3
+CEC_INPUT_GAP_S = 2.0
 
 
 class TvError(Exception):
@@ -138,7 +141,18 @@ class Cec:
         if not addr:
             raise TvError(f"{name} cannot be chosen over CEC")
         self.setup()
-        self._ctl("--to", "15", "--active-source", f"phys-addr={addr}")
+        sent = False
+        error: Optional[TvError] = None
+        for i in range(CEC_INPUT_SENDS):
+            if i:
+                time.sleep(CEC_INPUT_GAP_S)
+            try:
+                self._ctl("--to", "15", "--active-source", f"phys-addr={addr}")
+                sent = True
+            except TvError as e:
+                error = e
+        if not sent and error:
+            raise error
 
 
 def driver(tv: Dict):
