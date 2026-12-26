@@ -217,7 +217,8 @@ export class WikiController {
     // with the MCP tools); @mentions are sent by WikiService.update, only when
     // the body actually changed. (This route used to also send them for any
     // body in the request, so every edit pinged mentioned users twice.)
-    return this.writes.updatePage(user, id, parsed.data);
+    const { expectedUpdatedAt, ...input } = parsed.data;
+    return this.writes.updatePage(user, id, input, { expectedUpdatedAt: expectedUpdatedAt ? new Date(expectedUpdatedAt) : undefined });
   }
 
   @Delete(":id")

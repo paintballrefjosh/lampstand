@@ -619,6 +619,9 @@ export class DnsService {
       return { ok: false, message: "Technitium primary URL must start with http:// or https://" };
     }
     if (!apiToken) return { ok: false, message: "Technitium API token is required" };
+    // The saved token only ever goes to the saved server, or testing another address would hand it over.
+    if (!overrides.apiToken && baseUrl !== trimTrailingSlashes(stored?.baseUrl ?? ""))
+      return { ok: false, message: "Enter the API token to test a different server; the saved one is only sent to the saved address." };
     try {
       const session = await technitiumCall<TSessionInfo>(
         { baseUrl, apiToken, verifyTls },

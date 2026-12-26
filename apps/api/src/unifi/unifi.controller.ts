@@ -2,6 +2,7 @@ import { Body, Controller, Delete, Get, Param, Post, Put, BadRequestException } 
 import { z } from "zod";
 import { PERMISSIONS, createUnifiVouchersSchema, setSwitchViewSchema } from "@lampstand/shared";
 import { OperationalOnly } from "../auth/operational-only.decorator";
+import { SessionOnly } from "../auth/session-only.decorator";
 import { RequirePermissions } from "../auth/permissions.decorator";
 import { Audited } from "../audit/audit.decorator";
 import { CurrentUser, type AuthenticatedUser } from "../auth/current-user.decorator";
@@ -113,6 +114,7 @@ export class UnifiController {
    * to the stored config.
    */
   @Post("test")
+  @SessionOnly()
   @RequirePermissions(PERMISSIONS.UNIFI_ADMIN)
   test(@Body() body: unknown) {
     const parsed = testBodySchema.safeParse(body ?? {});

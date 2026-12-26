@@ -97,8 +97,8 @@ The ten wiki tools (the original seven plus `wiki_backlinks`, `wiki_needs_review
 
 ## Decisions made in phase 4
 
-- **Settings secrets are hidden for agents even from a site admin.** The route shows a secret in the clear to anyone who can
-  manage the category (right for a person at a form). The two settings tools run `hideSecretSettings` (`bridge/scrub.ts`):
+- **Settings secrets are hidden for agents even from a site admin.** The route itself answers a secret with a placeholder
+  for everyone (since 2026-12-26; before that a person who managed the category got it in the clear). The two settings tools run `hideSecretSettings` (`bridge/scrub.ts`):
   a secret that is set reads `[hidden]`, and so does any key the catalog does not know (it may be one). This is the
   `BridgeTool.transform` hook, for what a key list (`redact`) cannot say.
 - **The audit log is scrubbed twice.** A row's snapshot is the route's answer, and not every route strips its secrets from it (a

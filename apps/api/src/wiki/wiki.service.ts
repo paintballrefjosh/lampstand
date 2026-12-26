@@ -29,6 +29,7 @@ import {
   type UpdateWikiPageInput,
   type WikiAclEntry,
   type WikiPageListQuery,
+  type WikiConflict,
   type WikiVisibility,
   type WikiReviewQuery,
   type WikiTreeNode,
@@ -40,6 +41,16 @@ import { SettingsService } from "../settings/settings.service";
 import { ActivityService } from "../activity/activity.service";
 import { MentionsService } from "../mentions/mentions.service";
 import { WikiFoldersService } from "./wiki-folders.service";
+
+/** The 409 of a save made from an older version of the page. */
+function pageChanged(updatedAt: Date): ConflictException {
+  const body: WikiConflict & { message: string } = {
+    message: `Page changed since it was read (now updatedAt ${updatedAt.toISOString()}). Re-read it and apply your edit again.`,
+    code: "wiki_page_changed",
+    updatedAt: updatedAt.toISOString(),
+  };
+  return new ConflictException(body);
+}
 
 /**
  * Wiki access checks (per page):
@@ -484,9 +495,7 @@ export class WikiService {
       .limit(1);
     if (!existing) throw new NotFoundException("Wiki page not found");
     if (opts.expectedUpdatedAt && existing.updatedAt.getTime() !== opts.expectedUpdatedAt.getTime()) {
-      throw new ConflictException(
-        `Page changed since it was read (now updatedAt ${existing.updatedAt.toISOString()}). Re-read it and apply your edit again.`,
-      );
+      throw pageChanged(existing.updatedAt);
     }
 
     // visibility + ACL changes are owner/admin-only — collaborators with edit
@@ -525,9 +534,15 @@ export class WikiService {
     const [page] = await this.db
       .update(wikiPages)
       .set(patch)
-      .where(eq(wikiPages.id, id))
+      // Checked again by the write itself: two saves of the same version both pass the check above. The column keeps
+      // microseconds, a JavaScript date (what every caller read) milliseconds.
+      .where(and(eq(wikiPages.id, id), opts.expectedUpdatedAt ? sql`date_trunc('milliseconds', ${wikiPages.updatedAt}) = ${opts.expectedUpdatedAt.toISOString()}::timestamp` : undefined))
       .returning();
-    if (!page) throw new NotFoundException("Wiki page not found");
+    if (!page) {
+      const [now] = await this.db.select({ updatedAt: wikiPages.updatedAt }).from(wikiPages).where(eq(wikiPages.id, id)).limit(1);
+      if (now) throw pageChanged(now.updatedAt);
+      throw new NotFoundException("Wiki page not found");
+    }
 
     if (input.acl !== undefined) await this.replaceAcl(id, page.visibility as WikiVisibility, input.acl);
 

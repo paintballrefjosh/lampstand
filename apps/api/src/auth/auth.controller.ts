@@ -3,6 +3,7 @@ import { eq } from "drizzle-orm";
 import { z } from "zod";
 import { PERMISSIONS } from "@lampstand/shared";
 import { Public } from "./public.decorator";
+import { SessionOnly } from "./session-only.decorator";
 import { RequirePermissions } from "./permissions.decorator";
 import { AuthService } from "./auth.service";
 import { assertInternalCaller } from "./internal-token";
@@ -255,6 +256,7 @@ export class AuthController {
    * Either field left undefined in the body falls back to the stored value.
    */
   @Post("google/test")
+  @SessionOnly()
   @RequirePermissions(PERMISSIONS.SITE_ADMIN)
   async testGoogleOAuth(@Body() body: unknown): Promise<{ ok: boolean; message: string }> {
     const parsed = googleTestBodySchema.safeParse(body ?? {});

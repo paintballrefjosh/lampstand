@@ -6,7 +6,7 @@ import {
   BadRequestException,
   type OnModuleInit,
 } from "@nestjs/common";
-import { and, eq, gte, lt, notInArray, sql } from "drizzle-orm";
+import { and, eq, gte, isNull, lt, notInArray, sql } from "drizzle-orm";
 import { DB, type Db } from "../db/db.module";
 import { infraTargets, infraMetricSamples, infraEntities, monitorIncidents } from "../db/schema";
 import { NotificationsService } from "../notifications/notifications.service";
@@ -20,7 +20,8 @@ import { InfraService } from "./infra.service";
 import { collect, discoverServices as discoverHostServices } from "./collectors/dispatch";
 import { type CollectContext, type CollectResult } from "./collectors/types";
 import { UnreadableSecretError } from "../settings/crypto";
-import type { InfraThresholdRule, InfraDiscoveredService } from "@lampstand/shared";
+import { HOST_DOWN_RULE_ID, type InfraThresholdRule, type InfraDiscoveredService } from "@lampstand/shared";
+import { stepHostReachability, withHostEntry, type AlertEntry, type AlertStateMap } from "./host-reachability";
 
 const DEFAULT_TICK_SEC = parseInt(process.env.INFRA_TICK_SEC ?? "15", 10);
 const DEFAULT_CONCURRENCY = parseInt(process.env.INFRA_CONCURRENCY ?? "6", 10);
@@ -47,12 +48,6 @@ const RETAIN_GONE_ENTITY_DAYS = 7;
 // a few hours instead of hammering the database.
 const PRUNE_BATCH = 5_000;
 const PRUNE_MAX_BATCHES = 200;
-
-interface AlertEntry {
-  breachingSince: string | null; // ISO
-  open: boolean;
-  incidentId: string | null;
-}
 
 @Injectable()
 export class InfraCollector implements OnModuleInit {
@@ -269,11 +264,14 @@ export class InfraCollector implements OnModuleInit {
         );
     }
 
+    const alertState = await this.trackReachability(target, result, now);
+
     // Denormalized current state on the target row.
     await this.db
       .update(infraTargets)
       .set({
         status: !result.ok ? "down" : result.warning ? "degraded" : "up",
+        alertState,
         lastPolledAt: now,
         lastError: result.ok ? result.warning ?? null : result.error ?? "poll failed",
         lastSample: result.ok
@@ -291,13 +289,51 @@ export class InfraCollector implements OnModuleInit {
       })
       .where(eq(infraTargets.id, target.id));
 
-    if (result.ok) await this.evaluateThresholds(target, result, now);
+    if (result.ok) await this.evaluateThresholds({ ...target, alertState }, result, now);
 
     // Nudge anyone watching the Infrastructure tab to pull fresh state. A
     // signal (not a delta) because the overview's up/degraded/down summary is
     // cheaper to recompute from a refetch than to reconcile field-by-field.
     this.realtime.toRoom("infra", "infra:update", { targetId: target.id });
     this.realtime.toRoom(`infra:${target.id}`, "infra:update", { targetId: target.id });
+  }
+
+  // ---- a host that does not answer ----
+
+  /** Opens an incident once every poll has failed for `HOST_DOWN_AFTER_MS`, resolves it on the first good one. */
+  private async trackReachability(target: typeof infraTargets.$inferSelect, result: CollectResult, now: Date): Promise<AlertStateMap> {
+    const state = (target.alertState as AlertStateMap | null) ?? {};
+    const { entry, action } = stepHostReachability(state[HOST_DOWN_RULE_ID], { ok: result.ok, restart: !target.lastPolledAt }, now);
+    const link = `/monitoring/infra/${target.id}`;
+    const openRow = and(eq(monitorIncidents.targetId, target.id), eq(monitorIncidents.ruleId, HOST_DOWN_RULE_ID), isNull(monitorIncidents.resolvedAt));
+
+    if (action === "open") {
+      // An incident may be open already although this row does not say so (a crash in between, a restored backup): keep it.
+      let [inc] = await this.db.select({ id: monitorIncidents.id }).from(monitorIncidents).where(openRow).limit(1);
+      if (!inc) {
+        const why = (result.error ?? "no answer").slice(0, 300);
+        [inc] = await this.db
+          .insert(monitorIncidents)
+          .values({
+            targetId: target.id,
+            ruleId: HOST_DOWN_RULE_ID,
+            startedAt: new Date(entry!.breachingSince!),
+            reason: `not answering: ${why}`,
+            detail: { severity: "critical" },
+          })
+          .returning({ id: monitorIncidents.id });
+        await this.fanOut("infra.alert.opened", `${target.name} is not answering`, why, link, target.id);
+      }
+      return withHostEntry(state, { ...entry!, open: true, incidentId: inc?.id ?? null });
+    }
+    if (action === "resolve") {
+      const closed = await this.db.update(monitorIncidents).set({ resolvedAt: now }).where(openRow).returning({ startedAt: monitorIncidents.startedAt });
+      if (closed[0]) {
+        const minutes = Math.max(1, Math.round((now.getTime() - closed[0].startedAt.getTime()) / 60_000));
+        await this.fanOut("infra.alert.resolved", `${target.name} is answering again`, `It was away for ${minutes} ${minutes === 1 ? "minute" : "minutes"}.`, link, target.id);
+      }
+    }
+    return withHostEntry(state, entry);
   }
 
   // ---- threshold alerting (reuses monitor_incidents + notifications + activity) ----

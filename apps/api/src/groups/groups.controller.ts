@@ -1,6 +1,7 @@
 import { Controller, Get, Post, Put, Patch, Delete, Param, Body, BadRequestException, Logger } from "@nestjs/common";
 import { z } from "zod";
 import { PERMISSIONS, createGroupSchema, updateGroupSchema, MODULE_TIERS } from "@lampstand/shared";
+import { SessionOnly } from "../auth/session-only.decorator";
 import { RequirePermissions } from "../auth/permissions.decorator";
 import { Audited } from "../audit/audit.decorator";
 import { GroupsService } from "./groups.service";
@@ -40,6 +41,7 @@ export class GroupsController {
   }
 
   @Post()
+  @SessionOnly()
   @RequirePermissions(PERMISSIONS.USER_ADMIN)
   @Audited({ action: "group.create", resourceType: "group" })
   create(@Body() body: unknown) {
@@ -49,6 +51,7 @@ export class GroupsController {
   }
 
   @Patch(":id")
+  @SessionOnly()
   @RequirePermissions(PERMISSIONS.USER_ADMIN)
   @Audited({ action: "group.update", resourceType: "group", resourceIdFromParams: (p) => p.id ?? null })
   update(@Param("id") id: string, @Body() body: unknown) {
@@ -58,6 +61,7 @@ export class GroupsController {
   }
 
   @Delete(":id")
+  @SessionOnly()
   @RequirePermissions(PERMISSIONS.USER_ADMIN)
   @Audited({ action: "group.delete", resourceType: "group", resourceIdFromParams: (p) => p.id ?? null })
   remove(@Param("id") id: string) {
@@ -71,6 +75,7 @@ export class GroupsController {
   }
 
   @Post(":id/members")
+  @SessionOnly()
   @RequirePermissions(PERMISSIONS.USER_ADMIN)
   @Audited({ action: "group.addMember", resourceType: "group", resourceIdFromParams: (p) => p.id ?? null })
   addMember(@Param("id") id: string, @Body() body: unknown) {
@@ -79,6 +84,7 @@ export class GroupsController {
   }
 
   @Delete(":id/members/:userId")
+  @SessionOnly()
   @RequirePermissions(PERMISSIONS.USER_ADMIN)
   @Audited({ action: "group.removeMember", resourceType: "group", resourceIdFromParams: (p) => p.id ?? null })
   removeMember(@Param("id") id: string, @Param("userId") userId: string) {
@@ -94,6 +100,7 @@ export class GroupsController {
   }
 
   @Put(":id/module-access")
+  @SessionOnly()
   @RequirePermissions(PERMISSIONS.USER_ADMIN)
   @Audited({ action: "group.setModuleAccess", resourceType: "group", resourceIdFromParams: (p) => p.id ?? null })
   setModuleAccess(@Param("id") id: string, @Body() body: unknown) {
@@ -113,6 +120,7 @@ export class GroupsController {
   }
 
   @Post("sync-google")
+  @SessionOnly()
   @RequirePermissions(PERMISSIONS.USER_ADMIN)
   @Audited({ action: "group.sync.google", resourceType: "group" })
   syncGoogle() {

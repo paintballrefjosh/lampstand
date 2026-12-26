@@ -1,6 +1,7 @@
 import { Controller, Get, Post, Put, Patch, Delete, Param, Body, BadRequestException, Req } from "@nestjs/common";
 import { z } from "zod";
 import { PERMISSIONS, createLocalUserSchema, updateUserSchema } from "@lampstand/shared";
+import { SessionOnly } from "../auth/session-only.decorator";
 import { RequirePermissions } from "../auth/permissions.decorator";
 import { Public } from "../auth/public.decorator";
 import { assertInternalCaller } from "../auth/internal-token";
@@ -66,6 +67,7 @@ export class UsersController {
   }
 
   @Post()
+  @SessionOnly()
   @RequirePermissions(PERMISSIONS.USER_ADMIN)
   @Audited({ action: "user.create", resourceType: "user" })
   async create(@Body() body: unknown) {
@@ -92,6 +94,7 @@ export class UsersController {
   }
 
   @Patch(":id")
+  @SessionOnly()
   @RequirePermissions(PERMISSIONS.USER_ADMIN)
   @Audited({ action: "user.update", resourceType: "user", resourceIdFromParams: (p) => p.id ?? null })
   async update(@Param("id") id: string, @Body() body: unknown) {
@@ -105,6 +108,7 @@ export class UsersController {
   }
 
   @Delete(":id")
+  @SessionOnly()
   @RequirePermissions(PERMISSIONS.USER_ADMIN)
   @Audited({ action: "user.delete", resourceType: "user", resourceIdFromParams: (p) => p.id ?? null })
   async remove(@Param("id") id: string) {
@@ -112,6 +116,7 @@ export class UsersController {
   }
 
   @Post(":id/restore")
+  @SessionOnly()
   @RequirePermissions(PERMISSIONS.USER_ADMIN)
   @Audited({ action: "user.restore", resourceType: "user", resourceIdFromParams: (p) => p.id ?? null })
   async restore(@Param("id") id: string) {
@@ -119,6 +124,7 @@ export class UsersController {
   }
 
   @Post(":id/resend-welcome")
+  @SessionOnly()
   @RequirePermissions(PERMISSIONS.USER_ADMIN)
   @Audited({ action: "user.resendWelcome", resourceType: "user", resourceIdFromParams: (p) => p.id ?? null })
   async resendWelcome(@Param("id") id: string, @Body() body: unknown) {
@@ -133,6 +139,7 @@ export class UsersController {
    * account. Primarily for resetting auth/test state.
    */
   @Post(":id/hard-delete")
+  @SessionOnly()
   @RequirePermissions(PERMISSIONS.SITE_ADMIN)
   @Audited({ action: "user.hardDelete", resourceType: "user", resourceIdFromParams: (p) => p.id ?? null })
   async hardDelete(@Param("id") id: string) {
@@ -148,6 +155,7 @@ export class UsersController {
   }
 
   @Put(":id/groups")
+  @SessionOnly()
   @RequirePermissions(PERMISSIONS.USER_ADMIN)
   @Audited({ action: "user.setGroups", resourceType: "user", resourceIdFromParams: (p) => p.id ?? null })
   async setGroups(@Param("id") id: string, @Body() body: unknown) {
@@ -159,6 +167,7 @@ export class UsersController {
   // ---- pending-approval workflow (external Google accounts) ----
 
   @Post(":id/approve")
+  @SessionOnly()
   @RequirePermissions(PERMISSIONS.USER_ADMIN)
   @Audited({ action: "user.approve", resourceType: "user", resourceIdFromParams: (p) => p.id ?? null })
   async approve(@Param("id") id: string) {
@@ -166,6 +175,7 @@ export class UsersController {
   }
 
   @Post(":id/reject")
+  @SessionOnly()
   @RequirePermissions(PERMISSIONS.USER_ADMIN)
   @Audited({ action: "user.reject", resourceType: "user", resourceIdFromParams: (p) => p.id ?? null })
   async reject(@Param("id") id: string) {
@@ -178,6 +188,7 @@ export class UsersController {
    * /change-password on next sign-in. Audit log captures who did it.
    */
   @Post(":id/password")
+  @SessionOnly()
   @RequirePermissions(PERMISSIONS.USER_ADMIN)
   @Audited({ action: "user.adminResetPassword", resourceType: "user", resourceIdFromParams: (p) => p.id ?? null })
   async adminResetPassword(@Param("id") id: string, @Body() body: unknown) {
@@ -191,6 +202,7 @@ export class UsersController {
    * out everywhere; they enroll again from their profile.
    */
   @Post(":id/totp/reset")
+  @SessionOnly()
   @RequirePermissions(PERMISSIONS.USER_ADMIN)
   @Audited({ action: "user.adminResetTotp", resourceType: "user", resourceIdFromParams: (p) => p.id ?? null })
   adminResetTotp(@Param("id") id: string) {
@@ -207,6 +219,7 @@ export class UsersController {
 
   /** Sign someone out everywhere (a lost laptop, a shared computer left open). The account itself is untouched. */
   @Post(":id/sessions/revoke")
+  @SessionOnly()
   @RequirePermissions(PERMISSIONS.USER_ADMIN)
   @Audited({ action: "user.adminRevokeSessions", resourceType: "user", resourceIdFromParams: (p) => p.id ?? null })
   adminRevokeSessions(@Param("id") id: string) {

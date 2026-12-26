@@ -1,6 +1,7 @@
 import { Inject, Injectable, Logger } from "@nestjs/common";
 import { and, desc, eq, gte, inArray, sql } from "drizzle-orm";
 import {
+  HOST_DOWN_RULE_ID,
   PERMISSIONS,
   agoText,
   average,
@@ -350,10 +351,11 @@ export class HomeMetersSection implements SectionBuilder<SystemMeters> {
       .limit(MAX_ALERTS);
     return rows.map((r) => {
       const name = r.monitorName ?? r.targetName ?? r.groupName ?? "A system";
-      const what = r.ruleId ? "crossed an alert threshold" : "was down";
+      const threshold = r.ruleId && r.ruleId !== HOST_DOWN_RULE_ID;
+      const what = threshold ? "crossed an alert threshold" : "was down";
       const title = r.resolvedAt
         ? `${name} ${what}, back to normal after ${durationText(r.resolvedAt.getTime() - r.startedAt.getTime())}`
-        : r.ruleId
+        : threshold
           ? `${name} crossed an alert threshold`
           : r.reason
           ? `${name} is down: ${r.reason}`

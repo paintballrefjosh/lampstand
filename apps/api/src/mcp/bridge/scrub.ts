@@ -10,10 +10,9 @@ function showable(key: string): boolean {
 }
 
 /**
- * Settings as an agent may see them. The route shows a secret in the clear to anyone who may manage the
- * category (a site admin), which is right for a person at a settings form and wrong for a model's context. A
- * secret, and any key the catalog does not know (it may be one), has its value replaced by `[hidden]` when it
- * is set; unset stays empty so "not configured" still reads.
+ * Settings as an agent may see them. The route already answers a secret with a placeholder; this is the second layer, and
+ * says `[hidden]`, the word every other tool uses. A secret, and any key the catalog does not know (it may be one), is
+ * replaced when it is set; unset stays empty so "not configured" still reads.
  */
 export function hideSecretSettings(result: unknown): unknown {
   if (!result || typeof result !== "object") return result;

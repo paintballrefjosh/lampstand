@@ -105,12 +105,20 @@ export const updateWikiPageSchema = z
     parentId: z.string().uuid().nullable().optional(),
     parentFolderId: z.string().uuid().nullable().optional(),
     reviewIntervalDays: z.number().int().min(0).max(3650).nullable().optional(),
+    /** The page's updatedAt as last read: the save is refused (409) when somebody else changed the page since. */
+    expectedUpdatedAt: z.string().datetime().optional(),
   })
   .refine((v) => !(v.parentId && v.parentFolderId), {
     message: "A page can't have both a parent page and a parent folder",
     path: ["parentFolderId"],
   });
-export type UpdateWikiPageInput = z.infer<typeof updateWikiPageSchema>;
+export type UpdateWikiPageInput = Omit<z.infer<typeof updateWikiPageSchema>, "expectedUpdatedAt">;
+
+/** Body of the 409 a stale wiki save gets, beside its `message`. */
+export interface WikiConflict {
+  code: "wiki_page_changed";
+  updatedAt: string;
+}
 
 /** Body of `POST /wiki/:id/revisions/:revId/revert`: the page's updatedAt as last read, to refuse a stale revert. */
 export const revertWikiPageSchema = z.object({ expectedUpdatedAt: z.string().datetime().optional() }).strict();
