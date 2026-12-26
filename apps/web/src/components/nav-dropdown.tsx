@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState, type ComponentType, type FocusEvent } from "react";
+import { useEffect, useRef, useState, type ComponentType, type FocusEvent, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { ChevronDown } from "lucide-react";
 
 type IconType = ComponentType<{ className?: string; "aria-hidden"?: boolean }>;
@@ -84,13 +84,27 @@ export function sumAlerts(items: NavDropdownEntry[]): AlertCounts {
 
 /**
  * Hover and focus state for an alert popover. It stays open for a moment after the pointer leaves, so the pointer can
- * travel into the popover to reach a Dismiss button, and while focus is anywhere inside `container`.
+ * travel into the popover to reach a Dismiss button, and while keyboard focus is anywhere inside `container`. Focus that
+ * came from a mouse press does not count (`:focus-visible`): pressing a menu's button focuses it, which used to flash
+ * every alert before the menu opened and leave them on screen after it closed.
+ *
+ * `blocked` is true while the popover may not be drawn (the menu is open, nothing to list). Whatever would have shown it is
+ * then forgotten, so it does not come back by itself afterwards: a popover that is taken away never gets its mouseleave.
  */
-function useAlertTip() {
+function useAlertTip(blocked: boolean) {
   const [hover, setHover] = useState(false);
   const [focus, setFocus] = useState(false);
   const timer = useRef<number | undefined>(undefined);
   useEffect(() => () => window.clearTimeout(timer.current), []);
+  const reset = () => {
+    window.clearTimeout(timer.current);
+    setHover(false);
+    setFocus(false);
+  };
+  const wanted = hover || focus;
+  useEffect(() => {
+    if (blocked && wanted) reset();
+  }, [blocked, wanted]);
   const bind = {
     onMouseEnter: () => {
       window.clearTimeout(timer.current);
@@ -101,12 +115,15 @@ function useAlertTip() {
     },
   };
   const container = {
-    onFocus: () => setFocus(true),
+    onFocus: (e: FocusEvent<HTMLElement>) => setFocus(e.target.matches(":focus-visible")),
     onBlur: (e: FocusEvent<HTMLElement>) => {
       if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setFocus(false);
     },
+    onKeyDown: (e: ReactKeyboardEvent<HTMLElement>) => {
+      if (e.key === "Escape") reset();
+    },
   };
-  return { show: hover || focus, bind, container };
+  return { show: wanted && !blocked, bind, container };
 }
 
 /** One page's alerts: the text on one line where it fits, and a button to dismiss it (or bring it back) when it may be. */
@@ -220,12 +237,12 @@ export function NavDropdown({
 }) {
   const [open, setOpen] = useState(false);
   const wrapRef = useRef<HTMLDivElement>(null);
-  const tip = useAlertTip();
   const tipGroups = items
     .filter((i): i is NavDropdownItem => !isHeader(i) && !!i.alerts && i.alerts.items.length > 0)
     .map((i) => ({ label: i.label, items: i.alerts!.items }));
   const sums = sumAlerts(items);
   const hasLive = sums.critical + sums.warning + (sums.notice ?? 0) > 0;
+  const tip = useAlertTip(open || !hasLive);
 
   useEffect(() => {
     if (!open) return;
@@ -283,7 +300,7 @@ export function NavDropdown({
         />
       </button>
 
-      {!open && tip.show && hasLive && tipGroups.length > 0 ? (
+      {tip.show && tipGroups.length > 0 ? (
         <div className={`absolute top-full z-50 pt-1 ${align === "right" ? "right-0" : "left-0"}`}>
           <AlertPopover groups={tipGroups} onDismiss={onDismiss} onRestore={onRestore} bind={tip.bind} />
         </div>
@@ -331,13 +348,13 @@ function DropdownLinkItem({
   onDismiss?: (id: string) => void;
   onRestore?: (id: string) => void;
 }) {
-  const tip = useAlertTip();
   const items = item.alerts?.items ?? [];
+  const tip = useAlertTip(items.length === 0);
   const dismissed = items.filter((a) => a.dismissed).length;
   return (
     <div className="relative" {...tip.container}>
       <DropdownLink item={item} onNavigate={onNavigate} bind={tip.bind} dismissedCount={dismissed} />
-      {tip.show && items.length > 0 ? (
+      {tip.show ? (
         <div className={`absolute top-0 z-50 ${align === "right" ? "right-full pr-1" : "left-full pl-1"}`}>
           <AlertPopover groups={[{ label: item.label, items }]} onDismiss={onDismiss} onRestore={onRestore} bind={tip.bind} />
         </div>

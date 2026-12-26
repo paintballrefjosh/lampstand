@@ -138,7 +138,7 @@ shows the sum. `GET /nav-alerts` answers each person only for the sources whose 
   (`MONITORING_HEALTH_REFRESH`): a monitoring page that changes what is wrong dispatches it.
 - A dismissal is per person (`nav_alert_dismissals`), is dropped when the source stops raising that id (so a returning problem
   shows again) and after 90 days. Dismissed alerts leave the counts and show struck through with Undo.
-- The list is a wide popover (34rem, `AlertPopover` in `nav-dropdown.tsx`) that opens on hovering or focusing the dots: on a menu's
+- The list is a wide popover (34rem, `AlertPopover` in `nav-dropdown.tsx`) that opens on hovering the dots or on KEYBOARD focus (`:focus-visible`; a mouse press never opens it), and never while the menu is open: on a menu's
   trigger it lists every page's alerts, on an entry only that page's. It stays open while the pointer or focus is inside it, so
   Dismiss is reachable. Keep it wide: a narrow box wraps one alert into several lines.
 - An id includes what the problem is about (a subnet's id), not a counter, or a dismissal would hide the next one.
