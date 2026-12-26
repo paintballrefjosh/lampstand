@@ -24,7 +24,7 @@ Built 2026-12-07 (see `docs/signage.md`, "Screen checks, thumbnails, sound, reso
 - [ ] Sound out of a real TV over HDMI, and the volume/mute
 - [ ] Per-screen resolution: a TV that does not accept the forced mode
 - [ ] Lifting the read-only root from Apply settings on a real Pi
-- [ ] Screen thumbnails and the red screen check on a real wall
+- [ ] The red screen check on a real TV: turn one off with its remote while something is scheduled (thumbnails confirmed on real screens 2026-12-25)
 
 ## mdadm detail and ProPresenter playlists: left to try
 
