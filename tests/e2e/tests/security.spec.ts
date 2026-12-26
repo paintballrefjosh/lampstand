@@ -40,6 +40,24 @@ test.describe("Security pages", () => {
     await expect(page.getByRole("button", { name: "Sign out everywhere" })).toBeVisible();
   });
 
+  test("setting up two-factor shows a QR code large enough to scan", async ({ page }) => {
+    // Answered here, so the test user is never enrolled. Like the API's, this SVG has a viewBox and no size of its own.
+    await page.route("**/api/auth/totp/enroll", (route) =>
+      route.fulfill({
+        json: {
+          otpauth: "otpauth://totp/test",
+          qr: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><path d="M0 0h10v10H0z"/></svg>',
+          recoveryCodes: ["aaaa-bbbb"],
+        },
+      }),
+    );
+    await page.goto("/me/security");
+    await page.getByRole("button", { name: "Set up two-factor" }).click();
+    const box = await page.getByTestId("totp-qr").locator("svg").boundingBox();
+    expect(box?.width).toBeGreaterThanOrEqual(180);
+    expect(box?.height).toBeGreaterThanOrEqual(180);
+  });
+
   test("the admin page links to the Security overview, which lists checks and fixes nothing itself", async ({ page }) => {
     await page.goto("/admin");
     await page.getByRole("link", { name: "Security overview" }).click();
