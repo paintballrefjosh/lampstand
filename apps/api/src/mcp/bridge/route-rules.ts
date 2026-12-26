@@ -55,6 +55,7 @@ export const ROUTE_RULES: RouteRule[] = [
   { pattern: "GET /users/external-providers", status: "excluded", reason: "only feeds the New user form in the admin web app" },
   { pattern: "GET /users/:id/sessions", status: "excluded", reason: "another person's signed-in browsers (addresses and devices) stay in the admin web app" },
   { pattern: "GET /admin/security-posture", status: "excluded", reason: `a map of the site's weak spots: ${SESSION_ONLY}` },
+  { pattern: "POST /admin/security-posture/proxy-test", status: "excluded", reason: `tests the proxy settings on the admin's own browser request: ${SESSION_ONLY}` },
   { pattern: "* /auth/**", status: "excluded", reason: "sign-in, 2FA, invites and password resets are the web app's business" },
   { pattern: "PATCH /me", status: "excluded", reason: `changing the account email: ${SESSION_ONLY}` },
   { pattern: "POST /me/change-password", status: "excluded", reason: `password change: ${SESSION_ONLY}` },
