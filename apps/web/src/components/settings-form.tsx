@@ -2,7 +2,8 @@
 
 import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { COLOR_THEMES, UPDATE_INTERVAL_UNITS, UPDATE_KEYS, findKnownSetting, findTogglePrerequisite, isColorTheme } from "@lampstand/shared";
+import { CLIENT_IP_KEYS, COLOR_THEMES, UPDATE_INTERVAL_UNITS, UPDATE_KEYS, findKnownSetting, findTogglePrerequisite, isColorTheme } from "@lampstand/shared";
+import { ProxyTest } from "./proxy-test";
 
 type Known = {
   key: string;
@@ -280,6 +281,15 @@ export function SettingsForm({
             onClear={() => markCleared(s.key)}
             onUndoClear={() => unmarkCleared(s.key)}
             locked={s.type === "boolean" ? lockedToggle(s.key) : null}
+            extra={
+              s.key === CLIENT_IP_KEYS.strict ? (
+                <ProxyTest
+                  key={JSON.stringify([values[CLIENT_IP_KEYS.trustedProxies], values[CLIENT_IP_KEYS.strict]])}
+                  trustedProxies={String(values[CLIENT_IP_KEYS.trustedProxies] ?? "")}
+                  strict={values[CLIENT_IP_KEYS.strict] === true}
+                />
+              ) : null
+            }
           />
         ))}
       </div>
@@ -330,6 +340,7 @@ function SettingField({
   onClear,
   onUndoClear,
   locked,
+  extra,
 }: {
   setting: Known;
   value: unknown;
@@ -342,6 +353,8 @@ function SettingField({
   onUndoClear: () => void;
   /** Non-null for a toggle whose prerequisites aren't met: disables it and shows why. */
   locked: { hint: string; href: string } | null;
+  /** Shown under the control, such as a test of this setting. */
+  extra?: React.ReactNode;
 }) {
   // id = the setting key, so other pages can deep-link to a field
   // (e.g. /dns/settings#dns.primary_url).
@@ -506,6 +519,7 @@ function SettingField({
             ) : null}
           </div>
         )}
+        {extra}
       </div>
     </div>
   );

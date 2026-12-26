@@ -1,6 +1,14 @@
 import { Injectable, Logger, type OnModuleDestroy, type OnModuleInit } from "@nestjs/common";
 import { BlockList, isIP } from "node:net";
-import { CLIENT_IP_KEYS, resolveClientIpPolicy, trustHop, type ClientIpPolicy } from "@lampstand/shared";
+import {
+  CLIENT_IP_KEYS,
+  pickClientIp,
+  resolveClientIpPolicy,
+  trustedProxiesProblem,
+  trustHop,
+  type ClientIpPolicy,
+  type ProxyTestReading,
+} from "@lampstand/shared";
 import { SettingsService } from "../settings/settings.service";
 
 /**
@@ -56,6 +64,31 @@ export function currentClientIpPolicy(): ClientIpPolicy {
 /** Whether an address is one of the current policy's trusted proxies. */
 export function isTrustedProxy(addr: string): boolean {
   return inTrustedList(current.list, addr);
+}
+
+/** The `X-Forwarded-For` entries as they reached the API, leftmost first, at most the rightmost 20. The last is what connected to Caddy. */
+export function forwardedEntries(raw: string | string[] | undefined): string[] {
+  return (Array.isArray(raw) ? raw.join(",") : (raw ?? "")).split(",").map((s) => s.trim()).filter(Boolean).slice(-20);
+}
+
+/** What the site would record for a request with this chain under settings that need not be saved. Changes nothing. */
+export function readProxyTest(
+  input: { trustedProxies: string; strict: boolean },
+  chain: readonly string[],
+  envTrustedProxies: string | undefined = process.env.TRUSTED_PROXIES,
+): ProxyTestReading {
+  const problem = trustedProxiesProblem(input.trustedProxies);
+  const { policy, list } = compile(resolveClientIpPolicy({ ...input, envTrustedProxies }));
+  const inList = (a: string) => inTrustedList(list, a);
+  return {
+    problem,
+    mode: policy.mode,
+    proxies: policy.cidrs.length,
+    fromEnv: policy.fromEnv,
+    envRestricts: resolveClientIpPolicy({ trustedProxies: "", strict: false, envTrustedProxies }).fromEnv,
+    chain: problem ? [] : chain.map((address) => ({ address, trusted: inList(address) })),
+    address: problem ? null : pickClientIp(policy, inList, chain),
+  };
 }
 
 /** For tests: install a policy directly. */

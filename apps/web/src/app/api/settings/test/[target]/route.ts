@@ -13,6 +13,7 @@ const ROUTES: Record<string, string> = {
   printers: "/api/v1/printers/test",
   unifi: "/api/v1/unifi/test",
   dns: "/api/v1/dns/test",
+  proxies: "/api/v1/admin/security-posture/proxy-test",
 };
 
 export async function POST(req: NextRequest, ctx: { params: Promise<{ target: string }> }) {

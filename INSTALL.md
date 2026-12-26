@@ -475,7 +475,8 @@ working as it is; it cannot be converted in place, see
   balancers add). The site then reads the header from the right and takes the first address
   that is not one of yours, so audit rows and the rate limits see the real client IP and a
   forged header cannot change it. With nothing in front of the site, leave the list empty and
-  switch strict mode on. Left as it is (empty, strict off), the first entry wins, which a
+  switch strict mode on. "Test proxy settings" tries both values on your own connection before
+  you save them. Left as it is (empty, strict off), the first entry wins, which a
   client can forge; Admin > Security says so and shows the addresses your own request came
   through. `TRUSTED_PROXIES` in `.env` (the older way to set this) still works while the
   setting is blank. The guided installer asks about strict mode and, when you choose it, the
