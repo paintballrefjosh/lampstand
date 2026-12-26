@@ -137,8 +137,12 @@ export function TotpPanel({ initialEnabled }: { initialEnabled: boolean }) {
           Scan this QR code with your authenticator app, then enter the 6-digit
           code it generates to confirm enrollment.
         </p>
+        {/* The SVG carries only a viewBox, so the box must say how large it is: in one that fits its content it shrinks to nothing. */}
         <div
-          className="inline-block rounded-md border border-slate-300 bg-white p-3 dark:border-slate-700"
+          role="img"
+          aria-label="QR code for your authenticator app"
+          data-testid="totp-qr"
+          className="box-content h-56 w-56 max-w-full rounded-md border border-slate-300 bg-white p-3 dark:border-slate-700 [&>svg]:h-full [&>svg]:w-full"
           dangerouslySetInnerHTML={{ __html: qr }}
         />
         <details className="text-xs">
