@@ -2,7 +2,10 @@
 
 Status: **all four phases built** (2026-12-17): a server or a cluster can be upgraded from Admin > Updates, and the
 installer asks whether to turn it on. **Not tried:** a cluster on separate machines, pulling published images from the
-runner, a checkout on a network file system, a host other than Ubuntu. Three nodes on YugabyteDB with an
+runner, SELinux in enforcing mode, an NFS export that restricts root (`root_squash`).
+On 2026-12-24 `tests/updater/e2e.sh` passed with the checkout and databases on NFS (version 3, root not
+restricted; the object store's metadata on local disk) and under Fedora 42 with Docker's own packages (its own Docker
+in a privileged container, so with the Ubuntu host's kernel). Three nodes on YugabyteDB with an
 external object store were upgraded (with a migration) and taken back on 2026-12-23; there the script takes no backup and says so.
 
 How phase 4 differs from the text below:
@@ -112,7 +115,7 @@ the tool one release before the script uses it.
 | `BUILD_ID` in the environment overrides the build id | The image must not set it; the runner also unsets it |
 | The runner's Compose is the same version as the host's | It is not (Alpine ships 5.x, a host may have 2.x), and versions hash an unchanged service differently: a plain `up -d` would recreate the database. See 8.6 |
 
-A network file system that restricts the owner or root (NFS with squashing) must be tried before this is called supported.
+NFS that leaves root alone (`no_root_squash`) works (tried 2026-12-24). An export that restricts root has not been tried.
 
 `compose.sh` adds the `updater` profile; the supervisor (phase 2) will also need the checkout's path, owner and the socket's group, which `launch.sh` reads from the files themselves. `build_images` and
 `pull_images` in `upgrade.sh`, and `release.sh`, must include the updater image, or `up --no-build` fails when `infra/`
