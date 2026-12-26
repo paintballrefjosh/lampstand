@@ -2,6 +2,7 @@ import { Body, Controller, Post, BadRequestException, Inject } from "@nestjs/com
 import { eq } from "drizzle-orm";
 import { z } from "zod";
 import { PERMISSIONS } from "@lampstand/shared";
+import { SessionOnly } from "../auth/session-only.decorator";
 import { RequirePermissions } from "../auth/permissions.decorator";
 import { Public } from "../auth/public.decorator";
 import { Audited } from "../audit/audit.decorator";
@@ -29,6 +30,7 @@ export class AuthTokensController {
    * a one-shot link to set their password.
    */
   @Post("invite")
+  @SessionOnly()
   @RequirePermissions(PERMISSIONS.USER_ADMIN)
   @Audited({ action: "auth.invite", resourceType: "user" })
   async invite(@Body() body: unknown) {

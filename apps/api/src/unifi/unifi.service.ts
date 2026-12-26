@@ -563,6 +563,9 @@ export class UnifiService {
       typeof overrides.verifyTls === "boolean" ? overrides.verifyTls : stored?.verifyTls ?? false;
     if (!baseUrl) return { ok: false, message: "Controller URL is required" };
     if (!apiKey) return { ok: false, message: "API key is required" };
+    // The saved key only ever goes to the saved controller, or testing another address would hand it over.
+    if (!overrides.apiKey && baseUrl !== trimTrailingSlashes(stored?.baseUrl ?? ""))
+      return { ok: false, message: "Enter the API key to test a different controller; the saved one is only sent to the saved address." };
     try {
       await this.fetchWith(
         { baseUrl, apiKey, siteId, verifyTls },

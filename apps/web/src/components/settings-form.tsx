@@ -104,8 +104,8 @@ export function SettingsForm({
     return out;
   });
   // Secret fields the user has explicitly asked to wipe. Tracked separately
-  // from `values` because the secret <input> always starts blank (we never
-  // round-trip the stored ciphertext to the browser), so we can't distinguish
+  // from `values` because the secret <input> always starts blank (the API
+  // answers a saved secret with a placeholder, never its value), so we can't distinguish
   // "leave it alone" from "clear it" via the field value itself.
   const [clearedSecrets, setClearedSecrets] = useState<Set<string>>(new Set());
   const router = useRouter();
@@ -164,7 +164,10 @@ export function SettingsForm({
     setStatus(null);
     setTesting(true);
     try {
-      const payload = handler.build(values);
+      // A secret nobody typed holds the API's placeholder: send it blank, which tests with the saved one.
+      const typed = { ...values };
+      for (const s of known) if (s.type === "secret" && typed[s.key] === current[s.key]) typed[s.key] = "";
+      const payload = handler.build(typed);
       const target = handler.target ?? category;
       const r = await fetch(`/api/settings/test/${encodeURIComponent(target)}`, {
         method: "POST",

@@ -62,10 +62,12 @@ A reference such as "see ## Search" means the section of that name in CLAUDE.md 
 
 - **A module's own settings live in the module** (plan, decisions and per-module status: [docs/module-settings.md](../../docs/module-settings.md)). A page
   `/<module>/settings` is built from `ModuleSettingsPage` / `SettingsFormSection` (`components/module-settings.tsx`), `loadModuleSettings(settingKeysOf(category))`
-  (secrets masked on the server) and the shared `SettingsForm` (saves to `/api/settings/save/<key>`, tests to `/api/settings/test/<target>`); the module's admin
+  (a saved secret is `********` in every answer of `/settings`, for admins too, and writing that back keeps it) and the shared `SettingsForm` (saves to `/api/settings/save/<key>`, tests to `/api/settings/test/<target>`); the module's admin
   permission authorizes its category (`SETTING_CATEGORY_MANAGE_PERMISSION`) and the module page links to it for admins only. Done: Signage, Printers, ProPresenter,
   Livestreams, Planning Center (its people links are `/planning-center/links`), Help Desk (`/tickets/settings`: SLA targets and the mailbox; `/tickets/categories`), Wiki (`/wiki/settings`), Assistant (`/assistant/settings`, `/assistant/usage`), Checklists (the admin pages are `/checklists/manage/*`, a tab row), Monitoring (`/monitoring/settings` for checks, retention and alerts; `/monitoring/network/settings` UniFi, `/dns/settings`, `/ipam/settings`, `/monitoring/ups/settings`). **Do not add a module to `admin/settings/categories.ts` or the Admin menu**; Admin (hub, menu and settings list) is for site admins and site-wide settings only (site, auth, Google, Microsoft, SMTP, backups, attachments, home page defaults, retention, push, monthly report). Site settings is split into sections (`admin/settings/site/sections.ts`); a new `site` setting shows under General until a section lists its key. Never pass a lucide icon into a client component (a server page does that): keep the page shell server-rendered. Old `/admin/...` addresses
   redirect in `next.config.mjs`.
+- **A connection test uses a saved secret only for the saved address** (SMTP, UniFi, DNS; 2026-12-26): with another address typed, the
+  person types the secret too, or a test would hand it to that address. Test: `settings-secrets.test.ts`.
 - **Outbound connections to an address an admin typed go through ONE guard** (reviewed 2026-11-15; before it, three hand-written checks had drifted apart
   and ProPresenter's host was pasted into a URL unchecked, so `api:3001/api/v1/readyz#` as the host would have made the dashboard fetch its own API).
   Pure rules in `packages/shared/src/contact-host.ts` (`contactHostProblem`, `contactUrlProblem`, `STACK_HOST_NAMES`; `blockedAddress` in

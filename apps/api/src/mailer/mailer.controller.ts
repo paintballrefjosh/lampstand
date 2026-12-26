@@ -1,6 +1,7 @@
 import { Body, Controller, Post, BadRequestException } from "@nestjs/common";
 import { z } from "zod";
 import { PERMISSIONS } from "@lampstand/shared";
+import { SessionOnly } from "../auth/session-only.decorator";
 import { RequirePermissions } from "../auth/permissions.decorator";
 import { MailerService } from "./mailer.service";
 
@@ -26,6 +27,7 @@ export class MailerController {
   constructor(private readonly mailer: MailerService) {}
 
   @Post("test")
+  @SessionOnly()
   @RequirePermissions(PERMISSIONS.SITE_ADMIN)
   test(@Body() body: unknown) {
     const parsed = testBodySchema.safeParse(body ?? {});

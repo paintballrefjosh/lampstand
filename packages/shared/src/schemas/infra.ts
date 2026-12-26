@@ -1,6 +1,9 @@
 import { z } from "zod";
 import { partialUpdate } from "./partial-update";
 
+/** `monitor_incidents.rule_id` of "the host does not answer": not a rule anyone writes, opened by the collector itself. */
+export const HOST_DOWN_RULE_ID = "host:down";
+
 /**
  * Infrastructure monitoring — richer than the up/down `monitors` module.
  *

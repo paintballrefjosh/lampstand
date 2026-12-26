@@ -69,6 +69,13 @@ counts it under `targets.disabled`, not in `total`. Switching it back on clears 
 status to `unknown`, so it is polled at the next tick and the old reading is not mistaken for a current one. The
 overview grays the card and says "Disabled"; the host page grays its last readings and shows a banner.
 
+**A host that does not answer** (`infra/host-reachability.ts`, 2026-12-26): when every poll has failed for `HOST_DOWN_AFTER_MS`
+(3 min) the collector opens a `monitor_incident` on the host with `rule_id` `HOST_DOWN_RULE_ID` (`host:down`) and sends
+`infra.alert.opened`; the first good poll resolves it. So acknowledging, escalation, channels, the menu alert and maintenance mode apply.
+Its clock is an entry in `alert_state` beside the threshold rules: code that rewrites `alert_state` keeps entries it does not know.
+Until then a dead host only turned red on the page. A login the server can no longer decrypt is not "down". Tests:
+`host-reachability.test.ts`, `host-down.integration.test.ts`.
+
 **Infra overview host filter** (`/monitoring/infra`, `host-filter-card.tsx`, rules in `apps/web/src/lib/host-filter.ts` with a test): switches for
 down, disabled and up hosts, a tile on the summary row, remembered in this browser. They filter the host cards only, never the summary
 tiles. Degraded and unknown hosts have no switch and always show. The "Targets up" figure is green when all are up, amber while at

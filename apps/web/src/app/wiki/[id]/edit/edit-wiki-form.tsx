@@ -5,6 +5,7 @@ import {
   WIKI_REVIEW_CHOICES,
   normaliseWikiAcl,
   type Attachment,
+  type WikiConflict,
   type WikiPage,
   type WikiVisibility,
 } from "@lampstand/shared";
@@ -58,6 +59,9 @@ export function EditWikiForm({
     parentFolderId: page.parentFolderId,
   });
   const [error, setError] = useState<string | null>(null);
+  // The version this edit started from; saving is refused when the page has moved on. `conflict` is the newer version then.
+  const [baseUpdatedAt, setBaseUpdatedAt] = useState(page.updatedAt);
+  const [conflict, setConflict] = useState<string | null>(null);
   const [tags, setTags] = useState<TagLike[]>([]);
   const [body, setBody] = useState<string>(page.body);
   // Bumped after an editor-side upload so the AttachmentList re-fetches and
@@ -128,9 +132,18 @@ export function EditWikiForm({
     formRef.current?.requestSubmit();
   }
 
+  // "Replace it with mine": submit once the newer version is the base in state.
+  const [replacing, setReplacing] = useState(false);
+  useEffect(() => {
+    if (!replacing) return;
+    setReplacing(false);
+    formRef.current?.requestSubmit();
+  }, [replacing]);
+
   function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setError(null);
+    setConflict(null);
     const form = e.currentTarget;
     const data = new FormData(form);
     const title = String(data.get("title") ?? "").trim();
@@ -150,6 +163,7 @@ export function EditWikiForm({
         body: JSON.stringify({
           title,
           body,
+          expectedUpdatedAt: baseUpdatedAt,
           // An editor who is not the owner may change the text, not who can see the page or its review schedule.
           ...(canManage ? { visibility, acl: normaliseWikiAcl(visibility, acl), reviewIntervalDays: reviewInterval } : {}),
           summary: summary || undefined,
@@ -162,7 +176,11 @@ export function EditWikiForm({
         window.location.assign(`/wiki/${page.id}`);
         return;
       }
-      const r = (await res.json().catch(() => ({}))) as { message?: string };
+      const r = (await res.json().catch(() => ({}))) as { message?: string } & Partial<WikiConflict>;
+      if (res.status === 409 && r.code === "wiki_page_changed" && r.updatedAt) {
+        setConflict(r.updatedAt);
+        return;
+      }
       setError(r.message ?? `Save failed (${res.status})`);
     });
   }
@@ -240,6 +258,33 @@ export function EditWikiForm({
             Cancel
           </a>
         </div>
+        {conflict ? (
+          <div
+            role="alert"
+            data-testid="wiki-conflict"
+            className="space-y-2 rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:border-amber-700 dark:bg-amber-950 dark:text-amber-200"
+          >
+            <p className="font-medium">This page was changed while you were editing.</p>
+            <p>
+              Nothing has been saved and your text is still here. Look at the{" "}
+              <a href={`/wiki/${page.id}`} target="_blank" rel="noreferrer" className="underline">
+                current version
+              </a>{" "}
+              (opens a new tab) and copy over what you need. If you replace it, the other version stays in the page&apos;s history.
+            </p>
+            <button
+              type="button"
+              disabled={pending}
+              onClick={() => {
+                setBaseUpdatedAt(conflict);
+                setReplacing(true);
+              }}
+              className="rounded-md border border-amber-400 px-2 py-1 text-sm font-medium hover:bg-amber-100 disabled:opacity-60 dark:border-amber-600 dark:hover:bg-amber-900"
+            >
+              Replace it with mine
+            </button>
+          </div>
+        ) : null}
         {error ? (
           <p
             role="alert"

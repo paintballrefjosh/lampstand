@@ -77,6 +77,8 @@ audit snapshot.
   token create/revoke (own and admin), password change, `PATCH /me` (email), and
   the whole TOTP controller. Put it on anything that would let a leaked token
   outlive revocation or take over the account.
+  Since 2026-12-26 also on every write of users, groups, module access and settings, the invite route and the settings connection
+  tests; `settings-secrets.test.ts` fails when a new write in those controllers lacks it.
 - **Lifetime:** every token expires within `auth.api_tokens_max_days` (default
   365; 0 also allows "never"); default 90 days. Revoking sets `revoked_at`;
   tokens are never deleted, so `audit_log.api_token_id` keeps resolving (the

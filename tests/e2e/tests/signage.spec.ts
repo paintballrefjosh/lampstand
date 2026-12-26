@@ -160,11 +160,10 @@ test("signage: every page of the module, its forms and its own settings pages", 
     await page.waitForURL("**/signage/security");
     await expect(page.getByRole("heading", { level: 1 })).toContainText("Security settings");
     await axe(page);
-    // Never changes the saved password: reads it (an admin gets it from the API) and checks this page does not carry it.
+    // The API answers a saved secret with a placeholder, even to an admin.
     const saved = await api.get("/api/v1/settings/signage.setup_password");
-    const value = saved.ok() ? ((await saved.json()) as { value?: unknown }).value : null;
+    expect([null, "********"]).toContain(((await saved.json()) as { value?: unknown }).value);
     const html = await page.content();
-    if (typeof value === "string" && value.length >= 4 && value !== "********") expect(html.includes(value)).toBe(false);
     expect(html).not.toMatch(/PRIVATE KEY/);
   } finally {
     for (const p of made) await api.delete(`/api/signage/${p}`, { timeout: 15_000 }).catch(() => undefined);

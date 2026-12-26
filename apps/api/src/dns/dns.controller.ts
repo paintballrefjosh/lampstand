@@ -13,6 +13,7 @@ import {
   dnsHealthMonitorsSchema,
   type DnsStatsRange,
 } from "@lampstand/shared";
+import { SessionOnly } from "../auth/session-only.decorator";
 import { RequirePermissions } from "../auth/permissions.decorator";
 import { OperationalOnly } from "../auth/operational-only.decorator";
 import { Audited } from "../audit/audit.decorator";
@@ -194,6 +195,7 @@ export class DnsController {
   }
 
   @Post("test")
+  @SessionOnly()
   @RequirePermissions(WRITE)
   test(@Body() body: unknown) {
     const parsed = dnsTestSchema.safeParse(body ?? {});

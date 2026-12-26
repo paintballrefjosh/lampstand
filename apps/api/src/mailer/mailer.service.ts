@@ -138,6 +138,9 @@ export class MailerService {
     const fromEmail = overrides.fromEmail?.trim() || stored?.fromEmail || "";
     const fromName = overrides.fromName ?? stored?.fromName ?? "";
     if (!host) return { ok: false, message: "Host is required" };
+    // The saved password only ever goes to the saved server, or testing another address would hand it over.
+    if (username && !overrides.password && stored?.password && host !== stored.host)
+      return { ok: false, message: "Enter the password to test a different server; the saved one is only sent to the saved server." };
     if (!Number.isFinite(port) || port <= 0) return { ok: false, message: "Port is required" };
 
     const transporter = nodemailer.createTransport({
