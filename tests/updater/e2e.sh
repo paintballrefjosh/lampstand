@@ -7,10 +7,12 @@
 #   tests/updater/e2e.sh run        upgrade it from the runner: good, infra change, bad build, unhealthy, rollback
 #   tests/updater/e2e.sh down       remove everything
 #
-# Environment: UP_DIR (default ~/lampstand-wiz-up; local disk, not NFS).
+# Environment: UP_DIR (default ~/lampstand-wiz-up). It may be on a network drive; then UP_META must name a new folder on a
+# local disk, because the installer refuses a network drive for the object store's metadata.
 set -euo pipefail
 REPO="$(cd "$(dirname "$0")/../.." && pwd)"
 UP_DIR="${UP_DIR:-$HOME/lampstand-wiz-up}"
+META="${UP_META:-$UP_DIR/meta}"
 D="$UP_DIR/node"                       # the installation's checkout
 ORIGIN="$D/data/test-origin.git"       # inside it, so the runner (which sees only the checkout) can fetch
 DEV="$UP_DIR/dev"                      # where new "releases" are committed
@@ -22,11 +24,12 @@ dc() { (cd "$D" && bash scripts/compose.sh --prod "$@"); }
 
 install() {
   [[ ! -e "$UP_DIR" ]] || die "$UP_DIR exists; run '$0 down' first."
+  [[ ! -e "$META" ]] || die "$META exists; run '$0 down' first."
   mkdir -p "$D"
   (cd "$REPO" && tar --exclude=./data --exclude=node_modules --exclude=.pnpm-store --exclude=.turbo --exclude=./.git \
       --exclude=.next --exclude=dist --exclude=./backups --exclude=./.env --exclude=./.claude --exclude=tsconfig.tsbuildinfo \
       --exclude=__pycache__ --exclude='./.install*' --exclude='./.env.bak*' --exclude=./.last-rebuild --exclude=./.last-migrate -cf - .) | tar -xf - -C "$D"
-  mkdir -p "$D/data" "$UP_DIR/meta"
+  mkdir -p "$D/data" "$META"
   (cd "$D" && git init -q -b master && git add -A && git commit -qm "release 1")
   git init -q --bare -b master "$ORIGIN"
   (cd "$D" && git remote add origin "$ORIGIN" && git push -q -u origin master)
@@ -41,7 +44,7 @@ ENV_VISION_IMAGE=lampstand-wizup-vision
 ENV_GARAGE_IMAGE=lampstand-wizup-garage
 ENV_UPDATER_IMAGE=$IMG
 UPGRADE_FROM_UI=yes
-GARAGE_META_DIR=$UP_DIR/meta
+GARAGE_META_DIR=$META
 EXTERNAL_PORT=8297
 REUSE_SECRET=no
 CONFIRM=yes
@@ -178,11 +181,15 @@ down() {
   docker network rm wizup_internal >/dev/null 2>&1 || true
   # data/ holds files the database containers made as root.
   [[ ! -d "$UP_DIR" ]] || docker run --rm -v "$UP_DIR:/w" alpine sh -c 'rm -rf /w/node /w/dev /w/meta /w/answers' >/dev/null 2>&1 || true
+  if [[ -n "${UP_META:-}" && -d "$META" ]]; then
+    docker run --rm -v "$META:/w" alpine find /w -mindepth 1 -delete >/dev/null 2>&1 || true
+    rmdir "$META" 2>/dev/null || true
+  fi
   rmdir "$UP_DIR" 2>/dev/null || true
   echo "e2e: removed"
 }
 
 case "${1:-}" in
   install|run|down) "$1" ;;
-  *) sed -n '3,11p' "$0"; exit 2 ;;
+  *) sed -n '3,12p' "$0"; exit 2 ;;
 esac

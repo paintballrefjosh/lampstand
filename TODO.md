@@ -42,9 +42,7 @@ Built 2026-12-07. mdadm: built-in `mdadm-detail` (see `docs/service-monitoring.m
 
 ## Upgrades from the web interface: left to try
 
-Built 2026-12-17 (`docs/upgrade-gui.md`, all four phases): Admin > Updates upgrades a server or a cluster. Tried on one host only.
+Built 2026-12-17 (`docs/upgrade-gui.md`, all four phases): Admin > Updates upgrades a server or a cluster. Tried on one machine only, also with the checkout on NFS and under Fedora (2026-12-24).
 
 - [ ] A cluster whose nodes are separate machines
 - [ ] The runner pulling published images (`IMAGE_REGISTRY`) instead of building
-- [ ] A checkout on a network file system
-- [ ] A host other than Ubuntu
