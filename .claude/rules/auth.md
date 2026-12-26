@@ -1,7 +1,7 @@
 ---
 paths:
   - "apps/api/src/{auth,auth-tokens,api-tokens,users,groups,security-posture}/**"
-  - "apps/web/src/components/presence-beat.tsx"
+  - "apps/web/src/components/{presence-beat,proxy-test}.tsx"
   - "apps/web/src/app/api/presence/**"
   - "apps/web/src/lib/{auth,db,db-schema,signin-failure,signin-failure.test}.ts"
   - "apps/web/src/proxy.ts"
@@ -9,11 +9,11 @@ paths:
   - "apps/web/src/app/admin/{users,groups,permissions,api-tokens,security}/**"
   - "apps/web/src/app/api/{auth,me,users,groups,admin}/**"
   - "apps/web/src/components/{api-tokens,sessions-panel,linked-signins-panel,require-module}.tsx"
-  - "packages/shared/src/{oauth-policy,client-ip,request-origin,security-posture,user-agent,modules,permissions}.ts"
+  - "packages/shared/src/{oauth-policy,client-ip,request-origin,security-posture,proxy-test,user-agent,modules,permissions}.ts"
   - "packages/shared/src/schemas/{api-token,user,group}.ts"
   - "apps/api/src/db/schema/{users,groups,sessions,api-tokens,auth-tokens,roles}.ts"
   - "infra/caddy/Caddyfile"
-  - "apps/api/test/{auth,api-token,oauth,session,client-ip,request-origin,security-posture,user-agent,must-change}*"
+  - "apps/api/test/{auth,api-token,oauth,session,client-ip,proxy-test,request-origin,security-posture,user-agent,must-change}*"
   - "tests/smoke/api-tokens.mjs"
   - "tests/e2e/tests/{00-auth,security,tokens}*"
   - "apps/api/src/main.ts"
@@ -141,7 +141,11 @@ audit snapshot.
   the right, the first address not in the list; with an empty list, whoever connected to Caddy), `standard` (the leftmost only when a trusted
   proxy connected). `TRUSTED_PROXIES` in `.env` (the older way) still narrows which peers Caddy passes on and is the API's list, read strictly,
   while the setting is blank. Until 2026-11-13 Caddy took the leftmost entry itself and a forged header stepped around every per-address limit. The installer asks for strict mode (default yes) and the seed stores it on a new install (`SEED_TRUSTED_PROXIES_STRICT`).
-  Tests: `client-ip.test.ts` (a real Fastify with the trust function), smoke.
+  **"Test proxy settings"** (under the strict switch; `components/proxy-test.tsx`, `POST /admin/security-posture/proxy-test`, session-only)
+  tries the form's unsaved values on the admin's own request, twice: once as is and once with a made-up `X-Forwarded-For`
+  (192.0.2.123), which shows whether the proxy adds or replaces and whether a forged address would be believed. The verdict is
+  `judgeProxyTest` in `packages/shared/src/proxy-test.ts`; it speaks only for the path that request took.
+  Tests: `client-ip.test.ts` (a real Fastify with the trust function), `proxy-test.test.ts`, smoke.
 - **Failed sign-ins are counted per account** (`RateLimitService.failures/recordFailure/clearFailures`, same
   `rate_limit_buckets` table, key `acct|<identifier typed>`, existing account or not): 10 failures in 15 minutes
   refuse further attempts with 429 `too_many_attempts`; a success clears it. **And per address**: 30 failures in 15

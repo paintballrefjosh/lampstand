@@ -419,6 +419,25 @@ async function main() {
     assert(!JSON.stringify(body).match(/password_hash|secret|token_hash/i), "the overview must not carry secrets");
   });
 
+  await test("POST /api/v1/admin/security-posture/proxy-test tries unsaved proxy settings", async () => {
+    const ask = async (body) => {
+      const { res } = await fetchWithCookies(
+        "/api/v1/admin/security-posture/proxy-test",
+        { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) },
+        jar,
+      );
+      return { status: res.status, body: await res.json() };
+    };
+    const strict = await ask({ trustedProxies: "", strict: true });
+    assert(strict.status === 200, `status ${strict.status}`);
+    assert(strict.body.chain.length >= 1 && strict.body.address, `reading: ${JSON.stringify(strict.body)}`);
+    const wide = await ask({ trustedProxies: "0.0.0.0/0", strict: true });
+    assert(wide.body.chain.every((h) => h.trusted || h.address.includes(":")), "a list of everything should cover the chain");
+    const bad = await ask({ trustedProxies: "lb.local", strict: true });
+    assert(bad.status === 200 && bad.body.problem?.includes("lb.local"), "an unreadable list should be explained");
+    assert((await ask({ strict: "yes" })).status === 400, "a malformed body should be refused");
+  });
+
   await test("PATCH /api/v1/me cycles through every preset", async () => {
     for (const value of ["fluid", "narrow", "wide", "standard"]) {
       const patch = await fetchWithCookies(
