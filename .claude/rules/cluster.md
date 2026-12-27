@@ -40,6 +40,8 @@ must keep a second node working:
   unchanged. `schedule: "fixed-delay"` replaces a self-rescheduling
   `setTimeout`; the default `fixed-rate` replaces `setInterval`. Per-node work
   (rebuilding that node's own search index) is the exception and is not leased.
+- **A node renews all its `job:` leases in one statement** (`acquireLeases`, `packages/shared/src/db/lease.ts`), every 10 s; one
+  statement per job was the most frequent write in the database. Shutdown waits for a renewal under way before it releases them.
 - **"Only one of these at a time" is a lease, not a boolean field.** A unit of
   work any node may start (a button press, an edit trigger) uses
   `LeaseService.acquireMutex` / `withMutex`; the DNS sync is the example.

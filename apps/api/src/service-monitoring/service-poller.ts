@@ -19,7 +19,7 @@ import { SettingsService } from "../settings/settings.service";
 import { RealtimeGateway } from "../realtime/realtime.gateway";
 import { InfraService } from "../infra/infra.service";
 import { maintenanceActive } from "../monitors/maintenance";
-import { rollupSince } from "../retention/rollup-window";
+import { RollupProgress } from "../retention/rollup-window";
 import { UnreadableSecretError } from "../settings/crypto";
 import { ServiceMonitoringService, serviceRuleId, type InstanceRow } from "./service-monitoring.service";
 
@@ -46,6 +46,7 @@ const PRUNE_MAX_BATCHES = 100;
 export class ServicePoller implements OnModuleInit {
   private readonly logger = new Logger(ServicePoller.name);
   private readonly inFlight = new Set<string>();
+  private readonly rolledUp = new RollupProgress();
 
   constructor(
     @Inject(DB) private readonly db: Db,
@@ -219,8 +220,7 @@ export class ServicePoller implements OnModuleInit {
    */
   async rollup(): Promise<void> {
     for (const [bucket, seconds, lookbackMs] of [["5m", 300, 15 * 60_000], ["1h", 3600, 2 * 3_600_000]] as const) {
-      const since = rollupSince(seconds, lookbackMs);
-      await this.db.execute(sql`
+      await this.rolledUp.run(seconds, lookbackMs, async (since) => void (await this.db.execute(sql`
         INSERT INTO service_metric_rollups (instance_id, bucket, ts, metric, min, avg, max, samples)
         SELECT instance_id, ${bucket} AS bucket, bucket_ts AS ts, metric, min(v), avg(v), max(v), count(*)::int
         FROM (
@@ -232,7 +232,7 @@ export class ServicePoller implements OnModuleInit {
         GROUP BY instance_id, bucket_ts, metric
         ON CONFLICT (instance_id, bucket, ts, metric)
         DO UPDATE SET min = excluded.min, avg = excluded.avg, max = excluded.max, samples = excluded.samples
-      `);
+      `)));
     }
   }
 

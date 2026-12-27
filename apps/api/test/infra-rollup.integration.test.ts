@@ -68,5 +68,28 @@ describe.skipIf(!url)("infra rollups", () => {
     const rows = await db.select().from(schema.infraMetricRollups);
     expect(rows.find((r) => r.entityId === "edge" && r.bucket === "1h")?.samples).toBe(2);
   });
-
+  it("rolls many series up in batches, each from its own samples, and adds later samples to a filling bucket", async () => {
+    await pool.query("DELETE FROM infra_metric_samples");
+    await pool.query("DELETE FROM infra_metric_rollups");
+    const bucket = Math.floor(Date.now() / 300_000) * 300_000;
+    const add = (n: number, kind: string, cpuPct: number, offsetMs: number) => ({
+      targetId: target, entityKind: kind, entityId: `s${n}`, ts: new Date(bucket + offsetMs), cpuPct, memPct: 1, diskPctMax: 1, metrics: {} as never,
+    });
+    const many = Array.from({ length: 120 }, (_, n) => n);
+    await db.insert(schema.infraMetricSamples).values([...many.map((n) => add(n, "container", n, 0)), add(3, "guest", 77, 0)]);
+    const collector = new InfraCollector(db as never, null as never, null as never, null as never, null as never, null as never, null as never);
+    await collector["rollup"]();
+    const cpu = async () =>
+      new Map((await db.select().from(schema.infraMetricRollups)).filter((r) => r.bucket === "5m").map((r) => [`${r.entityKind} ${r.entityId}`, [(r.metrics as { cpuPct: { avg: number } }).cpuPct.avg, r.samples]]));
+    let got = await cpu();
+    expect(got.size).toBe(121);
+    for (const n of many) expect(got.get(`container s${n}`)).toEqual([n, 1]);
+    expect(got.get("guest s3")).toEqual([77, 1]);
+    // The next run starts at the bucket still filling and must not lose what it already held.
+    await db.insert(schema.infraMetricSamples).values(add(3, "container", 5, 1_000));
+    await collector["rollup"]();
+    got = await cpu();
+    expect(got.get("container s3")).toEqual([4, 2]);
+    expect(got.get("container s4")).toEqual([4, 1]);
+  });
 });

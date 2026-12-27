@@ -14,6 +14,10 @@ class MemoryLeaseStore implements LeaseStore {
   private rows = new Map<string, { holder: string; epoch: number; expiresAt: number }>();
   /** When set, every call fails, like an unreachable database. */
   down = false;
+  /** How many `acquireMany` calls came in. */
+  statements = 0;
+  /** While set, `acquireMany` answers only once it resolves, like a slow database. */
+  gate: Promise<void> | null = null;
 
   async acquire(name: string, holder: string, ttlSec: number) {
     if (this.down) throw new Error("db down");
@@ -29,6 +33,22 @@ class MemoryLeaseStore implements LeaseStore {
       return { epoch };
     }
     return null;
+  }
+
+  async acquireMany(names: readonly string[], holder: string, ttlSec: number) {
+    this.statements++;
+    const out = new Map<string, { epoch: number }>();
+    if (this.down) throw new Error("db down");
+    await this.gate;
+    for (const name of names) {
+      const res = await this.acquire(name, holder, ttlSec);
+      if (res) out.set(name, res);
+    }
+    return out;
+  }
+
+  async releaseMany(names: readonly string[], holder: string) {
+    for (const name of names) await this.release(name, holder);
   }
 
   async release(name: string, holder: string) {
@@ -127,10 +147,10 @@ describe("LeaseService", () => {
     const store = new MemoryLeaseStore();
     const a = makeNode(store, "a");
     const b = makeNode(store, "b");
-    expect(await a.leases.acquire("job:x", JOB_LEASE_TTL_SEC)).not.toBeNull();
-    expect(await b.leases.acquire("job:x", JOB_LEASE_TTL_SEC)).toBeNull();
+    expect((await a.leases.acquireAll(["job:x"], JOB_LEASE_TTL_SEC)).has("job:x")).toBe(true);
+    expect((await b.leases.acquireAll(["job:x"], JOB_LEASE_TTL_SEC)).has("job:x")).toBe(false);
     await a.leases.releaseAll();
-    expect(await b.leases.acquire("job:x", JOB_LEASE_TTL_SEC)).toEqual({ epoch: 2 });
+    expect((await b.leases.acquireAll(["job:x"], JOB_LEASE_TTL_SEC)).get("job:x")).toEqual({ epoch: 2 });
   });
 });
 
@@ -357,6 +377,45 @@ describe("ClusterJobs", () => {
     await vi.advanceTimersByTimeAsync(12_000);
     expect(n).toBeGreaterThanOrEqual(2);
     await a.jobs.onModuleDestroy();
+  });
+
+  it("renews every lease in one statement, and one held elsewhere does not affect the rest", async () => {
+    const store = new MemoryLeaseStore();
+    const a = makeNode(store, "a");
+    const b = makeNode(store, "b");
+    const names = ["one", "two", "three"];
+    b.jobs.register({ name: "two", everyMs: 60_000, run: async () => undefined });
+    await settle();
+    for (const name of names) a.jobs.register({ name, everyMs: 60_000, run: async () => undefined });
+    await settle();
+    expect(a.jobs.leading()).toEqual(["one", "three"]);
+    store.statements = 0;
+    await vi.advanceTimersByTimeAsync(LEASE_RENEW_MS + 1);
+    expect(store.statements).toBe(2); // one per node
+    expect(a.jobs.leading()).toEqual(["one", "three"]);
+    // The other node stops: its job moves over with the next renewal.
+    await b.jobs.onModuleDestroy();
+    await vi.advanceTimersByTimeAsync(LEASE_RENEW_MS + 1);
+    expect(a.jobs.leading()).toEqual(names);
+    await a.jobs.onModuleDestroy();
+    for (const name of names) expect(store.holderOf(`job:${name}`)).toBeNull();
+  });
+
+  it("a renewal still under way at shutdown does not leave the leases taken", async () => {
+    const store = new MemoryLeaseStore();
+    const a = makeNode(store, "a");
+    a.jobs.register({ name: "poll", everyMs: 60_000, run: async () => undefined });
+    await settle();
+    let answer = () => {};
+    store.gate = new Promise((r) => (answer = r));
+    await vi.advanceTimersByTimeAsync(LEASE_RENEW_MS + 1); // the renewal goes out and hangs
+    const stopping = a.jobs.onModuleDestroy();
+    await vi.advanceTimersByTimeAsync(1_000);
+    answer();
+    await vi.advanceTimersByTimeAsync(1);
+    await stopping;
+    expect(store.holderOf("job:poll")).toBeNull();
+    expect(a.jobs.isLeader("poll")).toBe(false);
   });
 
   it("refuses to register the same job twice", () => {

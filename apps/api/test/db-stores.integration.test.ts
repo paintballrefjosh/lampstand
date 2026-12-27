@@ -1,7 +1,8 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { Pool } from "pg";
 import { drizzle } from "drizzle-orm/node-postgres";
-import { acquireLease, releaseLease } from "../src/cluster/lease.store";
+import { acquireLease, acquireLeases, releaseLease, releaseLeases } from "../src/cluster/lease.store";
+import { createPool } from "@lampstand/shared/db";
 import { DbBusStore } from "../src/cluster/bus.store";
 import { DbMailOutboxStore } from "../src/mailer/mail-outbox.store";
 import { DbLiveSearchStore } from "../src/search/live-search.store";
@@ -54,6 +55,32 @@ describe.skipIf(!url)("cluster stores against a real database", () => {
       expect(await acquireLease(pool, "job:a", "B", 1)).toEqual({ epoch: 2 });
       await sleep(1500);
       expect(await acquireLease(pool, "job:a", "C", 30)).toEqual({ epoch: 3 });
+    });
+
+    it("takes, renews and releases many in one statement, leaving out those held by others", async () => {
+      const got = async (names: string[], holder: string, ttl = 30) =>
+        Object.fromEntries([...(await acquireLeases(pool, names, holder, ttl))].map(([n, l]) => [n, l.epoch]));
+      await acquireLease(pool, "job:m2", "B", 30);
+      expect(await got(["job:m1", "job:m2", "job:m3", "job:m1"], "A")).toEqual({ "job:m1": 1, "job:m3": 1 });
+      expect(await got(["job:m1", "job:m2", "job:m3"], "A")).toEqual({ "job:m1": 1, "job:m3": 1 });
+      expect(await got([], "A")).toEqual({});
+      await releaseLeases(pool, ["job:m1", "job:m2"], "A"); // m2 is not A's to release
+      expect(await got(["job:m1", "job:m2", "job:m3"], "C")).toEqual({ "job:m1": 2 });
+      expect(await acquireLease(pool, "job:m2", "B", 30)).toEqual({ epoch: 1 });
+    });
+
+    it("gives every lease to exactly one of several nodes asking for all of them at once", async () => {
+      const names = Array.from({ length: 70 }, (_, i) => `job:many${i}`);
+      const own = createPool({ name: "test", url: url!, max: 6 }); // the app's pool: it retries what the database rolled back
+      try {
+        for (let round = 0; round < 3; round++) {
+          const answers = await Promise.all(["A", "B", "C", "D", "E", "F"].map((h) => acquireLeases(own, round % 2 ? [...names].reverse() : names, h, 30)));
+          const held = answers.flatMap((a) => [...a.keys()]);
+          expect(held.sort()).toEqual([...names].sort());
+        }
+      } finally {
+        await own.end();
+      }
     });
   });
 

@@ -66,4 +66,30 @@ describe.skipIf(!url)("gone infra entities", () => {
     await write();
     expect(await present()).toEqual([]);
   });
+
+  it("saves what a poll found in batches: new, changed, listed twice and back again", async () => {
+    const collector = new InfraCollector(db as never, null as never, null as never, null as never, null as never, null as never, null as never);
+    const one = (n: number, over: object = {}) => ({ entityKind: "container", externalId: `b${n}`, name: `batch-${n}`, status: "running", state: { n }, ...over });
+    const write = (entities: unknown[]) =>
+      collector["writeResults"](
+        { id: target, name: "entity-test", status: "up", capabilities: [], options: {} } as never,
+        { ok: true, target: { cpuPct: null, memPct: null, diskPctMax: null, metrics: {} }, entities } as never,
+      ).catch(() => {});
+    const batch = async () => (await db.select().from(schema.infraEntities)).filter((r) => r.name.startsWith("batch-"));
+    const many = Array.from({ length: 230 }, (_, n) => one(n, { groupKey: "app", health: "healthy" }));
+    await write(many);
+    const first = await batch();
+    expect(first).toHaveLength(230);
+    await write([...many.slice(2), one(1, { status: "exited", state: { n: "new" } }), one(5, { name: "batch-5-last" })]);
+    const rows = new Map((await batch()).map((r) => [r.externalId, r]));
+    expect(rows.size).toBe(230);
+    expect(rows.get("b0")).toMatchObject({ present: false, health: "healthy" });
+    // Every field is the new row's own, an empty one included, and the row keeps its id and first sighting.
+    expect(rows.get("b1")).toMatchObject({ present: true, status: "exited", state: { n: "new" }, groupKey: null, health: null });
+    expect(rows.get("b5")).toMatchObject({ name: "batch-5-last" });
+    const was = first.find((r) => r.externalId === "b1")!;
+    expect(rows.get("b1")).toMatchObject({ id: was.id, firstSeenAt: was.firstSeenAt });
+    await write(many);
+    expect((await batch()).every((r) => r.present && r.groupKey === "app")).toBe(true);
+  });
 });

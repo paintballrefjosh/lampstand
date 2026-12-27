@@ -41,11 +41,49 @@ export async function acquireLease(
   return row ? { epoch: Number(row.epoch) } : null;
 }
 
+/**
+ * {@link acquireLease} for many names in one statement: the names taken or renewed, with their epochs. One held by
+ * someone else is left out and does not affect the rest. A node renews a lease per background job every few seconds, so
+ * one statement each was the busiest write in the database.
+ */
+export async function acquireLeases(
+  db: Queryable,
+  names: readonly string[],
+  holder: string,
+  ttlSec: number,
+): Promise<Map<string, { epoch: number }>> {
+  if (names.length === 0) return new Map();
+  // Distinct (an upsert may not touch a row twice) and in one order, so two nodes doing this at once do not deadlock.
+  const res = await db.query<{ name: string; epoch: number | string }>(
+    `INSERT INTO cluster_leases (name, holder, epoch, expires_at)
+     SELECT n, $2::text, 1, now() + ($3::text || ' seconds')::interval
+     FROM unnest($1::text[]) AS t(n) ORDER BY n
+     ON CONFLICT (name) DO UPDATE SET
+       epoch = CASE WHEN cluster_leases.holder = EXCLUDED.holder
+                    THEN cluster_leases.epoch ELSE cluster_leases.epoch + 1 END,
+       holder = EXCLUDED.holder,
+       expires_at = EXCLUDED.expires_at
+     WHERE cluster_leases.holder = EXCLUDED.holder OR cluster_leases.expires_at < now()
+     RETURNING name, epoch`,
+    [[...new Set(names)].sort(), holder, String(ttlSec)],
+  );
+  return new Map(res.rows.map((r) => [r.name, { epoch: Number(r.epoch) }]));
+}
+
 /** Give a lease up early. A no-op unless `holder` still holds it. */
 export async function releaseLease(db: Queryable, name: string, holder: string): Promise<void> {
   await db.query(
     `UPDATE cluster_leases SET expires_at = now() - interval '1 second' WHERE name = $1 AND holder = $2`,
     [name, holder],
+  );
+}
+
+/** {@link releaseLease} for many names in one statement. */
+export async function releaseLeases(db: Queryable, names: readonly string[], holder: string): Promise<void> {
+  if (names.length === 0) return;
+  await db.query(
+    `UPDATE cluster_leases SET expires_at = now() - interval '1 second' WHERE name = ANY($1::text[]) AND holder = $2`,
+    [[...names], holder],
   );
 }
 
