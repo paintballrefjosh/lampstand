@@ -182,7 +182,7 @@ function CalendarView({
                         title={`${e.name} - ${at.toLocaleString(undefined, fullFmt)}`}
                         className="block truncate rounded-sm bg-brand-600/10 px-1.5 py-0.5 text-xs text-slate-800 hover:bg-brand-600/20 dark:text-slate-100"
                       >
-                        <span className="text-slate-500 dark:text-slate-400">{at.toLocaleTimeString(undefined, timeFmt)}</span>{" "}
+                        <span className="text-slate-600 dark:text-slate-300">{at.toLocaleTimeString(undefined, timeFmt)}</span>{" "}
                         {e.name}
                       </Link>
                     </li>

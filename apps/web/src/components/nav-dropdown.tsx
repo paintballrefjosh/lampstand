@@ -422,7 +422,7 @@ function DropdownDisabledItem({ item }: { item: NavDropdownItem }) {
     >
       {item.Icon ? <item.Icon className="h-4 w-4" aria-hidden /> : null}
       <span className="flex-1 truncate">{item.label}</span>
-      <span className="rounded-sm bg-slate-100 px-1.5 py-0.5 text-[10px] uppercase tracking-wide text-slate-500 dark:bg-slate-800 dark:text-slate-400">
+      <span className="rounded-sm bg-slate-100 px-1.5 py-0.5 text-[10px] uppercase tracking-wide text-slate-600 dark:bg-slate-800 dark:text-slate-300">
         {item.badge ?? "Soon"}
       </span>
     </div>
