@@ -28,6 +28,8 @@ export interface ClusterJobSpec {
   run: () => Promise<void>;
 }
 
+const leaseName = (entry: JobEntry): string => `job:${entry.spec.name}`;
+
 interface JobEntry {
   spec: ClusterJobSpec;
   timer: NodeJS.Timeout | null;
@@ -61,6 +63,8 @@ export class ClusterJobs implements OnModuleDestroy {
   private stopped = false;
   /** Runs in progress, so shutdown can let them finish before the database closes. */
   private readonly running = new Set<Promise<void>>();
+  /** Lease renewals in progress: one that lands after shutdown released the leases would take them again. */
+  private readonly renewing = new Set<Promise<void>>();
   /** Monotonic milliseconds. A field so tests can drive it alongside fake timers. */
   clock: () => number = () => performance.now();
 
@@ -80,12 +84,12 @@ export class ClusterJobs implements OnModuleDestroy {
     const first = spec.initialDelayMs ?? (fixedDelay ? 10_000 : undefined);
     void (async () => {
       // Claim the lease straight away so the first run is not held back a renewal interval.
-      await this.refresh(entry);
+      await this.refresh([entry]);
       this.arm(entry, first ?? (await this.delayOf(spec)));
     })();
 
     if (!this.keeper && !this.stopped) {
-      this.keeper = setInterval(() => void this.renewAll(), LEASE_RENEW_MS);
+      this.keeper = setInterval(() => void this.refresh([...this.jobs.values()]), LEASE_RENEW_MS);
       this.keeper.unref();
     }
   }
@@ -134,37 +138,42 @@ export class ClusterJobs implements OnModuleDestroy {
     if (fixedDelay) this.arm(entry, await this.delayOf(spec).catch(() => 60_000));
   }
 
-  private async renewAll(): Promise<void> {
-    for (const entry of this.jobs.values()) await this.refresh(entry);
+  private refresh(entries: JobEntry[]): Promise<void> {
+    const pass: Promise<void> = this.refreshLeases(entries).finally(() => this.renewing.delete(pass));
+    this.renewing.add(pass);
+    return pass;
   }
 
-  /** Renew the lease if we hold it, take it if it is free; record what happened. */
-  private async refresh(entry: JobEntry): Promise<void> {
+  /** Renew the leases we hold and take those that are free, in one statement; record what happened to each. */
+  private async refreshLeases(entries: JobEntry[]): Promise<void> {
     if (!this.node.identity.backgroundJobs || this.stopped) {
-      entry.leaderUntil = 0;
+      for (const entry of entries) entry.leaderUntil = 0;
       return;
     }
     const startedAt = this.clock();
     try {
-      const res = await this.leases.acquire(`job:${entry.spec.name}`, JOB_LEASE_TTL_SEC);
-      entry.failing = false;
-      if (res) {
-        if (entry.leaderUntil === 0 || this.clock() >= entry.leaderUntil) {
-          this.logger.log(`now leading job ${entry.spec.name} (epoch ${res.epoch})`);
+      const got = await this.leases.acquireAll(entries.map((e) => leaseName(e)), JOB_LEASE_TTL_SEC);
+      if (this.stopped) return;
+      for (const entry of entries) {
+        entry.failing = false;
+        const lease = got.get(leaseName(entry));
+        if (lease) {
+          if (this.clock() >= entry.leaderUntil) this.logger.log(`now leading job ${entry.spec.name} (epoch ${lease.epoch})`);
+          // Measured from before the request went out, so a slow round trip cannot extend our claim.
+          entry.leaderUntil = startedAt + JOB_LEASE_TTL_SEC * 1000 - LEADER_SAFETY_MS;
+        } else {
+          if (entry.leaderUntil > 0) this.logger.log(`no longer leading job ${entry.spec.name}`);
+          entry.leaderUntil = 0;
         }
-        // Measured from before the request went out, so a slow round trip cannot extend our claim.
-        entry.leaderUntil = startedAt + JOB_LEASE_TTL_SEC * 1000 - LEADER_SAFETY_MS;
-      } else {
-        if (entry.leaderUntil > 0) this.logger.log(`no longer leading job ${entry.spec.name}`);
-        entry.leaderUntil = 0;
       }
     } catch (err) {
-      // Database trouble: keep leading until the claim lapses on its own clock.
+      // Database trouble: keep leading until the claims lapse on their own clock.
       // Warn once per outage; a fresh install logs this until migrations are applied.
-      const msg = `lease refresh for ${entry.spec.name} failed: ${(err as Error).message}`;
-      if (entry.failing) this.logger.debug(msg);
+      const what = entries.length === 1 ? `lease refresh for ${entries[0]!.spec.name}` : `lease refresh for ${entries.length} jobs`;
+      const msg = `${what} failed: ${(err as Error).message}`;
+      if (entries.every((e) => e.failing)) this.logger.debug(msg);
       else this.logger.warn(msg);
-      entry.failing = true;
+      for (const entry of entries) entry.failing = true;
     }
   }
 
@@ -182,8 +191,9 @@ export class ClusterJobs implements OnModuleDestroy {
     // node start the same job while this one is still finishing it.
     if (this.running.size > 0) {
       this.logger.log(`waiting for ${this.running.size} running job(s) to finish`);
-      await Promise.race([Promise.allSettled([...this.running]), new Promise((r) => setTimeout(r, SHUTDOWN_WAIT_MS))]);
     }
+    const pending = [...this.running, ...this.renewing];
+    if (pending.length > 0) await Promise.race([Promise.allSettled(pending), new Promise((r) => setTimeout(r, SHUTDOWN_WAIT_MS))]);
     await this.leases.releaseAll();
   }
 }

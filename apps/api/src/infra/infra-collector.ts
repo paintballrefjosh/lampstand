@@ -13,7 +13,7 @@ import { NotificationsService } from "../notifications/notifications.service";
 import { ActivityService } from "../activity/activity.service";
 import { SettingsService } from "../settings/settings.service";
 import { maintenanceActive } from "../monitors/maintenance";
-import { rollupSince } from "../retention/rollup-window";
+import { RollupProgress } from "../retention/rollup-window";
 import { ClusterJobs } from "../cluster/cluster-jobs.service";
 import { RealtimeGateway } from "../realtime/realtime.gateway";
 import { InfraService } from "./infra.service";
@@ -48,6 +48,10 @@ const RETAIN_GONE_ENTITY_DAYS = 7;
 // a few hours instead of hammering the database.
 const PRUNE_BATCH = 5_000;
 const PRUNE_MAX_BATCHES = 200;
+/** Containers, guests and the like saved per statement. */
+const ENTITY_BATCH = 100;
+/** Series of one host rolled up per statement. */
+const ROLLUP_BATCH = 50;
 
 @Injectable()
 export class InfraCollector implements OnModuleInit {
@@ -56,6 +60,7 @@ export class InfraCollector implements OnModuleInit {
   /** Previous poll's raw counters per target, for net/disk-IO rate math. */
   private readonly prev = new Map<string, Record<string, unknown>>();
   private concurrency = DEFAULT_CONCURRENCY;
+  private readonly rolledUp = new RollupProgress();
 
   constructor(
     @Inject(DB) private readonly db: Db,
@@ -204,8 +209,11 @@ export class InfraCollector implements OnModuleInit {
         metrics: { ...result.target.metrics, ...flowTotals(result.target.metrics) },
       });
 
+      // One of each: a statement may not write the same row twice. The last one listed wins.
+      const entities = [...new Map(result.entities.map((e) => [`${e.entityKind}\0${e.externalId}`, e])).values()];
+
       // Entity time-series rows (batched).
-      const entitySamples = result.entities
+      const entitySamples = entities
         .filter((e) => e.sample)
         .map((e) => ({
           targetId: target.id,
@@ -221,31 +229,32 @@ export class InfraCollector implements OnModuleInit {
 
       // Upsert discovered entities, then mark anything not seen this poll absent. In that order, so a reader never
       // catches everything absent halfway through.
-      for (const e of result.entities) {
+      const rows = entities.map((e) => ({
+        targetId: target.id,
+        entityKind: e.entityKind,
+        externalId: e.externalId,
+        name: e.name,
+        groupKey: e.groupKey ?? null,
+        status: e.status,
+        health: e.health ?? null,
+        state: e.state,
+        present: true,
+        lastSeenAt: now,
+      }));
+      for (let i = 0; i < rows.length; i += ENTITY_BATCH) {
         await this.db
           .insert(infraEntities)
-          .values({
-            targetId: target.id,
-            entityKind: e.entityKind,
-            externalId: e.externalId,
-            name: e.name,
-            groupKey: e.groupKey ?? null,
-            status: e.status,
-            health: e.health ?? null,
-            state: e.state,
-            present: true,
-            lastSeenAt: now,
-          })
+          .values(rows.slice(i, i + ENTITY_BATCH))
           .onConflictDoUpdate({
             target: [infraEntities.targetId, infraEntities.entityKind, infraEntities.externalId],
             set: {
-              name: e.name,
-              groupKey: e.groupKey ?? null,
-              status: e.status,
-              health: e.health ?? null,
-              state: e.state,
-              present: true,
-              lastSeenAt: now,
+              name: sql`excluded.name`,
+              groupKey: sql`excluded.group_key`,
+              status: sql`excluded.status`,
+              health: sql`excluded.health`,
+              state: sql`excluded.state`,
+              present: sql`excluded.present`,
+              lastSeenAt: sql`excluded.last_seen_at`,
             },
           });
       }
@@ -553,26 +562,39 @@ export class InfraCollector implements OnModuleInit {
    * INSERT..SELECT..GROUP BY so no rows travel to Node; ON CONFLICT keeps the
    * most-recent aggregate for buckets still filling.
    *
-   * One statement per series, so each reads a contiguous range of the primary key. A single statement over all series
-   * reads through the `ts` index and then looks every row up on its own: about a millisecond a row on network storage,
-   * which passed the query timeout.
+   * A statement names the series it covers (one host, one kind, up to `ROLLUP_BATCH` ids), so the database reads one
+   * contiguous range of the primary key for each. A single statement over all series reads through the `ts` index and then
+   * looks every row up on its own: about a millisecond a row on network storage, which passed the query timeout.
+   *
+   * `RollupProgress` starts each run at the oldest bucket that can still have changed; a series with nothing stored since
+   * then is not touched.
    */
   private async rollup(): Promise<void> {
-    await this.rollupBucket("5m", 300, 15 * 60_000);
-    await this.rollupBucket("1h", 3600, 2 * 3_600_000);
+    await this.rolledUp.run(300, 15 * 60_000, (since) => this.rollupBucket("5m", 300, since));
+    await this.rolledUp.run(3600, 2 * 3_600_000, (since) => this.rollupBucket("1h", 3600, since));
   }
 
-  private async rollupBucket(bucket: string, seconds: number, lookbackMs: number): Promise<void> {
-    const since = rollupSince(seconds, lookbackMs);
+  private async rollupBucket(bucket: string, seconds: number, since: Date): Promise<void> {
     const series = await this.db
       .selectDistinct({ targetId: infraMetricSamples.targetId, entityKind: infraMetricSamples.entityKind, entityId: infraMetricSamples.entityId })
       .from(infraMetricSamples)
       .where(gte(infraMetricSamples.ts, since));
-    for (const one of series) await this.rollupSeries(one, bucket, seconds, since);
+    const groups = new Map<string, { targetId: string; entityKind: string; entityIds: string[] }>();
+    for (const { targetId, entityKind, entityId } of series) {
+      const key = `${targetId} ${entityKind}`;
+      const group = groups.get(key) ?? { targetId, entityKind, entityIds: [] };
+      group.entityIds.push(entityId);
+      groups.set(key, group);
+    }
+    for (const { entityIds, ...group } of groups.values()) {
+      for (let i = 0; i < entityIds.length; i += ROLLUP_BATCH) {
+        await this.rollupSeries({ ...group, entityIds: entityIds.slice(i, i + ROLLUP_BATCH) }, bucket, seconds, since);
+      }
+    }
   }
 
   private async rollupSeries(
-    one: { targetId: string; entityKind: string; entityId: string },
+    of: { targetId: string; entityKind: string; entityIds: string[] },
     bucket: string,
     seconds: number,
     since: Date,
@@ -628,7 +650,8 @@ export class InfraCollector implements OnModuleInit {
           ts AS sample_ts,
           to_timestamp(floor(extract('epoch' from ts)::float8 / ${seconds}) * ${seconds})::timestamp AS bucket_ts
         FROM infra_metric_samples
-        WHERE target_id = ${one.targetId} AND entity_kind = ${one.entityKind} AND entity_id = ${one.entityId} AND ts >= ${since}
+        WHERE target_id = ${of.targetId} AND entity_kind = ${of.entityKind}
+          AND entity_id IN (${sql.join(of.entityIds.map((id) => sql`${id}`), sql`, `)}) AND ts >= ${since}
       ) s
       GROUP BY target_id, entity_kind, entity_id, bucket_ts
       ON CONFLICT (target_id, entity_kind, entity_id, bucket, ts)

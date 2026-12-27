@@ -94,9 +94,11 @@ node root or storage pool not in `ignoredMounts`, a pool named `node:pool` by `s
 
 **Rollups** (fixed 2026-12-04). (1) A rollup replaces a bucket's row with what it read, so it must start on a bucket boundary
 (`rollupSince`, `retention/rollup-window.ts`, used by the infra and service rollups); starting `now - lookback` left most buckets
-holding only their last few samples. (2) The infra rollup runs one statement per series, so each reads a range of the primary key:
+holding only their last few samples. (2) An infra rollup statement names its series (one host and kind, up to 50 ids), so each is read as a range of the primary key:
 one statement over all series went through the `ts` index and looked rows up one by one, which passed the query timeout on network
-storage. Tests: `rollup-window.test.ts`, `infra-rollup.integration.test.ts`.
+storage. (3) `RollupProgress` (same file) starts a run at the oldest bucket that can still have changed since the last successful one (two
+minutes of slack for late samples); the whole lookback is read on the first run, once an hour and after a gap. Tests:
+`rollup-window.test.ts`, `infra-rollup.integration.test.ts`. A poll saves containers and other entities 100 to a statement, each once.
 
 **Maintenance mode:** the `monitoring.maintenance_mode` boolean setting silences
 alert *notifications* across infra thresholds, service up/down, UniFi

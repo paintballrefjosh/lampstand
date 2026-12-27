@@ -37,11 +37,13 @@ export class LeaseService implements OnModuleDestroy {
     private readonly node: NodeService,
   ) {}
 
-  /** Take or renew a lease as this process. Null when another holder has it. */
-  async acquire(name: string, ttlSec: number): Promise<{ epoch: number } | null> {
-    const res = await this.store.acquire(name, this.node.identity.holder, ttlSec);
-    if (res) this.held.add(name);
-    else this.held.delete(name);
+  /** Take or renew leases as this process, all in one statement. One missing from the answer has another holder. */
+  async acquireAll(names: readonly string[], ttlSec: number): Promise<Map<string, { epoch: number }>> {
+    const res = await this.store.acquireMany(names, this.node.identity.holder, ttlSec);
+    for (const name of names) {
+      if (res.has(name)) this.held.add(name);
+      else this.held.delete(name);
+    }
     return res;
   }
 
@@ -97,9 +99,7 @@ export class LeaseService implements OnModuleDestroy {
   async releaseAll(): Promise<void> {
     const names = [...this.held];
     this.held.clear();
-    await Promise.all(
-      names.map((n) => this.store.release(n, this.node.identity.holder).catch(() => undefined)),
-    );
+    await this.store.releaseMany(names, this.node.identity.holder).catch(() => undefined);
   }
 
   async onModuleDestroy(): Promise<void> {
