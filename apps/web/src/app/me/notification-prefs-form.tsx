@@ -155,7 +155,7 @@ interface Pref {
   push: boolean;
 }
 
-interface PrefsResponse {
+export interface PrefsResponse {
   muted?: string[];
   channels?: Record<string, string[]>;
 }
@@ -171,24 +171,33 @@ function toPref(kind: string, channels: string[] | undefined, muted: boolean): P
   return { enabled, email: enabled && ch.includes("email"), push: enabled && ch.includes("push") };
 }
 
-interface Props {
-  kinds: readonly NotificationKind[];
+function toPrefs(kinds: readonly NotificationKind[], data: PrefsResponse): Record<string, Pref> {
+  const muted = new Set(data.muted ?? []);
+  return Object.fromEntries(kinds.map((k) => [k, toPref(k, data.channels?.[k], muted.has(k))]));
 }
 
-export function NotificationPrefsForm({ kinds }: Props) {
-  const [prefs, setPrefs] = useState<Record<string, Pref>>({});
-  const [loaded, setLoaded] = useState(false);
+interface Props {
+  kinds: readonly NotificationKind[];
+  /** Read by the page, so the table is there from the start and moves nothing below it; null (that read failed) is read here. */
+  initial: PrefsResponse | null;
+  push: { enabled: boolean; devices: readonly unknown[] } | null;
+}
+
+export function NotificationPrefsForm({ kinds, initial, push }: Props) {
+  const [prefs, setPrefs] = useState<Record<string, Pref>>(() => (initial ? toPrefs(kinds, initial) : {}));
+  const [loaded, setLoaded] = useState(initial !== null);
   // Push is offered per category only when the site allows it; it does nothing until a browser has it turned on.
-  const [pushOffered, setPushOffered] = useState(false);
-  const [pushDevices, setPushDevices] = useState(0);
+  const [pushOffered, setPushOffered] = useState(push?.enabled ?? false);
+  const [pushDevices, setPushDevices] = useState(push?.devices.length ?? 0);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [ok, setOk] = useState<string | null>(null);
 
-  // Load current prefs (channels + legacy muted) and fold them into the
-  // enabled/email model. Done client-side so the parent page doesn't have to
-  // thread channel data through.
+  // Only when the page could not read them: load current prefs (channels + legacy muted) and fold them into the
+  // enabled/email model.
+  const missing = initial === null;
   useEffect(() => {
+    if (!missing) return;
     let canceled = false;
     void (async () => {
       let data: PrefsResponse = {};
@@ -214,16 +223,13 @@ export function NotificationPrefsForm({ kinds }: Props) {
         /* no push column */
       }
       if (canceled) return;
-      const mutedSet = new Set(data.muted ?? []);
-      const next: Record<string, Pref> = {};
-      for (const k of kinds) next[k] = toPref(k, data.channels?.[k], mutedSet.has(k));
-      setPrefs(next);
+      setPrefs(toPrefs(kinds, data));
       setLoaded(true);
     })();
     return () => {
       canceled = true;
     };
-  }, [kinds]);
+  }, [kinds, missing]);
 
   // The push panel above reports when a browser is added or removed.
   useEffect(() => {

@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { Moon, Save } from "lucide-react";
 import { DEFAULT_NOTIFICATION_DELIVERY, formatClock, parseClock, type NotificationDelivery } from "@lampstand/shared";
 
-interface Loaded extends NotificationDelivery {
+export interface LoadedDelivery extends NotificationDelivery {
   timeZone: string;
 }
 
@@ -13,21 +13,28 @@ interface Loaded extends NotificationDelivery {
  * Times are on the church's clock (the site time zone), whatever this device says. The rules are in
  * packages/shared/src/notification-delivery.ts.
  */
-export function NotificationDeliveryForm() {
-  const [value, setValue] = useState<NotificationDelivery>(DEFAULT_NOTIFICATION_DELIVERY);
-  const [zone, setZone] = useState("UTC");
-  const [loaded, setLoaded] = useState(false);
+export function NotificationDeliveryForm({ initial }: { initial: LoadedDelivery | null }) {
+  const [value, setValue] = useState<NotificationDelivery>(() => {
+    if (!initial) return DEFAULT_NOTIFICATION_DELIVERY;
+    const { timeZone: _zone, ...rest } = initial;
+    return rest;
+  });
+  const [zone, setZone] = useState(initial?.timeZone ?? "UTC");
+  const [loaded, setLoaded] = useState(initial !== null);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [ok, setOk] = useState<string | null>(null);
 
+  // Only when the page could not read them (it passes them in, so nothing below the form moves once it is drawn).
+  const missing = initial === null;
   useEffect(() => {
+    if (!missing) return;
     let canceled = false;
     void (async () => {
       try {
         const r = await fetch("/api/v1/me/notification-delivery", { credentials: "same-origin", cache: "no-store" });
         if (r.ok) {
-          const { timeZone, ...rest } = (await r.json()) as Loaded;
+          const { timeZone, ...rest } = (await r.json()) as LoadedDelivery;
           if (!canceled) {
             setValue(rest);
             setZone(timeZone);
@@ -41,7 +48,7 @@ export function NotificationDeliveryForm() {
     return () => {
       canceled = true;
     };
-  }, []);
+  }, [missing]);
 
   const change = (patch: Partial<NotificationDelivery>) => {
     setValue((v) => ({ ...v, ...patch }));
