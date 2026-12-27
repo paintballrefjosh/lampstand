@@ -17,6 +17,8 @@ describe.skipIf(!url)("a host that does not answer", () => {
   let maintenance = false;
   const id = "00000000-0000-4000-8000-0000000000d1";
   const cpu = { breachingSince: null, open: true, incidentId: null };
+  /** The rule that state belongs to. Its metric is never reported, so a poll leaves it as it is. */
+  const cpuRule = { id: "cpu", entityKind: "target", metricPath: "metrics.absent", op: ">", value: 90, forSec: 0, severity: "warning" };
 
   const collector = () =>
     new InfraCollector(
@@ -51,7 +53,7 @@ describe.skipIf(!url)("a host that does not answer", () => {
     sent = [];
     maintenance = false;
     await pool.query("DELETE FROM infra_targets WHERE id = $1", [id]);
-    await db.insert(schema.infraTargets).values({ id, name: "nas", kind: "linux", host: "192.0.2.9", lastPolledAt: new Date(), alertState: { cpu } } as never);
+    await db.insert(schema.infraTargets).values({ id, name: "nas", kind: "linux", host: "192.0.2.9", lastPolledAt: new Date(), thresholds: [cpuRule], alertState: { cpu } } as never);
   });
   afterAll(async () => {
     await pool?.query("DELETE FROM infra_targets WHERE id = $1", [id]);

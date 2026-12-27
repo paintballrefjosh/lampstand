@@ -7,7 +7,7 @@ import * as schema from "../src/db/schema";
 
 /** Removing a threshold rule ends the incident it opened (setup: db-stores.integration.test.ts). */
 const url = process.env.TEST_DATABASE_URL;
-const HOST = "00000000-0000-4000-8000-0000000000d1";
+const HOST = "00000000-0000-4000-8000-0000000000d7";
 const rule = (id: string) => ({ id, entityKind: "target", metricPath: "cpuPct", op: ">", value: 50, forSec: 0, severity: "warning" });
 
 describe.skipIf(!url)("the incident of a removed threshold rule", () => {
