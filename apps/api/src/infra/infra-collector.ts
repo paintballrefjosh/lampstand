@@ -264,7 +264,7 @@ export class InfraCollector implements OnModuleInit {
         );
     }
 
-    const alertState = await this.trackReachability(target, result, now);
+    const alertState = await this.dropRemovedRules(target, await this.trackReachability(target, result, now));
 
     // Denormalized current state on the target row.
     await this.db
@@ -334,6 +334,19 @@ export class InfraCollector implements OnModuleInit {
       }
     }
     return withHostEntry(state, entry);
+  }
+
+  /**
+   * The alert state without rules the host no longer has, their open incidents ended. Saving a host does this too
+   * (`InfraService.update`); here it catches a rule removed while a poll was running, and incidents left open by releases
+   * that did not do it. Runs for a host that does not answer as well: its rules are not evaluated then.
+   */
+  private async dropRemovedRules(target: typeof infraTargets.$inferSelect, state: AlertStateMap): Promise<AlertStateMap> {
+    const ruleIds = ((target.thresholds as InfraThresholdRule[] | null) ?? []).map((r) => r.id);
+    const removed = Object.keys(state).filter((id) => !id.startsWith("host:") && !ruleIds.includes(id));
+    if (removed.length === 0) return state;
+    if (removed.some((id) => state[id]?.open)) await this.infra.closeIncidentsWithoutRule(target.id, ruleIds);
+    return Object.fromEntries(Object.entries(state).filter(([id]) => !removed.includes(id)));
   }
 
   // ---- threshold alerting (reuses monitor_incidents + notifications + activity) ----

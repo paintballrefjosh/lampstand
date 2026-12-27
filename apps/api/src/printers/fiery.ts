@@ -6,6 +6,7 @@
  * the SNMP-derived status alone.
  */
 import { trimTrailingSlashes } from "@lampstand/shared";
+import { outboundBlockedMessage, outboundFetch } from "../net/outbound";
 
 export interface FieryProbeOptions {
   apiUrl: string;
@@ -24,7 +25,9 @@ export async function probeFieryQueue(opts: FieryProbeOptions): Promise<FieryPro
   const base = trimTrailingSlashes(opts.apiUrl);
   const url = `${base}/live/api/v5/jobs?status=printing,spooling`;
   try {
-    const res = await fetch(url, {
+    // The guarded fetch: never this machine or the stack's own containers, and the key does not follow a redirect elsewhere.
+    const res = await outboundFetch(url, {
+      allowShortNames: true,
       headers: {
         "api-key": opts.apiKey || "",
         accept: "application/json",
@@ -45,6 +48,6 @@ export async function probeFieryQueue(opts: FieryProbeOptions): Promise<FieryPro
     }
     return { queueDepth: arr.length };
   } catch (err) {
-    return { queueDepth: null, error: (err as Error).message || "fiery error" };
+    return { queueDepth: null, error: outboundBlockedMessage(err) ?? ((err as Error).message || "fiery error") };
   }
 }

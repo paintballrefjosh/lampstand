@@ -47,7 +47,7 @@ services:
       timeout: 5s
       retries: 30
     restart: always
-    networks: [internal]
+    networks: [database]
 
   cockroach-init:
     image: cockroachdb/cockroach:v24.2.0
@@ -60,7 +60,7 @@ services:
       - "-c"
       - "cockroach sql --insecure --host=cockroach-1 -e 'CREATE DATABASE IF NOT EXISTS lampstand'"
     restart: "no"
-    networks: [internal]
+    networks: [database]
 
   # Bundled object store (Garage, S3-compatible): only with the `bundled-s3` profile
   # (S3_MODE=bundled, the default). With S3_MODE=external the api uses S3_ENDPOINT instead.
@@ -178,7 +178,7 @@ services:
     depends_on:
       api:
         condition: service_healthy
-    networks: [internal]
+    networks: [internal, database]
 
   api:
     # The image name can be set (`API_IMAGE`) to run an image built once elsewhere instead
@@ -235,7 +235,7 @@ services:
       timeout: 3s
       retries: 30
     restart: always
-    networks: [internal]
+    networks: [internal, database]
 
   monitor:
     # The image name can be set (`MONITOR_IMAGE`) to run an image built once elsewhere instead
@@ -264,7 +264,7 @@ services:
       api:
         condition: service_healthy
     restart: always
-    networks: [internal]
+    networks: [internal, database]
 
   web:
     # The image name can be set (`WEB_IMAGE`) to run an image built once elsewhere instead
@@ -294,7 +294,7 @@ services:
       timeout: 3s
       retries: 30
     restart: always
-    networks: [internal]
+    networks: [internal, database]
 
 # Volumes are bind-mounted into ./data/<service>/ at the project root so a tar
 # of ./data/ is a complete backup. `make init-data` creates the directories
@@ -302,4 +302,9 @@ services:
 
 networks:
   internal:
+    driver: bridge
+  # The bundled database has no password (Cockroach's insecure mode ignores one), so who can reach it is what protects it:
+  # only the services that hold its address anyway are on this network. The proxy, search, the object store and the camera
+  # counter are not. scripts/db-s3.sh joins the database to `internal` for the length of a backup or restore.
+  database:
     driver: bridge

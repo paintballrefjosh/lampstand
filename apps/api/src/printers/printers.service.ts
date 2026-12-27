@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   Injectable,
   Inject,
   NotFoundException,
@@ -10,6 +11,7 @@ import { DB, type Db } from "../db/db.module";
 import { printers } from "../db/schema";
 import { SettingsService } from "../settings/settings.service";
 import { ClusterJobs } from "../cluster/cluster-jobs.service";
+import { contactUrlProblem } from "@lampstand/shared";
 import type {
   CreatePrinterInput,
   UpdatePrinterInput,
@@ -39,6 +41,12 @@ const FALLBACK_SNMP_COMMUNITY = "public";
 const FALLBACK_SNMP_TIMEOUT_MS = 3000;
 const FALLBACK_POLL_INTERVAL_MIN = 5;
 const FALLBACK_FIERY_TIMEOUT_MS = 5000;
+
+/** Refuses an address the dashboard may not contact when it is saved; `probeFieryQueue` judges it again when it connects. */
+function checkFieryUrl(url: string | null | undefined): void {
+  const problem = contactUrlProblem(url ?? "", { allowShortNames: true });
+  if (problem) throw new BadRequestException(`Fiery API URL: ${problem}`);
+}
 
 @Injectable()
 export class PrintersService implements OnModuleInit {
@@ -81,6 +89,7 @@ export class PrintersService implements OnModuleInit {
   }
 
   async create(input: CreatePrinterInput): Promise<Printer> {
+    checkFieryUrl(input.fieryApiUrl);
     const [row] = await this.db
       .insert(printers)
       .values({
@@ -101,7 +110,7 @@ export class PrintersService implements OnModuleInit {
   }
 
   async update(id: string, input: UpdatePrinterInput): Promise<Printer> {
-    await this.getById(id);
+    const current = await this.getById(id);
     const patch: Partial<typeof printers.$inferInsert> = { updatedAt: new Date() };
     if (input.name !== undefined) patch.name = input.name.trim();
     if (input.host !== undefined) patch.host = input.host.trim();
@@ -110,7 +119,11 @@ export class PrintersService implements OnModuleInit {
     if (input.snmpVersion !== undefined) patch.snmpVersion = input.snmpVersion;
     const community = sealDeviceSecretUpdate(input.snmpCommunity);
     if (community !== undefined) patch.snmpCommunity = community;
-    if (input.fieryApiUrl !== undefined) patch.fieryApiUrl = input.fieryApiUrl;
+    if (input.fieryApiUrl !== undefined) {
+      // An address saved before the check stays editable around: only a changed one is judged.
+      if (input.fieryApiUrl !== current.fieryApiUrl) checkFieryUrl(input.fieryApiUrl);
+      patch.fieryApiUrl = input.fieryApiUrl;
+    }
     const fieryKey = sealDeviceSecretUpdate(input.fieryApiKey);
     if (fieryKey !== undefined) patch.fieryApiKey = fieryKey;
     if (input.notes !== undefined) patch.notes = input.notes;

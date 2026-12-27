@@ -1,7 +1,7 @@
 import { Injectable, Inject, NotFoundException } from "@nestjs/common";
-import { and, asc, desc, eq, gt, gte, lte, isNotNull, isNull, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gt, gte, lte, isNotNull, isNull, notInArray, notLike, or, sql } from "drizzle-orm";
 import { DB, type Db } from "../db/db.module";
-import { forecastDiskFull, type DiskForecast, type DiskPoint } from "@lampstand/shared";
+import { HOST_DOWN_RULE_ID, forecastDiskFull, type DiskForecast, type DiskPoint } from "@lampstand/shared";
 import { checkRunbookPage } from "../wiki/runbook";
 import { checkLocation } from "../assets/locations.service";
 import { checkDeviceProfile } from "../switch-models/check-profile";
@@ -134,8 +134,29 @@ export class InfraService {
     if (input.locationId !== undefined) patch.locationId = (await checkLocation(this.db, input.locationId)) ?? null;
     if (input.switchModelId !== undefined) patch.switchModelId = await checkDeviceProfile(this.db, input.switchModelId);
     await this.db.update(infraTargets).set(patch).where(eq(infraTargets.id, id));
+    if (input.thresholds !== undefined) await this.closeIncidentsWithoutRule(id, input.thresholds.map((r) => r.id));
     if (input.credential) await this.upsertCredential(id, input.credential);
     return this.getById(id);
+  }
+
+  /**
+   * Ends the open incidents of threshold rules this host no longer has: nothing would ever measure them again, so they
+   * stayed open for ever. The host's own "not answering" and its services' checks are not threshold rules and are left alone.
+   */
+  async closeIncidentsWithoutRule(targetId: string, ruleIds: string[]): Promise<number> {
+    const ended = await this.db
+      .update(monitorIncidents)
+      .set({ resolvedAt: new Date() })
+      .where(
+        and(
+          eq(monitorIncidents.targetId, targetId),
+          isNull(monitorIncidents.resolvedAt),
+          notInArray(monitorIncidents.ruleId, [HOST_DOWN_RULE_ID, ...ruleIds]),
+          notLike(monitorIncidents.ruleId, "svc:%"),
+        ),
+      )
+      .returning({ id: monitorIncidents.id });
+    return ended.length;
   }
 
   async delete(id: string): Promise<{ ok: true }> {

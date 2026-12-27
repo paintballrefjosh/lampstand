@@ -33,8 +33,12 @@ install() {
   (cd "$D" && git init -q -b master && git add -A && git commit -qm "release 1")
   git init -q --bare -b master "$ORIGIN"
   (cd "$D" && git remote add origin "$ORIGIN" && git push -q -u origin master)
-  docker network inspect wizup_internal >/dev/null 2>&1 || docker network create --subnet 10.98.120.0/24 \
-    --label com.docker.compose.project=wizup --label com.docker.compose.network=internal wizup_internal >/dev/null
+  local net octet=120
+  for net in internal database; do
+    docker network inspect "wizup_$net" >/dev/null 2>&1 || docker network create --subnet "10.98.$octet.0/24" \
+      --label com.docker.compose.project=wizup --label "com.docker.compose.network=$net" "wizup_$net" >/dev/null
+    octet=$((octet + 50))
+  done
   cat >"$UP_DIR/answers" <<ANS
 ENV_COMPOSE_PROJECT_NAME=wizup
 ENV_API_IMAGE=lampstand-wizup-api
@@ -178,7 +182,7 @@ run() {
 down() {
   docker rm -f lampstand-upgrade-runner >/dev/null 2>&1 || true
   [[ ! -d "$D" ]] || dc down -v >/dev/null 2>&1 || true
-  docker network rm wizup_internal >/dev/null 2>&1 || true
+  docker network rm wizup_internal wizup_database >/dev/null 2>&1 || true
   # data/ holds files the database containers made as root.
   [[ ! -d "$UP_DIR" ]] || docker run --rm -v "$UP_DIR:/w" alpine sh -c 'rm -rf /w/node /w/dev /w/meta /w/answers' >/dev/null 2>&1 || true
   if [[ -n "${UP_META:-}" && -d "$META" ]]; then
