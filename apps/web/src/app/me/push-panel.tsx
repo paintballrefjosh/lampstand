@@ -1,7 +1,8 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useState } from "react";
 import { BellRing, Send, Smartphone, Trash2 } from "lucide-react";
+import { useHydrated } from "@/lib/use-hydrated";
 import { endpointFingerprint, pushBlocker, serviceWorkerReady, urlBase64ToUint8Array, type PushBlocker } from "@/lib/push";
 
 interface Device {
@@ -13,7 +14,7 @@ interface Device {
   lastError: string | null;
 }
 
-interface Status {
+export interface PushStatus {
   enabled: boolean;
   publicKey: string | null;
   devices: Device[];
@@ -29,18 +30,20 @@ const BLOCKED_TEXT: Record<PushBlocker, string> = {
  * Browser push: turn it on or off for THIS browser, see every browser that is on, and send a test. Which kinds push is chosen
  * in the table below (the Push column). The subscription lives in the browser; the server only keeps its address and keys.
  */
-export function PushPanel() {
-  const [status, setStatus] = useState<Status | null>(null);
+export function PushPanel({ initial }: { initial: PushStatus | null }) {
+  const [status, setStatus] = useState<PushStatus | null>(initial);
+  // Dates in this browser's zone and language, which the server does not know: drawn once React has taken over.
+  const hydrated = useHydrated();
   const [here, setHere] = useState<string | null>(null);
   const [blocker, setBlocker] = useState<PushBlocker | null>(null);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ tone: "ok" | "err"; text: string } | null>(null);
 
   const refresh = useCallback(async () => {
-    let next: Status | null = null;
+    let next: PushStatus | null = null;
     try {
       const r = await fetch("/api/v1/me/push", { credentials: "same-origin", cache: "no-store" });
-      if (r.ok) next = (await r.json()) as Status;
+      if (r.ok) next = (await r.json()) as PushStatus;
     } catch {
       /* shown below as unavailable */
     }
@@ -62,6 +65,8 @@ export function PushPanel() {
     }
   }, []);
 
+  // Before the first paint after React takes over; the rest of refresh() waits for the network.
+  useLayoutEffect(() => setBlocker(pushBlocker()), []);
   useEffect(() => {
     void refresh();
   }, [refresh]);
@@ -188,8 +193,9 @@ export function PushPanel() {
                   {d.fingerprint === here ? <span className="ml-2 rounded-sm bg-brand-50 px-1.5 py-0.5 text-xs font-normal text-brand-700 dark:bg-brand-900/30 dark:text-brand-300">this browser</span> : null}
                 </div>
                 <div className="text-xs text-slate-500 dark:text-slate-400">
-                  Added {new Date(d.createdAt).toLocaleDateString()}
-                  {d.lastSentAt ? `, last notice ${new Date(d.lastSentAt).toLocaleString()}` : ", nothing sent yet"}
+                  {hydrated
+                    ? `Added ${new Date(d.createdAt).toLocaleDateString()}${d.lastSentAt ? `, last notice ${new Date(d.lastSentAt).toLocaleString()}` : ", nothing sent yet"}`
+                    : "\u00a0"}
                 </div>
                 {d.lastError ? <div className="text-xs text-rose-600 dark:text-rose-400">Last attempt failed: {d.lastError}</div> : null}
               </div>

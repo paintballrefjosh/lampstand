@@ -3,17 +3,17 @@ import { redirect } from "next/navigation";
 import { User, ShieldCheck, Bell, CalendarDays, KeySquare } from "lucide-react";
 import { NOTIFICATION_KINDS, type LookId, type NotificationKind } from "@lampstand/shared";
 import { auth } from "@/lib/auth";
-import { apiJson } from "@/lib/api";
+import { apiFetch, apiJson } from "@/lib/api";
 import { TopBar } from "@/components/topbar";
 import { PageTitle } from "@/components/page-title";
 import { ProfileForm } from "./profile-form";
 import { PasswordForm } from "./password-form";
 import { DisplayForm } from "./display-form";
 import { HomeLookForm } from "./home-look-form";
-import { NotificationPrefsForm } from "./notification-prefs-form";
-import { NotificationDeliveryForm } from "./notification-delivery-form";
-import { PushPanel } from "./push-panel";
-import { PcLinkForm } from "./pc-link-form";
+import { NotificationPrefsForm, type PrefsResponse } from "./notification-prefs-form";
+import { NotificationDeliveryForm, type LoadedDelivery } from "./notification-delivery-form";
+import { PushPanel, type PushStatus } from "./push-panel";
+import { PcLinkForm, type MyLink } from "./pc-link-form";
 
 interface Me {
   id: string;
@@ -29,21 +29,35 @@ interface Me {
 
 export const dynamic = "force-dynamic";
 
+/**
+ * The Planning Center person this account is linked to, or null (also for someone who may not read Planning Center). Whether it
+ * is set up at all is asked by the form: that check calls Planning Center itself, and a slow answer must not hold up this page.
+ */
+async function planningCenterLink(): Promise<MyLink | null> {
+  try {
+    const res = await apiFetch("/api/v1/planning-center/me/link");
+    const body = res.ok ? await res.text() : "";
+    return body ? (JSON.parse(body) as MyLink | null) : null;
+  } catch {
+    return null;
+  }
+}
+
 export default async function ProfilePage() {
   const session = await auth();
   if (!session?.user) redirect("/signin");
 
-  let me: Me | null = null;
-  try {
-    me = await apiJson<Me>("/api/v1/me");
-  } catch {
-    // /me almost never fails for a signed-in user; if it does the page below
-    // will just render with the session's bare info.
-  }
-
-  const homePrefs = await apiJson<{ theme: LookId | null; siteDefault: LookId; available: LookId[] }>(
-    "/api/v1/dashboard/prefs",
-  ).catch(() => null);
+  // Everything the forms show is read here: one that loaded its own after the page appeared grew by up to 2,000 px and pushed
+  // the links below it away from under the pointer. Null when a read failed; the page still renders, and that form tries itself.
+  const read = <T,>(path: string) => apiJson<T>(path).catch(() => null);
+  const [me, homePrefs, delivery, push, prefs, pcLink] = await Promise.all([
+    read<Me>("/api/v1/me"),
+    read<{ theme: LookId | null; siteDefault: LookId; available: LookId[] }>("/api/v1/dashboard/prefs"),
+    read<LoadedDelivery>("/api/v1/me/notification-delivery"),
+    read<PushStatus>("/api/v1/me/push"),
+    read<PrefsResponse>("/api/v1/me/notification-prefs"),
+    planningCenterLink(),
+  ]);
 
   return (
     <>
@@ -111,8 +125,8 @@ export default async function ProfilePage() {
           </div>
         </section>
 
-        {/* min-h-screen: the forms inside load after the jump to #notifications, and until they do the page would be
-            too short to scroll this section to the top. */}
+        {/* min-h-screen: a form whose data the page could not read loads it after the jump to #notifications, and until then
+            the page would be too short to scroll this section to the top. */}
         <section
           id="notifications"
           className="mt-6 min-h-screen scroll-mt-4 rounded-md border border-slate-300 p-5 dark:border-slate-800"
@@ -129,15 +143,15 @@ export default async function ProfilePage() {
           </p>
           <h3 className="mt-5 text-sm font-semibold">When to notify me</h3>
           <div className="mt-3">
-            <NotificationDeliveryForm />
+            <NotificationDeliveryForm initial={delivery} />
           </div>
           <h3 className="mt-6 text-sm font-semibold">Push notifications</h3>
           <div className="mt-3">
-            <PushPanel />
+            <PushPanel initial={push} />
           </div>
           <h3 className="mt-6 text-sm font-semibold">What to notify me about</h3>
           <div className="mt-3">
-            <NotificationPrefsForm kinds={NOTIFICATION_KINDS as readonly NotificationKind[]} />
+            <NotificationPrefsForm kinds={NOTIFICATION_KINDS as readonly NotificationKind[]} initial={prefs} push={push} />
           </div>
         </section>
 
@@ -151,7 +165,7 @@ export default async function ProfilePage() {
             assignments highlight you across the dashboard.
           </p>
           <div className="mt-4">
-            <PcLinkForm userEmail={me?.email ?? session.user.email ?? ""} />
+            <PcLinkForm userEmail={me?.email ?? session.user.email ?? ""} initialLink={pcLink} />
           </div>
         </section>
 

@@ -11,7 +11,7 @@ interface PcPerson {
   fullName: string;
 }
 
-interface MyLink {
+export interface MyLink {
   userId: string;
   pcPersonId: string;
   pcEmail: string | null;
@@ -25,9 +25,9 @@ interface MyLink {
  * Auto-suggests a candidate when their PC email matches the user's local
  * email — the common case, saves a click.
  */
-export function PcLinkForm({ userEmail }: { userEmail: string }) {
-  const [link, setLink] = useState<MyLink | null>(null);
-  const [loading, setLoading] = useState(true);
+export function PcLinkForm({ userEmail, initialLink }: { userEmail: string; initialLink: MyLink | null }) {
+  const [link, setLink] = useState<MyLink | null>(initialLink);
+  const [loading, setLoading] = useState(initialLink === null);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [ok, setOk] = useState<string | null>(null);
@@ -40,33 +40,21 @@ export function PcLinkForm({ userEmail }: { userEmail: string }) {
   const wrapRef = useRef<HTMLDivElement>(null);
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
+  // The page passes the link in. Someone with none is offered one only where Planning Center is set up.
+  const ask = initialLink === null;
   useEffect(() => {
+    if (!ask) return;
     (async () => {
       try {
-        const h = await fetch("/api/planning-center/health", {
-          credentials: "same-origin",
-          cache: "no-store",
-        });
-        if (h.ok) {
-          const health = (await h.json()) as { configured: boolean };
-          if (!health.configured) {
-            setUnconfigured(true);
-            return;
-          }
-        }
-        const r = await fetch("/api/planning-center/me/link", {
-          credentials: "same-origin",
-          cache: "no-store",
-        });
-        if (r.ok) {
-          const body = (await r.json()) as MyLink | null;
-          setLink(body);
-        }
+        const h = await fetch("/api/planning-center/health", { credentials: "same-origin", cache: "no-store" });
+        if (h.ok) setUnconfigured(!((await h.json()) as { configured: boolean }).configured);
+      } catch {
+        /* offered anyway; linking then says what is wrong */
       } finally {
         setLoading(false);
       }
     })();
-  }, []);
+  }, [ask]);
 
   // Live people search. PC's search-name-or-email handles both partials so we
   // pass the query verbatim. Auto-prefills with the user's email so the
@@ -147,10 +135,11 @@ export function PcLinkForm({ userEmail }: { userEmail: string }) {
     }
   }
 
-  if (loading) return <p className="text-xs text-slate-500 dark:text-slate-400">Loading…</p>;
-  if (unconfigured)
+  // min-h-9: as tall as the button that may take this line's place, so the sections below stay where they are.
+  if (loading) return <p className="min-h-9 text-xs text-slate-500 dark:text-slate-400">Loading…</p>;
+  if (unconfigured && !link)
     return (
-      <p className="text-xs text-slate-500 dark:text-slate-400">
+      <p className="min-h-9 text-xs text-slate-500 dark:text-slate-400">
         Planning Center isn&apos;t configured yet. Ask an admin to set it up in Settings.
       </p>
     );
@@ -183,7 +172,7 @@ export function PcLinkForm({ userEmail }: { userEmail: string }) {
   }
 
   return (
-    <div ref={wrapRef} className="relative">
+    <div ref={wrapRef} className="relative min-h-9">
       <button
         type="button"
         onClick={() => setDropdownOpen((v) => !v)}
