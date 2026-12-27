@@ -1,6 +1,8 @@
 import { redirect } from "next/navigation";
 import { auth } from "@/lib/auth";
 import { apiJson } from "@/lib/api";
+import { pageNumber } from "@/lib/paging";
+import { Pager } from "@/components/pager";
 import { TopBar } from "@/components/topbar";
 import { PageTitle } from "@/components/page-title";
 import { ScrollText, Search, Download } from "lucide-react";
@@ -13,7 +15,10 @@ type SearchParams = {
   action?: string;
   from?: string;
   to?: string;
+  page?: string;
 };
+
+const PAGE_SIZE = 100;
 
 export default async function AuditPage({ searchParams }: { searchParams: Promise<SearchParams> }) {
   const session = await auth();
@@ -21,7 +26,7 @@ export default async function AuditPage({ searchParams }: { searchParams: Promis
 
   const sp = await searchParams;
   const q = new URLSearchParams();
-  q.set("limit", "100");
+  const page = pageNumber(sp.page);
   if (sp.actor) q.set("actorUserId", sp.actor);
   if (sp.resource) q.set("resourceType", sp.resource);
   if (sp.action) q.set("action", sp.action);
@@ -31,16 +36,28 @@ export default async function AuditPage({ searchParams }: { searchParams: Promis
   let items: AuditEntry[] = [];
   let error: string | null = null;
   try {
-    const body = await apiJson<{ items: AuditEntry[] }>(`/api/v1/audit?${q.toString()}`);
-    items = body.items;
+    // One more than fits, to know whether there is a next page without counting the whole log.
+    const list = new URLSearchParams(q);
+    list.set("limit", String(PAGE_SIZE + 1));
+    list.set("offset", String((page - 1) * PAGE_SIZE));
+    items = (await apiJson<{ items: AuditEntry[] }>(`/api/v1/audit?${list.toString()}`)).items;
   } catch (e) {
     error = (e as Error).message;
   }
 
+  const more = items.length > PAGE_SIZE;
+  items = items.slice(0, PAGE_SIZE);
+  const pageHref = (n: number) => {
+    const to = new URLSearchParams();
+    for (const k of ["actor", "resource", "action", "from", "to"] as const) if (sp[k]) to.set(k, sp[k]);
+    if (n > 1) to.set("page", String(n));
+    return `/admin/audit?${to.toString()}`;
+  };
+
   // CSV export goes straight at the API through Caddy. The browser's session
   // cookie is on the same origin so the api's SessionGuard sees it; the
   // controller enforces audit:read:any. Limit is bumped so an export covers
-  // more than the on-screen 100.
+  // more than the on-screen page.
   const csvParams = new URLSearchParams(q);
   csvParams.set("limit", "10000");
   const csvHref = `/api/v1/audit/export.csv?${csvParams.toString()}`;
@@ -51,7 +68,7 @@ export default async function AuditPage({ searchParams }: { searchParams: Promis
       <main className="mx-auto max-w-6xl px-4 py-10">
         <PageTitle icon={ScrollText}>Audit log</PageTitle>
         <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
-          The 100 most recent entries matching the filters below.
+          Who changed what, newest first. Failed sign-ins are auth.signin_failed. Entries made before v3.39 do not say what a change replaced.
         </p>
 
         <form className="mt-6 flex flex-wrap items-end gap-3 text-sm">
@@ -128,6 +145,14 @@ export default async function AuditPage({ searchParams }: { searchParams: Promis
         ) : (
           <div className="mt-6">
             <AuditTable items={items} />
+            {page > 1 || more ? (
+              <Pager
+                label="Audit log pages"
+                summary={`Page ${page}`}
+                previous={page > 1 ? pageHref(page - 1) : null}
+                next={more ? pageHref(page + 1) : null}
+              />
+            ) : null}
           </div>
         )}
       </main>

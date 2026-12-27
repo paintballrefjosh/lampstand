@@ -101,7 +101,7 @@ export function TicketsSummaryTile({ initialTickets }: { initialTickets?: Ticket
   useEffect(() => {
     // Skip the fetch when the server-rendered parent already passed us data.
     if (initialTickets) return;
-    fetch("/api/tickets?scope=own&limit=50", { credentials: "same-origin", cache: "no-store" })
+    fetch("/api/tickets?scope=own&status=open&limit=200", { credentials: "same-origin", cache: "no-store" })
       .then(async (r) => {
         if (!r.ok) {
           setError(`failed (${r.status})`);

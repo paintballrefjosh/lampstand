@@ -5,7 +5,7 @@ import {
   ForbiddenException,
   BadRequestException,
 } from "@nestjs/common";
-import { and, eq, desc, asc, ilike, or, inArray, isNull, type SQL } from "drizzle-orm";
+import { and, count, eq, desc, asc, ilike, or, inArray, isNull, type SQL } from "drizzle-orm";
 import { DB, type Db } from "../db/db.module";
 import { assets, tickets, ticketComments, users, tagAssignments } from "../db/schema";
 import { LocationsService } from "../assets/locations.service";
@@ -64,7 +64,17 @@ export class TicketsService {
     return user.permissions.includes(PERMISSIONS.TICKETS_ADMIN);
   }
 
-  async list(user: AuthenticatedUser, query: TicketListQuery) {
+  async list(user: AuthenticatedUser, query: Omit<TicketListQuery, "offset">) {
+    return (await this.page(user, { ...query, offset: 0 })).rows;
+  }
+
+  /** The rows by id, for the audit log's "before" of a bulk change (each change checks permissions itself). */
+  async rowsForAudit(ids: string[]) {
+    return new Map((await this.db.select().from(tickets).where(inArray(tickets.id, ids))).map((t) => [t.id, t]));
+  }
+
+  /** One page of the list, and how many tickets match in all. */
+  async page(user: AuthenticatedUser, query: TicketListQuery) {
     const conds: SQL[] = [];
     const wantsAll = query.scope === "all";
     if (wantsAll && !this.hasAnyRead(user)) {
@@ -108,13 +118,13 @@ export class TicketsService {
       );
     }
 
-    const rows = await this.db
-      .select()
-      .from(tickets)
-      .where(conds.length ? and(...conds) : undefined)
-      .orderBy(desc(tickets.updatedAt))
-      .limit(query.limit);
-    return rows;
+    const where = conds.length ? and(...conds) : undefined;
+    const [rows, [counted]] = await Promise.all([
+      // The id settles the order of tickets changed at the same instant, so none is on two pages or on neither.
+      this.db.select().from(tickets).where(where).orderBy(desc(tickets.updatedAt), desc(tickets.id)).limit(query.limit).offset(query.offset),
+      this.db.select({ n: count() }).from(tickets).where(where),
+    ]);
+    return { rows, total: Number(counted?.n ?? 0) };
   }
 
   async getById(user: AuthenticatedUser, id: string) {

@@ -6,6 +6,7 @@ import { Public } from "./public.decorator";
 import { SessionOnly } from "./session-only.decorator";
 import { RequirePermissions } from "./permissions.decorator";
 import { AuthService } from "./auth.service";
+import { recordAuditEntry, startDynamicAudit } from "../audit/audit.decorator";
 import { assertInternalCaller } from "./internal-token";
 import { SettingsService } from "../settings/settings.service";
 import { DB, type Db } from "../db/db.module";
@@ -92,6 +93,7 @@ export class AuthController {
     @Body() body: unknown,
   ) {
     assertInternalCaller(req);
+    startDynamicAudit(req);
     // The web passes the person's address in X-Forwarded-For (trustProxy), so this is theirs, not the web container's.
     const ipKey = `ip|${req.ip ?? "unknown"}`;
     if ((await this.settingsSvc.get("auth.local.enabled")) === false) {
@@ -118,7 +120,20 @@ export class AuthController {
         429,
       );
     }
-    const fail = async (message: string): Promise<never> => {
+    // The audit log names an account that exists, never what was typed otherwise: people type their password there.
+    const refused = (reason: string) =>
+      recordAuditEntry(req, {
+        action: "auth.signin_failed",
+        resourceType: "user",
+        resourceId: user?.id ?? null,
+        after: {
+          account: user?.email ?? "(no such account)",
+          reason,
+          ...(lock.count + 1 >= MAX_FAILED_SIGNINS || ipLock.count + 1 >= MAX_FAILED_SIGNINS_PER_IP ? { lockedOut: true } : {}),
+        },
+      });
+    const fail = async (message: string, reason: string): Promise<never> => {
+      refused(reason);
       await Promise.all([
         this.limiter.recordFailure(email, FAILED_SIGNIN_WINDOW_MS).catch(() => undefined),
         this.limiter.recordFailure(ipKey, FAILED_SIGNIN_WINDOW_MS).catch(() => undefined),
@@ -133,10 +148,11 @@ export class AuthController {
 
     // Always spend the time of one password check, so an unknown account answers as slowly as a wrong password.
     const ok = await this.auth.verifyPasswordOrDecoy(cred?.passwordHash, password);
-    if (!user || !cred || !ok) return fail("Invalid credentials");
+    if (!user || !cred || !ok) return fail("Invalid credentials", user && !cred ? "no password on this account" : "wrong password");
 
     // Only someone who knows the password learns that the account is deleted (or disabled).
     if (user.deletedAt) {
+      refused("account deleted");
       // Stable `code` lets the web Credentials authorize() surface a specific
       // message ("account has been deleted") rather than the generic one.
       throw new UnauthorizedException({
@@ -145,7 +161,10 @@ export class AuthController {
         code: "account_deleted",
       });
     }
-    if (!user.isActive) throw new UnauthorizedException("Invalid credentials");
+    if (!user.isActive) {
+      refused("account disabled");
+      throw new UnauthorizedException("Invalid credentials");
+    }
 
     if (user.totpEnabled) {
       if (!totp) return { ok: false, requiresTotp: true };
@@ -163,10 +182,17 @@ export class AuthController {
         }
         throw err;
       }
-      if (!valid) return fail("Invalid TOTP");
+      if (!valid) return fail("Invalid TOTP", "wrong two-factor code");
     }
 
     await this.limiter.clearFailures(email).catch(() => undefined);
+    recordAuditEntry(req, {
+      action: "auth.signin",
+      resourceType: "user",
+      resourceId: user.id,
+      after: { method: "password", twoFactor: user.totpEnabled },
+      actor: { id: user.id, email: user.email },
+    });
     return {
       ok: true,
       user: {

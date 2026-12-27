@@ -22,6 +22,7 @@ export function TicketsTagFilter() {
         const sp = new URLSearchParams(searchParams.toString());
         if (id) sp.set("tag", id);
         else sp.delete("tag");
+        sp.delete("page"); // another filter starts at the first page
         router.replace(`${pathname}?${sp.toString()}`);
       }}
     />

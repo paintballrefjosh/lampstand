@@ -1,6 +1,6 @@
 import { Controller, Get, Query, Res } from "@nestjs/common";
 import type { FastifyReply } from "fastify";
-import { auditListQuerySchema, PERMISSIONS } from "@lampstand/shared";
+import { auditExportQuerySchema, auditListQuerySchema, PERMISSIONS } from "@lampstand/shared";
 import { RequirePermissions } from "../auth/permissions.decorator";
 import { AuditService } from "./audit.service";
 
@@ -22,6 +22,7 @@ export class AuditController {
     const parsed = auditListQuerySchema.parse(query);
     const rows = await this.audit.list({
       limit: parsed.limit,
+      offset: parsed.offset,
       cursor: parsed.cursor ? new Date(parsed.cursor) : undefined,
       actorUserId: parsed.actorUserId,
       resourceType: parsed.resourceType,
@@ -39,9 +40,10 @@ export class AuditController {
    */
   @Get("export.csv")
   async exportCsv(@Query() query: unknown, @Res() reply: FastifyReply) {
-    const parsed = auditListQuerySchema.parse(query);
+    const parsed = auditExportQuerySchema.parse(query);
     const rows = await this.audit.list({
-      limit: Math.min(parsed.limit, 10_000),
+      limit: parsed.limit,
+      offset: parsed.offset,
       cursor: parsed.cursor ? new Date(parsed.cursor) : undefined,
       actorUserId: parsed.actorUserId,
       resourceType: parsed.resourceType,

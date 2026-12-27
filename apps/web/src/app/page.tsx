@@ -131,7 +131,7 @@ export default async function HomePage({
       apiJson<{ layout: TilePlacement[] }>("/api/v1/dashboard/layout").catch(() => ({
         layout: DEFAULT_DASHBOARD_LAYOUT,
       })),
-      apiJson<Ticket[]>("/api/v1/tickets?scope=own&limit=20").catch(() => [] as Ticket[]),
+      apiJson<Ticket[]>("/api/v1/tickets?scope=own&status=open&limit=200").catch(() => [] as Ticket[]),
       apiJson<Note[]>("/api/v1/notes").catch(() => [] as Note[]),
       apiJson<WikiPage[]>("/api/v1/wiki").catch(() => [] as WikiPage[]),
     ]);

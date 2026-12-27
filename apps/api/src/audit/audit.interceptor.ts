@@ -5,9 +5,10 @@ import {
   type CallHandler,
 } from "@nestjs/common";
 import { Reflector } from "@nestjs/core";
-import { tap } from "rxjs/operators";
-import type { Observable } from "rxjs";
-import { AuditService } from "./audit.service";
+import { concatMap, tap } from "rxjs/operators";
+import { from, of, type Observable } from "rxjs";
+import { AuditService, type AuditWrite } from "./audit.service";
+import { describeChange } from "./audit-state";
 import {
   AUDIT_KEY,
   AUDIT_ENTRIES_KEY,
@@ -54,55 +55,68 @@ export class AuditInterceptor implements NestInterceptor {
     const user: AuthenticatedUser | undefined = req.user;
     const ip: string | null = req.ip ?? req.headers?.["x-forwarded-for"] ?? null;
     const userAgent: string | null = req.headers?.["user-agent"] ?? null;
-    const requestBody = req.body;
+    const write = (e: Omit<AuditWrite, "ip" | "userAgent" | "apiTokenId" | "actorUserId" | "actorEmail">, actor?: { id: string; email: string }) =>
+      void this.audit
+        .write({
+          ...e,
+          actorUserId: user?.id ?? actor?.id ?? null,
+          actorEmail: user?.email ?? actor?.email ?? null,
+          ip: typeof ip === "string" ? ip : null,
+          userAgent,
+          apiTokenId: user?.apiToken?.id ?? null,
+        })
+        .catch(() => undefined);
 
-    return next.handle().pipe(
-      tap((response) => {
-        // A handler that multiplexes several operations over one request (the
-        // MCP endpoint: a tool call might be a read or a page edit) records
-        // what it actually changed via recordAuditEntry(); those entries
-        // replace the route-level row, and an empty list writes nothing.
-        const entries = (req as { [AUDIT_ENTRIES_KEY]?: DynamicAuditEntry[] })[AUDIT_ENTRIES_KEY];
-        if (Array.isArray(entries)) {
-          for (const e of entries) {
-            this.audit
-              .write({
-                actorUserId: user?.id ?? null,
-                actorEmail: user?.email ?? null,
-                action: e.action,
-                resourceType: e.resourceType,
-                resourceId: e.resourceId ?? null,
-                before: null,
-                after: e.after ?? null,
-                ip: typeof ip === "string" ? ip : null,
-                userAgent,
-                apiTokenId: user?.apiToken?.id ?? null,
-              })
-              .catch(() => undefined);
-          }
-          return;
-        }
+    // A handler that multiplexes several operations over one request (the MCP endpoint: a tool call might be a read or
+    // a page edit) records what it actually changed via recordAuditEntry(); those entries replace the route-level row,
+    // and an empty list writes nothing.
+    const writeRecorded = (): boolean => {
+      const entries = (req as { [AUDIT_ENTRIES_KEY]?: DynamicAuditEntry[] })[AUDIT_ENTRIES_KEY];
+      if (!Array.isArray(entries)) return false;
+      for (const { actor, ...e } of entries) write({ ...e, resourceId: e.resourceId ?? null, before: e.before ?? null, after: e.after ?? null }, actor);
+      return true;
+    };
 
-        const resourceId =
-          (typeof response === "object" && response !== null && "id" in response
-            ? String((response as { id: unknown }).id)
-            : null) ?? meta.resourceIdFromParams?.(req.params) ?? null;
+    const params: Record<string, string> = req.params ?? {};
+    const answerId = (response: unknown): string | null =>
+      (typeof response === "object" && response !== null && "id" in response ? String((response as { id: unknown }).id) : null) ??
+      meta.resourceIdFromParams?.(params) ??
+      null;
+    const answered = (response: unknown) => redact(meta.captureAfter ? response : req.body ?? null, meta.redactKeys);
 
-        this.audit
-          .write({
-            actorUserId: user?.id ?? null,
-            actorEmail: user?.email ?? null,
-            action: meta.action,
-            resourceType: meta.resourceType,
-            resourceId,
-            before: meta.captureBefore ? null : null,
-            after: redact(meta.captureAfter ? response : requestBody ?? null, meta.redactKeys),
-            ip: typeof ip === "string" ? ip : null,
-            userAgent,
-            apiTokenId: user?.apiToken?.id ?? null,
-          })
-          .catch(() => undefined);
-      }),
+    const reader = this.audit.stateReader(meta.action);
+    if (!reader) {
+      return next.handle().pipe(
+        tap({
+          next: (response) => {
+            if (writeRecorded()) return;
+            write({ action: meta.action, resourceType: meta.resourceType, resourceId: answerId(response), before: null, after: answered(response) });
+          },
+          error: () => void writeRecorded(),
+        }),
+      );
+    }
+
+    // The thing is read before the handler runs and again before the answer goes out, so another edit right after this
+    // one cannot slip into its "after".
+    const state = { params, body: req.body, userId: user?.id ?? null };
+    return from(this.audit.readState(reader, state)).pipe(
+      concatMap((before) =>
+        next.handle().pipe(
+          tap({ error: () => void writeRecorded() }),
+          concatMap((response) => {
+            if (writeRecorded()) return of(response);
+            const base = { action: meta.action, resourceType: meta.resourceType, resourceId: answerId(response) ?? reader.id(state.params, state.userId) };
+            return from(
+              this.audit.readState(reader, state).then((after) => {
+                const change = before === undefined || after === undefined ? null : describeChange(before, after, reader.present);
+                write({ ...base, ...(change ?? { before: null, after: answered(response) }) });
+                return response;
+              }),
+            );
+          }),
+        ),
+      ),
     );
   }
 }

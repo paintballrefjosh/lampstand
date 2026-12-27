@@ -13,6 +13,9 @@ const BENIGN_KEY = /(Id|_id|Prefix|_prefix|At|_at|Count|_count)$/;
  */
 const hideable = (v: unknown) => (typeof v === "string" && v !== "") || (typeof v === "object" && v !== null);
 
+/** The encrypted form of a stored secret (`enc:v1:`), wherever it turns up. */
+const isCipher = (v: unknown) => typeof v === "string" && v.startsWith("enc:v1:");
+
 export function isSecretKey(key: string): boolean {
   return SECRET_KEY.test(key) && !BENIGN_KEY.test(key);
 }
@@ -28,7 +31,7 @@ export function scrubSnapshot(value: unknown): unknown {
   if (value && typeof value === "object") {
     const out: Record<string, unknown> = {};
     for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
-      out[k] = isSecretKey(k) && hideable(v) ? HIDDEN : scrubSnapshot(v);
+      out[k] = isCipher(v) || (isSecretKey(k) && hideable(v)) ? HIDDEN : scrubSnapshot(v);
     }
     return out;
   }

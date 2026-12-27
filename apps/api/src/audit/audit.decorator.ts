@@ -10,8 +10,6 @@ export interface AuditMeta {
   resourceType: string;
   /** If the response is the resource, capture it as the "after" snapshot. Defaults true. */
   captureAfter?: boolean;
-  /** Capture a "before" snapshot. Phase 0 leaves this to the controller layer. */
-  captureBefore?: boolean;
   /** Extract a resource id from route params if the response doesn't carry one. */
   resourceIdFromParams?: (params: Record<string, string>) => string | null;
   /** Top-level keys dropped from the snapshot before it's stored (secrets in a response, e.g. a new API token). */
@@ -35,7 +33,10 @@ export interface DynamicAuditEntry {
   action: string;
   resourceType: string;
   resourceId?: string | null;
+  before?: unknown;
   after?: unknown;
+  /** Who did it, when the request itself has nobody signed in (a sign-in). */
+  actor?: { id: string; email: string };
 }
 
 /**
@@ -43,7 +44,8 @@ export interface DynamicAuditEntry {
  * do (the MCP endpoint multiplexes reads and writes over one POST). Call
  * `startDynamicAudit(req)` first: from then on the interceptor writes exactly
  * the recorded entries instead of the route-level row, so a request that only
- * read something writes none. The interceptor stays the only audit writer.
+ * read something writes none. Entries recorded before the handler threw are written too (a refused sign-in).
+ * The interceptor stays the only audit writer.
  */
 export function startDynamicAudit(req: object): void {
   (req as { [AUDIT_ENTRIES_KEY]?: DynamicAuditEntry[] })[AUDIT_ENTRIES_KEY] = [];

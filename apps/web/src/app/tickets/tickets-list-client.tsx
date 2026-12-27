@@ -10,6 +10,7 @@ import type {
   TicketStatus,
 } from "@lampstand/shared";
 import { TICKET_PRIORITIES, TICKET_STATUSES } from "@lampstand/shared";
+import { useHydrated } from "@/lib/use-hydrated";
 import { PriorityBadge, SlaBadge, StatusBadge, STATUS_LABEL } from "./ticket-badges";
 
 /**
@@ -31,6 +32,8 @@ export function TicketsListClient({
   canAdmin: boolean;
 }) {
   const router = useRouter();
+  // Times are in this browser's zone and language: the server would draw others (React error 418).
+  const hydrated = useHydrated();
   const [selected, setSelected] = useState<Set<string>>(() => new Set());
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -130,7 +133,7 @@ export function TicketsListClient({
                 <PriorityBadge priority={t.priority} />
                 <StatusBadge status={t.status} />
                 <span className="hidden w-32 text-right text-xs text-slate-500 dark:text-slate-400 sm:inline">
-                  {new Date(t.updatedAt).toLocaleString()}
+                  {hydrated ? new Date(t.updatedAt).toLocaleString() : "..."}
                 </span>
               </Link>
             </li>

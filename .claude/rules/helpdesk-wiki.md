@@ -19,6 +19,10 @@ paths:
 Binding rules for this area, as binding as [CLAUDE.md](../../CLAUDE.md). Keep this current, and keep `paths` above covering the area's files.
 A reference such as "see ## Search" means the section of that name in CLAUDE.md or in the rules file its index lists.
 
+**The ticket list comes in pages** (`GET /tickets?limit=&offset=`): the answer stays a plain list and `x-total-count` says how many match. The
+page (50 per page, `?page=`, `components/pager.tsx`) starts again at 1 when a filter changes, unticks everything on a new page (a bulk action must
+not reach tickets out of sight), and says so when the list cannot be loaded. A bulk change writes one audit row per ticket.
+
 **Helpdesk: waiting, SLA notices, saved replies, tickets from email** (migrations 0065 and 0066; rules in `packages/shared/src/helpdesk.ts`
 and `inbound-mail.ts`, unit-tested). (1) *Waiting on the requester* is ticket status `waiting`, with `tickets.waiting_since` while it lasts and
 `waited_ms` for finished waits: **SLA elapsed time is always `ticketSlaElapsedMs`** (creation to now minus the waits), never a bare

@@ -1136,6 +1136,38 @@ async function main() {
     );
   });
 
+  await test("an edit's audit row says what it replaced", async () => {
+    const title = `[smoke] renamed ${Date.now()}`;
+    const { res: patched } = await fetchWithCookies(
+      `/api/v1/tickets/${createdTicketId}`,
+      { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify({ title }) },
+      jar,
+    );
+    assert(patched.status === 200, `status ${patched.status}`);
+    await new Promise((r) => setTimeout(r, 300));
+    const { res } = await fetchWithCookies("/api/v1/audit?action=ticket.update&limit=20", {}, jar);
+    const row = (await res.json()).items.find((e) => e.resourceId === createdTicketId && e.after?.title === title);
+    assert(row, "no audit row for the edit");
+    assert(typeof row.before?.title === "string" && row.before.title !== title, `before: ${JSON.stringify(row.before)}`);
+    assert(!("description" in row.before), "before holds a field that did not change");
+  });
+
+  await test("audit: failed sign-ins are recorded, and the CSV export answers", async () => {
+    const { res } = await fetchWithCookies("/api/v1/audit?action=auth.signin_failed&limit=5", {}, jar);
+    assert((await res.json()).items.some((e) => typeof e.after?.reason === "string"), "no failed sign-in recorded");
+    const { res: csv } = await fetchWithCookies("/api/v1/audit/export.csv?limit=10000&action=ticket.update", {}, jar);
+    assert(csv.status === 200, `export status ${csv.status}`);
+  });
+
+  await test("GET /api/v1/tickets pages, and says how many there are", async () => {
+    const { res } = await fetchWithCookies("/api/v1/tickets?limit=1", {}, jar);
+    const [first] = await res.json();
+    const total = Number(res.headers.get("x-total-count"));
+    assert(first && total >= 1, `total ${total}`);
+    const { res: past } = await fetchWithCookies(`/api/v1/tickets?limit=1&offset=${total}`, {}, jar);
+    assert(past.status === 200 && (await past.json()).length === 0, "a page past the end is not empty");
+  });
+
   await test("DELETE /api/v1/tickets/:id/comments/:cid removes the comment", async () => {
     const { res } = await fetchWithCookies(
       `/api/v1/tickets/${createdTicketId}/comments/${createdCommentId}`,
