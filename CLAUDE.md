@@ -236,14 +236,21 @@ Every mutating action (POST/PUT/PATCH/DELETE that hits an audited route) writes 
 resource_type, resource_id, before, after, ip, user_agent, ts)`. Do **not** bypass the
 interceptor; if you find yourself needing to, fix the interceptor instead.
 
-The snapshot is the route's response, and `AuditService.write` runs `scrubSnapshot` (`audit/audit-scrub.ts`) on `before` and
+**`before` and `after`** (`audit/audit-state.ts`): for an edit or removal the interceptor reads the thing from the database before the
+handler and again after it. `before` holds the OLD values of only the fields that changed, `after` the whole thing as it is now; something
+removed has only `before`. **A new audited PUT, PATCH or DELETE gets a reader in `AUDITED_STATE`, or a reason in `NO_STATE`**
+(`audit-state.test.ts` fails otherwise). For any other route `after` is the route's response. A setting's value is recorded, a secret's as
+`********`. Password sign-ins write `auth.signin` and `auth.signin_failed`; what was typed for an account that does not exist is never
+stored, because people type their password there. Test: `audit-changes.integration.test.ts` (needs `TEST_DATABASE_URL`).
+
+`AuditService.write` runs `scrubSnapshot` (`audit/audit-scrub.ts`) on `before` and
 `after` of every row: a string or object under a key that looks like a credential (`password`, `token`, `authorization`,
-`community`, `secret`, `api key`, `cookie` ...) is stored as `[hidden]`. Nothing has to opt in; `redactKeys` on `@Audited` only
+`community`, `secret`, `api key`, `cookie` ...) is stored as `[hidden]`, and so is any value in the encrypted form (`enc:v1:`). Nothing has to opt in; `redactKeys` on `@Audited` only
 drops a key outright. A key that is only an identifier or count (`tokenId`, `prefix`) is left alone. Test: `audit-scrub.test.ts`.
 
 A handler whose action depends on what the request turned out to do (the MCP
 endpoint multiplexes reads and writes over one POST) calls
-`startDynamicAudit(req)` and then `recordAuditEntry(req, {...})` per change
+`startDynamicAudit(req)` and then `recordAuditEntry(req, {...})` per change (kept even if the handler then refuses)
 (`audit/audit.decorator.ts`); the interceptor then writes exactly those
 entries instead of the route-level row, so a read-only request writes none.
 

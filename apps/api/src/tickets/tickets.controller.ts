@@ -21,7 +21,8 @@ import {
   bulkTicketActionSchema,
 } from "@lampstand/shared";
 import { RequirePermissions } from "../auth/permissions.decorator";
-import { Audited } from "../audit/audit.decorator";
+import { Audited, recordAuditEntry, startDynamicAudit } from "../audit/audit.decorator";
+import { describeChange } from "../audit/audit-state";
 import { CurrentUser, type AuthenticatedUser } from "../auth/current-user.decorator";
 import { TicketsService } from "./tickets.service";
 import { RealtimeGateway } from "../realtime/realtime.gateway";
@@ -42,10 +43,13 @@ export class TicketsController {
 
   @Get()
   @RequirePermissions(PERMISSIONS.TICKETS_READ_OWN)
-  async list(@CurrentUser() user: AuthenticatedUser, @Query() query: unknown) {
+  async list(@CurrentUser() user: AuthenticatedUser, @Query() query: unknown, @Res({ passthrough: true }) reply: FastifyReply) {
     const parsed = ticketListQuerySchema.safeParse(query ?? {});
     if (!parsed.success) throw new BadRequestException(parsed.error.flatten());
-    return this.tickets.list(user, parsed.data);
+    const { rows, total } = await this.tickets.page(user, parsed.data);
+    // A header, so the answer stays the plain list that scripts and the assistant already read.
+    void reply.header("x-total-count", String(total));
+    return rows;
   }
 
   @Get(":id")
@@ -141,13 +145,12 @@ export class TicketsController {
    * used to escalate. Returns counts of {applied, skipped, failed} so the
    * UI can surface partial-success cases without parsing per-row errors.
    *
-   * Audit: one row per affected ticket via the underlying service calls
-   * (which go through the same code paths as individual updates).
+   * Audit: one row per ticket that was changed, as if each had been edited alone.
    */
   @Post("bulk")
   @RequirePermissions(PERMISSIONS.TICKETS_READ_OWN)
   @Audited({ action: "ticket.bulk", resourceType: "ticket" })
-  async bulk(@CurrentUser() user: AuthenticatedUser, @Body() body: unknown) {
+  async bulk(@CurrentUser() user: AuthenticatedUser, @Body() body: unknown, @Req() req: FastifyRequest) {
     const parsed = bulkTicketActionSchema.safeParse(body);
     if (!parsed.success) throw new BadRequestException(parsed.error.flatten());
     const a = parsed.data.action;
@@ -159,7 +162,10 @@ export class TicketsController {
     };
     // Apply across the selection in parallel; each ticket is an independent
     // permission-checked mutation, so there's no ordering dependency.
-    const results = await Promise.allSettled(parsed.data.ids.map((id) => apply(id)));
+    const ids = [...new Set(parsed.data.ids)];
+    const prior = await this.tickets.rowsForAudit(ids);
+    startDynamicAudit(req);
+    const results = await Promise.allSettled(ids.map((id) => apply(id)));
     let applied = 0;
     let skipped = 0;
     const errors: Array<{ id: string; reason: string }> = [];
@@ -168,13 +174,21 @@ export class TicketsController {
       if (!r) continue;
       if (r.status === "fulfilled") {
         applied++;
+        const change = describeChange(prior.get(ids[i]!) ?? null, a.kind === "delete" ? null : (r.value as Record<string, unknown>));
+        recordAuditEntry(req, {
+          action: a.kind === "delete" ? "ticket.delete" : "ticket.update",
+          resourceType: "ticket",
+          resourceId: ids[i]!,
+          before: change?.before ?? null,
+          after: change ? change.after : r.value,
+        });
         continue;
       }
       const e = r.reason as { status?: number; message?: string };
       // 403/404 → user lacks perm or ticket doesn't exist; count as skipped
       // rather than failed so a partial selection doesn't look like an outage.
       if (e.status === 403 || e.status === 404) skipped++;
-      else errors.push({ id: parsed.data.ids[i]!, reason: e.message ?? "unknown" });
+      else errors.push({ id: ids[i]!, reason: e.message ?? "unknown" });
     }
     return { applied, skipped, failed: errors.length, errors };
   }

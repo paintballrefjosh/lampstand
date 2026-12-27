@@ -7,6 +7,7 @@ import { SettingsService } from "../settings/settings.service";
 import { ClusterJobs } from "../cluster/cluster-jobs.service";
 import { JobStateService } from "../cluster/job-state.service";
 import { needsScrub, scrubSnapshot } from "./audit-scrub";
+import { AUDITED_STATE, type AuditRow, type StateContext, type StateReader } from "./audit-state";
 
 const BACKFILL_JOB = "audit-scrub-backfill";
 const BACKFILL_BATCH = 500;
@@ -115,6 +116,21 @@ export class AuditService implements OnModuleInit {
     }
   }
 
+  /** The reader for an action whose thing is looked up before and after the change, or null when it has none. */
+  stateReader(action: string): StateReader | null {
+    return AUDITED_STATE.get(action) ?? null;
+  }
+
+  /** The thing as it is now. Undefined when it could not be read: the change itself must not fail for the log's sake. */
+  async readState(reader: StateReader, ctx: Omit<StateContext, "setting">): Promise<AuditRow | null | undefined> {
+    try {
+      return await reader.load(this.db, { ...ctx, setting: (key) => this.settings.get(key) });
+    } catch (err) {
+      this.logger.debug(`audit: could not read the changed row: ${(err as Error).message}`);
+      return undefined;
+    }
+  }
+
   async write(entry: AuditWrite): Promise<void> {
     await this.db.insert(auditLog).values({
       actorUserId: entry.actorUserId ?? null,
@@ -133,6 +149,7 @@ export class AuditService implements OnModuleInit {
 
   async list(opts: {
     limit?: number;
+    offset?: number;
     cursor?: Date;
     actorUserId?: string;
     resourceType?: string;
@@ -156,8 +173,9 @@ export class AuditService implements OnModuleInit {
       .from(auditLog)
       .leftJoin(apiTokens, eq(apiTokens.id, auditLog.apiTokenId))
       .where(where)
-      .orderBy(desc(auditLog.ts))
-      .limit(opts.limit ?? 50);
+      .orderBy(desc(auditLog.ts), desc(auditLog.id))
+      .limit(opts.limit ?? 50)
+      .offset(opts.offset ?? 0);
     return rows;
   }
 }

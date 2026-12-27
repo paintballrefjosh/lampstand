@@ -16,16 +16,13 @@ import {
   categoryManagePermission,
   TEMPERATURE_UNIT_KEY,
   parseTemperatureUnit,
-  LOADBALANCER_KEYS,
 } from "@lampstand/shared";
 import { Public } from "../auth/public.decorator";
 import { SessionOnly } from "../auth/session-only.decorator";
 import { Audited } from "../audit/audit.decorator";
 import { CurrentUser, type AuthenticatedUser } from "../auth/current-user.decorator";
 import { SettingsService } from "./settings.service";
-
-/** Written and read only by the load balancer ACME service, never through these routes (docs/load-balancers.md, section 6). */
-const SYSTEM_ONLY_KEYS: ReadonlySet<string> = new Set([LOADBALANCER_KEYS.acmeAccountKey]);
+import { presentValue, SECRET_PLACEHOLDER, SYSTEM_ONLY_KEYS } from "./present-value";
 
 const setBody = z.object({ value: z.unknown() });
 const keyRe = /^[a-z][a-z0-9._-]{0,127}$/;
@@ -50,18 +47,6 @@ function canWriteCategory(user: AuthenticatedUser, category: string | null): boo
 function canReadCategory(user: AuthenticatedUser, category: string | null): boolean {
   if (canWriteCategory(user, category)) return true;
   return user.permissions.includes(PERMISSIONS.SETTINGS_READ_ANY);
-}
-
-/**
- * A secret is never returned, not even to someone who may change it: the answer says whether one is saved. Writing the
- * placeholder back keeps the saved value. A key the catalog does not know (one an older release used) may be a secret, so
- * it is treated as one.
- */
-export const SECRET_PLACEHOLDER = "********";
-export function presentValue(key: string, value: unknown): unknown {
-  const known = findKnownSetting(key);
-  if (known && known.type !== "secret" && !SYSTEM_ONLY_KEYS.has(key)) return value;
-  return value === null || value === undefined || value === "" ? null : SECRET_PLACEHOLDER;
 }
 
 @Controller("settings")

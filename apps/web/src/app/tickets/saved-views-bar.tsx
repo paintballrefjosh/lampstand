@@ -47,7 +47,7 @@ export function SavedViewsBar({ resourceType }: { resourceType: "ticket" | "wiki
     try {
       const query: Record<string, string> = {};
       searchParams.forEach((v, k) => {
-        query[k] = v;
+        if (k !== "page") query[k] = v;
       });
       const r = await fetch("/api/v1/saved-views", {
         method: "POST",

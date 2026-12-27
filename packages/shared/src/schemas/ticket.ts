@@ -115,6 +115,8 @@ export const ticketListQuerySchema = z.object({
   q: z.string().max(200).optional(),
   tagId: z.string().uuid().optional(),
   limit: z.coerce.number().int().positive().max(200).default(50),
+  /** How many of the newest to skip. The answer's `x-total-count` header says how many match in all. */
+  offset: z.coerce.number().int().min(0).max(1_000_000).default(0),
 });
 export type TicketListQuery = z.infer<typeof ticketListQuerySchema>;
 

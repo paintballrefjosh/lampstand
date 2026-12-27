@@ -85,7 +85,7 @@ export class DnsController {
   @Patch("zones/:zone/records")
   @OperationalOnly()
   @RequirePermissions(WRITE)
-  @Audited({ action: "dns.record.update", resourceType: "dns_record" })
+  @Audited({ action: "dns.record.update", resourceType: "dns_record", captureAfter: false, resourceIdFromParams: (p) => p.zone ?? null })
   async updateRecord(@Param("zone") zone: string, @Body() body: unknown) {
     const parsed = dnsRecordUpdateSchema.safeParse(body ?? {});
     if (!parsed.success) throw new BadRequestException(parsed.error.flatten());
@@ -97,7 +97,7 @@ export class DnsController {
   @Delete("zones/:zone/records")
   @OperationalOnly()
   @RequirePermissions(WRITE)
-  @Audited({ action: "dns.record.delete", resourceType: "dns_record" })
+  @Audited({ action: "dns.record.delete", resourceType: "dns_record", captureAfter: false, resourceIdFromParams: (p) => p.zone ?? null })
   async deleteRecord(@Param("zone") zone: string, @Body() body: unknown) {
     const parsed = dnsRecordDeleteSchema.safeParse(body ?? {});
     if (!parsed.success) throw new BadRequestException(parsed.error.flatten());

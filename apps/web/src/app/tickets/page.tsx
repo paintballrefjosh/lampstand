@@ -1,7 +1,9 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { auth } from "@/lib/auth";
-import { apiJson } from "@/lib/api";
+import { apiFetch, apiJson } from "@/lib/api";
+import { pageNumber } from "@/lib/paging";
+import { Pager } from "@/components/pager";
 import { TopBar } from "@/components/topbar";
 import { PageTitle } from "@/components/page-title";
 import { LifeBuoy, Plus, Settings as SettingsIcon } from "lucide-react";
@@ -18,6 +20,7 @@ import type {
 
 export const dynamic = "force-dynamic";
 
+const PAGE_SIZE = 50;
 const STATUSES: TicketStatus[] = ["open", "in_progress", "waiting", "resolved", "closed"];
 const PRIORITIES: TicketPriority[] = ["low", "normal", "high", "urgent"];
 
@@ -31,6 +34,7 @@ export default async function TicketsListPage({
     scope?: string;
     q?: string;
     tag?: string;
+    page?: string;
   }>;
 }) {
   const session = await auth();
@@ -63,10 +67,15 @@ export default async function TicketsListPage({
     qs.set("priority", params.priority);
   if (params.assigned === "me" || params.assigned === "unassigned") qs.set("assigned", params.assigned);
   if (params.q) qs.set("q", params.q);
-  if (params.tag) qs.set("tagId", params.tag);
+  if (params.tag) qs.set("tag", params.tag);
 
-  const tickets = await apiJson<Ticket[]>(`/api/v1/tickets?${qs}`).catch(() => [] as Ticket[]);
+  const page = pageNumber(params.page);
+  const { tickets, total } = await loadTickets(qs, page);
+  const lastPage = Math.max(1, Math.ceil((total ?? 0) / PAGE_SIZE));
+  // Past the end: a kept address, or the last page was emptied by a bulk change.
+  if (tickets && page > lastPage) redirect(link({ page: lastPage > 1 ? String(lastPage) : null }));
 
+  // Every filter starts again at the first page: `qs` does not hold the page.
   function link(overrides: Record<string, string | null>) {
     const sp = new URLSearchParams(qs);
     for (const [k, v] of Object.entries(overrides)) {
@@ -171,14 +180,47 @@ export default async function TicketsListPage({
           <SavedViewsBar resourceType="ticket" />
         </div>
 
-        <TicketsListClient
-          tickets={tickets}
-          slaTargets={slaTargets}
-          canAdmin={canAdmin}
-        />
+        {tickets ? (
+          <>
+            {/* A new page or filter starts with nothing ticked: a bulk action must not reach tickets that are out of sight. */}
+            <TicketsListClient key={`${qs}|${page}`} tickets={tickets} slaTargets={slaTargets} canAdmin={canAdmin} />
+            {total && total > PAGE_SIZE ? (
+              <Pager
+                label="Ticket pages"
+                summary={`${(page - 1) * PAGE_SIZE + 1} to ${(page - 1) * PAGE_SIZE + tickets.length} of ${total} tickets`}
+                previous={page > 1 ? link({ page: page > 2 ? String(page - 1) : null }) : null}
+                next={page < lastPage ? link({ page: String(page + 1) }) : null}
+              />
+            ) : null}
+          </>
+        ) : (
+          <p
+            role="alert"
+            className="rounded-md border border-rose-300 bg-rose-50 p-4 text-sm text-rose-700 dark:border-rose-700 dark:bg-rose-900/30 dark:text-rose-300"
+          >
+            The tickets could not be loaded. Reload the page to try again.
+          </p>
+        )}
       </main>
     </>
   );
+}
+
+/** One page of tickets and how many match in all; `tickets` is null when they could not be read. */
+async function loadTickets(filters: URLSearchParams, page: number): Promise<{ tickets: Ticket[] | null; total: number | null }> {
+  const sp = new URLSearchParams(filters);
+  const tag = sp.get("tag");
+  sp.delete("tag");
+  if (tag) sp.set("tagId", tag);
+  sp.set("limit", String(PAGE_SIZE));
+  sp.set("offset", String((page - 1) * PAGE_SIZE));
+  try {
+    const res = await apiFetch(`/api/v1/tickets?${sp}`);
+    if (!res.ok) return { tickets: null, total: null };
+    return { tickets: (await res.json()) as Ticket[], total: Number(res.headers.get("x-total-count") ?? 0) };
+  } catch {
+    return { tickets: null, total: null };
+  }
 }
 
 function FilterGroup({ label, children }: { label: string; children: React.ReactNode }) {

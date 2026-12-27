@@ -22,6 +22,8 @@ export type AuditEntry = z.infer<typeof auditEntrySchema>;
 export const auditListQuerySchema = z.object({
   limit: z.coerce.number().int().positive().max(500).default(50),
   cursor: z.string().datetime().optional(),
+  /** How many of the newest to skip (paging). */
+  offset: z.coerce.number().int().min(0).max(10_000_000).default(0),
   actorUserId: z.string().uuid().optional(),
   resourceType: z.string().optional(),
   action: z.string().optional(),
@@ -30,6 +32,12 @@ export const auditListQuerySchema = z.object({
   // as midnight UTC for the UI date-picker case).
   from: z.string().min(8).max(40).optional(),
   to: z.string().min(8).max(40).optional(),
+});
+
+/** The CSV export: the same filters, more rows. */
+export const AUDIT_EXPORT_MAX = 10_000;
+export const auditExportQuerySchema = auditListQuerySchema.extend({
+  limit: z.coerce.number().int().positive().max(AUDIT_EXPORT_MAX).default(AUDIT_EXPORT_MAX),
 });
 
 export type AuditListQuery = z.infer<typeof auditListQuerySchema>;
