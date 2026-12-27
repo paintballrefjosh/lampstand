@@ -1,3 +1,4 @@
+import type { SignagePlaylistUse } from "./playlist-use";
 import { z } from "zod";
 
 /**
@@ -156,6 +157,8 @@ export interface SignagePlaylistItem {
   folderCount: number;
   /** The file whose thumbnail stands for the item, if any has one. */
   thumbMediaId: string | null;
+  /** That file's shape, for the larger picture shown on hover. */
+  thumb: Pick<SignageMedia, "id" | "kind" | "width" | "height"> | null;
   /** The file's name, or the folder's path. */
   mediaName: string;
   mediaKind: SignageMediaKind | null;
@@ -182,6 +185,8 @@ export interface SignagePlaylist {
   items: SignagePlaylistItem[];
   /** Seconds one loop takes with every item that is on today. */
   loopSeconds: number;
+  /** Scheduled now or later, only in the past, or nowhere (see `playlist-use.ts`). */
+  use: SignagePlaylistUse;
   warnings: string[];
   createdAt: string;
   updatedAt: string;

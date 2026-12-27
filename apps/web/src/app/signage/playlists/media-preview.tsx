@@ -10,8 +10,10 @@ interface Previewed {
   name: string;
   detail: string;
   /** The file to show (for a folder item, the one that stands for it). */
-  media: SignageMedia;
+  media: PreviewMedia;
 }
+
+type PreviewMedia = Pick<SignageMedia, "id" | "kind" | "width" | "height">;
 
 /** Long enough that moving the mouse down the list opens nothing. */
 const REST_MS = 400;
@@ -21,7 +23,7 @@ const FRAME = 18;
 const AROUND = 70;
 
 const keyOf = (p: Previewed) => p.key;
-const ratioOf = (m: SignageMedia) => (m.width && m.height ? m.width / m.height : 16 / 9);
+const ratioOf = (m: PreviewMedia) => (m.width && m.height ? m.width / m.height : 16 / 9);
 
 /** As large as the window and the picture's shape allow, so a portrait picture is not cut off. */
 function widthOf({ media }: Previewed): number {
@@ -37,7 +39,7 @@ const render = (p: Previewed) => (
 );
 
 /** The thumbnail at once, then the full picture over it. A video has only its still. The box has its size before either loads. */
-function Picture({ media }: { media: SignageMedia }) {
+function Picture({ media }: { media: PreviewMedia }) {
   const [loaded, setLoaded] = useState(false);
   const base = `/api/signage/media/${media.id}`;
   const cls = "absolute inset-0 h-full w-full object-contain";

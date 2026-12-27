@@ -42,6 +42,7 @@ import {
   signageFolderPath,
   type SignageAreaType,
   type SignageFolder,
+  signagePlaylistUses,
 } from "@lampstand/shared";
 import { DB, type Db } from "../db/db.module";
 import {
@@ -172,7 +173,7 @@ export class SignageService {
 
   private async playlistDtos(rows: Array<typeof signagePlaylists.$inferSelect>): Promise<SignagePlaylist[]> {
     if (!rows.length) return [];
-    const [items, folders, library] = await Promise.all([
+    const [items, folders, library, schedules, screens, tz] = await Promise.all([
       this.db
         .select()
         .from(signagePlaylistItems)
@@ -180,10 +181,15 @@ export class SignageService {
         .orderBy(asc(signagePlaylistItems.position)),
       this.folders(),
       this.db.select().from(signageMedia),
+      this.compileSchedules(),
+      this.db.selectDistinct({ playlistId: signageScreens.fallbackPlaylistId }).from(signageScreens),
+      this.zone(),
     ]);
+    const now = new Date();
+    const uses = signagePlaylistUses(schedules, screens.flatMap((s) => s.playlistId ?? []), tz, now);
     const mediaById = new Map(library.map((m) => [m.id, m]));
     const compileMedia = Object.fromEntries(library.map((m) => [m.id, { id: m.id, sha256: m.sha256, kind: m.kind as SignageMediaKind | null, durationS: m.durationS, sizeBytes: m.sizeBytes, status: m.status as SignageMediaStatus, hasAudio: m.hasAudio }]));
-    const today = localDate(new Date(), await this.zone());
+    const today = localDate(now, tz);
     return rows.map((r) => {
       const mine = items.filter((x) => x.playlistId === r.id);
       const compiled = compilePlaylist({ id: r.id, name: r.name, defaultImageDurationS: r.defaultImageDurationS, items: expandSignagePlaylistItems(mine, folders, library) }, compileMedia, today);
@@ -200,17 +206,19 @@ export class SignageService {
         items: mine.map((x) => {
           const inFolder = x.folderId ? signageFolderMedia(x.folderId, folders, library) : [];
           const m = x.mediaId ? mediaById.get(x.mediaId) : undefined;
+          const shown = x.folderId ? inFolder.find((f) => f.thumbKey) : m?.thumbKey ? m : undefined;
           return {
             id: x.id,
             mediaId: x.mediaId,
             folderId: x.folderId,
             folderCount: inFolder.length,
-            thumbMediaId: x.folderId ? (inFolder.find((f) => f.thumbKey)?.id ?? null) : m?.thumbKey ? m.id : null,
+            thumbMediaId: shown?.id ?? null,
+            thumb: shown ? { id: shown.id, kind: shown.kind as SignageMediaKind | null, width: shown.width, height: shown.height } : null,
             mediaName: x.folderId ? signageFolderPath(x.folderId, folders) : (m?.name ?? "(deleted)"),
             mediaKind: (m?.kind ?? null) as SignageMediaKind | null,
             mediaStatus: (m?.status ?? "ready") as SignageMediaStatus,
             mediaDurationS: m?.durationS ?? null,
-            hasThumb: x.folderId ? inFolder.some((f) => f.thumbKey) : !!m?.thumbKey,
+            hasThumb: !!shown,
             position: x.position,
             durationS: x.durationS,
             enabled: x.enabled,
@@ -221,6 +229,7 @@ export class SignageService {
           };
         }),
         loopSeconds: Math.round(compiled.items.reduce((sum, i) => sum + i.dur, 0)),
+        use: uses.get(r.id) ?? "unused",
         warnings,
         createdAt: r.createdAt.toISOString(),
         updatedAt: r.updatedAt.toISOString(),
