@@ -760,8 +760,12 @@ where they differ. Rules:
 
 Playlists have folders and subfolders (`signage_playlist_folders`, `signage_playlists.folder_id`, migration 0118), with the rules of the
 media folders (500 at most, 8 deep, unique names among siblings, deleted only when empty) but a tree of their own. They only organize:
-nothing plays differently and no manifest changes. The Playlists page looks as before until the first folder exists; then it has the
-tree, a path and a search. A playlist moves by dragging it onto a folder, or by choosing the folder under Edit (keyboard and touch).
+nothing plays differently and no manifest changes. The Playlists page has no tree or path until the first folder exists. Its search bar
+filters by name as you type, in every folder, and keeps the text for the browser tab (`useSessionText`), so opening a playlist and coming
+back finds the same results; the X, or opening a folder, clears it. A playlist moves by dragging it onto a folder, or by choosing the folder under Edit (keyboard and touch).
+
+In a playlist, resting the mouse on an item's picture for a moment shows it larger (`media-preview.tsx`, the shared `useFollowCard` with
+a delay): the full stored picture for a picture, the 320 px still for a video, and a folder's first file for a folder.
 
 ## Editing only some screens (2026-12-22)
 

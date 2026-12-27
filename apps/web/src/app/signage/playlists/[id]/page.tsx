@@ -15,6 +15,7 @@ import { FolderSelect } from "../../media-folders";
 import { MediaPicker } from "./media-picker";
 import { PlaylistModal } from "./playlist-modal";
 import { useItemSaving } from "./use-item-saving";
+import { useMediaPreview } from "./media-preview";
 
 /** One item being edited. What it looks like (name, picture, state) is read from the library as it is now. */
 interface Row extends SignagePlaylistItemInput {
@@ -33,6 +34,7 @@ export default function SignagePlaylistPage({ params }: { params: Promise<{ id: 
   const [rows, setRows] = useState<Row[]>([]);
   // The latest rows, for changes made one after another and for saving.
   const rowsRef = useRef<Row[]>([]);
+  const preview = useMediaPreview();
   const [editing, setEditing] = useState(false);
   const [picking, setPicking] = useState(false);
   const saving = useItemSaving(async () => {
@@ -165,14 +167,15 @@ export default function SignagePlaylistPage({ params }: { params: Promise<{ id: 
       <ol className="space-y-2">
         {rows.map((r, i) => {
           const d = describe(r);
+          const shown = d.thumb ? byId.get(d.thumb) : undefined;
           return (
           <li key={r.key} className={`flex flex-wrap items-center gap-3 rounded-md border p-2 ${r.enabled ? "border-slate-300 dark:border-slate-800" : "border-dashed border-slate-300 opacity-80 dark:border-slate-700"}`}>
             <span className="w-6 text-right text-sm text-slate-500 dark:text-slate-400">{i + 1}</span>
             {d.thumb ? (
               // eslint-disable-next-line @next/next/no-img-element
-              <img src={`/api/signage/media/${d.thumb}/thumb`} alt="" className="h-12 w-20 rounded-sm object-cover" loading="lazy" />
+              <img {...(shown ? preview.bind({ key: r.key, name: d.name, detail: d.detail, media: shown }) : {})} src={`/api/signage/media/${d.thumb}/thumb`} alt="" className="h-15.5 w-26 rounded-sm object-cover" loading="lazy" />
             ) : (
-              <span className="h-12 w-20 rounded-sm bg-slate-200 dark:bg-slate-800" aria-hidden />
+              <span className="h-15.5 w-26 rounded-sm bg-slate-200 dark:bg-slate-800" aria-hidden />
             )}
             <div className="min-w-32 flex-1">
               <p className="flex items-center gap-1 text-sm font-medium text-slate-900 dark:text-slate-100">
@@ -267,6 +270,7 @@ export default function SignagePlaylistPage({ params }: { params: Promise<{ id: 
           <UploadList uploads={uploads} onDismiss={dismiss} />
         </div>
       ) : null}
+      {preview.card}
       {editing ? (
         <PlaylistModal
           playlist={pl}
