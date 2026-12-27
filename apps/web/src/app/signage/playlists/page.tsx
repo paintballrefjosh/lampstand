@@ -4,7 +4,7 @@ import { Suspense, useId, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { FolderPlus, ListVideo, Pencil, Plus, Search, Trash2, X } from "lucide-react";
-import { mayChangeInSignageFolder, mayChangeSignageFolder, signageFolderChain, signageFolderPath, signageFolderSubtree, type SignageFolder, type SignagePlaylist } from "@lampstand/shared";
+import { mayChangeInSignageFolder, mayChangeSignageFolder, signageFolderChain, signageFolderPath, signageFolderSubtree, type SignageFolder, type SignagePlaylist, type SignagePlaylistItem, type SignagePlaylistUse } from "@lampstand/shared";
 import { PageTitle } from "@/components/page-title";
 import { sendJson } from "@/components/assets-ui";
 import { useSessionText } from "@/lib/use-session-text";
@@ -12,10 +12,22 @@ import { Modal } from "../../monitoring/network-cisco/cisco-ui";
 import { ErrorLine, Forbidden, Label, btnCls, dangerCls, inputCls, primaryCls, seconds, useSignageJson, useSignagePerms } from "../signage-ui";
 import { FolderModal, FolderSelect, PLAYLISTS_TOP } from "../media-folders";
 import { FolderTree } from "../media/folder-tree";
+import { useMediaPreview } from "./media-preview";
 
 /** The drag type of playlists being moved to a folder. */
 const PLAYLIST_DRAG = "application/x-lampstand-signage-playlist";
 const hrefOf = (id: string | null) => (id ? `/signage/playlists?folder=${id}` : "/signage/playlists");
+
+/** An item in a few words, for its larger picture. */
+const whatIs = (it: SignagePlaylistItem) =>
+  it.folderId ? `Whole folder, ${it.folderCount} file${it.folderCount === 1 ? "" : "s"}` : it.mediaKind === "video" ? `Video, ${seconds(it.mediaDurationS ?? 0)}` : "Picture";
+
+/** The page's order: what screens show or will show first, what nothing uses last. By name within each. */
+const USE_GROUPS: Array<{ use: SignagePlaylistUse; title: string; hint: string }> = [
+  { use: "active", title: "Active", hint: "Scheduled now or later, or a screen's fallback playlist." },
+  { use: "past", title: "Past", hint: "Scheduled before, with nothing coming up." },
+  { use: "unused", title: "Inactive", hint: "Not on any schedule or screen." },
+];
 
 /** Playlists: pictures and videos in order, each shown for its time. The schedule says which plays where and when. */
 export default function SignagePlaylistsPage() {
@@ -33,6 +45,8 @@ function Playlists() {
   const asked = useSearchParams().get("folder");
   const { data, error, forbidden, reload } = useSignageJson<SignagePlaylist[]>("playlists");
   const folderList = useSignageJson<SignageFolder[]>("playlist-folders");
+  const groupId = useId();
+  const preview = useMediaPreview();
   const [adding, setAdding] = useState(false);
   const [folderForm, setFolderForm] = useState<SignageFolder | "new" | null>(null);
   // Kept for the tab: opening a playlist and coming back finds the same results.
@@ -91,39 +105,63 @@ function Playlists() {
         {q ? "Nothing matches." : current ? "No playlists in this folder itself." : all.length ? "No playlists at the top level." : "No playlists yet. Upload pictures and videos on the Media page, then make a playlist of them."}
       </p>
     ) : (
-      <ul className="grid gap-4 sm:grid-cols-2">
-        {rows.map((p) => (
-          <li
-            key={p.id}
-            draggable={folders.length > 0 && mayChange(p.folderId)}
-            onDragStart={(e) => {
-              e.dataTransfer.setData(PLAYLIST_DRAG, JSON.stringify([p.id]));
-              e.dataTransfer.effectAllowed = "move";
-            }}
-            className="min-w-0 rounded-md border border-slate-300 p-3 dark:border-slate-800"
-          >
-            <Link href={`/signage/playlists/${p.id}`} draggable={false} className="font-medium text-slate-900 hover:underline dark:text-slate-100">
-              {p.name}
-            </Link>
-            <p className="text-sm text-slate-600 dark:text-slate-300">
-              {q && p.folderId ? `${signageFolderPath(p.folderId, folders)} · ` : ""}
-              {p.items.length} item{p.items.length === 1 ? "" : "s"} · one loop {seconds(p.loopSeconds)}
-            </p>
-            {p.description ? <p className="text-sm text-slate-500 dark:text-slate-400">{p.description}</p> : null}
-            <div className="mt-2 flex gap-1 overflow-hidden" aria-hidden>
-              {p.items.slice(0, 8).map((it) =>
-                it.thumbMediaId ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img key={it.id} src={`/api/signage/media/${it.thumbMediaId}/thumb`} alt="" draggable={false} className="h-13 w-21 shrink-0 rounded-sm object-cover" loading="lazy" />
-                ) : (
-                  <span key={it.id} className="h-13 w-21 shrink-0 rounded-sm bg-slate-200 dark:bg-slate-800" />
-                ),
-              )}
-            </div>
-            {p.warnings.length ? <p className="mt-2 text-sm text-amber-800 dark:text-amber-300">{p.warnings[0]}</p> : null}
-          </li>
-        ))}
-      </ul>
+      <div className="space-y-6">
+        {USE_GROUPS.map(({ use, title, hint }) => {
+          const inGroup = rows.filter((p) => p.use === use);
+          if (!inGroup.length) return null;
+          return (
+            <section key={use} aria-labelledby={`${groupId}-${use}`} className="space-y-3">
+              <div>
+                <h2 id={`${groupId}-${use}`} className="text-base font-semibold text-slate-900 dark:text-slate-100">
+                  {title} <span className="font-normal text-slate-500 dark:text-slate-400">({inGroup.length})</span>
+                </h2>
+                <p className="text-sm text-slate-600 dark:text-slate-300">{hint}</p>
+              </div>
+              <ul className="grid gap-4 sm:grid-cols-2">
+                {inGroup.map((p) => (
+                  <li
+                    key={p.id}
+                    draggable={folders.length > 0 && mayChange(p.folderId)}
+                    onDragStart={(e) => {
+                      e.dataTransfer.setData(PLAYLIST_DRAG, JSON.stringify([p.id]));
+                      e.dataTransfer.effectAllowed = "move";
+                    }}
+                    className="min-w-0 rounded-md border border-slate-300 p-3 dark:border-slate-800"
+                  >
+                    <Link href={`/signage/playlists/${p.id}`} draggable={false} className="font-medium text-slate-900 hover:underline dark:text-slate-100">
+                      {p.name}
+                    </Link>
+                    <p className="text-sm text-slate-600 dark:text-slate-300">
+                      {q && p.folderId ? `${signageFolderPath(p.folderId, folders)} · ` : ""}
+                      {p.items.length} item{p.items.length === 1 ? "" : "s"} · one loop {seconds(p.loopSeconds)}
+                    </p>
+                    {p.description ? <p className="text-sm text-slate-500 dark:text-slate-400">{p.description}</p> : null}
+                    <div className="mt-2 flex gap-1 overflow-hidden" aria-hidden>
+                      {p.items.slice(0, 8).map((it) =>
+                        it.thumb ? (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img
+                            key={it.id}
+                            {...preview.bind({ key: it.id, name: it.mediaName, detail: whatIs(it), media: it.thumb })}
+                            src={`/api/signage/media/${it.thumb.id}/thumb`}
+                            alt=""
+                            draggable={false}
+                            className="h-18 w-32 shrink-0 rounded-sm object-cover"
+                            loading="lazy"
+                          />
+                        ) : (
+                          <span key={it.id} className="h-18 w-32 shrink-0 rounded-sm bg-slate-200 dark:bg-slate-800" />
+                        ),
+                      )}
+                    </div>
+                    {p.warnings.length ? <p className="mt-2 text-sm text-amber-800 dark:text-amber-300">{p.warnings[0]}</p> : null}
+                  </li>
+                ))}
+              </ul>
+            </section>
+          );
+        })}
+      </div>
     );
 
   return (
@@ -206,6 +244,7 @@ function Playlists() {
           </div>
         </div>
       )}
+      {preview.card}
       {adding ? <NewPlaylistModal folders={folders} folder={mayChange(here) ? here : null} only={only} onClose={() => setAdding(false)} /> : null}
       {folderForm ? (
         <FolderModal

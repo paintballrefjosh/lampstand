@@ -42,16 +42,17 @@ test("signage: a viewer's group is given a screen and a folder, and changes only
   const undo: Array<() => Promise<unknown>> = [];
   const later = (method: "delete" | "post", path: string) => undo.unshift(() => page.request[method](path));
   try {
-    const youth = await post("/api/signage/screens", { name: `[e2e] Youth ${STAMP}` });
-    later("delete", `/api/signage/screens/${youth.id}`);
-    const foyer = await post("/api/signage/screens", { name: `[e2e] Foyer ${STAMP}` });
-    later("delete", `/api/signage/screens/${foyer.id}`);
     const folder = await post("/api/signage/playlist-folders", { name: `[e2e] Folder ${STAMP}` });
     later("delete", `/api/signage/playlist-folders/${folder.id}`);
     const own = await post("/api/signage/playlists", { name: `[e2e] Own ${STAMP}` });
     later("delete", `/api/signage/playlists/${own.id}`);
     const other = await post("/api/signage/playlists", { name: `[e2e] Other ${STAMP}` });
     later("delete", `/api/signage/playlists/${other.id}`);
+    // Made after the playlists, so removed before them: a playlist in a schedule entry cannot be deleted, and the entry goes with its screen.
+    const youth = await post("/api/signage/screens", { name: `[e2e] Youth ${STAMP}` });
+    later("delete", `/api/signage/screens/${youth.id}`);
+    const foyer = await post("/api/signage/screens", { name: `[e2e] Foyer ${STAMP}` });
+    later("delete", `/api/signage/screens/${foyer.id}`);
 
     const user = await post("/api/v1/users", { email: VIEWER.email, displayName: "Areas Viewer", password: VIEWER.password, sendInvite: false, sendWelcomeEmail: false, mustChangePassword: false });
     later("post", `/api/v1/users/${user.id}/hard-delete`);

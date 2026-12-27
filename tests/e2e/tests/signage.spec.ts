@@ -132,6 +132,8 @@ test("signage: every page of the module, its forms and its own settings pages", 
     const search = page.getByRole("searchbox", { name: "Search playlists" });
     const found = page.getByRole("link", { name: PLAYLIST, exact: true });
     await expect(found).toBeVisible();
+    // The test screen falls back to it, so it is with the active ones.
+    await expect(page.getByRole("region", { name: /^Active/ }).getByRole("link", { name: PLAYLIST, exact: true })).toBeVisible();
     await search.fill("no playlist has this name");
     await expect(page.getByText("Nothing matches.")).toBeVisible();
     await search.fill(PLAYLIST.toUpperCase());
@@ -202,7 +204,7 @@ test("signage: the folder tree, moving media by drag and drop, and a playlist th
   expect(up.status()).toBeLessThan(300);
   const media = await up.json();
   const playlist = await (await api.post("/api/signage/playlists", { data: { name: `[e2e] Tree ${STAMP}` } })).json();
-  const items = async () => (await (await api.get(`/api/signage/playlists/${playlist.id}`)).json()).items as Array<{ durationS: number | null; folderId: string | null }>;
+  const items = async () => (await (await api.get(`/api/signage/playlists/${playlist.id}`)).json()).items as Array<{ durationS: number | null; folderId: string | null; enabled: boolean }>;
   const folderOf = async () => ((await (await api.get("/api/signage/media")).json()) as Array<{ id: string; folderId: string | null }>).find((m) => m.id === media.id)!.folderId;
   try {
     await page.goto("/signage/media");
@@ -240,6 +242,9 @@ test("signage: the folder tree, moving media by drag and drop, and a playlist th
     await page.getByRole("button", { name: "Add media from library" }).click();
     await page.getByRole("list", { name: "Files" }).getByText(media.name).click();
     await page.getByRole("button", { name: "Add 1" }).click();
+    // Saving takes away the "nothing plays" warning above the list, which moves the rows: wait for that before pointing at one.
+    await expect.poll(async () => (await items()).length).toBe(2);
+    await expect(page.getByText(/Nothing in this playlist plays today/)).toHaveCount(0);
     const small = page.locator(`main ol img[src*="${media.id}"]`);
     await small.hover();
     const large = page.getByTestId("media-preview");
@@ -249,6 +254,13 @@ test("signage: the folder tree, moving media by drag and drop, and a playlist th
     await expect(large).toHaveCount(0);
     await page.getByRole("button", { name: `Remove ${media.name} from the playlist` }).click();
     await expect.poll(async () => (await items()).length).toBe(1);
+
+    // The pill leaves an item out without removing it.
+    await page.getByRole("button", { name: /^Enabled: / }).click();
+    await expect(page.getByRole("button", { name: /^Disabled: / })).toHaveText("Disabled");
+    await expect.poll(async () => (await items())[0]!.enabled).toBe(false);
+    await page.getByRole("button", { name: /^Disabled: / }).click();
+    await expect.poll(async () => (await items())[0]!.enabled).toBe(true);
 
     // A typed time is saved without leaving the field, and survives a reload.
     await page.getByLabel("Picture time (s)").fill("12");

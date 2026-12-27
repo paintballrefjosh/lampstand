@@ -764,7 +764,11 @@ nothing plays differently and no manifest changes. The Playlists page has no tre
 filters by name as you type, in every folder, and keeps the text for the browser tab (`useSessionText`), so opening a playlist and coming
 back finds the same results; the X, or opening a folder, clears it. A playlist moves by dragging it onto a folder, or by choosing the folder under Edit (keyboard and touch).
 
-In a playlist, resting the mouse on an item's picture for a moment shows it larger (`media-preview.tsx`, the shared `useFollowCard` with
+The page lists playlists in three groups, by name in each (`SignagePlaylist.use`, worked out in `playlist-use.ts`): **Active** (an entry that
+is on shows it now or later, or it is a screen's fallback), **Past** (entries name it, but all are over or switched off) and **Inactive** (no
+entry and no screen). A deleted entry leaves no trace, so a playlist whose only entry was deleted is Inactive.
+
+On both playlist pages, resting the mouse on an item's picture for a moment shows it larger (`media-preview.tsx`, the shared `useFollowCard` with
 a delay): the full stored picture for a picture, the 320 px still for a video, and a folder's first file for a folder.
 
 ## Editing only some screens (2026-12-22)

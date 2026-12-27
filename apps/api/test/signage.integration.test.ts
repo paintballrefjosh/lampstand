@@ -134,6 +134,21 @@ describe.skipIf(!url)("signage against a real database", () => {
     expect(versions).toEqual([5, 6, 7, 8, 9]);
   });
 
+  it("says where each playlist stands: scheduled ahead or a fallback, only in the past, or nowhere", async () => {
+    const mk = async (name: string) => (await content.createPlaylist({ name, description: "", defaultImageDurationS: 8, isAdhoc: false, folderId: null, items: [] }, null)).id;
+    const [first, second, past, fallback, unused] = [await mk("A second"), await mk("B second item"), await mk("C past"), await mk("D fallback"), await mk("E unused")];
+    const screen = await q("INSERT INTO signage_screens (name, fallback_playlist_id) VALUES ('Foyer', $1) RETURNING id", [fallback]);
+    await content.createSchedule(
+      createSignageScheduleSchema.parse({ name: "Sunday", kind: "weekly", daysOfWeek: [7], startTime: "08:00", endTime: "12:00", items: [{ targetType: "all", targetId: null, playlistId: first }, { targetType: "screen", targetId: screen.rows[0].id, playlistId: second }] }),
+      null,
+    );
+    // Over, and written the way the release before entries had items wrote it (no item rows).
+    await q("INSERT INTO signage_schedules (name, kind, target_type, playlist_id, days_of_week, starts_at, ends_at) VALUES ('Old', 'once', 'all', $1, '[]', '2020-01-01', '2020-01-02')", [past]);
+    const by = new Map((await content.listPlaylists()).map((p) => [p.id, p.use]));
+    expect([first, second, past, fallback, unused].map((id) => by.get(id))).toEqual(["active", "active", "past", "active", "unused"]);
+    expect((await content.getPlaylist(past)).use).toBe("past");
+  });
+
   it("compiles again when the site's time zone changes, with nothing marked", async () => {
     const media = await readyImage();
     const list = await content.createPlaylist({ name: "Morning", description: "", defaultImageDurationS: 8, isAdhoc: false, items: [{ mediaId: media, folderId: null, durationS: 10, enabled: true, validFrom: null, validUntil: null }] }, null);

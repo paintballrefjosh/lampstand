@@ -15,7 +15,7 @@ import { FolderSelect } from "../../media-folders";
 import { MediaPicker } from "./media-picker";
 import { PlaylistModal } from "./playlist-modal";
 import { useItemSaving } from "./use-item-saving";
-import { useMediaPreview } from "./media-preview";
+import { useMediaPreview } from "../media-preview";
 
 /** One item being edited. What it looks like (name, picture, state) is read from the library as it is now. */
 interface Row extends SignagePlaylistItemInput {
@@ -170,21 +170,32 @@ export default function SignagePlaylistPage({ params }: { params: Promise<{ id: 
           const shown = d.thumb ? byId.get(d.thumb) : undefined;
           return (
           <li key={r.key} className={`flex flex-wrap items-center gap-3 rounded-md border p-2 ${r.enabled ? "border-slate-300 dark:border-slate-800" : "border-dashed border-slate-300 opacity-80 dark:border-slate-700"}`}>
-            <span className="w-6 text-right text-sm text-slate-500 dark:text-slate-400">{i + 1}</span>
+            <span className="w-6 shrink-0 text-right text-sm text-slate-500 dark:text-slate-400">{i + 1}</span>
             {d.thumb ? (
               // eslint-disable-next-line @next/next/no-img-element
-              <img {...(shown ? preview.bind({ key: r.key, name: d.name, detail: d.detail, media: shown }) : {})} src={`/api/signage/media/${d.thumb}/thumb`} alt="" className="h-15.5 w-26 rounded-sm object-cover" loading="lazy" />
+              <img {...(shown ? preview.bind({ key: r.key, name: d.name, detail: d.detail, media: shown }) : {})} src={`/api/signage/media/${d.thumb}/thumb`} alt="" className="h-20.25 w-36 shrink-0 rounded-sm object-cover" loading="lazy" />
             ) : (
-              <span className="h-15.5 w-26 rounded-sm bg-slate-200 dark:bg-slate-800" aria-hidden />
+              <span className="h-20.25 w-36 shrink-0 rounded-sm bg-slate-200 dark:bg-slate-800" aria-hidden />
             )}
             <div className="min-w-32 flex-1">
               <p className="flex items-center gap-1 text-sm font-medium text-slate-900 dark:text-slate-100">
                 {r.folderId ? <Folder className="h-4 w-4 shrink-0" aria-hidden /> : null}
-                <span className="truncate">{d.name}</span>
+                <span className="line-clamp-2 break-words">{d.name}</span>
               </p>
               <p className={`text-xs ${d.empty ? "text-amber-800 dark:text-amber-300" : "text-slate-500 dark:text-slate-400"}`}>{d.detail}</p>
             </div>
-            <label className="block w-28 text-xs text-slate-600 dark:text-slate-300">
+            {/* These columns have fixed widths, and the sound one is there when empty, so they line up from row to row. */}
+            <div className="w-22 shrink-0 text-xs text-slate-600 dark:text-slate-300">
+              {d.kind === "video" || r.folderId ? (
+                <label title={d.silent ? "This video has no sound: it was stored before sound was kept. Upload it again to get it." : undefined}>
+                  <span className="inline-flex items-center gap-1 whitespace-nowrap">
+                    <input type="checkbox" disabled={ro || d.silent} checked={r.sound && !d.silent} onChange={(e) => change((x) => x.map((y) => (y.key === r.key ? { ...y, sound: e.target.checked } : y)))} /> Play sound
+                  </span>
+                  {d.silent ? <span className="block text-slate-500 dark:text-slate-400">(none in file)</span> : null}
+                </label>
+              ) : null}
+            </div>
+            <label className="block w-24 shrink-0 text-xs text-slate-600 dark:text-slate-300">
               {r.folderId ? "Picture time (s)" : "Time (s)"}
               <input
                 type="number"
@@ -198,25 +209,32 @@ export default function SignagePlaylistPage({ params }: { params: Promise<{ id: 
                 onBlur={saving.flush}
               />
             </label>
-            <label className="text-xs text-slate-600 dark:text-slate-300">
+            <label className="block w-35 shrink-0 text-xs text-slate-600 dark:text-slate-300">
               From
               <input type="date" className={inputCls} disabled={ro} value={r.validFrom ?? ""} onChange={(e) => change((x) => x.map((y) => (y.key === r.key ? { ...y, validFrom: e.target.value || null } : y)), true)} onBlur={saving.flush} />
             </label>
-            <label className="text-xs text-slate-600 dark:text-slate-300">
+            <label className="block w-35 shrink-0 text-xs text-slate-600 dark:text-slate-300">
               Until
               <input type="date" className={inputCls} disabled={ro} value={r.validUntil ?? ""} onChange={(e) => change((x) => x.map((y) => (y.key === r.key ? { ...y, validUntil: e.target.value || null } : y)), true)} onBlur={saving.flush} />
             </label>
-            {d.kind === "video" || r.folderId ? (
-              <label className="inline-flex items-center gap-1 text-xs text-slate-600 dark:text-slate-300" title={d.silent ? "This video has no sound: it was stored before sound was kept. Upload it again to get it." : undefined}>
-                <input type="checkbox" disabled={ro || d.silent} checked={r.sound && !d.silent} onChange={(e) => change((x) => x.map((y) => (y.key === r.key ? { ...y, sound: e.target.checked } : y)))} /> Play sound
-                {d.silent ? <span className="text-slate-500 dark:text-slate-400"> (none in file)</span> : null}
-              </label>
-            ) : null}
-            <label className="inline-flex items-center gap-1 text-xs text-slate-600 dark:text-slate-300">
-              <input type="checkbox" disabled={ro} checked={r.enabled} onChange={(e) => change((x) => x.map((y) => (y.key === r.key ? { ...y, enabled: e.target.checked } : y)))} /> On
-            </label>
+            <div className="flex w-20 shrink-0 justify-center">
+              <button
+                type="button"
+                disabled={ro}
+                aria-label={`${r.enabled ? "Enabled" : "Disabled"}: ${d.name}`}
+                title={ro ? undefined : r.enabled ? "Shown on screens. Click to disable it." : "Left out. Click to enable it."}
+                onClick={() => change((x) => x.map((y) => (y.key === r.key ? { ...y, enabled: !y.enabled } : y)))}
+                className={`min-h-[24px] rounded-full px-2.5 py-0.5 text-xs font-medium ${
+                  r.enabled
+                    ? "bg-emerald-100 text-emerald-800 enabled:hover:bg-emerald-200 dark:bg-emerald-900 dark:text-emerald-200 dark:enabled:hover:bg-emerald-800"
+                    : "bg-slate-200 text-slate-700 enabled:hover:bg-slate-300 dark:bg-slate-700 dark:text-slate-200 dark:enabled:hover:bg-slate-600"
+                }`}
+              >
+                {r.enabled ? "Enabled" : "Disabled"}
+              </button>
+            </div>
             {!ro ? (
-              <div className="flex gap-1">
+              <div className="flex shrink-0 gap-1">
                 <button type="button" className={btnCls} disabled={i === 0} onClick={() => move(i, -1)} aria-label={`Move ${d.name} up`}>
                   <ArrowUp className="h-4 w-4" aria-hidden />
                 </button>

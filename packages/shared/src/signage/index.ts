@@ -7,3 +7,4 @@ export * from "./schedule-rules";
 export * from "./folders";
 export * from "./access";
 export * from "./floorplan";
+export * from "./playlist-use";
