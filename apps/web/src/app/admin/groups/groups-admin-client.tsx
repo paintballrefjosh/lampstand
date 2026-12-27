@@ -1,5 +1,6 @@
 "use client";
 
+import { apiMessage } from "@/lib/api-message";
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { ChevronDown, Lock, Plus, Search, Trash2, ShieldCheck, UsersRound, X } from "lucide-react";
@@ -67,7 +68,7 @@ export function GroupsAdminClient({
         body: JSON.stringify({ name: name.trim(), description: description.trim() || null }),
       });
       if (!r.ok) {
-        setErr(`Create failed (${r.status})`);
+        setErr(await apiMessage(r, "Create failed"));
         return;
       }
       setName("");
@@ -290,7 +291,7 @@ function GroupDrawer({
     if (r.ok) {
       const u = users.find((x) => x.id === userId);
       if (u && members) setMembers([...members, u]);
-    } else onError(`Add failed (${r.status})`);
+    } else onError(await apiMessage(r, "Add failed"));
   }
   async function removeMember(userId: string) {
     const r = await fetch(`/api/groups/${group.id}/members/${userId}`, {
@@ -298,7 +299,7 @@ function GroupDrawer({
       credentials: "same-origin",
     });
     if (r.ok && members) setMembers(members.filter((m) => m.id !== userId));
-    else if (!r.ok) onError(`Remove failed (${r.status})`);
+    else if (!r.ok) onError(await apiMessage(r, "Remove failed"));
   }
 
   async function save() {

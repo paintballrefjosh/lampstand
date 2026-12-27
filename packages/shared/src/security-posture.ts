@@ -131,7 +131,7 @@ export function evaluatePosture(f: PostureFacts): PostureReport {
       title: `${plural(f.admins.withoutTotp, "administrator")} without two-factor`,
       severity: "warn",
       detail: enforced
-        ? "Two-factor is required, but these people have not set it up yet: they can read but not change anything until they do."
+        ? "Two-factor is required, but these people have not set it up yet: they see only the setup screen until they do."
         : `Of ${f.admins.total} administrators. Turn on "Require two-factor for administrators" so a stolen password is not enough.`,
       fix: { label: "Sign-in settings", href: "/admin/settings/auth" },
     });
@@ -139,7 +139,7 @@ export function evaluatePosture(f: PostureFacts): PostureReport {
   if (f.users.total > f.admins.total) {
     const others = f.users.withoutTotp - f.admins.withoutTotp;
     if (f.requireTotpAll) {
-      add({ id: "user-two-factor", title: "Two-factor is required for everyone", severity: "ok", detail: "Anyone without it is asked to set it up before they can change anything." });
+      add({ id: "user-two-factor", title: "Two-factor is required for everyone", severity: "ok", detail: "Anyone without it is asked to set it up before they can use the site." });
     } else if (others > 0) {
       add({
         id: "user-two-factor",

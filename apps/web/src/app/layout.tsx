@@ -5,6 +5,7 @@ import "./globals.css";
 import { SkipLink } from "@/components/skip-link";
 import { ThemeProvider } from "@/components/theme-provider";
 import { Footer } from "@/components/footer";
+import { TotpSetup } from "@/components/totp-setup";
 import { ServiceWorkerRegistrar } from "@/components/sw-registrar";
 import { auth, type PageWidth } from "@/lib/auth";
 import { apiJson } from "@/lib/api";
@@ -70,9 +71,11 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
   // per render keeps it always current; fall back to the session then standard.
   let width: PageWidth | undefined;
   let widthPx: number | null = null;
+  let totpSetup = false;
   if (session?.user) {
     try {
-      const me = await apiJson<{ pageWidth?: PageWidth; pageWidthPx?: number | null }>("/api/v1/me");
+      const me = await apiJson<{ pageWidth?: PageWidth; pageWidthPx?: number | null; totpSetupRequired?: boolean }>("/api/v1/me");
+      totpSetup = me.totpSetupRequired === true;
       width = me.pageWidth;
       widthPx = typeof me.pageWidthPx === "number" ? me.pageWidthPx : null;
     } catch {
@@ -105,7 +108,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
       <body className="flex min-h-screen flex-col">
         <ThemeProvider nonce={nonce} defaultTheme={colorTheme}>
           <SkipLink />
-          <div className="flex-1">{children}</div>
+          <div className="flex-1">{totpSetup ? <TotpSetup email={session?.user?.email ?? ""} /> : children}</div>
           <Footer />
           <ServiceWorkerRegistrar />
         </ThemeProvider>

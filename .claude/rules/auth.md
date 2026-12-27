@@ -1,7 +1,7 @@
 ---
 paths:
   - "apps/api/src/{auth,auth-tokens,api-tokens,users,groups,security-posture}/**"
-  - "apps/web/src/components/{presence-beat,proxy-test}.tsx"
+  - "apps/web/src/components/{presence-beat,proxy-test,totp-setup}.tsx"
   - "apps/web/src/app/api/presence/**"
   - "apps/web/src/lib/{auth,db,db-schema,signin-failure,signin-failure.test}.ts"
   - "apps/web/src/proxy.ts"
@@ -13,7 +13,7 @@ paths:
   - "packages/shared/src/schemas/{api-token,user,group}.ts"
   - "apps/api/src/db/schema/{users,groups,sessions,api-tokens,auth-tokens,roles}.ts"
   - "infra/caddy/Caddyfile"
-  - "apps/api/test/{auth,api-token,oauth,session,client-ip,proxy-test,request-origin,security-posture,user-agent,must-change}*"
+  - "apps/api/test/{auth,api-token,oauth,session,client-ip,proxy-test,request-origin,security-posture,user-agent,must-change,totp,otp,last-admin}*"
   - "tests/smoke/api-tokens.mjs"
   - "tests/e2e/tests/{00-auth,security,tokens}*"
   - "apps/api/src/main.ts"
@@ -195,9 +195,12 @@ table can require it:
 - `auth.require_totp_admin` — every member of the `admin` group must enroll.
 - `auth.require_totp_all` — every signed-in user must enroll.
 
-Both default to **off**. When on, the `SessionGuard` lets affected users
-authenticate and read (GETs pass) but refuses all mutating requests until
-they complete `/auth/totp/enroll` + `/auth/totp/confirm`. Recovery: a user with
+Both default to **off**. When on, an affected person can sign in but the API refuses everything, reads included (until 2026-12-27 reads
+passed, so a stolen password alone could read it all), until they complete `/auth/totp/enroll` + `/auth/totp/confirm`. The rule and its short
+allowlist are `auth/totp-policy.ts` (`GET /me`, the setup, ending the own session); the realtime gateway refuses them a socket too, as it
+does someone with a password to change. `GET /me` says `totpSetupRequired` (false while a new password or an approval comes first) and the
+root layout then draws `components/totp-setup.tsx` in place of every page; the top bar reloads a tab that was already open. API tokens are not
+held to it. The code before the current one is accepted as well (`auth/otp.ts`). Tests: `totp-policy.test.ts`, `otp.test.ts`. Recovery: a user with
 recovery codes signs in with one (single use); an admin can remove someone's 2FA at
 `/admin/users` (Manage > Two-factor, `POST /users/:id/totp/reset`, which also signs them out everywhere).
 The TOTP secret is stored encrypted (`enc:v1:` like other secrets; a plaintext row is encrypted on first read), so a
@@ -261,6 +264,11 @@ provider can take an address is `externalSignInOptions` (same file), used by the
 refuses an account nothing could open; a new provider or sign-in limit is added there too. `create` gives an account with no chosen group the default one.
 Tests: `oauth-policy.test.ts` (`mayLinkByEmail`, `externalSignInOptions`), `oauth-link.integration.test.ts`
 (CockroachDB and YugabyteDB).
+
+**The last administrator stays:** a change that could take admin rights from someone (disable, reject, delete, their groups, group members)
+runs through `keepingAnAdmin` (`auth/admin-guard.ts`): one transaction that locks the admin group's row and is undone with a 409 when no
+approved, enabled, undeleted member would be left. A new such change goes through it. Replacing a set of rows (a person's groups, a group's
+module access, a page's access list) uses `inTransaction` from the same file. Test: `last-admin.integration.test.ts`.
 
 **Soft delete:** `DELETE /users/:id` tombstones the row (`deleted_at`,
 `is_active=false`) but keeps authored content + audit attribution;

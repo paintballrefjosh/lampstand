@@ -51,7 +51,7 @@ export default async function SecurityPage() {
           </h2>
           <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
             Use an authenticator app (1Password, Authy, Google Authenticator, etc.)
-            to generate a 6-digit code at sign-in. Required for administrators.
+            to generate a 6-digit code at sign-in.
           </p>
           <div className="mt-4">
             <TotpPanel initialEnabled={enabled} />

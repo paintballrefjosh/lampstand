@@ -3,6 +3,7 @@ import { eq, asc, and, isNull } from "drizzle-orm";
 import { DB, type Db } from "../db/db.module";
 import { groups, groupMemberships, groupModuleAccess, users } from "../db/schema";
 import { AuthService } from "../auth/auth.service";
+import { inTransaction, keepingAnAdmin } from "../auth/admin-guard";
 import {
   MODULES,
   findModule,
@@ -85,9 +86,9 @@ export class GroupsService {
   }
 
   async removeMember(groupId: string, userId: string) {
-    await this.db
-      .delete(groupMemberships)
-      .where(and(eq(groupMemberships.groupId, groupId), eq(groupMemberships.userId, userId)));
+    await keepingAnAdmin(this.db, userId, (tx) =>
+      tx.delete(groupMemberships).where(and(eq(groupMemberships.groupId, groupId), eq(groupMemberships.userId, userId))),
+    );
     this.auth.invalidateUser(userId);
     return { ok: true };
   }
@@ -132,12 +133,11 @@ export class GroupsService {
       }
       insertable.push({ moduleKey, tier });
     }
-    await this.db.delete(groupModuleAccess).where(eq(groupModuleAccess.groupId, groupId));
-    if (insertable.length) {
-      await this.db
-        .insert(groupModuleAccess)
-        .values(insertable.map((r) => ({ groupId, moduleKey: r.moduleKey, tier: r.tier })));
-    }
+    // All or nothing: a failure between the two used to leave the group with no access at all.
+    await inTransaction(this.db, async (tx) => {
+      await tx.delete(groupModuleAccess).where(eq(groupModuleAccess.groupId, groupId));
+      if (insertable.length) await tx.insert(groupModuleAccess).values(insertable.map((r) => ({ groupId, moduleKey: r.moduleKey, tier: r.tier })));
+    });
     // Every member of this group now resolves to a different permission set.
     this.auth.invalidateAllUsers();
     return { ok: true };

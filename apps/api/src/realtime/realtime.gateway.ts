@@ -14,6 +14,9 @@ import { decode } from "@auth/core/jwt";
 import { originMatchesRequest, parseOriginList } from "@lampstand/shared";
 import { eq } from "drizzle-orm";
 import { AuthService } from "../auth/auth.service";
+import type { AuthenticatedUser } from "../auth/current-user.decorator";
+import { loadTotpFlags, totpSetupRequired } from "../auth/totp-policy";
+import { SettingsService } from "../settings/settings.service";
 import { DB, type Db } from "../db/db.module";
 import { tickets } from "../db/schema";
 import { sessionIdOf, sessionIsCurrent, sessionVersionOf } from "../auth/session-version";
@@ -116,7 +119,13 @@ export class RealtimeGateway implements OnGatewayInit, OnGatewayConnection, OnGa
     @Inject(DB) private readonly db: Db,
     @Inject(AuthService) private readonly auth: AuthService,
     private readonly bus: ClusterBus,
+    @Inject(SettingsService) private readonly settings: SettingsService,
   ) {}
+
+  /** Someone the API refuses everything (a password to change, two-factor to set up) gets no live events either. */
+  private async mayConnect(user: AuthenticatedUser): Promise<boolean> {
+    return !user.mustChangePassword && !totpSetupRequired(user, await loadTotpFlags(this.settings));
+  }
 
   /**
    * Authenticate during the handshake, NOT in handleConnection. The
@@ -174,7 +183,7 @@ export class RealtimeGateway implements OnGatewayInit, OnGatewayConnection, OnGa
         const userId = socket.data.userId as string | undefined;
         const user = userId ? await this.auth.loadUserById(userId) : null;
         const sid = socket.data.sessionId as string | null | undefined;
-        if (!user || user.sessionVersion !== (socket.data.sessionVersion as number | undefined ?? 0) || (sid && user.revokedSessions.includes(sid))) {
+        if (!user || !(await this.mayConnect(user)) || user.sessionVersion !== (socket.data.sessionVersion as number | undefined ?? 0) || (sid && user.revokedSessions.includes(sid))) {
           socket.disconnect(true);
           continue;
         }
@@ -203,7 +212,7 @@ export class RealtimeGateway implements OnGatewayInit, OnGatewayConnection, OnGa
         const decoded = await decode({ token, secret, salt: name });
         if (typeof decoded?.sub === "string") {
           const user = await this.auth.loadUserById(decoded.sub);
-          if (user && sessionIsCurrent(decoded as { sv?: unknown; sid?: unknown }, user)) {
+          if (user && sessionIsCurrent(decoded as { sv?: unknown; sid?: unknown }, user) && (await this.mayConnect(user))) {
             return {
               userId: user.id,
               permissions: user.permissions,

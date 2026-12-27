@@ -9,6 +9,7 @@ import { isReadMethod } from "./api-token-scope";
 import { sessionIdOf, sessionIsCurrent } from "./session-version";
 import { SessionsService } from "./sessions.service";
 import { AuthService } from "./auth.service";
+import { enforceTotpSetup, loadTotpFlags } from "./totp-policy";
 import type { AuthenticatedUser } from "./current-user.decorator";
 import { SettingsService } from "../settings/settings.service";
 
@@ -55,56 +56,6 @@ function enforceApproval(user: AuthenticatedUser, req: { method?: string; url?: 
   const path = pathWithoutApiPrefix(req.url || "/");
   if (path === "/me" && (method === "GET" || method === "HEAD")) return;
   throw new ForbiddenException("Account pending approval");
-}
-
-/**
- * Block API access for any user who *must* have TOTP enrolled but doesn't.
- * Both knobs (`auth.require_totp_admin`, `auth.require_totp_all`) default to
- * off, so this only kicks in when an operator has flipped one on. When it
- * does kick in we still allow the TOTP enrollment + confirmation endpoints
- * through so the affected user can finish enrolling without an admin's help.
- */
-function enforceTotpEnrollment(
-  user: AuthenticatedUser,
-  req: { method?: string; url?: string },
-  flags: { requireAdmin: boolean; requireAll: boolean },
-): void {
-  if (user.totpEnabled) return;
-  const isAdmin = user.groups.includes("admin");
-  const required = flags.requireAll || (flags.requireAdmin && isAdmin);
-  if (!required) return;
-  const method = (req.method || "GET").toUpperCase();
-  // Reads pass: pages can still render the "enroll TOTP" prompt and the
-  // /me endpoint that drives it. Only mutations are blocked.
-  if (method === "GET" || method === "HEAD" || method === "OPTIONS") return;
-  const path = pathWithoutApiPrefix(req.url || "/");
-  if (path === "/auth/totp/enroll" || path === "/auth/totp/confirm") return;
-  throw new ForbiddenException("TOTP enrollment required");
-}
-
-/**
- * Tiny in-memory cache for the two TOTP-required flags. Reads twice per
- * authenticated request would mean hundreds of avoidable DB lookups under
- * normal browsing; settings are edited rarely so a short TTL is fine.
- * A broader settings cache is on the perf roadmap — when that lands, drop
- * this and read through the central cache instead.
- */
-const AUTH_FLAG_TTL_MS = 30_000;
-let authFlagCache: { at: number; requireAdmin: boolean; requireAll: boolean } | null = null;
-
-async function loadAuthFlags(settings: SettingsService): Promise<{ requireAdmin: boolean; requireAll: boolean }> {
-  const now = Date.now();
-  if (authFlagCache && now - authFlagCache.at < AUTH_FLAG_TTL_MS) {
-    return { requireAdmin: authFlagCache.requireAdmin, requireAll: authFlagCache.requireAll };
-  }
-  const [admin, all] = await Promise.all([
-    settings.get("auth.require_totp_admin"),
-    settings.get("auth.require_totp_all"),
-  ]);
-  const requireAdmin = admin === true;
-  const requireAll = all === true;
-  authFlagCache = { at: now, requireAdmin, requireAll };
-  return { requireAdmin, requireAll };
 }
 
 /**
@@ -224,7 +175,7 @@ export class SessionGuard implements CanActivate {
           // request fell through to a misleading 401 "No valid session".
           enforceApproval(user, req);
           enforceMustChangePassword(user, req);
-          enforceTotpEnrollment(user, req, await loadAuthFlags(this.settings));
+          enforceTotpSetup(user, req, await loadTotpFlags(this.settings));
           return true;
         }
       }

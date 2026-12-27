@@ -10,9 +10,11 @@ import { TopBarNav } from "./topbar-nav";
 import type { AlertPage } from "./nav-dropdown";
 import { UserMenu } from "./user-menu";
 import { CommandPalette } from "./command-palette";
+import { ReloadForTotpSetup } from "./totp-setup";
 import { AssistantPanel } from "./assistant-panel";
 
 interface MePayload {
+  totpSetupRequired?: boolean;
   access?: Record<string, "user" | "moderator" | "admin">;
 }
 
@@ -47,9 +49,11 @@ export async function TopBar({
   // settings table via a public endpoint so the brand updates the moment
   // an admin saves a new value at /admin/settings/site.
   let access: Record<string, "user" | "moderator" | "admin"> = {};
+  let totpSetup = false;
   if (session?.user && !kiosk) {
     const me = await apiJson<MePayload>("/api/v1/me").catch(() => null);
     access = me?.access ?? {};
+    totpSetup = me?.totpSetupRequired === true;
   }
   // What each page reports for the menu's dots and lists (apps/api/src/nav-alerts): only the pages this person may read;
   // null when it could not be fetched.
@@ -72,6 +76,7 @@ export async function TopBar({
       className={`${stickyHeader ? "sticky top-0 print:static" : "relative"} z-40 ${APPEARANCE_CLASSES[appearance]}`}
       data-appearance={appearance}
     >
+      {totpSetup ? <ReloadForTotpSetup /> : null}
       {/* One wrapping row. Phones: brand and the user menu, then the nav, then search, each on
           its own line. sm: search moves up beside the user menu. md and up: brand, nav, then
           search and the user menu on the right, as before. */}
