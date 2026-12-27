@@ -1558,6 +1558,12 @@ async function main() {
     const body = await res.json();
     assert(body.enabled === false, `enabled=${body.enabled}`);
   });
+  await test("GET /api/v1/me says whether two-factor must be set up first", async () => {
+    const { res } = await fetchWithCookies("/api/v1/me", {}, jar);
+    const body = await res.json();
+    // This suite could not have got this far if the test user were held to the setup screen.
+    assert(body.totpSetupRequired === false, `totpSetupRequired=${body.totpSetupRequired}`);
+  });
 
   let totpSecret = null;
   await test("POST /api/v1/auth/totp/enroll returns otpauth + qr svg", async () => {

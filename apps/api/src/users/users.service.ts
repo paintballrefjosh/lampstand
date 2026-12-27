@@ -10,6 +10,7 @@ import {
   totpSecrets,
 } from "../db/schema";
 import { AuthService } from "../auth/auth.service";
+import { keepingAnAdmin, type Tx } from "../auth/admin-guard";
 import { SettingsService } from "../settings/settings.service";
 import { NotificationsService } from "../notifications/notifications.service";
 import { MailerService } from "../mailer/mailer.service";
@@ -241,16 +242,18 @@ export class UsersService {
   }
 
   async update(id: string, input: { displayName?: string; isActive?: boolean; image?: string | null }) {
-    const [row] = await this.db
-      .update(users)
-      .set({
-        ...(input.displayName !== undefined ? { name: input.displayName } : {}),
-        ...(input.isActive !== undefined ? { isActive: input.isActive } : {}),
-        ...(input.image !== undefined ? { image: input.image } : {}),
-        updatedAt: new Date(),
-      })
-      .where(eq(users.id, id))
-      .returning();
+    const change = (db: Db | Tx) =>
+      db
+        .update(users)
+        .set({
+          ...(input.displayName !== undefined ? { name: input.displayName } : {}),
+          ...(input.isActive !== undefined ? { isActive: input.isActive } : {}),
+          ...(input.image !== undefined ? { image: input.image } : {}),
+          updatedAt: new Date(),
+        })
+        .where(eq(users.id, id))
+        .returning();
+    const [row] = input.isActive === false ? await keepingAnAdmin(this.db, id, change) : await change(this.db);
     if (!row) throw new NotFoundException("User not found");
     this.auth.invalidateUser(id);
     return row;
@@ -266,11 +269,9 @@ export class UsersService {
    * existing is_active gates lock the account out immediately.
    */
   async delete(id: string) {
-    const [row] = await this.db
-      .update(users)
-      .set({ deletedAt: new Date(), isActive: false, updatedAt: new Date() })
-      .where(eq(users.id, id))
-      .returning();
+    const [row] = await keepingAnAdmin(this.db, id, (tx) =>
+      tx.update(users).set({ deletedAt: new Date(), isActive: false, updatedAt: new Date() }).where(eq(users.id, id)).returning(),
+    );
     if (!row) throw new NotFoundException("User not found");
     this.auth.invalidateUser(id);
     return row;
@@ -504,15 +505,14 @@ export class UsersService {
     }
   }
 
-  /** Replace the user's group memberships with the given list (by group id). */
+  /** Replace the user's group memberships with the given list (by group id), all or nothing. */
   async setGroups(userId: string, groupIds: string[]): Promise<{ ok: true }> {
     await this.getById(userId);
-    await this.db.delete(groupMemberships).where(eq(groupMemberships.userId, userId));
-    if (groupIds.length) {
-      await this.db
-        .insert(groupMemberships)
-        .values(groupIds.map((groupId) => ({ groupId, userId })));
-    }
+    await keepingAnAdmin(this.db, userId, async (tx) => {
+      await tx.delete(groupMemberships).where(eq(groupMemberships.userId, userId));
+      const ids = [...new Set(groupIds)];
+      if (ids.length) await tx.insert(groupMemberships).values(ids.map((groupId) => ({ groupId, userId })));
+    });
     this.auth.invalidateUser(userId);
     return { ok: true };
   }

@@ -11,7 +11,7 @@ function gatewayWithTicketOwner(owner: string | null) {
     where: () => chain,
     limit: async () => (owner ? [{ createdBy: owner }] : []),
   };
-  return new RealtimeGateway(chain as never, {} as never, {} as never);
+  return new RealtimeGateway(chain as never, {} as never, {} as never, {} as never);
 }
 
 describe("RealtimeGateway.mayJoin", () => {

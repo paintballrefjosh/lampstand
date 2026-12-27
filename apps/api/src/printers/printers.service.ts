@@ -315,9 +315,13 @@ export class PrintersService implements OnModuleInit {
     let typed = opts.community?.trim() ?? "";
     if (typed === DEVICE_SECRET_PLACEHOLDER) {
       const [row] = opts.printerId
-        ? await this.db.select({ snmpCommunity: printers.snmpCommunity }).from(printers).where(eq(printers.id, opts.printerId)).limit(1)
+        ? await this.db.select({ host: printers.host, snmpPort: printers.snmpPort, snmpCommunity: printers.snmpCommunity }).from(printers).where(eq(printers.id, opts.printerId)).limit(1)
         : [];
       if (!row) return { ok: false, message: "Type the community to test it." };
+      // The saved community goes only to the address it was saved for: anyone who may test could otherwise have it sent to theirs.
+      if (row.host.trim().toLowerCase() !== opts.host.trim().toLowerCase() || row.snmpPort !== port) {
+        return { ok: false, message: "This is not the address the community was saved for. Type the community to test it here, or save the printer first." };
+      }
       try {
         typed = openDeviceSecret(row.snmpCommunity, "SNMP community") ?? "";
       } catch (err) {

@@ -1,5 +1,6 @@
 "use client";
 
+import { apiMessage } from "@/lib/api-message";
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { externalSignInOptions, type ExternalProviderFacts } from "@lampstand/shared";
@@ -92,7 +93,7 @@ export function UsersAdminClient({
     if (r.ok) {
       setUsers((prev) => prev.map((x) => (x.id === u.id ? { ...x, isActive: next } : x)));
     } else {
-      setErr(`Update failed (${r.status})`);
+      setErr(await apiMessage(r, "Update failed"));
     }
   }
 
@@ -106,7 +107,7 @@ export function UsersAdminClient({
         prev.map((x) => (x.id === u.id ? { ...x, approvalStatus: "approved" } : x)),
       );
     } else {
-      setErr(`Approve failed (${r.status})`);
+      setErr(await apiMessage(r, "Approve failed"));
     }
   }
 
@@ -129,7 +130,7 @@ export function UsersAdminClient({
         ),
       );
     } else {
-      setErr(`Reject failed (${r.status})`);
+      setErr(await apiMessage(r, "Reject failed"));
     }
   }
 
@@ -143,7 +144,7 @@ export function UsersAdminClient({
         prev.map((x) => (x.id === u.id ? { ...x, deletedAt: null, isActive: true } : x)),
       );
     } else {
-      setErr(`Restore failed (${r.status})`);
+      setErr(await apiMessage(r, "Restore failed"));
     }
   }
 
@@ -734,7 +735,7 @@ function ManageDrawer({
       const results = await Promise.all(calls);
       const failed = results.find((r) => !r.ok);
       if (failed) {
-        onError(`Save failed (${failed.status})`);
+        onError(await apiMessage(failed, "Save failed"));
         return;
       }
       onClose();

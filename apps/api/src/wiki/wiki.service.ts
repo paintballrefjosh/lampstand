@@ -8,6 +8,7 @@ import {
 } from "@nestjs/common";
 import { and, asc, desc, eq, ilike, inArray, isNull, ne, or, sql, type SQL } from "drizzle-orm";
 import { DB, type Db } from "../db/db.module";
+import { inTransaction } from "../auth/admin-guard";
 import {
   wikiPages,
   wikiPageAcl,
@@ -762,9 +763,10 @@ export class WikiService {
 
   /** Saves the page's list as `normaliseWikiAcl` reads it: one row per group, and a public page keeps only its edit grants. */
   private async replaceAcl(pageId: string, visibility: WikiVisibility, acl: WikiAclEntry[]) {
-    await this.db.delete(wikiPageAcl).where(eq(wikiPageAcl.pageId, pageId));
     const rows = normaliseWikiAcl(visibility, acl);
-    if (!rows.length) return;
-    await this.db.insert(wikiPageAcl).values(rows.map(({ groupId, canEdit }) => ({ pageId, groupId, canEdit })));
+    await inTransaction(this.db, async (tx) => {
+      await tx.delete(wikiPageAcl).where(eq(wikiPageAcl.pageId, pageId));
+      if (rows.length) await tx.insert(wikiPageAcl).values(rows.map(({ groupId, canEdit }) => ({ pageId, groupId, canEdit })));
+    });
   }
 }

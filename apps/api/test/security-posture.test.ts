@@ -49,7 +49,7 @@ describe("security posture", () => {
     expect(off.title).toBe("2 administrators without two-factor");
     expect(off.detail).toContain("Require two-factor");
     const on = byId(evaluatePosture(facts({ admins: { total: 3, withoutTotp: 1 } })), "admin-two-factor")!;
-    expect(on.detail).toContain("can read but not change");
+    expect(on.detail).toContain("see only the setup screen");
   });
 
   it("other accounts without two-factor are only a note, and nothing once it is required of everyone", () => {

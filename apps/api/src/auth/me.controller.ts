@@ -2,6 +2,7 @@ import { Controller, Get, Put, Post, Patch, Delete, Param, Query, Body, BadReque
 import { and, eq, ne, sql } from "drizzle-orm";
 import { z } from "zod";
 import { NOTIFICATION_KINDS, TICKET_PRIORITIES, type TicketSlaMap } from "@lampstand/shared";
+import { loadTotpFlags, totpSetupRequired } from "./totp-policy";
 import { CurrentUser, SessionId, type AuthenticatedUser } from "./current-user.decorator";
 import { SessionsService } from "./sessions.service";
 import { IdentitiesService } from "./identities.service";
@@ -84,6 +85,9 @@ export class MeController {
       ...user,
       mustChangePassword: row?.mustChangePassword ?? false,
       approvalStatus: row?.approvalStatus === "pending" ? "pending" : "approved",
+      // The web shows only the two-factor setup screen while this is true. A new password and an approval come first.
+      totpSetupRequired:
+        !row?.mustChangePassword && row?.approvalStatus !== "pending" && totpSetupRequired(user, await loadTotpFlags(this.settings)),
       pageWidth: row?.pageWidth ?? "wide",
       pageWidthPx: row?.pageWidthPx ?? null,
       mutedNotificationKinds: row?.mutedNotificationKinds ?? [],

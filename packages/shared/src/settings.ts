@@ -373,7 +373,7 @@ export const KNOWN_SETTINGS: ReadonlyArray<KnownSetting> = [
     type: "boolean",
     label: "Require 2FA for admins",
     description:
-      "When on, admins who haven't enrolled TOTP can sign in but are forced through /me/totp/enroll before they can use anything else. Off by default — flip on once your admins have phones in hand.",
+      "When on, an admin without two-factor sees only the setup screen after signing in, and can read or change nothing until it is done. Off by default; turn it on once your admins have an authenticator app.",
     defaultValue: false,
     category: "auth",
   },
@@ -382,7 +382,7 @@ export const KNOWN_SETTINGS: ReadonlyArray<KnownSetting> = [
     type: "boolean",
     label: "Require 2FA for all users",
     description:
-      "Same enforcement as the admin toggle but for every signed-in user. Off by default.",
+      "The same for everyone, including shared accounts on tablets and wall displays. Off by default.",
     defaultValue: false,
     category: "auth",
   },

@@ -82,8 +82,8 @@ export class TotpController {
    * Disable TOTP for the calling user. Requires a current valid code so a
    * stolen session can't trivially remove the second factor. If
    * `auth.require_totp_admin` (or `auth.require_totp_all`) is enabled and
-   * applies to this user, the SessionGuard will then refuse mutating
-   * requests until they re-enroll via /auth/totp/enroll.
+   * applies to this user, the SessionGuard will then refuse everything
+   * until they re-enroll via /auth/totp/enroll.
    */
   @Delete()
   async disable(@CurrentUser() user: AuthenticatedUser, @Body() body: unknown) {

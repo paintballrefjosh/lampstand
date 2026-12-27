@@ -5,7 +5,7 @@ import { copyText } from "@/lib/clipboard";
 
 type EnrollResponse = { otpauth: string; qr: string; recoveryCodes: string[] };
 
-export function TotpPanel({ initialEnabled }: { initialEnabled: boolean }) {
+export function TotpPanel({ initialEnabled, onEnabled }: { initialEnabled: boolean; onEnabled?: () => void }) {
   const [enabled, setEnabled] = useState(initialEnabled);
   const [qr, setQr] = useState<string | null>(null);
   const [otpauth, setOtpauth] = useState<string | null>(null);
@@ -62,6 +62,7 @@ export function TotpPanel({ initialEnabled }: { initialEnabled: boolean }) {
       setOtpauth(null);
       setCode("");
       setOk("Two-factor authentication is now enabled.");
+      onEnabled?.();
     } finally {
       setBusy(false);
     }

@@ -226,9 +226,13 @@ export class UpsService implements OnModuleInit {
     let typed = opts.community?.trim() ?? "";
     if (typed === DEVICE_SECRET_PLACEHOLDER) {
       const [row] = opts.upsId
-        ? await this.db.select({ snmpCommunity: upsDevices.snmpCommunity }).from(upsDevices).where(eq(upsDevices.id, opts.upsId)).limit(1)
+        ? await this.db.select({ host: upsDevices.host, snmpPort: upsDevices.snmpPort, snmpCommunity: upsDevices.snmpCommunity }).from(upsDevices).where(eq(upsDevices.id, opts.upsId)).limit(1)
         : [];
       if (!row) return { ok: false, message: "Type the community to test it." };
+      // The saved community goes only to the address it was saved for: anyone who may test could otherwise have it sent to theirs.
+      if (row.host.trim().toLowerCase() !== opts.host.trim().toLowerCase() || row.snmpPort !== (opts.port ?? 161)) {
+        return { ok: false, message: "This is not the address the community was saved for. Type the community to test it here, or save the UPS first." };
+      }
       try {
         typed = openDeviceSecret(row.snmpCommunity, "SNMP community") ?? "";
       } catch (err) {
