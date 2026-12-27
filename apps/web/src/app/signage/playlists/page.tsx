@@ -1,12 +1,13 @@
 "use client";
 
-import { Suspense, useId, useState } from "react";
+import { Suspense, useId, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { FolderPlus, ListVideo, Pencil, Plus, Trash2 } from "lucide-react";
+import { FolderPlus, ListVideo, Pencil, Plus, Search, Trash2, X } from "lucide-react";
 import { mayChangeInSignageFolder, mayChangeSignageFolder, signageFolderChain, signageFolderPath, signageFolderSubtree, type SignageFolder, type SignagePlaylist } from "@lampstand/shared";
 import { PageTitle } from "@/components/page-title";
 import { sendJson } from "@/components/assets-ui";
+import { useSessionText } from "@/lib/use-session-text";
 import { Modal } from "../../monitoring/network-cisco/cisco-ui";
 import { ErrorLine, Forbidden, Label, btnCls, dangerCls, inputCls, primaryCls, seconds, useSignageJson, useSignagePerms } from "../signage-ui";
 import { FolderModal, FolderSelect, PLAYLISTS_TOP } from "../media-folders";
@@ -34,10 +35,10 @@ function Playlists() {
   const folderList = useSignageJson<SignageFolder[]>("playlist-folders");
   const [adding, setAdding] = useState(false);
   const [folderForm, setFolderForm] = useState<SignageFolder | "new" | null>(null);
-  const [filter, setFilter] = useState("");
+  // Kept for the tab: opening a playlist and coming back finds the same results.
+  const [filter, setFilter] = useSessionText("lampstand.signage.playlists.search");
   const [err, setErr] = useState<string | null>(null);
   const [note, setNote] = useState("");
-  const filterId = useId();
   if (forbidden) return <Forbidden />;
 
   const folders = folderList.data ?? [];
@@ -113,9 +114,9 @@ function Playlists() {
               {p.items.slice(0, 8).map((it) =>
                 it.thumbMediaId ? (
                   // eslint-disable-next-line @next/next/no-img-element
-                  <img key={it.id} src={`/api/signage/media/${it.thumbMediaId}/thumb`} alt="" draggable={false} className="h-10 w-16 rounded-sm object-cover" loading="lazy" />
+                  <img key={it.id} src={`/api/signage/media/${it.thumbMediaId}/thumb`} alt="" draggable={false} className="h-13 w-21 shrink-0 rounded-sm object-cover" loading="lazy" />
                 ) : (
-                  <span key={it.id} className="h-10 w-16 rounded-sm bg-slate-200 dark:bg-slate-800" />
+                  <span key={it.id} className="h-13 w-21 shrink-0 rounded-sm bg-slate-200 dark:bg-slate-800" />
                 ),
               )}
             </div>
@@ -127,19 +128,26 @@ function Playlists() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <PageTitle icon={ListVideo}>Playlists</PageTitle>
-        {anyFolder ? (
-          <div className="flex flex-wrap gap-2">
-            <button type="button" className={btnCls} onClick={() => setFolderForm("new")}>
-              <FolderPlus className="h-4 w-4" aria-hidden /> New folder
-            </button>
-            <button type="button" className={primaryCls} onClick={() => setAdding(true)}>
-              <Plus className="h-4 w-4" aria-hidden /> New playlist
-            </button>
-          </div>
-        ) : null}
+      {/* Equal side columns keep the search in the middle of the page; where the three do not fit side by side they stack. */}
+      <div className="@container">
+        <div className="grid items-center gap-3 @4xl:grid-cols-[1fr_20rem_1fr]">
+          <PageTitle icon={ListVideo}>Playlists</PageTitle>
+          <PlaylistSearch value={filter} onChange={setFilter} />
+          {anyFolder ? (
+            <div className="flex flex-wrap gap-2 @4xl:justify-end">
+              <button type="button" className={btnCls} onClick={() => setFolderForm("new")}>
+                <FolderPlus className="h-4 w-4" aria-hidden /> New folder
+              </button>
+              <button type="button" className={primaryCls} onClick={() => setAdding(true)}>
+                <Plus className="h-4 w-4" aria-hidden /> New playlist
+              </button>
+            </div>
+          ) : null}
+        </div>
       </div>
+      <p role="status" className="sr-only">
+        {q && data ? `${rows.length} playlist${rows.length === 1 ? "" : "s"} found` : ""}
+      </p>
       {anyFolder && !perms.write ? <p className="text-sm text-slate-600 dark:text-slate-300">You can see every playlist and change the ones in your own folders.</p> : null}
       <ErrorLine text={err ?? error ?? folderList.error} />
       {folders.length === 0 ? (
@@ -176,7 +184,7 @@ function Playlists() {
                         {f?.name ?? PLAYLISTS_TOP}
                       </span>
                     ) : (
-                      <Link href={hrefOf(f?.id ?? null)} className="text-brand-600 hover:underline dark:text-brand-400">
+                      <Link href={hrefOf(f?.id ?? null)} onClick={() => setFilter("")} className="text-brand-600 hover:underline dark:text-brand-400">
                         {f?.name ?? PLAYLISTS_TOP}
                       </Link>
                     )}
@@ -193,10 +201,6 @@ function Playlists() {
                   </span>
                 ) : null}
               </nav>
-              <div className="w-full max-w-xs">
-                <Label htmlFor={filterId}>Find</Label>
-                <input id={filterId} type="search" className={inputCls} value={filter} onChange={(e) => setFilter(e.target.value)} placeholder="Name, in any folder" />
-              </div>
             </div>
             {list}
           </div>
@@ -217,6 +221,40 @@ function Playlists() {
             void folderList.reload();
           }}
         />
+      ) : null}
+    </div>
+  );
+}
+
+/** Filters by name as it is typed, across every folder. */
+function PlaylistSearch({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+  const input = useRef<HTMLInputElement>(null);
+  return (
+    <div role="search" className="relative mx-auto w-full max-w-xs">
+      <Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500 dark:text-slate-400" aria-hidden />
+      <input
+        ref={input}
+        type="search"
+        aria-label="Search playlists"
+        placeholder="Search playlists"
+        autoComplete="off"
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        className={`${inputCls} pl-9 pr-9 [&::-webkit-search-cancel-button]:hidden`}
+      />
+      {value ? (
+        <button
+          type="button"
+          aria-label="Clear search"
+          title="Clear search"
+          onClick={() => {
+            onChange("");
+            input.current?.focus();
+          }}
+          className="absolute right-1 top-1/2 inline-flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-sm text-slate-500 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-100"
+        >
+          <X className="h-4 w-4" aria-hidden />
+        </button>
       ) : null}
     </div>
   );

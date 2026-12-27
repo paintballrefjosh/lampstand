@@ -129,9 +129,24 @@ test("signage: every page of the module, its forms and its own settings pages", 
     await page.waitForURL("**/signage/schedules");
 
     await page.goto("/signage/playlists");
-    await page.getByRole("link", { name: PLAYLIST, exact: true }).click();
+    const search = page.getByRole("searchbox", { name: "Search playlists" });
+    const found = page.getByRole("link", { name: PLAYLIST, exact: true });
+    await expect(found).toBeVisible();
+    await search.fill("no playlist has this name");
+    await expect(page.getByText("Nothing matches.")).toBeVisible();
+    await search.fill(PLAYLIST.toUpperCase());
+    await axe(page);
+    await found.click();
     await page.waitForURL(`**/signage/playlists/${playlist.id}`);
     await axe(page);
+    // The search is still there on the way back, and the X clears it.
+    await page.getByRole("navigation", { name: "Breadcrumb" }).getByRole("link", { name: "Playlists" }).click();
+    await page.waitForURL("**/signage/playlists");
+    await expect(search).toHaveValue(PLAYLIST.toUpperCase());
+    await page.getByRole("button", { name: "Clear search" }).click();
+    await expect(search).toHaveValue("");
+    await expect(page.getByRole("button", { name: "Clear search" })).toHaveCount(0);
+    await expect(found).toBeVisible();
 
     for (const path of ["/signage/media", "/signage/power"]) {
       await page.goto(path);
@@ -217,6 +232,22 @@ test("signage: the folder tree, moving media by drag and drop, and a playlist th
     await page.getByRole("button", { name: "Add 1" }).click();
     await expect(page.getByText(/empty folder: nothing plays from it/i)).toBeVisible();
     await expect(page.getByText(/the folder .* is empty/i)).toHaveCount(0);
+    await expect.poll(async () => (await items()).length).toBe(1);
+
+    // Resting the mouse on a picture shows it larger; an item with no picture (the empty folder) has nothing to show.
+    const converted = async () => ((await (await api.get("/api/signage/media")).json()) as Array<{ id: string; hasThumb: boolean }>).find((m) => m.id === media.id)?.hasThumb;
+    await expect.poll(converted, { timeout: 30_000 }).toBe(true);
+    await page.getByRole("button", { name: "Add media from library" }).click();
+    await page.getByRole("list", { name: "Files" }).getByText(media.name).click();
+    await page.getByRole("button", { name: "Add 1" }).click();
+    const small = page.locator(`main ol img[src*="${media.id}"]`);
+    await small.hover();
+    const large = page.getByTestId("media-preview");
+    await expect(large.locator('img[src$="/file"]')).toBeVisible();
+    expect((await large.boundingBox())!.width).toBeGreaterThan((await small.boundingBox())!.width * 1.8);
+    await page.getByRole("heading", { level: 1 }).hover();
+    await expect(large).toHaveCount(0);
+    await page.getByRole("button", { name: `Remove ${media.name} from the playlist` }).click();
     await expect.poll(async () => (await items()).length).toBe(1);
 
     // A typed time is saved without leaving the field, and survives a reload.
