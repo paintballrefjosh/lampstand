@@ -21,6 +21,7 @@ paths:
   - "apps/api/src/printers/**"
   - "apps/api/test/fixtures/service-monitoring/**"
   - "apps/api/test/device-secret.test.ts"
+  - "apps/api/test/fiery.test.ts"
   - "packages/shared/src/schemas/alert-channel.ts"
 ---
 
@@ -72,7 +73,10 @@ overview grays the card and says "Disabled"; the host page grays its last readin
 **A host that does not answer** (`infra/host-reachability.ts`, 2026-12-26): when every poll has failed for `HOST_DOWN_AFTER_MS`
 (3 min) the collector opens a `monitor_incident` on the host with `rule_id` `HOST_DOWN_RULE_ID` (`host:down`) and sends
 `infra.alert.opened`; the first good poll resolves it. So acknowledging, escalation, channels, the menu alert and maintenance mode apply.
-Its clock is an entry in `alert_state` beside the threshold rules: code that rewrites `alert_state` keeps entries it does not know.
+Its clock is an entry in `alert_state` beside the threshold rules: code that rewrites `alert_state` keeps the `host:` entries.
+**A threshold rule taken off a host ends its open incident** (2026-12-27; until then it stayed open for ever): on saving
+(`InfraService.closeIncidentsWithoutRule`) and at the next poll (`dropRemovedRules`, also for those older releases left). `host:down` and
+service checks (`svc:...`) are not threshold rules and are left alone. No "resolved" notice goes out. Test: `infra-removed-rule.integration.test.ts`.
 Until then a dead host only turned red on the page. A login the server can no longer decrypt is not "down". Tests:
 `host-reachability.test.ts`, `host-down.integration.test.ts`.
 

@@ -39,12 +39,15 @@ copy_repo() {
       --exclude=./.claude --exclude=tsconfig.tsbuildinfo --exclude='./.install*' --exclude='./.env.bak*' -cf - .) | tar -xf - -C "$1"
 }
 
-# Docker's default address pool can be exhausted on a busy host: give the node's network an explicit subnet.
+# Docker's default address pool can be exhausted on a busy host: give the node's networks explicit subnets.
 ensure_net() {
-  local proj=$1 octet=$2
-  docker network inspect "${proj}_internal" >/dev/null 2>&1 || docker network create \
-    --subnet "10.98.$octet.0/24" --label "com.docker.compose.project=$proj" \
-    --label com.docker.compose.network=internal "${proj}_internal" >/dev/null
+  local proj=$1 octet=$2 net
+  for net in internal database; do
+    docker network inspect "${proj}_$net" >/dev/null 2>&1 || docker network create \
+      --subnet "10.98.$octet.0/24" --label "com.docker.compose.project=$proj" \
+      --label "com.docker.compose.network=$net" "${proj}_$net" >/dev/null
+    octet=$((octet + 50))
+  done
 }
 
 # Answers every node shares: its own project, images and local object-store metadata.
@@ -229,7 +232,7 @@ CFG
         (cd "$d" && COMPOSE_PROJECT_NAME="wiz$n" bash scripts/compose.sh --prod down -v >/dev/null 2>&1 || true)
         (cd "$d" && COMPOSE_PROJECT_NAME="wiz$n" bash scripts/compose.sh down -v >/dev/null 2>&1 || true)
       fi
-      docker network rm "wiz${n}_internal" >/dev/null 2>&1 || true
+      docker network rm "wiz${n}_internal" "wiz${n}_database" >/dev/null 2>&1 || true
     done
     # data/ holds root-owned files from the database containers: remove them through docker.
     if [[ -d $WIZ_DIR ]]; then

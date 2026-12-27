@@ -14,6 +14,8 @@ paths:
   - "apps/web/src/app/**/settings/**"
   - "apps/api/test/{outbound,contact-host,settings}*"
   - "apps/api/test/lan-address.ts"
+  - "apps/api/test/compose-networks.test.ts"
+  - "infra/docker-compose*.yml"
   - "apps/api/src/updates/**"
   - "apps/api/test/update*"
   - "apps/web/src/app/admin/updates/**"
@@ -31,6 +33,12 @@ A reference such as "see ## Search" means the section of that name in CLAUDE.md 
   except the web's `.next/cache`. The IPAM/monitor ping works unprivileged through Docker's default
   `net.ipv4.ping_group_range`; `NET_RAW` stays in compose for runtimes that restrict that. A new feature that
   writes to the container filesystem must use `/tmp`, an S3 key or the database.
+- **The bundled CockroachDB outside a cluster has no password** (`--insecure` ignores one), so the `database` network is what
+  protects it (2026-12-27): only the cockroach services, api, web, monitor and updater are on it. A new service stays off it unless it
+  needs the database, and then joins `HAS_THE_DATABASE` in `compose-networks.test.ts`. `db-s3.sh` puts the database on Garage's network
+  for the length of a run (Cockroach reads and writes its backups itself). A cluster's database is on `internal`: it has certificates.
+  Test harnesses that make a project's networks beforehand make both. An ordinary bridge, not `internal: true`: that would close the
+  loopback admin UI and the way to an external store.
 - **Every `FROM` is `tag@sha256:digest` and every `pip install` is `--require-hashes`** (test images and CI too; Scorecard's
   Pinned-Dependencies check). Never a fallback without hashes: until 2026-12-14 the vision image ran
   `pip install --require-hashes ... 2>/dev/null || pip install -r ...` over an unpinned file, so every build took whatever was newest.

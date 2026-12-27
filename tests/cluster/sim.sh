@@ -92,13 +92,16 @@ write_node() {
   ensure_net "$n"
 }
 
-# Docker's default address pool can be exhausted on a busy host: give the node's network an
-# explicit subnet, labeled so that Compose adopts it as its own. (`compose down` removes it.)
+# Docker's default address pool can be exhausted on a busy host: give the node's networks
+# explicit subnets, labeled so that Compose adopts them as its own. (`compose down` removes them.)
 ensure_net() {
-  local n="$1"
-  docker network inspect "sim${n}_internal" >/dev/null 2>&1 || docker network create \
-    --subnet "10.99.$((100 + n)).0/24" --label "com.docker.compose.project=sim$n" \
-    --label com.docker.compose.network=internal "sim${n}_internal" >/dev/null
+  local n="$1" net octet
+  for net in internal:100 database:200; do
+    octet=$((${net#*:} + n)); net="${net%:*}"
+    docker network inspect "sim${n}_$net" >/dev/null 2>&1 || docker network create \
+      --subnet "10.99.$octet.0/24" --label "com.docker.compose.project=sim$n" \
+      --label "com.docker.compose.network=$net" "sim${n}_$net" >/dev/null
+  done
 }
 
 in_node() {

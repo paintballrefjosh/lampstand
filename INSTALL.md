@@ -1873,6 +1873,11 @@ Internal container ports (Next.js on `:3000`, NestJS on `:3001`) are **not** exp
 to the host — they live on the `lampstand_internal` docker bridge — so collisions with
 other host processes on those ports do not affect this stack.
 
+The bundled CockroachDB is on a bridge of its own, `lampstand_database`, which only the api, web and
+monitor (and the updater, if you use it) share. On a single machine that database has no password, so this is
+what keeps the other containers away from it. A container of your own that needs the database joins that network.
+`scripts/db-s3.sh` connects the database to the object store's network while it runs, and disconnects it after.
+
 ## Troubleshooting
 
 **`failed to prepare extraction snapshot ... parent snapshot ... does not exist` while building.** Docker's own

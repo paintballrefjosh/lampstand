@@ -91,6 +91,32 @@ other_nodes_running() {
   local me; me="$("${COMPOSE[@]}" --cluster-env | sed -n 's/^NODE_ID=//p')"
   sql --format=csv --database=lampstand -e "SELECT count(*) FROM cluster_nodes WHERE role = 'full' AND id <> '$me' AND last_seen > now() - interval '30 seconds'" 2>/dev/null | tail -n 1
 }
+# The database writes and reads its backups itself, and the bundled object store is on another network (the database is
+# kept away from everything but the application: infra/docker-compose.yml). So the database joins that network for as long
+# as this script runs, and leaves it however the script ends.
+JOINED=()
+join_store() {
+  [[ -z "${DB_S3_CONTAINER:-}" && "$DEPLOY" != cluster && "$("${COMPOSE[@]}" --s3-mode)" == bundled ]] || return 0
+  local store net id
+  store="$("${COMPOSE[@]}" ps -q garage | head -n 1)"
+  [[ -n "$store" ]] || die "the object store (garage) is not running."
+  net="$(docker inspect -f '{{range $n, $_ := .NetworkSettings.Networks}}{{$n}}{{"\n"}}{{end}}' "$store" | head -n 1)"
+  for id in $("${COMPOSE[@]}" ps -q | xargs -r docker inspect -f '{{.Id}} {{index .Config.Labels "com.docker.compose.service"}}' | awk '$2 ~ /^cockroach-[0-9]+$/ {print $1}'); do
+    docker inspect -f '{{range $n, $_ := .NetworkSettings.Networks}}{{$n}}{{"\n"}}{{end}}' "$id" | grep -qxF "$net" && continue
+    docker network connect "$net" "$id" || die "could not connect the database to the object store's network."
+    JOINED+=("$net $id")
+  done
+}
+leave_store() {
+  local j
+  for j in "${JOINED[@]}"; do
+    docker network disconnect "${j% *}" "${j#* }" >/dev/null 2>&1 \
+      || echo "db-s3: WARNING: the database is still on the object store's network. Run: docker network disconnect ${j% *} ${j#* }" >&2
+  done
+}
+trap leave_store EXIT
+trap 'exit 130' INT TERM HUP
+join_store
 services() { [[ -n "${DB_S3_CONTAINER:-}" ]] || "${COMPOSE[@]}" "$@"; }
 
 case "$CMD" in
