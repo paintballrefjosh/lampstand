@@ -65,7 +65,7 @@ export default async function AdminChecklistsHomePage() {
                     {t.description ? (
                       <span className="truncate text-xs text-slate-500 dark:text-slate-400">— {t.description}</span>
                     ) : null}
-                    <span className="ml-auto shrink-0 rounded-full bg-slate-100 px-2 py-0.5 text-[11px] text-slate-500 dark:bg-slate-800 dark:text-slate-400">
+                    <span className="ml-auto shrink-0 rounded-full bg-slate-100 px-2 py-0.5 text-[11px] text-slate-600 dark:bg-slate-800 dark:text-slate-300">
                       {t.taskCount} {t.taskCount === 1 ? "item" : "items"}
                     </span>
                   </Link>

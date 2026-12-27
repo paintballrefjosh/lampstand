@@ -19,7 +19,7 @@ function Thumbnail({ id, name, scheme }: { id: LookId; name: string; scheme: "li
     return (
       <div
         data-testid="look-thumb-fallback"
-        className="flex aspect-16/10 w-full flex-col items-center justify-center gap-1 rounded-sm border border-slate-200 bg-slate-100 text-slate-500 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-400"
+        className="flex aspect-16/10 w-full flex-col items-center justify-center gap-1 rounded-sm border border-slate-200 bg-slate-100 text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300"
       >
         <LayoutTemplate className="h-6 w-6" aria-hidden />
         <span className="text-xs font-medium">{name}</span>

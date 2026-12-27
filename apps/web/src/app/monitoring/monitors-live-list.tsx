@@ -10,6 +10,7 @@ import {
   RefreshCw,
 } from "lucide-react";
 import type { Monitor } from "@lampstand/shared";
+import { useHydrated } from "@/lib/use-hydrated";
 import { useRealtimeRoom } from "@/lib/use-realtime";
 import { useMonitorWorkers } from "./use-monitor-workers";
 
@@ -39,6 +40,8 @@ export function MonitorsLiveList({ initial }: { initial: Monitor[] }) {
   const [lastUpdated, setLastUpdated] = useState<Date>(new Date());
   const [busy, setBusy] = useState(false);
   const inflight = useRef(false);
+  // Clock times are in this browser's zone and language, and "updated" is its own now: the server would draw others (error 418).
+  const hydrated = useHydrated();
   // On a multi-node deployment each row says which node made its latest check.
   const clustered = useMonitorWorkers()?.clustered ?? false;
 
@@ -108,7 +111,7 @@ export function MonitorsLiveList({ initial }: { initial: Monitor[] }) {
     <div>
       <div className="mb-2 flex items-center justify-end gap-1.5 text-[10px] uppercase tracking-wide text-slate-500 dark:text-slate-400">
         <RefreshCw className={`h-3 w-3 ${busy ? "animate-spin" : ""}`} aria-hidden />
-        <span>live · updated {lastUpdated.toLocaleTimeString()}</span>
+        <span>live · updated {hydrated ? lastUpdated.toLocaleTimeString() : "..."}</span>
       </div>
       <ul className="divide-y divide-slate-200 rounded-md border border-slate-300 dark:divide-slate-800 dark:border-slate-800">
         {monitors.map((m) => (
@@ -136,7 +139,7 @@ export function MonitorsLiveList({ initial }: { initial: Monitor[] }) {
               </div>
               <div className="hidden w-40 text-right text-xs text-slate-500 dark:text-slate-400 sm:block">
                 {m.lastCheckedAt
-                  ? `${m.lastLatencyMs ?? "?"} ms · ${new Date(m.lastCheckedAt).toLocaleTimeString()}`
+                  ? `${m.lastLatencyMs ?? "?"} ms · ${hydrated ? new Date(m.lastCheckedAt).toLocaleTimeString() : "..."}`
                   : "no checks yet"}
                 {clustered && m.lastCheckedAt && m.lastCheckedBy ? (
                   <div className="truncate font-mono text-[11px] text-slate-500 dark:text-slate-400" title="Node that made the latest check">

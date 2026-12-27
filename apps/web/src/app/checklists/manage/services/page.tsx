@@ -70,7 +70,7 @@ export default async function ChecklistServicesPage() {
                     </div>
                   </div>
                   {!s.active ? (
-                    <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] uppercase text-slate-500 dark:text-slate-400 dark:bg-slate-800">
+                    <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] uppercase text-slate-600 dark:text-slate-300 dark:bg-slate-800">
                       Paused
                     </span>
                   ) : null}
