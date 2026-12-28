@@ -179,3 +179,18 @@ export function backendHealth(backend: Pick<LbBackend, "name" | "healthCheck">, 
   if (!nodes.length) return { state: "unknown", text: "No nodes" };
   return { state: "up", text: "Healthy" };
 }
+
+export type ServerAdminState = "ready" | "drain" | "maint";
+
+/**
+ * The state one server is set to on each node that could be read. A node reports "drain" or "maint" when the server is set
+ * to it, and otherwise what its health check says ("up", "down", "no check"), which is a server that is ready.
+ */
+export function serverStates(backend: string, server: string, nodes: readonly NodeHealth[]): { node: string; state: ServerAdminState }[] {
+  return nodes.flatMap((node) => {
+    const found = node.status?.backends.find((b) => b.name === backend)?.servers.find((s) => s.name === server);
+    if (!found) return [];
+    const word = found.status.toLowerCase();
+    return [{ node: node.name, state: word.startsWith("drain") ? ("drain" as const) : word.startsWith("maint") ? ("maint" as const) : ("ready" as const) }];
+  });
+}

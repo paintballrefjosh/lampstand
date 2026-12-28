@@ -1,11 +1,12 @@
 "use client";
 
 import { useState } from "react";
-import { CircleCheck, CircleHelp, CircleMinus, CircleX, Pencil, Plus, Trash2 } from "lucide-react";
+import { Check, CircleCheck, CircleHelp, CircleMinus, CircleX, Pencil, Plus, Trash2 } from "lucide-react";
 import type { LbBackend, LbServerStateResult } from "@lampstand/shared";
+import { HoverTip } from "@/components/hover-tip";
 import { lbCall } from "./lb-client";
 import { BackendDialog } from "./backend-dialog";
-import { backendHealth, type BackendHealth, type NodeHealth } from "./lb-logic";
+import { backendHealth, serverStates, type BackendHealth, type NodeHealth } from "./lb-logic";
 import { lbBtnPrimary, lbError, lbIconBtn, lbMuted, lbOk, lbTable, lbTableWrap, lbTd, lbTh } from "./lb-ui";
 
 const BALANCE_LABEL: Record<string, string> = {
@@ -16,6 +17,21 @@ const BALANCE_LABEL: Record<string, string> = {
 };
 
 const STATE_LABEL = { ready: "Ready", drain: "Drain", maint: "Maintenance" } as const;
+
+// The state a server is in: its button is filled and ticked (the color is never the only signal).
+const STATE_ON = {
+  ready: "border-emerald-800 bg-emerald-700 font-semibold text-white",
+  drain: "border-yellow-500 bg-yellow-300 font-semibold text-slate-900",
+  maint: "border-rose-800 bg-rose-700 font-semibold text-white",
+} as const;
+const STATE_OFF = "border-slate-300 hover:bg-slate-100 dark:border-slate-700 dark:hover:bg-slate-800";
+
+const KEPT = "Set on every node at once, without an apply. A HAProxy restart or reload puts the server back to ready.";
+const STATE_TIP = {
+  ready: "Normal service: the server takes traffic again, as long as its health check passes.",
+  drain: "No new visitors. Connections already open finish, and visitors tied to this server can still reach it. Use it to empty a server before work on it.",
+  maint: "Out of service at once: no traffic and no health checks until it is set to ready.",
+} as const;
 
 const HEALTH_ICON = {
   up: { Icon: CircleCheck, color: "text-emerald-600 dark:text-emerald-400" },
@@ -162,7 +178,10 @@ export function BackendsPanel({
                   </td>
                   <td className={lbTd}>
                     <ul className="space-y-2">
-                      {b.servers.map((s) => (
+                      {b.servers.map((s) => {
+                        const states = serverStates(b.name, s.name, health ?? []);
+                        const differs = new Set(states.map((x) => x.state)).size > 1;
+                        return (
                         <li key={s.name} className="flex flex-wrap items-center gap-2">
                           <span>
                             {s.name}{" "}
@@ -173,20 +192,37 @@ export function BackendsPanel({
                           </span>
                           {canOperate
                             ? (Object.keys(STATE_LABEL) as ("ready" | "drain" | "maint")[]).map((state) => (
-                                <button
+                                <HoverTip
                                   key={state}
-                                  type="button"
-                                  aria-label={`${STATE_LABEL[state]} ${s.name} in ${b.name}`}
-                                  disabled={busyKey !== null}
-                                  onClick={() => void setState(b, s.name, state)}
-                                  className="rounded-sm border border-slate-300 px-2 py-0.5 text-xs hover:bg-slate-100 disabled:opacity-60 dark:border-slate-700 dark:hover:bg-slate-800"
+                                  tip={
+                                    <>
+                                      {STATE_TIP[state]}
+                                      <span className="mt-1 block">{KEPT}</span>
+                                    </>
+                                  }
                                 >
-                                  {STATE_LABEL[state]}
-                                </button>
+                                  <button
+                                    type="button"
+                                    aria-label={`${STATE_LABEL[state]} ${s.name} in ${b.name}`}
+                                    aria-pressed={states.length > 0 && !differs && states[0]!.state === state}
+                                    disabled={busyKey !== null}
+                                    onClick={() => void setState(b, s.name, state)}
+                                    className={`inline-flex items-center gap-1 rounded-sm border px-2 py-0.5 text-xs disabled:opacity-60 ${states.some((x) => x.state === state) ? STATE_ON[state] : STATE_OFF}`}
+                                  >
+                                    {states.some((x) => x.state === state) ? <Check className="h-3 w-3" aria-hidden /> : null}
+                                    {STATE_LABEL[state]}
+                                  </button>
+                                </HoverTip>
                               ))
                             : null}
+                          {differs ? (
+                            <span className="text-xs text-amber-800 dark:text-amber-300">
+                              The nodes differ: {states.map((x) => `${x.node} ${STATE_LABEL[x.state].toLowerCase()}`).join(", ")}
+                            </span>
+                          ) : null}
                         </li>
-                      ))}
+                        );
+                      })}
                     </ul>
                   </td>
                   {canChange ? (
