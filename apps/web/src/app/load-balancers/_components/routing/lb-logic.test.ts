@@ -12,6 +12,7 @@ import {
   nextStep,
   parseNames,
   replaceableProviders,
+  serverStates,
   wildcardWithHttp,
 } from "./lb-logic";
 
@@ -166,5 +167,17 @@ describe("nextStep", () => {
     expect(nextStep({ ...base, plan: { ...ready, blockers: ["no"] } })).toBeNull();
     expect(nextStep({ ...base, busy: true })).toBeNull();
     expect(nextStep({ ...base, canChange: false })).toBeNull();
+  });
+});
+
+describe("serverStates", () => {
+  const node = (name: string, status: string) => ({
+    name,
+    status: { fetchedAt: "", frontends: [], backends: [{ name: "web", status: "UP", servers: [{ name: "s1", address: "10.0.0.1", port: 80, status }] }] },
+  });
+
+  it("reads drain and maintenance, and anything else as ready", () => {
+    const nodes = [node("a", "drain"), node("b", "maint"), node("c", "down"), { name: "d", status: null }];
+    expect(serverStates("web", "s1", nodes).map((x) => x.state)).toEqual(["drain", "maint", "ready"]);
   });
 });

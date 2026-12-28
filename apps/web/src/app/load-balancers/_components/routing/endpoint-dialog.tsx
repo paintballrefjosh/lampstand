@@ -18,7 +18,7 @@ interface EndpointDraft {
   certificateId: string;
 }
 
-function draftFrom(e: LbEndpoint | null, backends: LbBackend[]): EndpointDraft {
+function draftFrom(e: LbEndpoint | null): EndpointDraft {
   if (e) {
     return {
       names: [e.domain, ...e.aliases].join(", "),
@@ -29,7 +29,7 @@ function draftFrom(e: LbEndpoint | null, backends: LbBackend[]): EndpointDraft {
       certificateId: e.certificateId ?? "",
     };
   }
-  return { names: "", pathPrefix: "", backendId: backends[0]?.id ?? "", https: false, redirectHttp: false, certificateId: "" };
+  return { names: "", pathPrefix: "", backendId: "", https: false, redirectHttp: false, certificateId: "" };
 }
 
 /**
@@ -54,7 +54,7 @@ export function EndpointDialog({
   onClose: () => void;
   onSaved: () => void;
 }) {
-  const [d, setD] = useState<EndpointDraft>(() => draftFrom(existing, backends));
+  const [d, setD] = useState<EndpointDraft>(() => draftFrom(existing));
   const [checks, setChecks] = useState({ cloudflare: false, technitium: false });
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -77,6 +77,11 @@ export function EndpointDialog({
     e.preventDefault();
     setError(null);
     setNotice(null);
+    // Never preselected: the first of the list is as likely as not the wrong place to send a site.
+    if (!d.backendId) {
+      setError("Choose the backend that gets this traffic.");
+      return;
+    }
     if (d.https && !d.certificateId) {
       setError("Choose a certificate for HTTPS, or turn HTTPS off.");
       return;
@@ -183,6 +188,7 @@ export function EndpointDialog({
                   Send traffic to
                 </label>
                 <select id={`${idBase}-backend`} className={lbInput} value={d.backendId} onChange={(e) => set("backendId", e.target.value)}>
+                  <option value="">Choose a backend</option>
                   {backends.map((b) => (
                     <option key={b.id} value={b.id}>
                       {b.name}
