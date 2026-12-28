@@ -409,3 +409,13 @@ describe("planner: forwarded headers the operator already sends", () => {
     expect(named(rules)).toEqual(["add-header X-Forwarded-For", "add-header X-Forwarded-Proto", "set-header X-Forwarded-Proto", "deny"]);
   });
 });
+
+describe("planner: an adopted backend without a balance line", () => {
+  it("matches its row, which says roundrobin", () => {
+    const snap = brownfield();
+    snap.backends.push({ name: "app", backend: { name: "app" }, servers: [{ name: "app1", address: "10.0.0.41", port: 8080, check: "enabled", weight: 100 }] });
+    const plan = planCluster(input(snap, []));
+    expect(plan.blockers).toEqual([]);
+    expect(plan.targets[0]!.backends).toEqual([]);
+  });
+});

@@ -96,6 +96,11 @@ describe("what cannot be represented is unsupported, with the reason", () => {
     expect(backendOf(a, "web_app1").reason).toContain("option forwardfor");
   });
 
+  it("the flags the Data Plane API writes for something off are not a reason", () => {
+    const a = run({ text: withConfig([["server web1 web1:8080 check\n\nbackend web_app2", "server web1 web1:8080 check no-backup no-ssl\n\nbackend web_app2"]]) });
+    expect(backendOf(a, "web_app1").supported, String(backendOf(a, "web_app1").reason)).toBe(true);
+  });
+
   it("a route to an unsupported backend is unsupported too", () => {
     const a = run({ text: withConfig([["backend web_app1\n    balance roundrobin", "backend web_app1\n    balance roundrobin\n    option forwardfor"]]) });
     const r = routeOf(a, "app1.lbtrial.test");
