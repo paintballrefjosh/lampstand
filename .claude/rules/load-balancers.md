@@ -36,6 +36,13 @@ over older text) and [docs/load-balancers-trial.md](../../docs/load-balancers-tr
 - **Do not assume Lampstand's frontend names.** A node already in use keeps its own frontend on port 80 or 443 and the managed
   rules are added to it: find a frontend by its bind (`chooseFrontend`, the challenge publisher).
 - An existing port 443 frontend that does not load `/etc/haproxy/ssl/` blocks a plan that has HTTPS routes.
+- **Forwarded headers go to managed routes only** (2026-12-28: on every request they broke the operator's own sites; Home
+  Assistant answers 400 to an unexpected `X-Forwarded-For`). Nothing the module adds to a shared frontend may change what an
+  unmanaged site receives.
+- **A backend gets `X-Forwarded-Proto` once** (production 2026-12-28: our `set-header` ahead of the operator's `add-header` sent it
+  twice). Managed rules go first, except a `set-header` that follows the last unmanaged `add-header` of its header
+  (`mergeHttpRules`); the managed `X-Forwarded-For` is left out where an unmanaged rule without a condition already sends it.
+  A backend's own `option forwardfor` still adds a second `X-Forwarded-For`.
 - A route is exactly the form `routeCondition` writes (`shared/node-layout.ts`); adoption reads only what it can express and
   says why for the rest. A health check with an expected status is not supported.
 - **The node drops fields it does not accept, without an error** (`httpchk_params` without `adv_check`). The health check is

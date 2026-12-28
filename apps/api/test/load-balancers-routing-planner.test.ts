@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { generateDefaultCertPem } from "../src/load-balancers/routing/default-cert";
 import { certificateCovers, desiredRoutes, type CertificateRow, type EndpointRow } from "../src/load-balancers/routing/routing-desired";
 import { planCluster } from "../src/load-balancers/routing/routing-planner";
-import { OUR_CERT, OUR_MAP, storedCertName, type DesiredBackend, type DesiredRoute, type NodeSnapshot, type NodeTarget, type PlanInput, type PlanNodeInput } from "../src/load-balancers/routing/routing-model";
+import { OUR_CERT, OUR_MAP, canonRule, itemKey, storedCertName, type DesiredBackend, type DesiredRoute, type NodeSnapshot, type NodeTarget, type PlanInput, type PlanNodeInput } from "../src/load-balancers/routing/routing-model";
 import type { DpBackend, DpHttpRule, DpServer, DpSwitchingRule } from "../src/load-balancers/dataplane/types";
 
 /**
@@ -343,5 +343,69 @@ describe("planner: adoption of hand-written rules and backends", () => {
     snap.backends[1]!.servers = [{ name: "web1", address: "10.0.0.99", port: 8080, check: "enabled" }];
     const plan = planCluster({ backends: [adoptApp1], routes: [routeApp1], applied: null, nodes: [node(snap)] });
     expect(plan.blockers.join(" ")).toMatch(/backend web_app1 already exists on this node with other settings/);
+  });
+});
+
+describe("planner: forwarded headers the operator already sends", () => {
+  const ownProto: DpHttpRule = { type: "add-header", cond: "if", cond_test: "{ ssl_fc }", hdr_name: "X-Forwarded-Proto", hdr_format: "https" };
+  const ownFor: DpHttpRule = { type: "add-header", hdr_name: "x-forwarded-for", hdr_format: "%[src]" };
+  const deny: DpHttpRule = { type: "deny", cond: "if", cond_test: "abuser" };
+
+  const tlsRoute: DesiredRoute = { ...appRoute, https: true };
+  const withHttps = (rules: DpHttpRule[]): NodeSnapshot => {
+    const snap = brownfield();
+    snap.frontends.push({ name: "https-in", binds: [{ name: "tls", address: "*", port: 443, ssl: true, ssl_certificate: "/etc/haproxy/ssl/" }], httpRules: rules, switchRules: [] });
+    return snap;
+  };
+  const named = (rules: DpHttpRule[]) => rules.map((r) => `${r.type} ${String(r.hdr_name ?? "")}`.trim());
+  const httpsOf = (t: NodeTarget) => t.httpRules.find((r) => r.frontend === "https-in")!.rules;
+
+  it("sets X-Forwarded-Proto after the operator's add-header, so the backend gets it once", () => {
+    const plan = planCluster(input(withHttps([ownProto, deny]), [tlsRoute]));
+    expect(named(httpsOf(plan.targets[0]!))).toEqual(["add-header X-Forwarded-For", "add-header X-Forwarded-Proto", "set-header X-Forwarded-Proto", "deny"]);
+  });
+
+  it("moves a rule an earlier apply put in front, and is then idempotent", () => {
+    const before = planCluster(input(withHttps([]), [tlsRoute]));
+    const ours = httpsOf(before.targets[0]!);
+    const node1 = withHttps([...ours, ownProto, deny]);
+    const moved = planCluster(input(node1, [tlsRoute], [appBackend], { lb1: before.targets[0]!.items }));
+    expect(moved.nodes[0]!.changes.map((c) => c.object)).toContain("rule order on https-in");
+    const after = applyTarget(node1, moved.targets[0]!);
+    const again = planCluster(input(after, [tlsRoute], [appBackend], { lb1: moved.targets[0]!.items }));
+    expect(again.targets[0]!.httpRules).toEqual([]);
+    expect(again.nodes[0]!.drift).toEqual([]);
+  });
+
+  it("adds no X-Forwarded-For where the operator sends it on every request, and removes the one it added before", () => {
+    const before = planCluster(input(withHttps([]), [tlsRoute]));
+    const node1 = withHttps([...httpsOf(before.targets[0]!), ownFor]);
+    const plan = planCluster(input(node1, [tlsRoute], [appBackend], { lb1: before.targets[0]!.items }));
+    expect(named(httpsOf(plan.targets[0]!))).toEqual(["set-header X-Forwarded-Proto", "add-header x-forwarded-for"]);
+    const again = planCluster(input(applyTarget(node1, plan.targets[0]!), [tlsRoute], [appBackend], { lb1: plan.targets[0]!.items }));
+    expect(again.targets[0]!.httpRules).toEqual([]);
+    expect(again.nodes[0]!.drift).toEqual([]);
+  });
+
+  it("keeps X-Forwarded-For when the operator's own rule has a condition", () => {
+    const plan = planCluster(input(withHttps([{ ...ownFor, cond: "if", cond_test: "{ path_beg /api }" }]), [tlsRoute]));
+    expect(named(httpsOf(plan.targets[0]!))).toContain("add-header X-Forwarded-For");
+  });
+
+  it("adds the headers for managed routes only, once for a route inside another", () => {
+    const routes: DesiredRoute[] = [tlsRoute, { ...tlsRoute, endpointId: "e2", pathPrefix: "/api" }];
+    const rules = httpsOf(planCluster(input(withHttps([]), routes)).targets[0]!);
+    expect(rules.map((r) => r.cond_test)).toEqual(Array(2).fill("{ hdr(host),field(1,:),lower -m str app.example.org }"));
+  });
+
+  it("replaces the rules that applied to every request", () => {
+    const old: DpHttpRule[] = [
+      { type: "set-header", cond: "if", cond_test: "{ always_true }", hdr_name: "X-Forwarded-Proto", hdr_format: "https" },
+      { type: "add-header", cond: "if", cond_test: "{ always_true }", hdr_name: "X-Forwarded-For", hdr_format: "%[src]" },
+    ];
+    const applied = { lb1: Object.fromEntries(old.map((r) => [itemKey.httpRule("https-in", canonRule(r)), "1"])) };
+    const rules = httpsOf(planCluster(input(withHttps([...old, ownProto, deny]), [tlsRoute], [appBackend], applied)).targets[0]!);
+    expect(rules.some((r) => r.cond_test === "{ always_true }")).toBe(false);
+    expect(named(rules)).toEqual(["add-header X-Forwarded-For", "add-header X-Forwarded-Proto", "set-header X-Forwarded-Proto", "deny"]);
   });
 });

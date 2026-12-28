@@ -137,10 +137,10 @@ function planNode(node: PlanNodeInput, snap: NodeSnapshot, input: PlanInput, rou
 
   // 3. Request rules and switching rules, one complete list per frontend.
   const frontendOf = (name: string): SnapshotFrontend | undefined => snap.frontends.find((f) => f.name === name);
-  const httpRules = httpFrontendRules(routes);
-  const httpsRules = httpsFrontendRules();
   const httpRoutes = routes;
   const httpsRoutes = routes.filter((r) => r.https);
+  const httpRules = withoutOwnForwardedFor(httpFrontendRules(httpRoutes), frontendOf(httpFe)?.httpRules ?? [], appliedSuffixes(applied, itemKey.httpRule(httpFe, "")));
+  const httpsRules = withoutOwnForwardedFor(httpsFrontendRules(httpsRoutes), frontendOf(httpsFe)?.httpRules ?? [], appliedSuffixes(applied, itemKey.httpRule(httpsFe, "")));
   for (const r of httpRules) items[itemKey.httpRule(httpFe, canonRule(r))] = "1";
   for (const r of httpsRules) items[itemKey.httpRule(httpsFe, canonRule(r))] = "1";
   for (const r of httpRoutes) items[itemKey.route(httpFe, routeKey(r))] = r.backend;
@@ -207,16 +207,54 @@ function chooseFrontend(snap: NodeSnapshot, port: number, tls: boolean, blockers
   return ours;
 }
 
+const FORWARDED_FOR = "x-forwarded-for";
+
+const headerOf = (r: DpHttpRule): string => String(r.hdr_name ?? "").toLowerCase();
+
 /**
- * One HTTP request rule list: the managed rules (desired, and any the last apply recorded and no longer wants), then the
- * unmanaged rules in the node's order. Returns the list to send, or null when the node already has it.
+ * A frontend that already sends X-Forwarded-For on every request (a rule of the operator's own, without a condition) does not
+ * get the managed one: the backend would be told the client's address twice. A rule with a condition leaves requests out, so
+ * it does not count.
+ */
+function withoutOwnForwardedFor(desired: DpHttpRule[], current: DpHttpRule[], applied: ReadonlySet<string>): DpHttpRule[] {
+  const ours = new Set(desired.map(canonRule));
+  const theirs = current.some(
+    (r) => !ours.has(canonRule(r)) && !applied.has(canonRule(r)) && (r.type === "add-header" || r.type === "set-header") && headerOf(r) === FORWARDED_FOR && !r.cond_test,
+  );
+  return theirs ? desired.filter((r) => headerOf(r) !== FORWARDED_FOR) : desired;
+}
+
+/**
+ * The managed rules ahead of the unmanaged ones, except that a managed `set-header` goes right after the last unmanaged
+ * `add-header` of the same header: there it replaces what that rule added, where in front of it the backend would get the
+ * header twice (and some applications read "https, https" as not secure). A later `set-header` of the operator's still wins.
+ */
+function mergeHttpRules(desired: DpHttpRule[], unmanaged: DpHttpRule[]): DpHttpRule[] {
+  const front: DpHttpRule[] = [];
+  const after = new Map<number, DpHttpRule[]>();
+  for (const rule of desired) {
+    let last = -1;
+    if (rule.type === "set-header") {
+      unmanaged.forEach((u, i) => {
+        if (u.type === "add-header" && headerOf(u) === headerOf(rule)) last = i;
+      });
+    }
+    if (last < 0) front.push(rule);
+    else after.set(last, [...(after.get(last) ?? []), rule]);
+  }
+  return [...front, ...unmanaged.flatMap((u, i) => [u, ...(after.get(i) ?? [])])];
+}
+
+/**
+ * One HTTP request rule list: the managed rules (desired, and any the last apply recorded and no longer wants) and the
+ * unmanaged rules in the node's order (`mergeHttpRules`). Returns the list to send, or null when the node already has it.
  */
 function planHttpList(frontend: string, desired: DpHttpRule[], current: DpHttpRule[], applied: Record<string, string>, changes: LbChange[]): DpHttpRule[] | null {
   const desiredTexts = new Set(desired.map(canonRule));
   const appliedTexts = appliedSuffixes(applied, itemKey.httpRule(frontend, ""));
   const managed = new Set([...desiredTexts, ...appliedTexts]);
   const unmanaged = current.filter((r) => !managed.has(canonRule(r))).map(withoutIndex);
-  const target = [...desired, ...unmanaged];
+  const target = mergeHttpRules(desired, unmanaged);
   if (current.map(canonRule).join("\n") === target.map(canonRule).join("\n")) return null;
 
   const have = new Set(current.map(canonRule));
