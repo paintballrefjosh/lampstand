@@ -848,6 +848,13 @@
       "when": 1798445938132,
       "tag": "0120_lb_endpoint_aliases",
       "breakpoints": true
+    },
+    {
+      "idx": 121,
+      "version": "7",
+      "when": 1798481072352,
+      "tag": "0121_signage_floor_dark_image",
+      "breakpoints": true
     }
   ]
 }

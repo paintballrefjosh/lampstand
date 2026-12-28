@@ -451,6 +451,10 @@ export const signageFloors = pgTable(
     imageAttachmentId: uuid("image_attachment_id"),
     imageWidth: integer("image_width"),
     imageHeight: integer("image_height"),
+    /** The picture for the dark theme; the three columns above are the light one. */
+    darkImageAttachmentId: uuid("dark_image_attachment_id"),
+    darkImageWidth: integer("dark_image_width"),
+    darkImageHeight: integer("dark_image_height"),
     createdAt: timestamp("created_at").notNull().defaultNow(),
   },
   (t) => ({ buildingIdx: index("signage_floors_building_idx").on(t.buildingId) }),

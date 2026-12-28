@@ -56,6 +56,7 @@ test("signage floor plan: place, drag, arrow keys, Delete, and no accessibility 
   const at = async (id: string) => (await saved()).find((p) => p.screenId === id);
   const open = async (p: Page) => {
     await p.goto("/signage/floorplan");
+    await p.getByRole("button", { name: "Edit", exact: true }).click();
     await p.getByRole("button", { name: /^Building: / }).click();
     await p.getByRole("button", { name: new RegExp(`^\\[e2e\\] Hall ${stamp}`) }).click();
     await expect(p.getByRole("button", { name: /^Floor: Main floor/ })).toBeVisible();
@@ -106,6 +107,33 @@ test("signage floor plan: place, drag, arrow keys, Delete, and no accessibility 
     await expect(page.getByRole("button", { name: `Place ${names[0]} on Main floor` })).toBeVisible();
     await expect.poll(async () => (await saved()).map((p) => p.screenId).sort((x) => (x === b.id ? -1 : 1))).toEqual([b.id, c.id]);
 
+    // A picture per theme: each shows in its own, and the one left after removing the other shows in both.
+    const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGNgYGD4DwABBAEAX+Kv3gAAAABJRU5ErkJggg==", "base64");
+    for (const theme of ["light", "dark"]) {
+      await page.locator("label", { hasText: `${theme} mode picture` }).locator("input").setInputFiles({ name: `${theme}.png`, mimeType: "image/png", buffer: png });
+      await expect(page.getByRole("button", { name: `Remove the ${theme} mode picture` })).toBeVisible();
+    }
+    const picture = page.getByRole("img", { name: "Plan of Main floor" });
+    await page.evaluate(() => document.documentElement.classList.remove("dark"));
+    await expect(picture).toHaveAttribute("src", /theme=light/);
+    await page.evaluate(() => document.documentElement.classList.add("dark"));
+    await expect(picture).toHaveAttribute("src", /theme=dark/);
+    await page.getByRole("button", { name: "Remove the dark mode picture" }).click();
+    await expect(picture).toHaveAttribute("src", /theme=light/);
+    await expect(picture).toBeVisible();
+
+    // Out of edit mode nothing can be changed, a screen says what it shows and opens its page.
+    await page.getByRole("button", { name: "Done editing" }).click();
+    await expect(page.getByText("Screens not on a floor")).toHaveCount(0);
+    await expect(page.locator("input[type=file]")).toHaveCount(0);
+    const link = page.getByRole("link", { name: new RegExp(`^\\[e2e\\] Plan B ${stamp}, `) });
+    await link.hover();
+    await expect(page.getByRole("tooltip")).toContainText(names[1]!);
+    await link.click();
+    await expect(page).toHaveURL(new RegExp(`/signage/screens/${b.id}$`));
+    await page.goBack();
+    await open(page);
+
     // The menu opens from the keyboard; Escape closes it and gives the focus back.
     const trigger = page.getByRole("button", { name: /^Building: / });
     await page.mouse.move(0, 0);
@@ -130,6 +158,13 @@ test("signage floor plan: place, drag, arrow keys, Delete, and no accessibility 
           const r = await new AxeBuilder({ page: p }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"]).analyze();
           bad.push(...r.violations.map((v) => `${colorScheme} ${width} ${menu ? "menu " : ""}${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`));
         }
+        // View mode, with the hover card open.
+        await p.reload();
+        await p.getByRole("button", { name: /^Building: / }).click();
+        await p.getByRole("button", { name: new RegExp(`^\\[e2e\\] Hall ${stamp}`) }).click();
+        await p.getByRole("link", { name: new RegExp(`^\\[e2e\\] Plan B ${stamp}, `) }).focus();
+        const view = await new AxeBuilder({ page: p }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"]).analyze();
+        bad.push(...view.violations.map((v) => `${colorScheme} ${width} view ${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`));
         const wide = await p.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
         if (wide > 0) bad.push(`${colorScheme} ${width}: the page scrolls sideways by ${wide}px`);
         await ctx.close();

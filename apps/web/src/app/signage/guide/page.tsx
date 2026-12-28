@@ -201,7 +201,7 @@ export default async function SignageGuidePage() {
                 Floor plan
               </Link>
             </strong>
-            : buildings and floors with a picture each. Pick the building and floor from the path at the top ("Main building / Main floor"): each opens a list with Add, and Rename and Delete beside every entry. A moderator drags screens onto the picture, or focuses one and uses the arrow keys (Shift for bigger steps). To take a screen off a floor (put on the wrong one, say), right-click it and choose Remove from this floor, or focus it and press Delete; it goes back to the "Screens not on a floor" card below the plan.
+            : buildings and floors, each floor with a picture for light mode and one for dark mode. With only one uploaded, it shows in both. Make the two the same size, so screens sit in the same spot in each. Pick the building and floor from the path at the top ("Main building / Main floor"): each opens a list with Add, and Rename and Delete beside every entry. Point at a screen to see what it is showing and the schedule entry running or coming next; select it to open its page. A Signage admin presses Edit to change anything: then drags screens onto the picture, or focuses one and uses the arrow keys (Shift for bigger steps). To take a screen off a floor (put on the wrong one, say), right-click it and choose Remove from this floor, or focus it and press Delete; it goes back to the "Screens not on a floor" card below the plan.
           </li>
         </Bullets>
       </GuideSection>
