@@ -55,7 +55,7 @@ describe("nextScheduleStart", () => {
   });
 });
 
-import { freePlacement, nudgePlacement, saveFloorPlacementsSchema } from "@lampstand/shared";
+import { floorImagesDiffer, manifestScheduled, freePlacement, nudgePlacement, saveFloorPlacementsSchema } from "@lampstand/shared";
 
 describe("signage floor plan helpers", () => {
   it("moves a screen by the arrow keys and keeps it on the picture", () => {
@@ -77,5 +77,27 @@ describe("signage floor plan helpers", () => {
     const id = "00000000-0000-4000-8000-000000000001";
     expect(saveFloorPlacementsSchema.safeParse({ placements: [{ screenId: id, x: 1.2, y: 0.3 }] }).success).toBe(false);
     expect(saveFloorPlacementsSchema.safeParse({ placements: [{ screenId: id, x: 0.2, y: 0.3 }] }).success).toBe(true);
+  });
+});
+
+describe("floorImagesDiffer", () => {
+  const pic = (width: number, height: number) => ({ width, height, version: "v" });
+
+  it("compares the shapes, not the sizes", () => {
+    expect(floorImagesDiffer(pic(2000, 1000), pic(1000, 500))).toBe(false);
+    expect(floorImagesDiffer(pic(2000, 1000), pic(2000, 1008))).toBe(false);
+    expect(floorImagesDiffer(pic(2000, 1000), pic(2000, 1500))).toBe(true);
+  });
+});
+
+describe("manifestScheduled", () => {
+  const entry = (start: string, end: string, source: string) => ({ start: `2026-12-28T${start}:00.000Z`, end: `2026-12-28T${end}:00.000Z`, playlist: "p~1", source });
+  const m = { timeline: [entry("00:00", "09:00", "fallback"), entry("09:00", "10:00", "schedule:a"), entry("10:00", "11:00", "schedule:a"), entry("11:00", "23:00", "fallback")] };
+  const at = (time: string) => manifestScheduled(m, new Date(`2026-12-28T${time}:00.000Z`));
+
+  it("names the entry to come, then the one running, followed to its real end", () => {
+    expect(at("08:00")).toMatchObject({ active: false, source: "schedule:a", start: "2026-12-28T09:00:00.000Z" });
+    expect(at("09:30")).toMatchObject({ active: true, end: "2026-12-28T11:00:00.000Z" });
+    expect(at("12:00")).toBeNull();
   });
 });

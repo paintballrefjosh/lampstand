@@ -2,13 +2,14 @@
 
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { ChevronDown, ImageUp, Map as MapIcon, Pencil, Plus, Trash2 } from "lucide-react";
-import { freePlacement, nudgePlacement, type SignageFloor, type SignageFloorPlan, type SignageFloorPlacement, type SignageScreen } from "@lampstand/shared";
+import { ChevronDown, Check, ImageUp, Map as MapIcon, Pencil, Plus, Trash2 } from "lucide-react";
+import { FLOOR_IMAGE_THEMES, floorImagesDiffer, freePlacement, nudgePlacement, type FloorImageTheme, type SignageFloor, type SignageFloorPlan, type SignageFloorPlacement, type SignageScreen } from "@lampstand/shared";
+import { HoverTip } from "@/components/hover-tip";
 import { PageTitle } from "@/components/page-title";
 import { sendJson } from "@/components/assets-ui";
 import { usePoll } from "@/lib/use-poll";
 import { CalendarContextMenu, type CalendarMenu } from "../schedules/schedule-calendar";
-import { ErrorLine, Forbidden, btnCls, useSignagePerms } from "../signage-ui";
+import { ErrorLine, Forbidden, btnCls, useSignagePerms, when } from "../signage-ui";
 
 type Status = "ok" | "idle" | "warning" | "offschedule" | "problem" | "offline" | "none";
 
@@ -46,6 +47,32 @@ const STATUS_TEXT: Record<Status, string> = {
   offline: "its Pi is not answering",
   none: "no Pi yet",
 };
+
+/** What the hover card says about a screen in view mode: what is on it, and the schedule entry running or coming. */
+function ScreenCard({ screen: s, status }: { screen: SignageScreen; status: Status }) {
+  const e = s.scheduled;
+  return (
+    <span className="block space-y-1">
+      <span className="block font-semibold">{s.name}</span>
+      <span className="block">{STATUS_TEXT[status].replace(/^./, (c) => c.toUpperCase())}</span>
+      {s.check?.issues.map((i) => (
+        <span key={i.code} className="block">{i.message}</span>
+      ))}
+      <span className="block">
+        {s.powerNow === "off" ? "The TV is scheduled to be off." : s.now ? `Playing: ${s.now.playlistName ?? "the logo slide"} (${s.now.source})` : "Nothing is playing."}
+      </span>
+      {e ? (
+        <span className="block">
+          {e.active ? "Scheduled now" : "Next"}: {e.name}
+          {e.playlistName ? `, ${e.playlistName}` : ""}
+          {e.active ? (e.end ? `, until ${when(e.end)}` : ", until further notice") : `, ${when(e.start)}`}
+        </span>
+      ) : (
+        <span className="block">Nothing is scheduled in the next two weeks.</span>
+      )}
+    </span>
+  );
+}
 
 interface PlaceItem {
   id: string;
@@ -154,7 +181,7 @@ function PlaceMenu({ kind, noun, current, emptyText, items, selectedId, canWrite
   );
 }
 
-/** Where every screen is, building by building and floor by floor. Drag a screen onto the picture, or select it and use the arrow keys. */
+/** Where every screen is, building by building and floor by floor. In edit mode (admins) a screen is dragged, or moved with the arrow keys. */
 export default function SignageFloorPlanPage() {
   const perms = useSignagePerms();
   const [plan, setPlan] = useState<SignageFloorPlan | null>(null);
@@ -166,6 +193,9 @@ export default function SignageFloorPlanPage() {
   const [local, setLocal] = useState<SignageFloorPlacement[] | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [menu, setMenu] = useState<CalendarMenu | null>(null);
+  // Admins look first and edit on purpose; everyone else only looks.
+  const [editMode, setEditMode] = useState(false);
+  const editing = editMode && perms.admin;
   const canvas = useRef<HTMLDivElement>(null);
   const dragging = useRef<string | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -232,7 +262,7 @@ export default function SignageFloorPlanPage() {
   const move = (id: string, pt: { x: number; y: number }, delay: number) => change(placements.some((p) => p.screenId === id) ? placements.map((p) => (p.screenId === id ? { ...p, ...pt } : p)) : [...placements, { screenId: id, ...pt }], delay);
 
   function onKey(e: React.KeyboardEvent, p: SignageFloorPlacement) {
-    if (!perms.write) return;
+    if (!editing) return;
     const d: Record<string, [number, number]> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
     if (d[e.key]) {
       e.preventDefault();
@@ -243,30 +273,45 @@ export default function SignageFloorPlanPage() {
     }
   }
 
-  async function upload(file: File) {
+  const imageUrl = (f: SignageFloor, theme: FloorImageTheme) => `/api/signage/floorplan/floors/${f.id}/image?theme=${theme}&v=${f.images[theme]?.version}`;
+
+  async function upload(file: File, theme: FloorImageTheme) {
     if (!floor) return;
     const body = new FormData();
     body.append("file", file);
     await run(async () => {
-      const r = await fetch(`/api/signage/floorplan/floors/${floor.id}/image`, { method: "POST", body, credentials: "same-origin" });
+      const r = await fetch(`/api/signage/floorplan/floors/${floor.id}/image?theme=${theme}`, { method: "POST", body, credentials: "same-origin" });
       if (!r.ok) throw new Error(((await r.json().catch(() => null)) as { message?: string } | null)?.message ?? `Upload failed (${r.status})`);
     });
   }
 
   if (forbidden) return <Forbidden />;
-  const ratio = floor?.imageWidth && floor.imageHeight ? `${floor.imageWidth} / ${floor.imageHeight}` : "16 / 9";
+  const light = floor?.images.light ?? null;
+  const dark = floor?.images.dark ?? null;
+  // The sheet takes the light picture's shape (the dark one's when it is the only one), and screens sit on that sheet.
+  const shape = light ?? dark;
+  const ratio = shape?.width && shape.height ? `${shape.width} / ${shape.height}` : "16 / 9";
+  // With both, each theme shows its own; lazy, so the hidden one is not fetched.
+  const pictures = floor ? FLOOR_IMAGE_THEMES.filter((t) => floor.images[t]) : [];
 
   return (
     <div className="space-y-5">
-      <div>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
         <PageTitle icon={MapIcon}>Floor plan</PageTitle>
         <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">
           {problems ? `${problems} screen${problems === 1 ? "" : "s"} on this floor ${problems === 1 ? "is" : "are"} not doing what is scheduled.` : "Where each screen hangs, and which ones need a look."}
         </p>
+        </div>
+        {perms.admin ? (
+          <button type="button" className={btnCls} onClick={() => { setEditMode(!editing); setSelected(null); setMenu(null); }}>
+            {editing ? <Check className="h-4 w-4" aria-hidden /> : <Pencil className="h-4 w-4" aria-hidden />} {editing ? "Done editing" : "Edit"}
+          </button>
+        ) : null}
       </div>
       <ErrorLine text={err} />
 
-      {plan && plan.buildings.length === 0 ? <p className="text-sm text-slate-600 dark:text-slate-300">No buildings yet.{perms.write ? " Use the building menu below to add one." : ""}</p> : null}
+      {plan && plan.buildings.length === 0 ? <p className="text-sm text-slate-600 dark:text-slate-300">No buildings yet.{editing ? " Use the building menu below to add one." : perms.admin ? " Press Edit to add one." : ""}</p> : null}
 
       <nav aria-label="Building and floor" className="flex flex-wrap items-center justify-between gap-2">
         <ol className="flex flex-wrap items-center gap-2">
@@ -278,7 +323,7 @@ export default function SignageFloorPlanPage() {
               emptyText="No building"
               items={(plan?.buildings ?? []).map((x) => ({ id: x.id, name: x.name }))}
               selectedId={building?.id ?? null}
-              canWrite={perms.write}
+              canWrite={editing}
               onSelect={(id) => { setBuildingId(id); setFloorId(null); }}
               onAdd={() => { const n = window.prompt("Name of the new building")?.trim(); if (n) void run(async () => { const x = await sendJson<{ id: string }>("/api/signage/floorplan/buildings", "POST", { name: n }); setBuildingId(x.id); setFloorId(null); }); }}
               onRename={(id, name) => { const n = window.prompt("New name for the building", name)?.trim(); if (n) void run(() => sendJson(`/api/signage/floorplan/buildings/${id}`, "PATCH", { name: n })); }}
@@ -296,23 +341,27 @@ export default function SignageFloorPlanPage() {
                   emptyText="No floors yet"
                   items={building.floors.map((x) => ({ id: x.id, name: x.name }))}
                   selectedId={floor?.id ?? null}
-                  canWrite={perms.write}
+                  canWrite={editing}
                   onSelect={(id) => setFloorId(id)}
                   onAdd={() => { const n = window.prompt(`Name of the new floor in ${building.name}`, building.floors.length ? "" : "Main floor")?.trim(); if (n) void run(async () => { const x = await sendJson<{ id: string }>("/api/signage/floorplan/floors", "POST", { buildingId: building.id, name: n }); setFloorId(x.id); }); }}
                   onRename={(id, name) => { const n = window.prompt("New name for the floor", name)?.trim(); if (n) void run(() => sendJson(`/api/signage/floorplan/floors/${id}`, "PATCH", { name: n })); }}
-                  onDelete={(id, name) => { if (window.confirm(`Delete ${name} and its picture? The screens stay.`)) void run(() => sendJson(`/api/signage/floorplan/floors/${id}`, "DELETE")); }}
+                  onDelete={(id, name) => { if (window.confirm(`Delete ${name} and its pictures? The screens stay.`)) void run(() => sendJson(`/api/signage/floorplan/floors/${id}`, "DELETE")); }}
                 />
               </li>
             </>
           ) : null}
         </ol>
-        {floor && perms.write ? (
-          <div className="ml-auto flex flex-wrap items-center gap-2">
-            <label className={`${btnCls} cursor-pointer`}>
-              <ImageUp className="h-4 w-4" aria-hidden /> {floor.hasImage ? "Replace picture" : "Upload a picture of the floor"}
-              <input type="file" accept="image/png,image/jpeg,image/webp" className="sr-only" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) void upload(f); }} />
-            </label>
-            {floor.hasImage ? <button type="button" className={btnCls} onClick={() => void run(() => sendJson(`/api/signage/floorplan/floors/${floor.id}/image`, "DELETE"))}>Remove picture</button> : null}
+        {floor && editing ? (
+          <div className="ml-auto flex flex-wrap items-center gap-x-4 gap-y-2">
+            {FLOOR_IMAGE_THEMES.map((theme) => (
+              <div key={theme} className="flex items-center gap-2">
+                <label className={`${btnCls} cursor-pointer`}>
+                  <ImageUp className="h-4 w-4" aria-hidden /> {floor.images[theme] ? "Replace" : "Upload"} {theme} mode picture
+                  <input type="file" accept="image/png,image/jpeg,image/webp" className="sr-only" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) void upload(f, theme); }} />
+                </label>
+                {floor.images[theme] ? <button type="button" className={btnCls} aria-label={`Remove the ${theme} mode picture`} onClick={() => void run(() => sendJson(`/api/signage/floorplan/floors/${floor.id}/image?theme=${theme}`, "DELETE"))}>Remove</button> : null}
+              </div>
+            ))}
           </div>
         ) : null}
       </nav>
@@ -324,77 +373,100 @@ export default function SignageFloorPlanPage() {
               ref={canvas}
               className="relative w-full overflow-hidden rounded-md border border-slate-300 bg-slate-100 dark:border-slate-700 dark:bg-slate-900"
               style={{ aspectRatio: ratio }}
-              onPointerMove={(e) => { if (dragging.current && perms.write) { const pt = pointAt(e); localRef.current = placements.map((p) => (p.screenId === dragging.current ? { ...p, ...pt } : p)); setLocal(localRef.current); } }}
+              onPointerMove={(e) => { if (dragging.current && editing) { const pt = pointAt(e); localRef.current = placements.map((p) => (p.screenId === dragging.current ? { ...p, ...pt } : p)); setLocal(localRef.current); } }}
               onPointerUp={() => { if (dragging.current) { dragging.current = null; if (localRef.current) void save(localRef.current); } }}
             >
-              {floor.hasImage ? (
+              {pictures.map((theme) => (
                 // eslint-disable-next-line @next/next/no-img-element
-                <img src={`/api/signage/floorplan/floors/${floor.id}/image?v=${floor.imageVersion}`} alt={`Plan of ${floor.name}`} className="absolute inset-0 h-full w-full select-none object-contain" draggable={false} />
-              ) : (
-                <p className="absolute inset-0 grid place-items-center p-4 text-center text-sm text-slate-600 dark:text-slate-400">No picture for this floor yet. Screens can still be placed on the blank sheet.</p>
-              )}
+                <img
+                  key={theme}
+                  src={imageUrl(floor, theme)}
+                  alt={`Plan of ${floor.name}`}
+                  loading="lazy"
+                  className={`absolute inset-0 h-full w-full select-none object-contain ${pictures.length < 2 ? "" : theme === "light" ? "dark:hidden" : "hidden dark:block"}`}
+                  draggable={false}
+                />
+              ))}
+              {pictures.length === 0 ? <p className="absolute inset-0 grid place-items-center p-4 text-center text-sm text-slate-600 dark:text-slate-400">No picture for this floor yet. Screens can still be placed on the blank sheet.</p> : null}
               {placements.map((p) => {
                 const s = byId.get(p.screenId);
                 if (!s) return null;
                 const st = statusOf(s);
+                const look = `flex min-h-[24px] max-w-36 items-center gap-1 rounded-sm border px-1.5 py-0.5 text-xs font-medium ${STATUS_CLS[st]}`;
+                const at = { left: `${p.x * 100}%`, top: `${p.y * 100}%` };
+                if (!editing) {
+                  return (
+                    <span key={p.screenId} className="absolute -translate-x-1/2 -translate-y-1/2" style={at}>
+                      <HoverTip tip={<ScreenCard screen={s} status={st} />}>
+                        <Link href={`/signage/screens/${s.id}`} aria-label={`${s.name}, ${STATUS_TEXT[st]}`} className={`${look} hover:underline`}>
+                          <span className="truncate">{s.name}</span>
+                        </Link>
+                      </HoverTip>
+                    </span>
+                  );
+                }
                 return (
                   <button
                     key={p.screenId}
                     type="button"
                     aria-pressed={selected === p.screenId}
-                    aria-label={`${s.name}, ${STATUS_TEXT[st]}${perms.write ? ". Arrow keys move it, Delete takes it off the floor" : ""}`}
-                    title={`${s.name}: ${STATUS_TEXT[st]}${s.check?.issues.length ? ` (${s.check.issues.map((i) => i.message).join("; ")})` : ""}`}
-                    className={`absolute flex min-h-[24px] max-w-36 -translate-x-1/2 -translate-y-1/2 touch-none items-center gap-1 rounded-sm border px-1.5 py-0.5 text-xs font-medium ${STATUS_CLS[st]} ${selected === p.screenId ? "outline-solid outline-2 outline-offset-2 outline-brand-600" : ""} ${perms.write ? "cursor-grab" : ""}`}
-                    style={{ left: `${p.x * 100}%`, top: `${p.y * 100}%` }}
+                    aria-label={`${s.name}, ${STATUS_TEXT[st]}. Arrow keys move it, Delete takes it off the floor`}
+                    title={`${s.name}: ${STATUS_TEXT[st]}`}
+                    className={`absolute -translate-x-1/2 -translate-y-1/2 cursor-grab touch-none ${look} ${selected === p.screenId ? "outline-solid outline-2 outline-offset-2 outline-brand-600" : ""}`}
+                    style={at}
                     onClick={() => setSelected(p.screenId)}
                     onKeyDown={(e) => onKey(e, p)}
-                    onContextMenu={
-                      perms.write
-                        ? (e) => {
-                            e.preventDefault();
-                            setSelected(p.screenId);
-                            setMenu({
-                              x: e.clientX,
-                              y: e.clientY,
-                              title: s.name,
-                              items: [{ label: "Remove from this floor", run: () => change(placements.filter((x) => x.screenId !== p.screenId), 0) }, { label: "Cancel", run: () => undefined }],
-                            });
-                          }
-                        : undefined
-                    }
-                    onPointerDown={(e) => { setSelected(p.screenId); if (perms.write && e.button === 0) { dragging.current = p.screenId; (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId); } }}
+                    onContextMenu={(e) => {
+                      e.preventDefault();
+                      setSelected(p.screenId);
+                      setMenu({
+                        x: e.clientX,
+                        y: e.clientY,
+                        title: s.name,
+                        items: [{ label: "Remove from this floor", run: () => change(placements.filter((x) => x.screenId !== p.screenId), 0) }, { label: "Cancel", run: () => undefined }],
+                      });
+                    }}
+                    onPointerDown={(e) => { setSelected(p.screenId); if (e.button === 0) { dragging.current = p.screenId; (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId); } }}
                   >
                     <span className="truncate">{s.name}</span>
                   </button>
                 );
               })}
             </div>
+            {light && dark && floorImagesDiffer(light, dark) ? (
+              <p className="text-xs text-amber-800 dark:text-amber-300">
+                The two pictures are not the same shape, so screens will not line up the same in dark mode. Save both at the same size.
+              </p>
+            ) : null}
+            {editing && pictures.length === 1 ? (
+              <p className="text-xs text-slate-500 dark:text-slate-400">The {pictures[0]} mode picture is shown in both themes until the other one is added.</p>
+            ) : null}
             <p className="text-xs text-slate-500 dark:text-slate-400">
               Green: playing and all well. Orange stripes: playing something other than what is scheduled. Red: a problem, or its Pi is not answering. Yellow: a warning. White: all well, nothing playing right now.
-              {perms.write ? " Drag a screen, or focus it and use the arrow keys (Shift for bigger steps). Right-click a screen, or press Delete, to take it off this floor." : ""}
+              {editing ? " Drag a screen, or focus it and use the arrow keys (Shift for bigger steps). Right-click a screen, or press Delete, to take it off this floor." : " Point at a screen to see what it is showing; select it to open its page."}
             </p>
           </div>
 
-          <section aria-labelledby="unplaced-title" className="space-y-2 rounded-lg border border-slate-300 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
-            <h2 id="unplaced-title" className="text-sm font-semibold text-slate-800 dark:text-slate-100">Screens not on a floor</h2>
-            {unplaced.length === 0 ? <p className="text-sm text-slate-500 dark:text-slate-400">Every screen is placed.</p> : null}
-            <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-              {unplaced.map((s) => (
-                <li key={s.id} className="flex items-center justify-between gap-2 rounded-sm border border-slate-300 px-2 py-1 text-sm dark:border-slate-800">
-                  <span className="truncate">{s.name}</span>
-                  {perms.write ? (
+          {editing ? (
+            <section aria-labelledby="unplaced-title" className="space-y-2 rounded-lg border border-slate-300 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
+              <h2 id="unplaced-title" className="text-sm font-semibold text-slate-800 dark:text-slate-100">Screens not on a floor</h2>
+              {unplaced.length === 0 ? <p className="text-sm text-slate-500 dark:text-slate-400">Every screen is placed.</p> : null}
+              <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+                {unplaced.map((s) => (
+                  <li key={s.id} className="flex items-center justify-between gap-2 rounded-sm border border-slate-300 px-2 py-1 text-sm dark:border-slate-800">
+                    <span className="truncate">{s.name}</span>
                     <button type="button" className={btnCls} aria-label={`Place ${s.name} on ${floor.name}`} onClick={() => { move(s.id, freePlacement(placements), 0); setSelected(s.id); }}>
                       Place
                     </button>
-                  ) : null}
-                </li>
-              ))}
-            </ul>
-          </section>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ) : null}
         </div>
       ) : null}
       {menu ? <CalendarContextMenu menu={menu} onClose={() => setMenu(null)} /> : null}
-      {!perms.write ? <p className="text-xs text-slate-500 dark:text-slate-400">Moderators arrange the plan; you can see how each screen is doing. <Link href="/signage" className="underline hover:no-underline">Back to the screens</Link></p> : null}
+      {!perms.admin ? <p className="text-xs text-slate-500 dark:text-slate-400">Signage admins arrange the plan; you can see how each screen is doing. <Link href="/signage" className="underline hover:no-underline">Back to the screens</Link></p> : null}
     </div>
   );
 }

@@ -264,6 +264,15 @@ export interface SignageNowPlaying {
   until: string | null;
 }
 
+/** The schedule entry running on a screen, or else the next one to start. */
+export interface SignageScheduledEntry {
+  active: boolean;
+  name: string;
+  playlistName: string | null;
+  start: string;
+  end: string | null;
+}
+
 /** What the screen check says about a screen (docs/signage.md "Screen checks"): shown to every Signage reader, so no addresses or device error text. */
 export interface SignageScreenCheck {
   /** A schedule entry is running or the TV should be on. */
@@ -303,6 +312,7 @@ export interface SignageScreen {
   manifestVersion: number | null;
   device: SignageDeviceSummary | null;
   now: SignageNowPlaying | null;
+  scheduled: SignageScheduledEntry | null;
   powerNow: "on" | "off" | "unmanaged";
   /** What the Pi last read from the TV itself; null for a screen with no Pi. Filled in by the route, not the compiler. */
   tvReading: { power: "on" | "standby" | "unknown"; at: string | null } | null;

@@ -1,10 +1,11 @@
-import { BadRequestException, Body, Controller, Delete, Get, HttpCode, Param, ParseUUIDPipe, Patch, PayloadTooLargeException, Post, Put, Req, Res } from "@nestjs/common";
+import { BadRequestException, Body, Controller, Delete, Get, HttpCode, Param, ParseUUIDPipe, Patch, PayloadTooLargeException, Post, Put, Query, Req, Res } from "@nestjs/common";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import {
   FLOOR_IMAGE_MAX_BYTES,
   PERMISSIONS,
   createFloorBuildingSchema,
   createFloorSchema,
+  floorImageQuerySchema,
   saveFloorPlacementsSchema,
   updateFloorBuildingSchema,
   updateFloorSchema,
@@ -19,7 +20,7 @@ import { parse } from "./signage.controller";
 
 const idParam = (p: Record<string, string>) => p.id ?? null;
 
-/** The signage floor plan (docs/signage.md "Floor plan"): reading is the module's user tier, laying it out the moderator tier. */
+/** The signage floor plan (docs/signage.md "Floor plan"): reading is the module's user tier, laying it out the admin tier. */
 @Controller("signage/floorplan")
 export class SignageFloorController {
   constructor(private readonly floors: SignageFloorService) {}
@@ -31,14 +32,14 @@ export class SignageFloorController {
   }
 
   @Post("buildings")
-  @RequirePermissions(PERMISSIONS.SIGNAGE_WRITE_ANY)
+  @RequirePermissions(PERMISSIONS.SIGNAGE_ADMIN)
   @Audited({ action: "signage.floorplan.building_create", resourceType: "signage_building" })
   createBuilding(@Body() body: unknown) {
     return this.floors.createBuilding(parse(createFloorBuildingSchema, body).name);
   }
 
   @Patch("buildings/:id")
-  @RequirePermissions(PERMISSIONS.SIGNAGE_WRITE_ANY)
+  @RequirePermissions(PERMISSIONS.SIGNAGE_ADMIN)
   @Audited({ action: "signage.floorplan.building_rename", resourceType: "signage_building", resourceIdFromParams: idParam })
   renameBuilding(@Param("id", ParseUUIDPipe) id: string, @Body() body: unknown) {
     return this.floors.renameBuilding(id, parse(updateFloorBuildingSchema, body).name);
@@ -46,14 +47,14 @@ export class SignageFloorController {
 
   @Delete("buildings/:id")
   @HttpCode(204)
-  @RequirePermissions(PERMISSIONS.SIGNAGE_WRITE_ANY)
+  @RequirePermissions(PERMISSIONS.SIGNAGE_ADMIN)
   @Audited({ action: "signage.floorplan.building_delete", resourceType: "signage_building", resourceIdFromParams: idParam })
   async deleteBuilding(@Param("id", ParseUUIDPipe) id: string) {
     await this.floors.deleteBuilding(id);
   }
 
   @Post("floors")
-  @RequirePermissions(PERMISSIONS.SIGNAGE_WRITE_ANY)
+  @RequirePermissions(PERMISSIONS.SIGNAGE_ADMIN)
   @Audited({ action: "signage.floorplan.floor_create", resourceType: "signage_floor" })
   createFloor(@Body() body: unknown) {
     const b = parse(createFloorSchema, body);
@@ -61,7 +62,7 @@ export class SignageFloorController {
   }
 
   @Patch("floors/:id")
-  @RequirePermissions(PERMISSIONS.SIGNAGE_WRITE_ANY)
+  @RequirePermissions(PERMISSIONS.SIGNAGE_ADMIN)
   @Audited({ action: "signage.floorplan.floor_update", resourceType: "signage_floor", resourceIdFromParams: idParam })
   updateFloor(@Param("id", ParseUUIDPipe) id: string, @Body() body: unknown) {
     return this.floors.updateFloor(id, parse(updateFloorSchema, body));
@@ -69,7 +70,7 @@ export class SignageFloorController {
 
   @Delete("floors/:id")
   @HttpCode(204)
-  @RequirePermissions(PERMISSIONS.SIGNAGE_WRITE_ANY)
+  @RequirePermissions(PERMISSIONS.SIGNAGE_ADMIN)
   @Audited({ action: "signage.floorplan.floor_delete", resourceType: "signage_floor", resourceIdFromParams: idParam })
   async deleteFloor(@Param("id", ParseUUIDPipe) id: string) {
     await this.floors.deleteFloor(id);
@@ -77,7 +78,7 @@ export class SignageFloorController {
 
   @Put("floors/:id/screens")
   @HttpCode(204)
-  @RequirePermissions(PERMISSIONS.SIGNAGE_WRITE_ANY)
+  @RequirePermissions(PERMISSIONS.SIGNAGE_ADMIN)
   @Audited({ action: "signage.floorplan.place", resourceType: "signage_floor", resourceIdFromParams: idParam })
   async place(@Param("id", ParseUUIDPipe) id: string, @Body() body: unknown) {
     await this.floors.savePlacements(id, parse(saveFloorPlacementsSchema, body).placements);
@@ -85,8 +86,8 @@ export class SignageFloorController {
 
   @Get("floors/:id/image")
   @RequirePermissions(PERMISSIONS.SIGNAGE_READ_ANY)
-  async image(@Param("id", ParseUUIDPipe) id: string, @Res() reply: FastifyReply) {
-    const img = await this.floors.openImage(id);
+  async image(@Param("id", ParseUUIDPipe) id: string, @Query() query: unknown, @Res() reply: FastifyReply) {
+    const img = await this.floors.openImage(id, parse(floorImageQuerySchema, query).theme);
     // The page asks for `?v=<picture id>`, so a replaced picture is another address and this may be kept.
     void reply
       .header("content-type", img.contentType)
@@ -98,9 +99,10 @@ export class SignageFloorController {
 
   @Post("floors/:id/image")
   @SessionOnly()
-  @RequirePermissions(PERMISSIONS.SIGNAGE_WRITE_ANY)
+  @RequirePermissions(PERMISSIONS.SIGNAGE_ADMIN)
   @Audited({ action: "signage.floorplan.image", resourceType: "signage_floor", resourceIdFromParams: idParam })
-  async uploadImage(@Param("id", ParseUUIDPipe) id: string, @Req() req: FastifyRequest, @CurrentUser() user: AuthenticatedUser) {
+  async uploadImage(@Param("id", ParseUUIDPipe) id: string, @Query() query: unknown, @Req() req: FastifyRequest, @CurrentUser() user: AuthenticatedUser) {
+    const { theme } = parse(floorImageQuerySchema, query);
     const part = await (req as FastifyRequest & {
       file: () => Promise<{ filename: string; file: NodeJS.ReadableStream & { truncated?: boolean } } | undefined>;
     }).file();
@@ -113,15 +115,15 @@ export class SignageFloorController {
       if (size <= FLOOR_IMAGE_MAX_BYTES) chunks.push(b);
     }
     if (part.file.truncated === true || size > FLOOR_IMAGE_MAX_BYTES) throw new PayloadTooLargeException(`The picture is larger than ${FLOOR_IMAGE_MAX_BYTES / (1024 * 1024)} MiB. Save it smaller (about 2000 px wide is plenty).`);
-    await this.floors.setImage(id, user.id, { filename: part.filename, bytes: Buffer.concat(chunks) });
+    await this.floors.setImage(id, theme, user.id, { filename: part.filename, bytes: Buffer.concat(chunks) });
     return this.floors.get();
   }
 
   @Delete("floors/:id/image")
   @HttpCode(204)
-  @RequirePermissions(PERMISSIONS.SIGNAGE_WRITE_ANY)
+  @RequirePermissions(PERMISSIONS.SIGNAGE_ADMIN)
   @Audited({ action: "signage.floorplan.image_remove", resourceType: "signage_floor", resourceIdFromParams: idParam })
-  async removeImage(@Param("id", ParseUUIDPipe) id: string) {
-    await this.floors.removeImage(id);
+  async removeImage(@Param("id", ParseUUIDPipe) id: string, @Query() query: unknown) {
+    await this.floors.removeImage(id, parse(floorImageQuerySchema, query).theme);
   }
 }

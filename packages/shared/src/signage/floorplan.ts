@@ -14,15 +14,32 @@ export const updateFloorBuildingSchema = partialUpdate(createFloorBuildingSchema
 export const createFloorSchema = z.object({ buildingId: z.string().uuid(), name: z.string().trim().min(1).max(120) });
 export const updateFloorSchema = z.object({ name: z.string().trim().min(1).max(120).optional(), position: z.number().int().min(0).max(1000).optional() });
 
+/** A floor has one picture per color theme. With only one of them, it is shown in both. */
+export const FLOOR_IMAGE_THEMES = ["light", "dark"] as const;
+export type FloorImageTheme = (typeof FLOOR_IMAGE_THEMES)[number];
+export const floorImageQuerySchema = z.object({ theme: z.enum(FLOOR_IMAGE_THEMES).default("light") });
+
+export interface SignageFloorImage {
+  width: number | null;
+  height: number | null;
+  /** The picture's id: a replaced picture is a different address, so the page may keep it. */
+  version: string;
+}
+
+/**
+ * True when the two pictures are not the same shape (more than 1% apart). Screens sit at fractions of the picture, so they
+ * would then point at different places in one theme than in the other.
+ */
+export function floorImagesDiffer(a: SignageFloorImage, b: SignageFloorImage): boolean {
+  if (!a.width || !a.height || !b.width || !b.height) return false;
+  return Math.abs(a.width / a.height / (b.width / b.height) - 1) > 0.01;
+}
+
 export interface SignageFloor {
   id: string;
   name: string;
   position: number;
-  hasImage: boolean;
-  imageWidth: number | null;
-  imageHeight: number | null;
-  /** The picture's id: a replaced picture is a different address, so the page may keep it. */
-  imageVersion: string | null;
+  images: Record<FloorImageTheme, SignageFloorImage | null>;
   placements: SignageFloorPlacement[];
 }
 export interface SignageFloorBuilding {

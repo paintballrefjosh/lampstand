@@ -547,6 +547,21 @@ export function manifestEntryAt(m: Pick<SignageManifest, "timeline">, at: Date):
   return m.timeline.find((e) => Date.parse(e.start) <= t && t < Date.parse(e.end)) ?? null;
 }
 
+/**
+ * The schedule entry the screen is in at `at`, else the next one to start, as far as the manifest reaches. The fallback
+ * playlist is not a scheduled entry. `end` is null when the entry runs to the end of the manifest.
+ */
+export function manifestScheduled(m: Pick<SignageManifest, "timeline">, at: Date): { active: boolean; source: string; playlist: string; start: string; end: string | null } | null {
+  const t = at.getTime();
+  const i = m.timeline.findIndex((e) => e.source !== "fallback" && Date.parse(e.end) > t);
+  const entry = m.timeline[i];
+  if (!entry) return null;
+  // One run can be cut into several pieces (a new playlist version at midnight): follow it to where it really ends.
+  let last = i;
+  while (m.timeline[last + 1]?.source === entry.source && m.timeline[last + 1]!.start === m.timeline[last]!.end) last += 1;
+  return { active: Date.parse(entry.start) <= t, source: entry.source, playlist: entry.playlist, start: entry.start, end: last === m.timeline.length - 1 ? null : m.timeline[last]!.end };
+}
+
 /** The manifest without the fields that change on every compile, for "did anything change?". */
 export function manifestContent(m: SignageManifest): string {
   const { version: _v, generatedAt: _g, ...rest } = m;

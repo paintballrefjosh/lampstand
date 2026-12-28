@@ -7,6 +7,7 @@ import {
   manifestContent,
   manifestEntryAt,
   manifestPowerAt,
+  manifestScheduled,
   resolveAt,
   startOfDayInZone,
   zonedParts,
@@ -255,6 +256,7 @@ export class SignageCompiler implements OnModuleInit {
       const entry = m ? manifestEntryAt(m, now) : null;
       const plId = entry?.playlist.split("~")[0] ?? null;
       const power = m ? manifestPowerAt(m, now) : null;
+      const planned = m ? manifestScheduled(m, now) : null;
       const d = devices.get(s.id);
       return {
         id: s.id,
@@ -282,6 +284,9 @@ export class SignageCompiler implements OnModuleInit {
         manifestVersion: s.manifestVersion,
         device: d ? { id: d.id, name: d.name, ip: d.ip, status: d.status as SignageDeviceStatus, online: !!d.lastSeenAt && now.getTime() - d.lastSeenAt.getTime() < SIGNAGE_ONLINE_MS, lastSeenAt: d.lastSeenAt?.toISOString() ?? null } : null,
         now: m ? { playlistId: plId, playlistName: plId ? (content.playlistNames.get(plId) ?? null) : null, source: entry ? (names.get(entry.source) ?? sourceLabel(entry.source)) : "Logo slide", until: entry && entry !== m.timeline[m.timeline.length - 1] ? entry.end : null } : null,
+        scheduled: planned
+          ? { active: planned.active, name: names.get(planned.source) ?? sourceLabel(planned.source), playlistName: content.playlistNames.get(planned.playlist.split("~")[0]!) ?? null, start: planned.start, end: planned.end }
+          : null,
         powerNow: power ?? "unmanaged",
         tvReading: null,
         check: null,
