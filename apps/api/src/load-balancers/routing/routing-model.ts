@@ -262,8 +262,6 @@ export function routesOverlap(a: LbRoute, b: LbRoute): boolean {
 
 // ---- the managed HTTP rules -------------------------------------------------------------------------------------------
 
-const CHALLENGE_ALWAYS = "{ always_true }";
-
 /** The rules every HTTP frontend gets (docs/load-balancers-trial.md, e): the challenge answer, the 404 for other tokens, the redirects, the forwarded headers. */
 export function httpFrontendRules(routes: readonly DesiredRoute[]): DpHttpRule[] {
   const challenge: DpHttpRule[] = [
@@ -296,19 +294,34 @@ export function httpFrontendRules(routes: readonly DesiredRoute[]): DpHttpRule[]
       redir_value: "https",
       redir_code: 301,
     }));
-  return [...challenge, ...redirects, ...forwardedRules("http")];
+  return [...challenge, ...redirects, ...forwardedRules("http", routes)];
 }
 
-/** The rules every HTTPS frontend gets: the forwarded headers. */
-export function httpsFrontendRules(): DpHttpRule[] {
-  return forwardedRules("https");
+/** The rules every HTTPS frontend gets: the forwarded headers for its managed routes. */
+export function httpsFrontendRules(routes: readonly DesiredRoute[]): DpHttpRule[] {
+  return forwardedRules("https", routes);
 }
 
-function forwardedRules(proto: "http" | "https"): DpHttpRule[] {
-  return [
-    { type: "set-header", cond: "if", cond_test: CHALLENGE_ALWAYS, hdr_name: "X-Forwarded-Proto", hdr_format: proto },
-    { type: "add-header", cond: "if", cond_test: CHALLENGE_ALWAYS, hdr_name: "X-Forwarded-For", hdr_format: "%[src]" },
-  ];
+/** Every request `a` selects is selected by `b` too. */
+function routeWithin(a: LbRoute, b: LbRoute): boolean {
+  const host = b.domain.startsWith("*.") ? a.domain.endsWith(b.domain.slice(1)) : a.domain === b.domain;
+  return host && a.pathPrefix.startsWith(b.pathPrefix);
+}
+
+/**
+ * The forwarded headers, for the requests of managed routes only. A frontend also serves the operator's own sites, and some
+ * refuse a header they were not set up for (Home Assistant answers 400 to an unexpected X-Forwarded-For). A route inside
+ * another gets no rule of its own, so that the address is not added twice.
+ */
+function forwardedRules(proto: "http" | "https", routes: readonly DesiredRoute[]): DpHttpRule[] {
+  const conditions = [...routes]
+    .sort(compareRoutes)
+    .filter((r, i, all) => !all.some((other, j) => j !== i && routeWithin(r, other) && (j < i || !routeWithin(other, r))))
+    .map(routeCondition);
+  return conditions.flatMap((cond_test): DpHttpRule[] => [
+    { type: "set-header", cond: "if", cond_test, hdr_name: "X-Forwarded-Proto", hdr_format: proto },
+    { type: "add-header", cond: "if", cond_test, hdr_name: "X-Forwarded-For", hdr_format: "%[src]" },
+  ]);
 }
 
 /** The switching rules of a frontend: the managed routes, most specific first. */
