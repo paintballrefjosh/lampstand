@@ -177,7 +177,7 @@ export class SearchService implements OnModuleInit, OnModuleDestroy {
       // Index already exists — fine, fall through.
     }
     const idx = this.client.index<SearchDoc>(INDEX_NAME);
-    await idx.updateFilterableAttributes([
+    const filterable = await idx.updateFilterableAttributes([
       "kind",
       "ownerUserId",
       "visibility",
@@ -187,6 +187,8 @@ export class SearchService implements OnModuleInit, OnModuleDestroy {
     ]);
     await idx.updateSortableAttributes(["updatedAt"]);
     await idx.updateSearchableAttributes(["title", "body"]);
+    // A new index refuses to filter until this is done, and reading what it holds (`existingRevs`) filters.
+    await this.client.waitForTask(filterable.taskUid, { timeOutMs: 30_000 });
     return idx;
   }
 
@@ -368,7 +370,25 @@ export class SearchService implements OnModuleInit, OnModuleDestroy {
     });
   }
 
+  /**
+   * Meilisearch was replaced under a running api (its index is not kept across versions): set the index up again and fill it.
+   * Judged by the settings, not by whether the index is there: writing a document to a missing index creates one without any.
+   */
+  private async recreateIfGone(): Promise<void> {
+    if (!this.client) return;
+    try {
+      const filterable = await this.client.index(INDEX_NAME).getFilterableAttributes();
+      if (filterable.includes("kind") && (await this.indexOrNull())) return;
+    } catch (err) {
+      if ((err as { cause?: { code?: string } }).cause?.code !== "index_not_found") throw err;
+    }
+    this.indexPromise = this.bootstrap();
+    await this.indexPromise;
+    await this.reconcileEverything();
+  }
+
   private async syncPeriodic(): Promise<void> {
+    await this.recreateIfGone();
     await this.syncMonitoringDbSources();
     await this.reconcileLive();
   }

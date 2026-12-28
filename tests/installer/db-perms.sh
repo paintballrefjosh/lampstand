@@ -47,7 +47,7 @@ out=$(check_db lampstand_owned); rc=$?
 check "it says the schema is missing and how to recreate it" bash -c "[ $rc -ne 0 ] && grep -q \"no 'public' schema\" <<<\"\$1\" && grep -q 'CREATE SCHEMA public AUTHORIZATION \"app\"' <<<\"\$1\"" _ "$out"
 
 echo "== CockroachDB is not affected"
-docker run -d --name perm-crdb -p "$CPORT:26257" cockroachdb/cockroach:v24.2.0 start-single-node --insecure >/dev/null
+docker run -d --name perm-crdb -p "$CPORT:26257" cockroachdb/cockroach:v24.2.4 start-single-node --insecure >/dev/null
 until docker exec perm-crdb cockroach sql --insecure -e 'select 1' >/dev/null 2>&1; do sleep 1; done
 docker exec perm-crdb cockroach sql --insecure -e 'CREATE DATABASE lampstand' >/dev/null
 printf '%s\n' DB_MODE=external DB_INPUT=url "DATABASE_URL=postgresql://root@$HOST:$CPORT/lampstand?sslmode=disable" DB_TEST=yes DB_FAIL=abort S3_MODE=bundled >"$W/a.ans"

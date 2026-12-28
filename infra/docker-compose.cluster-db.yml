@@ -9,7 +9,7 @@
 
 services:
   cockroach:
-    image: cockroachdb/cockroach:v24.2.0
+    image: cockroachdb/cockroach:v24.2.4
     profiles: [cluster-db]
     restart: always
     networks: [internal]

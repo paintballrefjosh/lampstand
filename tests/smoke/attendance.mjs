@@ -160,7 +160,7 @@ export async function attendanceTests({ test, assert, fetchWithCookies, jar }) {
         // The address is judged again when the camera is read (DNS and link-local), not only when it is typed: reading it must fail, never reach it.
         const cam = await loop.res.json();
         const read = await admin(`/api/v1/attendance/cameras/${cam.id}/read`, { method: "POST" });
-        assert(read.res.status >= 400, `reading a link-local camera gave ${read.res.status}`);
+        assert(read.res.status === 422 && /not allowed/.test(await read.res.text()), `reading a link-local camera gave ${read.res.status}`);
         await admin(`/api/v1/attendance/cameras/${cam.id}`, { method: "DELETE" });
       }
     });

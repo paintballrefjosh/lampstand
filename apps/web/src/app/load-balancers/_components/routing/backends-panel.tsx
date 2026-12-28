@@ -6,7 +6,7 @@ import type { LbBackend, LbServerStateResult } from "@lampstand/shared";
 import { lbCall } from "./lb-client";
 import { BackendDialog } from "./backend-dialog";
 import { backendHealth, type BackendHealth, type NodeHealth } from "./lb-logic";
-import { lbBtnPrimary, lbBtnSecondary, lbError, lbIconBtn, lbMuted, lbOk, lbTable, lbTableWrap, lbTd, lbTh } from "./lb-ui";
+import { lbBtnPrimary, lbError, lbIconBtn, lbMuted, lbOk, lbTable, lbTableWrap, lbTd, lbTh } from "./lb-ui";
 
 const BALANCE_LABEL: Record<string, string> = {
   roundrobin: "Round robin",

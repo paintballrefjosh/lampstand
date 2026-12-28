@@ -1,5 +1,5 @@
 /* eslint-disable no-console */
-import type { Pool, PoolClient } from "pg";
+import type { PoolClient } from "pg";
 import { createPool, type Queryable } from "@lampstand/shared/db";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { migrate } from "drizzle-orm/node-postgres/migrator";

@@ -111,7 +111,7 @@ export function AttachmentList({
     e.preventDefault();
     e.stopPropagation();
   }
-  function onDragLeave(e: React.DragEvent) {
+  function onDragLeave() {
     if (!canEdit) return;
     dragDepth.current = Math.max(0, dragDepth.current - 1);
     if (dragDepth.current === 0) setDragOver(false);

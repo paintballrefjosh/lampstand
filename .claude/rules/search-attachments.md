@@ -36,6 +36,11 @@ database (admin **Reindex**, or the reconcile at start). Code is split across
 documents come from: `DbSearchSources`, plus the ticket/note/wiki doc builders),
 `search-helpers.ts` (`docRev`, `diffDocs`) and `live-search.store.ts`.
 
+**A Meilisearch index opens only in the version that wrote it.** The compose command gives each version its own folder
+(`data/meili/index-<version>`) and removes older ones, so changing the image version, up or back, starts empty and the
+api fills it when it starts (20,000 documents took under 4 seconds). `recreateIfGone` does the same within two minutes when
+only Meilisearch was replaced.
+
 Every document carries `rev`, a hash of its content (not its `updatedAt`). A
 **reconcile** compares each indexed doc's `rev` with the desired one and writes
 or deletes only the difference, so documents never vanish and reappear.

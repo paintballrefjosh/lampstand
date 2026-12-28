@@ -4,7 +4,7 @@ name: lampstand-prod
 # (DB_MODE=bundled, the default); with DB_MODE=external the app uses
 # DATABASE_URL instead. See scripts/compose.sh.
 x-cockroach-base: &cockroach-base
-  image: cockroachdb/cockroach:v24.2.0
+  image: cockroachdb/cockroach:v24.2.4
   profiles: [bundled-db]
   restart: always
   networks: [database]
@@ -16,7 +16,7 @@ x-cockroach-base: &cockroach-base
 
 services:
   proxy:
-    image: caddy:2.8-alpine
+    image: caddy:2.11.9-alpine
     ports:
       - "${EXTERNAL_PORT:-8100}:8100"
     environment:
@@ -56,7 +56,7 @@ services:
       - ../data/cockroach-3:/cockroach/cockroach-data
 
   cockroach-init:
-    image: cockroachdb/cockroach:v24.2.0
+    image: cockroachdb/cockroach:v24.2.4
     profiles: [bundled-db]
     depends_on:
       - cockroach-1
@@ -133,7 +133,16 @@ services:
     networks: [internal]
 
   meilisearch:
-    image: getmeili/meilisearch:v1.10
+    image: getmeili/meilisearch:v1.60.0
+    # An index opens only in the version that wrote it, and holds nothing the database does not: each version gets a folder of
+    # its own, an older one is removed, and the api fills an empty one when it starts. Going back a version works the same way.
+    command:
+      - /bin/sh
+      - -c
+      - |
+        dir="index-$$(meilisearch --version | cut -d' ' -f2)"
+        for old in data.ms index-*; do [ "$$old" = "$$dir" ] || rm -rf "$$old" || true; done
+        exec meilisearch --db-path "./$$dir"
     environment:
       MEILI_MASTER_KEY: ${MEILI_MASTER_KEY}
       MEILI_ENV: production

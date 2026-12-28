@@ -4,7 +4,6 @@ import { useEffect, useId, useMemo, useState } from "react";
 import { CalendarDays, CalendarRange, ChevronLeft, ChevronRight, List, Megaphone, Plus, Power } from "lucide-react";
 import { localDate, mayChangeSignageEntry, scheduleItemsSummary, type SignagePlaylist, type SignageSchedule, type SignageScreen, type SignageScreenGroup } from "@lampstand/shared";
 import { PageTitle } from "@/components/page-title";
-import { sendJson } from "@/components/assets-ui";
 import { usePoll } from "@/lib/use-poll";
 import { Forbidden, Label, btnCls, inputCls, primaryCls, dangerCls, targetText, useSignageJson, useSignagePerms } from "../signage-ui";
 import { ScheduleModal, type ModalStart } from "./schedule-form";

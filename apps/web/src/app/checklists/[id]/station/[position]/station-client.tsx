@@ -10,12 +10,10 @@ import type { ChecklistEventTask } from "@lampstand/shared";
  * account) works straight down the list. Completion is gated server-side.
  */
 export function StationClient({
-  eventId,
   initialTasks,
   canComplete,
   myUserId,
 }: {
-  eventId: string;
   initialTasks: ChecklistEventTask[];
   canComplete: boolean;
   myUserId: string;

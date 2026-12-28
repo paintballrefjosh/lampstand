@@ -44,7 +44,7 @@ export function PcLinkForm({ userEmail, initialLink }: { userEmail: string; init
   const ask = initialLink === null;
   useEffect(() => {
     if (!ask) return;
-    (async () => {
+    void (async () => {
       try {
         const h = await fetch("/api/planning-center/health", { credentials: "same-origin", cache: "no-store" });
         if (h.ok) setUnconfigured(!((await h.json()) as { configured: boolean }).configured);

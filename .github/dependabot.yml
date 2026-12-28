@@ -88,6 +88,17 @@ updates:
       # Odd majors (23, 25) are short-lived "current" releases and never LTS.
       - dependency-name: "node"
         update-types: ["version-update:semver-major"]
+  # Images named in the compose files: Caddy and Meilisearch.
+  - package-ecosystem: docker-compose
+    directory: /infra
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 14
+    ignore:
+      # Never by itself: from v24.2.5 on CockroachDB is under a license that slows a cluster without a license key to 5
+      # transactions at a time (.claude/rules/cluster.md, "Bundled CockroachDB stays at v24.2.4").
+      - dependency-name: "cockroachdb/cockroach"
   - package-ecosystem: pip
     directories: [/services/signage-agent, /services/vision]
     schedule:

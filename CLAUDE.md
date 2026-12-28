@@ -340,7 +340,8 @@ is typed, so a mixed-case row could never be matched.
 
 ## Dependencies
 
-- **`pnpm audit --prod`** is the check; pick versions published at least two weeks ago (`latest.py`-style: newest version
+- **`pnpm audit --prod`** is the check (`.github/workflows/audit.yml` runs it weekly and on dependency changes, with the Python
+  packages); pick versions published at least two weeks ago (`latest.py`-style: newest version
   whose npm `time` is older than the cutoff). Vulnerable transitive packages are pinned in the root `package.json`
   `pnpm.overrides`, scoped by major (`fast-uri@^3`), so a parent's range cannot pull a bad version back. Fixes still inside the
   two-week window are left for a later pass, never taken early.
@@ -450,7 +451,7 @@ pnpm regression           # smoke + e2e (used by CI and post-build verification)
 
 # typecheck / lint
 pnpm typecheck
-pnpm lint
+pnpm lint                 # eslint.config.mjs: rules that find mistakes, not style; CI fails on any
 ```
 
 If `pnpm` is not installed on the host, every command above has a docker-only

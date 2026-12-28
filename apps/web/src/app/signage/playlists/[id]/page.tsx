@@ -9,7 +9,7 @@ import { PageTitle } from "@/components/page-title";
 import { GoneNotice } from "@/components/gone-notice";
 import { sendJson } from "@/components/assets-ui";
 import { usePoll } from "@/lib/use-poll";
-import { ErrorLine, Forbidden, Label, btnCls, dangerCls, inputCls, primaryCls, seconds, useSignagePerms } from "../../signage-ui";
+import { ErrorLine, Forbidden, btnCls, dangerCls, inputCls, seconds, useSignagePerms } from "../../signage-ui";
 import { UploadList, useFileDrop, useMediaUploads } from "../../media-upload";
 import { FolderSelect } from "../../media-folders";
 import { MediaPicker } from "./media-picker";
@@ -44,7 +44,7 @@ export default function SignagePlaylistPage({ params }: { params: Promise<{ id: 
   });
 
   useEffect(() => {
-    fetch(`/api/signage/playlists/${id}`, { credentials: "same-origin", cache: "no-store" }).then(async (r) => {
+    void fetch(`/api/signage/playlists/${id}`, { credentials: "same-origin", cache: "no-store" }).then(async (r) => {
       if (r.status === 404) return setState("gone");
       if (r.status === 403) return setState("forbidden");
       if (r.ok) {
@@ -82,7 +82,7 @@ export default function SignagePlaylistPage({ params }: { params: Promise<{ id: 
   const canUpload = !ro && (!mine || uploadFolder !== null);
   const uploadToId = useId();
   const fileRef = useRef<HTMLInputElement>(null);
-  const { uploads, upload, busy: uploading, dismiss } = useMediaUploads((m) => {
+  const { uploads, upload, dismiss } = useMediaUploads((m) => {
     setMedia((all) => [...(all ?? []).filter((x) => x.id !== m.id), m]);
     change((r) => (r.length >= SIGNAGE_LIMITS.maxItems ? r : [...r, newRow({ mediaId: m.id, folderId: null })]));
   }, true);

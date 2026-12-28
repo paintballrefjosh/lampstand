@@ -9,7 +9,7 @@ import { templateCommands, type InfraTarget, type ServiceInputValue, type Servic
 import { GoneNotice } from "@/components/gone-notice";
 import { buildDiff, collapseUnchanged } from "@/lib/wiki-diff";
 import { ToastStack, inputCls, useCanWrite, useToasts } from "../../../network-cisco/cisco-ui";
-import { CommandList, ConfirmCommandsBox, TestResultView, btnCls, helpCls, labelCls, primaryBtnCls, svcGet, svcSend } from "../../services/services-ui";
+import { CommandList, ConfirmCommandsBox, TestResultView, btnCls, helpCls, labelCls, primaryBtnCls, svcSend } from "../../services/services-ui";
 import { SaveTemplateConfirm, TemplateYamlField, toYaml, useTemplateYaml } from "../template-yaml";
 
 /**

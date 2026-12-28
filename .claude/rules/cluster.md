@@ -188,6 +188,10 @@ must keep a second node working:
   by design, so a new node's first start is `cluster.sh start-data` (not `up`), then `init-db`,
   `garage-bootstrap`, `migrate`, `seed`, `up`. **`derive`/`derive_ns` strings never change** (they
   are live credentials).
+- **Bundled CockroachDB stays at v24.2.4** (decided 2026-12-27). From v24.2.5 on it is under the CockroachDB Software License: a cluster
+  of several nodes without a license key is slowed to 5 open transactions 7 days after it is set up (a single node is not). v24.2
+  itself has had no fixes since February 2025, so leaving it (a license key, or YugabyteDB) is a decision for the operator, not a
+  version bump. `pinned-images.test.ts` holds the version.
 - **Migrate and seed in a cluster use a one-off container** (`cluster.sh migrate|seed`, i.e.
   `run --no-deps api ...`): the app cannot start on an empty database, so `exec api` is not
   available on a first install.

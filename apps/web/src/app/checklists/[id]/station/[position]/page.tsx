@@ -68,7 +68,6 @@ export default async function StationPage({
         </p>
 
         <StationClient
-          eventId={detail.event.id}
           initialTasks={stationTasks}
           canComplete={canComplete}
           myUserId={myId}

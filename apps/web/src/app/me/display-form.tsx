@@ -72,7 +72,7 @@ export function DisplayForm({
   function pickPreset(next: Width) {
     if (busy) return;
     if (next === width) return;
-    commit(next, next === "custom" ? px : null);
+    void commit(next, next === "custom" ? px : null);
   }
 
   function onSliderChange(e: React.ChangeEvent<HTMLInputElement>) {
@@ -89,7 +89,7 @@ export function DisplayForm({
   function onSliderCommit() {
     if (width !== "custom" || busy) return;
     if (px === initialPx) return;
-    commit("custom", px);
+    void commit("custom", px);
   }
 
   return (
