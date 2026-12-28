@@ -172,6 +172,7 @@ export class DbSearchSources implements SearchSources {
           clusterId: e.clusterId,
           clusterName: clusterName.get(e.clusterId) ?? "",
           domain: e.domain,
+          aliases: e.aliases,
           pathPrefix: e.pathPrefix,
           backendName: backendName.get(e.backendId) ?? "",
           https: e.https,

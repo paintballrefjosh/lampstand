@@ -841,6 +841,13 @@
       "when": 1796400040000,
       "tag": "0119_propresenters",
       "breakpoints": true
+    },
+    {
+      "idx": 120,
+      "version": "7",
+      "when": 1798445938132,
+      "tag": "0120_lb_endpoint_aliases",
+      "breakpoints": true
     }
   ]
 }

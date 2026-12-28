@@ -21,6 +21,7 @@ export interface EndpointForDns {
   id: string;
   clusterId: string;
   domain: string;
+  aliases: string[];
 }
 
 export interface ClusterAddresses {
@@ -45,7 +46,7 @@ export class DrizzleDnsRecordStore implements DnsRecordStore {
 
   async endpoint(endpointId: string): Promise<EndpointForDns | null> {
     const [row] = await this.db
-      .select({ id: lbEndpoints.id, clusterId: lbEndpoints.clusterId, domain: lbEndpoints.domain })
+      .select({ id: lbEndpoints.id, clusterId: lbEndpoints.clusterId, domain: lbEndpoints.domain, aliases: lbEndpoints.aliases })
       .from(lbEndpoints)
       .where(eq(lbEndpoints.id, endpointId))
       .limit(1);

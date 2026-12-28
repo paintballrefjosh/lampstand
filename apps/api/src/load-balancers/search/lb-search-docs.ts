@@ -30,6 +30,7 @@ export interface LbEndpointSearchRow {
   clusterId: string;
   clusterName: string;
   domain: string;
+  aliases?: string[];
   pathPrefix: string;
   backendName: string;
   https: boolean;
@@ -76,7 +77,7 @@ export function lbEndpointDoc(row: LbEndpointSearchRow): SearchDoc {
     resourceId: row.id,
     ownerUserId: null,
     title: `${row.domain}${row.pathPrefix}`,
-    body: [scheme, `to ${row.backendName}`, row.clusterName].join(" · "),
+    body: [...(row.aliases ?? []), scheme, `to ${row.backendName}`, row.clusterName].join(" · "),
     extra: { cluster: row.clusterName, backend: row.backendName, https: row.https },
     url: routingUrl(row.clusterId),
     updatedAt: row.updatedAt.toISOString(),

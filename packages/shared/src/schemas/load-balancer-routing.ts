@@ -113,10 +113,12 @@ export type LbDnsInput = z.infer<typeof lbDnsInputSchema>;
 
 export const lbEndpointInputSchema = z.object({
   domain: lbDomainSchema,
+  /** Further names that go to the same place as `domain`, such as its "www." form. */
+  aliases: z.array(lbDomainSchema).max(19).default([]),
   /** "" for the whole host, otherwise a prefix such as "/api". */
   pathPrefix: z.string().trim().max(200).regex(/^(|\/[A-Za-z0-9._~/-]*)$/).default(""),
   backendId: z.string().uuid(),
-  /** HTTPS needs a certificate of the same cluster that covers the domain. */
+  /** HTTPS needs a certificate of the same cluster that covers every name. */
   https: z.boolean().default(false),
   redirectHttp: z.boolean().default(false),
   certificateId: z.string().uuid().nullable().default(null),
@@ -244,6 +246,8 @@ export interface LbDnsRecord {
 export interface LbDnsResult {
   results: {
     provider: "cloudflare" | "technitium";
+    /** Which of the endpoint's names this is about. */
+    name: string;
     status: "created" | "replaced" | "exists" | "error";
     /** What is there now when status is "exists". */
     existing: string | null;

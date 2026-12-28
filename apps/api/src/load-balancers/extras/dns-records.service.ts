@@ -67,6 +67,8 @@ function toLbRecord(row: DnsRecordRow): LbDnsRecord {
   };
 }
 
+type DnsOutcome = Omit<LbDnsResult["results"][number], "name">;
+
 const RECORD_COMMENT = "Created by Lampstand (load balancer)";
 
 /**
@@ -93,11 +95,13 @@ export class LoadBalancerDnsRecords {
     const cluster = await this.store.cluster(endpoint.clusterId);
     if (!cluster) throw new NotFoundException("No such load balancer cluster");
     const results: LbDnsResult["results"] = [];
-    if (input.cloudflare) {
-      results.push(await this.createCloudflare(endpoint.id, endpoint.domain, cluster.publicAddress, input.replaceExisting));
-    }
-    if (input.technitium) {
-      results.push(await this.createTechnitium(endpoint.id, endpoint.domain, cluster.virtualIp, input.replaceExisting));
+    for (const name of [endpoint.domain, ...endpoint.aliases]) {
+      if (input.cloudflare) {
+        results.push({ name, ...(await this.createCloudflare(endpoint.id, name, cluster.publicAddress, input.replaceExisting)) });
+      }
+      if (input.technitium) {
+        results.push({ name, ...(await this.createTechnitium(endpoint.id, name, cluster.virtualIp, input.replaceExisting)) });
+      }
     }
     return { results };
   }
@@ -140,7 +144,7 @@ export class LoadBalancerDnsRecords {
     return endpoint;
   }
 
-  private async createCloudflare(endpointId: string, domain: string, publicAddress: string, replaceExisting: boolean): Promise<LbDnsResult["results"][number]> {
+  private async createCloudflare(endpointId: string, domain: string, publicAddress: string, replaceExisting: boolean): Promise<DnsOutcome> {
     const want = recordFor(publicAddress, { allowName: true });
     if (!want) return failed("cloudflare", "The cluster has no public address that is an IP address or a host name.");
     try {
@@ -172,7 +176,7 @@ export class LoadBalancerDnsRecords {
     }
   }
 
-  private async createTechnitium(endpointId: string, domain: string, virtualIp: string, replaceExisting: boolean): Promise<LbDnsResult["results"][number]> {
+  private async createTechnitium(endpointId: string, domain: string, virtualIp: string, replaceExisting: boolean): Promise<DnsOutcome> {
     const want = recordFor(virtualIp, { allowName: false });
     if (!want) return failed("technitium", "The cluster has no virtual IP address to point an internal record at.");
     try {
@@ -249,6 +253,6 @@ function asExisting(r: { type: string; content: string }): ExistingRecord {
   return { type: r.type, value: r.content };
 }
 
-function failed(provider: DnsProvider, message: string): LbDnsResult["results"][number] {
+function failed(provider: DnsProvider, message: string): DnsOutcome {
   return { provider, status: "error", existing: null, message };
 }

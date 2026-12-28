@@ -94,8 +94,10 @@ export function DnsResultsView({ endpointId, results, onChanged }: { endpointId:
     <div className="space-y-3" aria-live="polite">
       <ul className="space-y-2">
         {current.map((r) => (
-          <li key={r.provider} className={r.status === "error" ? lbError : r.status === "exists" ? "rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:border-amber-700 dark:bg-amber-950 dark:text-amber-200" : lbOk}>
-            <span className="font-medium">{PROVIDER_NAME[r.provider]}:</span> {dnsResultText(r)}
+          <li key={`${r.provider} ${r.name}`} className={r.status === "error" ? lbError : r.status === "exists" ? "rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:border-amber-700 dark:bg-amber-950 dark:text-amber-200" : lbOk}>
+            <span className="font-medium">
+              {PROVIDER_NAME[r.provider]}, {r.name}:
+            </span> {dnsResultText(r)}
           </li>
         ))}
       </ul>

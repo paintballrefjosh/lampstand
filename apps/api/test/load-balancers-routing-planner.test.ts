@@ -1,7 +1,7 @@
 import { X509Certificate, createPrivateKey } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import { generateDefaultCertPem } from "../src/load-balancers/routing/default-cert";
-import { certificateCovers, desiredRoutes, type CertificateRow, type EndpointRow } from "../src/load-balancers/routing/routing-desired";
+import { certificateCovers, desiredRoutes, endpointNotes, type CertificateRow, type EndpointRow } from "../src/load-balancers/routing/routing-desired";
 import { planCluster } from "../src/load-balancers/routing/routing-planner";
 import { OUR_CERT, OUR_MAP, canonRule, itemKey, storedCertName, type DesiredBackend, type DesiredRoute, type NodeSnapshot, type NodeTarget, type PlanInput, type PlanNodeInput } from "../src/load-balancers/routing/routing-model";
 import type { DpBackend, DpHttpRule, DpServer, DpSwitchingRule } from "../src/load-balancers/dataplane/types";
@@ -417,5 +417,25 @@ describe("planner: an adopted backend without a balance line", () => {
     const plan = planCluster(input(snap, []));
     expect(plan.blockers).toEqual([]);
     expect(plan.targets[0]!.backends).toEqual([]);
+  });
+});
+
+describe("an endpoint with further names", () => {
+  const row: EndpointRow = { id: "e1", domain: "example.org", aliases: ["www.example.org"], pathPrefix: "", backendName: "app", https: true, redirectHttp: true, certificateId: "c1" };
+  const cert = (names: string[]): CertificateRow => ({ id: "c1", names, status: "issued", deployedEverywhere: true });
+
+  it("has one route per name", () => {
+    const routes = desiredRoutes([row], [cert(["example.org", "www.example.org"])]);
+    expect(routes.map((r) => [r.domain, r.backend, r.https, r.redirect])).toEqual([
+      ["example.org", "app", true, true],
+      ["www.example.org", "app", true, true],
+    ]);
+    expect(endpointNotes(routes).get("e1")).toBeNull();
+  });
+
+  it("says which name its certificate leaves out, and keeps HTTPS for the others", () => {
+    const routes = desiredRoutes([row], [cert(["example.org"])]);
+    expect(routes.map((r) => r.https)).toEqual([true, false]);
+    expect(endpointNotes(routes).get("e1")).toMatch(/^www\.example\.org: HTTPS is off/);
   });
 });
