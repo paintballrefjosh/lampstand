@@ -133,7 +133,7 @@ services:
     networks: [internal]
 
   meilisearch:
-    image: getmeili/meilisearch:v1.60.0
+    image: getmeili/meilisearch:v1.60.1
     # An index opens only in the version that wrote it, and holds nothing the database does not: each version gets a folder of
     # its own, an older one is removed, and the api fills an empty one when it starts. Going back a version works the same way.
     command:
