@@ -145,6 +145,10 @@ export function parseBackend(name: string, lines: string[]): BackendParse {
       if (opt === "check") check = true;
       else if (opt === "backup") backup = true;
       else if (opt === "ssl") ssl = true;
+      // What the Data Plane API writes for a flag that is off, on servers Lampstand itself created too.
+      else if (opt === "no-check") check = false;
+      else if (opt === "no-backup") backup = false;
+      else if (opt === "no-ssl") ssl = false;
       else if (opt === "weight") {
         const w = Number(opts[++i]);
         if (!Number.isInteger(w)) return { reason: `server ${serverName}: weight is not a whole number` };

@@ -179,7 +179,9 @@ export function canonSwitch(rule: { cond_test?: unknown; name?: unknown }): stri
 export function canonBackend(backend: DpBackend): string {
   const httpchk = backend["httpchk_params"] as { method?: unknown; uri?: unknown } | undefined;
   return JSON.stringify({
-    balance: backend.balance?.algorithm ? String(backend.balance.algorithm) : "",
+    // A backend without a `balance` line runs HAProxy's default. Adoption records it as that (and refuses to adopt where a
+    // `defaults` section sets another), so the two must compare equal.
+    balance: backend.balance?.algorithm ? String(backend.balance.algorithm) : "roundrobin",
     httpchk: httpchk && httpchk.uri !== undefined ? `${String(httpchk.method ?? "GET")} ${String(httpchk.uri)}` : "",
   });
 }
