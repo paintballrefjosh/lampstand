@@ -67,16 +67,50 @@ function comparable(sections: Map<string, string[]>): Map<string, string[]> {
 
 export interface ConfigDifference {
   section: string;
-  /** One entry per node that was read: whether it has the section, and its redacted lines. */
-  nodes: { nodeId: string; present: boolean; lines: string[] }[];
+  /** One entry per node that was read: whether it has the section, its redacted lines, and which of them differ. */
+  nodes: { nodeId: string; present: boolean; lines: string[]; changed: number[] }[];
+}
+
+/** Above this many line pairs the order is not compared: a section that large is not written by hand. */
+const MAX_PAIRS = 4_000_000;
+
+/** The indexes of the lines of `a` that have no counterpart in `b`: by longest common run where order counts, else by content. */
+function unmatched(a: string[], b: string[], ordered: boolean): number[] {
+  const out: number[] = [];
+  if (!ordered || a.length * b.length > MAX_PAIRS) {
+    const left = new Map<string, number>();
+    for (const line of b) left.set(line, (left.get(line) ?? 0) + 1);
+    a.forEach((line, i) => {
+      const n = left.get(line) ?? 0;
+      if (n > 0) left.set(line, n - 1);
+      else out.push(i);
+    });
+    return out;
+  }
+  // common[i][j]: the length of the longest common subsequence of a from i and b from j.
+  const common = Array.from({ length: a.length + 1 }, () => new Array<number>(b.length + 1).fill(0));
+  for (let i = a.length - 1; i >= 0; i--) {
+    for (let j = b.length - 1; j >= 0; j--) common[i]![j] = a[i] === b[j] ? common[i + 1]![j + 1]! + 1 : Math.max(common[i + 1]![j]!, common[i]![j + 1]!);
+  }
+  let j = 0;
+  for (let i = 0; i < a.length; i++) {
+    while (j < b.length && a[i] !== b[j] && common[i]![j + 1]! >= common[i + 1]![j]!) j++;
+    if (j < b.length && a[i] === b[j]) j++;
+    else out.push(i);
+  }
+  return out;
 }
 
 /**
  * The sections that are not the same on every node. Compared on the real content (secrets included), so a changed
- * password shows as a difference; the lines returned are the redacted ones, for display.
+ * password shows as a difference; the lines returned are the redacted ones, for display. A node's `changed` lines are those
+ * that at least one other node does not have (or has elsewhere, where the order counts).
  */
 export function compareNodeConfigs(readable: { nodeId: string; text: string }[]): ConfigDifference[] {
-  const parsed = readable.map((n) => ({ nodeId: n.nodeId, real: comparable(parseSections(n.text)), shown: parseSections(redactConfig(n.text)) }));
+  const parsed = readable.map((n) => {
+    const written = parseSections(n.text);
+    return { nodeId: n.nodeId, written, real: comparable(written), shown: parseSections(redactConfig(n.text)) };
+  });
   const keys = new Set<string>();
   for (const p of parsed) for (const key of p.real.keys()) keys.add(key);
   const out: ConfigDifference[] = [];
@@ -90,7 +124,11 @@ export function compareNodeConfigs(readable: { nodeId: string; text: string }[])
     if (same) continue;
     out.push({
       section: key,
-      nodes: parsed.map((p) => ({ nodeId: p.nodeId, present: p.real.has(key), lines: p.shown.get(key) ?? [] })),
+      nodes: parsed.map((p) => {
+        const mine = p.written.get(key) ?? [];
+        const changed = new Set(parsed.filter((o) => o !== p).flatMap((o) => unmatched(mine, o.written.get(key) ?? [], !ORDER_FREE.test(key))));
+        return { nodeId: p.nodeId, present: p.real.has(key), lines: p.shown.get(key) ?? [], changed: [...changed].sort((a, b) => a - b) };
+      }),
     });
   }
   return out.sort((a, b) => a.section.localeCompare(b.section));

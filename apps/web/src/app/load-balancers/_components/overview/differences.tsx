@@ -48,6 +48,9 @@ export function ClusterDifferences({ cluster }: { cluster: LbCluster }) {
               ))}
             </ul>
           ) : null}
+          {res.data.differences.length ? (
+            <p className="text-xs text-slate-500 dark:text-slate-400">Highlighted lines, marked with &ne;, are not the same on the other node.</p>
+          ) : null}
           {res.data.differences.map((d) => (
             <details key={d.section} className="rounded-md border border-slate-200 p-3 dark:border-slate-800">
               <summary className="cursor-pointer font-mono text-xs font-medium">{d.section}</summary>
@@ -56,7 +59,7 @@ export function ClusterDifferences({ cluster }: { cluster: LbCluster }) {
                   <div key={n.nodeId} className="min-w-0">
                     <p className="text-xs font-medium">{nameOf(n.nodeId)}{n.present ? "" : " (section missing)"}</p>
                     <pre tabIndex={0} aria-label={`${d.section} on ${nameOf(n.nodeId)}`} className="mt-1 max-h-72 overflow-auto rounded-md bg-slate-100 p-2 font-mono text-xs dark:bg-slate-950">
-                      {n.present ? n.text : "Not present on this node."}
+                      {n.present ? <ConfigLines text={n.text} changed={n.changedLines} /> : "Not present on this node."}
                     </pre>
                   </div>
                 ))}
@@ -66,5 +69,23 @@ export function ClusterDifferences({ cluster }: { cluster: LbCluster }) {
         </div>
       ) : null}
     </section>
+  );
+}
+
+/** A section's lines, those that differ highlighted and marked (the color is never the only signal). */
+function ConfigLines({ text, changed }: { text: string; changed: number[] }) {
+  const differs = new Set(changed);
+  return (
+    <span className="block w-max min-w-full">
+      {text.split("\n").map((line, i) => (
+        <span key={i} className={`block ${differs.has(i) ? "bg-amber-200 text-slate-900 dark:bg-amber-900/60 dark:text-amber-50" : ""}`}>
+          <span aria-hidden="true" className="inline-block w-4 select-none text-center">
+            {differs.has(i) ? "\u2260" : ""}
+          </span>
+          {differs.has(i) ? <span className="sr-only">differs: </span> : null}
+          {line}
+        </span>
+      ))}
+    </span>
   );
 }
