@@ -17,7 +17,6 @@ import { DataplaneFactory } from "../dataplane/dataplane.factory";
 import { CertificateDeployer, type NodeCertState } from "./certificate-deployer";
 import {
   BUSY_RETRY_MS,
-  CERT_CLAIM_MS,
   certificateProblems,
   problemText,
   renewalDue,

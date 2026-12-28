@@ -44,6 +44,8 @@ A reference such as "see ## Search" means the section of that name in CLAUDE.md 
   `pip install --require-hashes ... 2>/dev/null || pip install -r ...` over an unpinned file, so every build took whatever was newest.
   Hashed requirement files are made with `uv pip compile --generate-hashes --exclude-newer <two weeks back>` (the command is at the top
   of `services/vision/requirements.txt`); a new Dockerfile folder goes into the `docker` list in `.github/dependabot.yml`.
+- **Images named in the compose files carry one exact version, the same everywhere** (`pinned-images.test.ts`); Dependabot proposes new
+  Caddy and Meilisearch versions, never CockroachDB (cluster.md says why).
 - **Image layers are ordered by how often they change** (reworked 2026-10-24; a one-line api edit used to write a 166 MB layer, web 82 MB,
   and the monitor reinstalled its dependencies on every build). Rules: (1) production dependencies come from a stage that sees only
   manifests and the lockfile (api: `proddeps`, `pnpm deploy` of the manifests; monitor: `pnpm install --prod` before any code is copied),

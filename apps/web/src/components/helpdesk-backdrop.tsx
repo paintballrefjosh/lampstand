@@ -1,6 +1,6 @@
 "use client";
 
-import { CanvasBackdrop, type BackdropFrame, type BackdropRenderer } from "./fx-backdrop";
+import { CanvasBackdrop, type BackdropRenderer } from "./fx-backdrop";
 
 /**
  * Help Desk backdrop: support conversations drifting gently upward and swaying,

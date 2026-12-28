@@ -1,5 +1,5 @@
 import { trimTrailingSlashes } from "@lampstand/shared";
-import { BadRequestException, Inject, Injectable, Logger, NotFoundException, OnModuleInit, ServiceUnavailableException } from "@nestjs/common";
+import { BadRequestException, HttpException, Inject, Injectable, Logger, NotFoundException, OnModuleInit, ServiceUnavailableException, UnprocessableEntityException } from "@nestjs/common";
 import { and, asc, eq, isNull, lt, or, sql } from "drizzle-orm";
 import {
   SAVED_CAMERA_URL,
@@ -383,6 +383,9 @@ export class CamerasService implements OnModuleInit {
     this.inFlight.add(id);
     try {
       await this.readOne(cam);
+    } catch (err) {
+      // What went wrong is shown as it is (a refused address, a camera that does not answer), not as a server error.
+      throw err instanceof HttpException ? err : new UnprocessableEntityException((err as Error).message);
     } finally {
       this.inFlight.delete(id);
     }

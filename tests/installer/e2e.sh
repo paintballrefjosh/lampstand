@@ -88,7 +88,7 @@ case "${1:-}" in
     d="$(ndir 1)"; rm -rf "$d"; copy_repo "$d"; mkdir -p "$d/garage-meta"
     ensure_net wiz1 101
     docker rm -f wizdb >/dev/null 2>&1 || true
-    docker run -d --name wizdb -p 26599:26257 cockroachdb/cockroach:v24.2.0 start-single-node --insecure >/dev/null
+    docker run -d --name wizdb -p 26599:26257 cockroachdb/cockroach:v24.2.4 start-single-node --insecure >/dev/null
     until docker exec wizdb cockroach sql --insecure -e 'select 1' >/dev/null 2>&1; do sleep 1; done
     docker exec wizdb cockroach sql --insecure -e 'CREATE DATABASE lampstand' >/dev/null
     {

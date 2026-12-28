@@ -39,7 +39,7 @@ start_database() {
   docker rm -f "$DB_NAME" >/dev/null 2>&1
   case "$engine" in
     cockroach)
-      docker run -d --name "$DB_NAME" -p "$CRDB_PORT:26257" cockroachdb/cockroach:v24.2.0 \
+      docker run -d --name "$DB_NAME" -p "$CRDB_PORT:26257" cockroachdb/cockroach:v24.2.4 \
        start-single-node --insecure >/dev/null
       for _ in $(seq 1 60); do docker exec "$DB_NAME" cockroach sql --insecure -e "select 1" >/dev/null 2>&1 && break; sleep 2; done
       docker exec "$DB_NAME" cockroach sql --insecure -e "CREATE DATABASE lampstand" >/dev/null || die "could not create the database"
@@ -93,7 +93,7 @@ start_balancer() {
 }
 CADDY
   docker rm -f "$LB_NAME" >/dev/null 2>&1
-  docker run -d --name "$LB_NAME" -p "$LB_PORT:$LB_PORT" -v "$SIM_DIR/lb/Caddyfile:/etc/caddy/Caddyfile:ro" caddy:2.8-alpine >/dev/null
+  docker run -d --name "$LB_NAME" -p "$LB_PORT:$LB_PORT" -v "$SIM_DIR/lb/Caddyfile:/etc/caddy/Caddyfile:ro" caddy:2.11.9-alpine >/dev/null
 }
 
 wait_healthy() {

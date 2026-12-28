@@ -64,7 +64,7 @@ health() {
 
 CERT_DIR=data/certs
 CA_DIR=data/cluster-certs
-CRDB_IMAGE=cockroachdb/cockroach:v24.2.0
+CRDB_IMAGE=cockroachdb/cockroach:v24.2.4
 
 die() { echo "cluster.sh: $*" >&2; exit 1; }
 dc() { bash scripts/compose.sh --prod "$@"; }

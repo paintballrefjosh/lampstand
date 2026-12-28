@@ -1,6 +1,6 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { Agent } from "undici";
-import { LlmError, type LlmClient, type LlmSession, type LlmTool, type LlmTurn } from "./llm-client";
+import { LlmError, type LlmClient, type LlmSession, type LlmTurn } from "./llm-client";
 
 /** Models that take the server-side refusal fallback (`fallbacks: "default"`); others would reject the field. */
 const FALLBACK_MODELS = new Set(["claude-fable-5-1", "claude-opus-5-5", "claude-opus-5", "claude-sonnet-5-5"]);

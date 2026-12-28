@@ -1,5 +1,5 @@
 import { Injectable, Inject, NotFoundException, ConflictException, BadRequestException, Logger } from "@nestjs/common";
-import { eq, asc, inArray, and, isNull, sql } from "drizzle-orm";
+import { eq, asc, inArray, sql } from "drizzle-orm";
 import { DB, type Db } from "../db/db.module";
 import {
   users,

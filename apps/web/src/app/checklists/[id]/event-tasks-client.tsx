@@ -58,18 +58,6 @@ export function EventTasksClient({
   const completed = tasks.filter((t) => t.completedAt).length;
   const pct = total > 0 ? Math.round((100 * completed) / total) : 0;
 
-  async function refetch() {
-    const r = await fetch(`/api/checklists/events/${eventId}`, {
-      credentials: "same-origin",
-      cache: "no-store",
-    });
-    if (r.ok) {
-      const b = (await r.json()) as { tasks: ChecklistEventTask[]; roster: EventAssignee[] };
-      setTasks(b.tasks);
-      setRoster(b.roster ?? []);
-    }
-  }
-
   async function setComplete(taskId: string, completed: boolean) {
     setErr(null);
     const prev = tasks;

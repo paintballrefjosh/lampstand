@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useMemo, useState } from "react";
+import { useCallback, useEffect, useId, useMemo, useState } from "react";
 import { AlertTriangle, CircleCheck, FlaskConical, Loader2, Search, Terminal } from "lucide-react";
 import {
   SAVED_SECRET,
@@ -276,7 +276,7 @@ export function ServiceFormModal({
   const [tplOpen, setTplOpen] = useState(false);
   const [tplActive, setTplActive] = useState(0);
   const listId = `${baseId}-tpl-list`;
-  const optId = (i: number) => `${baseId}-tpl-opt-${i}`;
+  const optId = useCallback((i: number) => `${baseId}-tpl-opt-${i}`, [baseId]);
   const searchable = useMemo(() => (templates ?? []).map((t) => ({ ...t, name: t.body.name, description: t.body.description })), [templates]);
   const shown = useMemo(() => filterServiceTemplates(searchable, tplQuery), [searchable, tplQuery]);
   const listShown = !instance && tplOpen && templates !== null;
@@ -285,7 +285,7 @@ export function ServiceFormModal({
   // Keep the highlighted template in view while the arrow keys move it.
   useEffect(() => {
     if (listShown) document.getElementById(optId(activeIdx))?.scrollIntoView?.({ block: "nearest" });
-  }, [activeIdx, listShown]);
+  }, [activeIdx, listShown, optId]);
 
   function pickTemplate(key: string) {
     pick(key);

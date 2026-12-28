@@ -1,5 +1,4 @@
 import {
-  DNS_MANAGED_MARKER,
   hasManagedMarker,
   type DnsSyncAction,
   type DnsSyncConflict,

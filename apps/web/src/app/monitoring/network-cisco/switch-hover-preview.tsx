@@ -29,7 +29,7 @@ export function useSwitchHoverPreview(models: SwitchModel[] | null) {
     const hit = cache.current.get(id);
     if ((hit && Date.now() - hit.at < PORTS_FRESH_MS) || inflight.current.has(id)) return;
     inflight.current.add(id);
-    fetch(`/api/cisco/switches/${id}/ports`, { credentials: "same-origin", cache: "no-store" })
+    void fetch(`/api/cisco/switches/${id}/ports`, { credentials: "same-origin", cache: "no-store" })
       .then(async (r) => (r.ok ? ((await r.json()) as CiscoPortRow[]) : null))
       .catch(() => null)
       .then((ports) => {

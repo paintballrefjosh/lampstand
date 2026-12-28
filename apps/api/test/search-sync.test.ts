@@ -14,7 +14,14 @@ const fake = vi.hoisted(() => {
     docs = new Map<string, Record<string, unknown>>();
     adds: number[] = [];
     deletes: string[][] = [];
-    async updateFilterableAttributes() {}
+    filterable: string[] = [];
+    async updateFilterableAttributes(names: string[]) {
+      this.filterable = names;
+      return { taskUid: 1 };
+    }
+    async getFilterableAttributes() {
+      return this.filterable;
+    }
     async updateSortableAttributes() {}
     async updateSearchableAttributes() {}
     async getDocuments(opts: { filter: string; limit: number; offset: number }) {
@@ -282,6 +289,23 @@ describe("SearchService across nodes", () => {
     a.index()!.docs.delete(searchDocId("ticket", "t1"));
     await a.svc.reconcileContent();
     expect(idsOf(a)).toEqual([searchDocId("ticket", "t1")]);
+  });
+
+  it("sets the index up again when Meilisearch was replaced by an empty one while the api runs", async () => {
+    const db = shared();
+    db.sources.put("ticket", "t1", "Printer");
+    const a = makeNode("a", db);
+    await a.start();
+    await advance(0);
+    const index = a.index()!; // replaced: no documents, and a write creates the index without its settings
+    index.docs.clear();
+    index.filterable = [];
+    db.sources.put("ticket", "t2", "Projector");
+    await a.svc.changed("ticket", "t2");
+    expect(index.filterable).toEqual([]);
+    await advance(125_000);
+    expect(index.filterable).toContain("kind");
+    expect(idsOf(a)).toEqual([searchDocId("ticket", "t1"), searchDocId("ticket", "t2")]);
   });
 
   it("writes nothing when the index already matches", async () => {

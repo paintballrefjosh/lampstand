@@ -166,7 +166,7 @@ export function NotesBoard({ initial, initialArchived, initialQuery }: Props) {
   }, [query]);
 
   useEffect(() => {
-    refresh();
+    void refresh();
   }, [archived, tagFilter, refresh]);
 
   const sorted = useMemo(
@@ -226,12 +226,12 @@ export function NotesBoard({ initial, initialArchived, initialQuery }: Props) {
           update(fresh);
         } else {
           setError(`Couldn't save (${r.status})`);
-          refresh();
+          void refresh();
         }
       })
       .catch(() => {
         setError("Network error saving note");
-        refresh();
+        void refresh();
       });
   }
 
@@ -364,7 +364,7 @@ export function NotesBoard({ initial, initialArchived, initialQuery }: Props) {
           credentials: "same-origin",
         }).catch(() => {
           setError("Couldn't save layout");
-          refresh();
+          void refresh();
         });
       }, 500);
       saveTimers.current.set(id, timer);

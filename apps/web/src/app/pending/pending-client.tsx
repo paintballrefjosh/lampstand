@@ -5,6 +5,27 @@ import { signOut } from "next-auth/react";
 import { io, type Socket } from "socket.io-client";
 import { Clock, RefreshCw } from "lucide-react";
 
+function goHome() {
+  // Full load (not router.push) so the home server component re-reads /me.
+  window.location.assign("/");
+}
+
+/** Returns true (and navigates) if the account is no longer pending. */
+async function checkApproved(): Promise<boolean> {
+  try {
+    const r = await fetch("/api/me", { credentials: "same-origin", cache: "no-store" });
+    if (!r.ok) return false;
+    const me = (await r.json()) as { approvalStatus?: string };
+    if (me.approvalStatus !== "pending") {
+      goHome();
+      return true;
+    }
+  } catch {
+    /* transient — caller decides whether to surface it */
+  }
+  return false;
+}
+
 /**
  * Interactive holding screen for an external account awaiting admin approval.
  * The wait can be seconds or days, so we advance the user the instant access is
@@ -19,27 +40,6 @@ import { Clock, RefreshCw } from "lucide-react";
 export function PendingClient({ email }: { email: string }) {
   const [checking, setChecking] = useState(false);
   const [stillPending, setStillPending] = useState(false);
-
-  function goHome() {
-    // Full load (not router.push) so the home server component re-reads /me.
-    window.location.assign("/");
-  }
-
-  /** Returns true (and navigates) if the account is no longer pending. */
-  async function checkApproved(): Promise<boolean> {
-    try {
-      const r = await fetch("/api/me", { credentials: "same-origin", cache: "no-store" });
-      if (!r.ok) return false;
-      const me = (await r.json()) as { approvalStatus?: string };
-      if (me.approvalStatus !== "pending") {
-        goHome();
-        return true;
-      }
-    } catch {
-      /* transient — caller decides whether to surface it */
-    }
-    return false;
-  }
 
   async function onCheckNow() {
     setChecking(true);

@@ -125,7 +125,7 @@ export function PrintersList({
               key={p.id}
               printer={p}
               canAdmin={canAdmin}
-              onPoll={() => void pollOne(p.id)}
+              onPoll={() => pollOne(p.id)}
               onEdit={() => setEditing(p)}
               onDelete={() => void destroy(p)}
             />
@@ -167,7 +167,7 @@ function PrinterCard({
 }: {
   printer: Printer;
   canAdmin: boolean;
-  onPoll: () => void;
+  onPoll: () => Promise<void>;
   onEdit: () => void;
   onDelete: () => void;
 }) {

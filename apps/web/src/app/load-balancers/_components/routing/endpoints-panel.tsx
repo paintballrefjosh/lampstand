@@ -5,7 +5,7 @@ import { Pencil, Plus, Trash2 } from "lucide-react";
 import type { LbBackend, LbCertificate, LbEndpoint } from "@lampstand/shared";
 import { EndpointDialog } from "./endpoint-dialog";
 import { EndpointDeleteDialog } from "./endpoint-delete";
-import { lbBtnPrimary, lbError, lbIconBtn, lbMuted, lbOk, lbTable, lbTableWrap, lbTd, lbTh, lbWarn } from "./lb-ui";
+import { lbBtnPrimary, lbIconBtn, lbMuted, lbOk, lbTable, lbTableWrap, lbTd, lbTh, lbWarn } from "./lb-ui";
 
 const STATE_TEXT: Record<LbEndpoint["state"], string> = {
   pending: "Waiting for the next apply",
@@ -34,7 +34,6 @@ export function EndpointsPanel({
   onChanged: () => void;
 }) {
   const [editing, setEditing] = useState<LbEndpoint | null | undefined>(undefined);
-  const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [deleting, setDeleting] = useState<LbEndpoint | null>(null);
 
@@ -54,11 +53,6 @@ export function EndpointsPanel({
         ) : null}
       </div>
 
-      {error ? (
-        <p role="alert" className={lbError}>
-          {error}
-        </p>
-      ) : null}
       {notice ? (
         <p role="status" className={lbOk}>
           {notice}

@@ -19,7 +19,7 @@ export function MermaidDiagram({ chart }: { chart: string }) {
 
   useEffect(() => {
     let canceled = false;
-    (async () => {
+    void (async () => {
       try {
         const { default: mermaid } = await import("mermaid");
         mermaid.initialize({

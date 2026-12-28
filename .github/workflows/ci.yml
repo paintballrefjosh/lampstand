@@ -1,5 +1,5 @@
-# Typecheck and unit tests on every push to master and every pull request. The smoke, e2e and integration suites need
-# the running stack or a database and are run locally (make regression; TEST_DATABASE_URL), not here.
+# Lint, typecheck, unit tests and database tests on every push to master and every pull request. The smoke and e2e suites need
+# the running stack and are run locally (make regression), not here. Known vulnerabilities in dependencies: audit.yml.
 name: CI
 
 on:
@@ -36,6 +36,7 @@ jobs:
           pnpm --filter @lampstand/shared typecheck
           pnpm --filter @lampstand/api exec tsc --noEmit -p tsconfig.json --tsBuildInfoFile /tmp/tsbi-api
           pnpm --filter @lampstand/web typecheck
+          pnpm --filter @lampstand/monitor typecheck
           pnpm --filter @lampstand/updater typecheck
       - name: Unit tests with coverage
         run: |
@@ -54,13 +55,38 @@ jobs:
           flags: node
           fail_ci_if_error: false
 
+  lint:
+    name: Lint
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.0 (version from packageManager)
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Build the shared package
+        run: pnpm --filter @lampstand/shared build
+      - run: pnpm lint
+        env:
+          NODE_OPTIONS: --max-old-space-size=6144
+
   database:
-    # The *.integration.test.ts files (skipped by the job above) against a real, freshly migrated CockroachDB. They empty
-    # the tables they use, so they run one file at a time. The database is addressed by IP on purpose: the app refuses
-    # loopback and one-word host names for services it reaches (the SQL service-monitoring test goes through that rule).
-    name: Database tests (CockroachDB)
+    # The *.integration.test.ts files (skipped by the job above) against a real, freshly migrated database, on both engines the
+    # app supports. They empty the tables they use, so they run one file at a time. The database is addressed by IP on purpose:
+    # the app refuses loopback and one-word host names for services it reaches (the SQL service-monitoring test goes through that
+    # rule). The CockroachDB is the one the stack bundles.
+    name: Database tests (${{ matrix.engine }})
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [CockroachDB, YugabyteDB]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -71,14 +97,30 @@ jobs:
           node-version: 22
           cache: pnpm
       - name: Start CockroachDB
+        if: ${{ matrix.engine == 'CockroachDB' }}
         run: |
-          docker run -d --name crdb cockroachdb/cockroach:v24.2.0 start-single-node --insecure --store=type=mem,size=2GiB
+          image=$(sed -n 's/^ *image: \(cockroachdb\/cockroach:.*\)/\1/p' infra/docker-compose.yml | head -n 1)
+          docker run -d --name db "$image" start-single-node --insecure --store=type=mem,size=2GiB
+          ready=
           for _ in $(seq 60); do
-            docker exec crdb cockroach sql --insecure -e 'CREATE DATABASE IF NOT EXISTS lampstand_test' && break
+            docker exec db cockroach sql --insecure -e 'CREATE DATABASE IF NOT EXISTS lampstand_test' && ready=1 && break
             sleep 1
           done
-          ip=$(docker inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' crdb)
+          [ -n "$ready" ] || { docker logs db; exit 1; }
+          ip=$(docker inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' db)
           echo "DATABASE_URL=postgresql://root@${ip}:26257/lampstand_test?sslmode=disable" >> "$GITHUB_ENV"
+      - name: Start YugabyteDB
+        if: ${{ matrix.engine == 'YugabyteDB' }}
+        run: |
+          docker run -d --name db --hostname db yugabytedb/yugabyte:2024.2.3.0-b116 bin/yugabyted start --background=false
+          ready=
+          for _ in $(seq 90); do
+            docker exec db bash -c 'bin/ysqlsh -h "$(hostname)" -c "CREATE DATABASE lampstand_test"' && ready=1 && break
+            sleep 2
+          done
+          [ -n "$ready" ] || { docker logs db; exit 1; }
+          ip=$(docker inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' db)
+          echo "DATABASE_URL=postgresql://yugabyte:yugabyte@${ip}:5433/lampstand_test?sslmode=disable" >> "$GITHUB_ENV"
       - run: pnpm install --frozen-lockfile
       - name: Build
         run: |
@@ -91,13 +133,29 @@ jobs:
           export TEST_DATABASE_URL="$DATABASE_URL"
           pnpm --filter @lampstand/api exec vitest run integration --no-file-parallelism --coverage --coverage.reporter=lcov --coverage.reporter=text-summary
       - name: Upload coverage
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && matrix.engine == 'CockroachDB' }}
         uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
         with:
           token: ${{ secrets.CODECOV_TOKEN }}
           files: apps/api/coverage/lcov.info
           flags: database
           fail_ci_if_error: false
+
+  vision:
+    name: Vision service (unittest)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13" # what services/vision/Dockerfile runs
+      - run: pip install --require-hashes -r services/vision/requirements.txt
+      - name: Tests (no model needed)
+        working-directory: services/vision
+        run: python -m unittest discover -s tests
 
   agent:
     name: Signage agent (pytest)

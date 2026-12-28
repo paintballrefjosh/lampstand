@@ -46,7 +46,7 @@ export function ScreenFormModal({
     if (!wantTimers) return;
     let canceled = false;
     setTimers(null);
-    fetch("/api/signage/live/timers", { credentials: "same-origin", cache: "no-store" })
+    void fetch("/api/signage/live/timers", { credentials: "same-origin", cache: "no-store" })
       .then((r) => (r.ok ? (r.json() as Promise<SignageLiveTimerSource[]>) : Promise.reject(new Error(String(r.status)))))
       .catch(() => "failed" as const)
       .then((t) => !canceled && setTimers(t));

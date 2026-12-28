@@ -1,5 +1,4 @@
 /* eslint-disable no-console */
-import type { Pool } from "pg";
 import { createPool } from "@lampstand/shared/db";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { eq } from "drizzle-orm";

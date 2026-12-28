@@ -30,7 +30,7 @@ export function PlaylistView({ machineId, position }: { machineId: string; posit
       if (b) setTree(b.playlists);
       else setError("The playlists could not be read from ProPresenter.");
     });
-  }, []);
+  }, [machineId]);
   usePoll(async () => setActive(await getJson<ProPresenterActivePlaylist>(ppUrl(machineId, "playlists/active"))), 2_000);
 
   const options = useMemo(() => flattenPlaylists(tree ?? []), [tree]);
