@@ -7,7 +7,7 @@ import { HoverTip } from "@/components/hover-tip";
 import { lbCall } from "./lb-client";
 import { BackendDialog } from "./backend-dialog";
 import { backendHealth, serverStates, type BackendHealth, type NodeHealth } from "./lb-logic";
-import { lbBtnPrimary, lbError, lbIconBtn, lbMuted, lbOk, lbTable, lbTableWrap, lbTd, lbTh } from "./lb-ui";
+import { lbBtnPrimary, lbError, lbIconBtn, lbMuted, lbOk, lbRow, lbTable, lbTableWrap, lbTd, lbTh } from "./lb-ui";
 
 const BALANCE_LABEL: Record<string, string> = {
   roundrobin: "Round robin",
@@ -160,7 +160,7 @@ export function BackendsPanel({
             </thead>
             <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
               {backends.map((b) => (
-                <tr key={b.id}>
+                <tr key={b.id} className={lbRow}>
                   <td className={lbTd}>
                     <span className="font-medium">{b.name}</span>
                     <HealthLine health={health ? backendHealth(b, health) : { state: "unknown", text: "Checking…" }} />
