@@ -120,3 +120,22 @@ describe("comparing the configuration of two nodes", () => {
     expect(found.map((d) => d.section)).toContain("backend trial_test");
   });
 });
+
+describe("marking the lines that differ", () => {
+  const changed = (a: string, b: string, section: string) => compareNodeConfigs([{ nodeId: "a", text: a }, { nodeId: "b", text: b }]).find((d) => d.section === section)!.nodes.map((n) => n.changed.map((i) => n.lines[i]));
+
+  it("marks a line one node has and the other does not, and a line written differently", () => {
+    const a = "backend web\n  balance roundrobin\n  server w1 10.0.0.1:80\n  server w2 10.0.0.2:80\n";
+    const b = "backend web\n  balance leastconn\n  server w1 10.0.0.1:80\n";
+    expect(changed(a, b, "backend web")).toEqual([["balance roundrobin", "server w2 10.0.0.2:80"], ["balance leastconn"]]);
+  });
+
+  it("marks a moved rule where the order counts, and not where it does not", () => {
+    const a = "frontend in\n  http-request deny if x\n  http-request allow if y\n";
+    const b = "frontend in\n  http-request allow if y\n  http-request deny if x\n";
+    expect(changed(a, b, "frontend in").map((l) => l.length)).toEqual([1, 1]);
+    const one = "global\n  daemon\n  master-worker\n  maxconn 10\n";
+    const two = "global\n  master-worker\n  daemon\n  maxconn 20\n";
+    expect(changed(one, two, "global")).toEqual([["maxconn 10"], ["maxconn 20"]]);
+  });
+});

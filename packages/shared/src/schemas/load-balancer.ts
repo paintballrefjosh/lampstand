@@ -167,5 +167,6 @@ export interface LbClusterDifferences {
   identical: boolean;
   errors: { nodeId: string; message: string }[];
   /** One entry per configuration section ("global", "backend web") that is not the same on every node read. */
-  differences: { section: string; nodes: { nodeId: string; present: boolean; text: string }[] }[];
+  /** `changedLines` are the indexes of the lines of `text` that another node does not have. */
+  differences: { section: string; nodes: { nodeId: string; present: boolean; text: string; changedLines: number[] }[] }[];
 }

@@ -73,7 +73,7 @@ export class LoadBalancerReads {
       errors,
       differences: found.map((d) => ({
         section: d.section,
-        nodes: d.nodes.map((n) => ({ nodeId: n.nodeId, present: n.present, text: n.lines.join("\n") })),
+        nodes: d.nodes.map((n) => ({ nodeId: n.nodeId, present: n.present, text: n.lines.join("\n"), changedLines: n.changed })),
       })),
     };
   }
