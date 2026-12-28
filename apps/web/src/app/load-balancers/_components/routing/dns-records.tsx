@@ -5,7 +5,7 @@ import { Trash2 } from "lucide-react";
 import type { LbDnsInput, LbDnsRecord, LbDnsResult } from "@lampstand/shared";
 import { lbCall } from "./lb-client";
 import { dnsResultText, replaceableProviders } from "./lb-logic";
-import { lbBtnDanger, lbBtnSecondary, lbError, lbHint, lbIconBtn, lbMuted, lbOk, lbTable, lbTableWrap, lbTd, lbTh } from "./lb-ui";
+import { lbBtnDanger, lbBtnSecondary, lbError, lbHint, lbIconBtn, lbMuted, lbOk, lbRow, lbTable, lbTableWrap, lbTd, lbTh } from "./lb-ui";
 
 const PROVIDER_NAME = { cloudflare: "Public DNS (Cloudflare)", technitium: "Internal DNS (Technitium)" } as const;
 
@@ -205,7 +205,7 @@ export function DnsRecordsSection({ endpointId, canChange }: { endpointId: strin
             </thead>
             <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
               {records.map((r) => (
-                <tr key={r.id}>
+                <tr key={r.id} className={lbRow}>
                   <td className={lbTd}>{r.provider === "cloudflare" ? "Cloudflare" : "Technitium"}</td>
                   <td className={lbTd}>
                     {r.name} <span className={lbMuted}>{r.type}</span>

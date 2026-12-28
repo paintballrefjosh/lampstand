@@ -5,7 +5,7 @@ import { Pencil, Plus, Trash2 } from "lucide-react";
 import type { LbBackend, LbCertificate, LbEndpoint } from "@lampstand/shared";
 import { EndpointDialog } from "./endpoint-dialog";
 import { EndpointDeleteDialog } from "./endpoint-delete";
-import { lbBtnPrimary, lbIconBtn, lbMuted, lbOk, lbTable, lbTableWrap, lbTd, lbTh, lbWarn } from "./lb-ui";
+import { lbBtnPrimary, lbIconBtn, lbMuted, lbOk, lbRow, lbTable, lbTableWrap, lbTd, lbTh, lbWarn } from "./lb-ui";
 
 const STATE_TEXT: Record<LbEndpoint["state"], string> = {
   pending: "Waiting for the next apply",
@@ -93,7 +93,7 @@ export function EndpointsPanel({
               {endpoints.map((e) => {
                 const cert = e.certificateId ? certificates.find((c) => c.id === e.certificateId) : null;
                 return (
-                  <tr key={e.id}>
+                  <tr key={e.id} className={lbRow}>
                     <td className={lbTd}>
                       <span className="font-medium">{e.domain}</span>
                       {e.pathPrefix ? <span className={lbMuted}> {e.pathPrefix}</span> : null}

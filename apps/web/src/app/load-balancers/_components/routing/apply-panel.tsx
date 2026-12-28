@@ -5,7 +5,7 @@ import type { LbApply, LbChange, LbPlan } from "@lampstand/shared";
 import { usePoll } from "@/lib/use-poll";
 import { lbCall } from "./lb-client";
 import { applyBlockReason, applyOutcome, nextStep, planChangeCount, planDriftCount } from "./lb-logic";
-import { lbBtnPrimary, lbBtnSecondary, lbCard, lbError, lbMuted, lbOk, lbTable, lbTableWrap, lbTd, lbTh, lbWarn } from "./lb-ui";
+import { lbBtnPrimary, lbBtnSecondary, lbCard, lbError, lbMuted, lbOk, lbRow, lbTable, lbTableWrap, lbTd, lbTh, lbWarn } from "./lb-ui";
 
 const TONE_CLASS = {
   ok: lbOk,
@@ -275,7 +275,7 @@ export function ApplyPanel({
               </thead>
               <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
                 {history.map((h) => (
-                  <tr key={h.id}>
+                  <tr key={h.id} className={lbRow}>
                     <td className={lbTd}>{new Date(h.startedAt).toLocaleString()}</td>
                     <td className={lbTd}>{h.startedByName ?? "Unknown"}</td>
                     <td className={lbTd}>{h.status.replace("_", " ")}</td>

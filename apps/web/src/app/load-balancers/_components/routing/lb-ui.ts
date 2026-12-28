@@ -16,6 +16,8 @@ export const lbHint = "mt-1 text-xs text-slate-500 dark:text-slate-400";
 export const lbTableWrap = "overflow-x-auto rounded-md border border-slate-300 dark:border-slate-800";
 export const lbTable = "min-w-full divide-y divide-slate-200 text-sm dark:divide-slate-800";
 export const lbTh = "px-3 py-2 text-left text-xs font-semibold uppercase tracking-wide text-slate-600 dark:text-slate-300";
+/** A table row that lights up under the pointer, or while something in it has focus, so its buttons are easy to pick out. */
+export const lbRow = "hover:bg-brand-100 focus-within:bg-brand-100 dark:hover:bg-brand-950 dark:focus-within:bg-brand-950";
 export const lbTd = "px-3 py-2 align-top text-slate-800 dark:text-slate-200";
 export const lbError =
   "rounded-md border border-rose-300 bg-rose-50 px-3 py-2 text-sm text-rose-800 dark:border-rose-700 dark:bg-rose-950 dark:text-rose-300";
