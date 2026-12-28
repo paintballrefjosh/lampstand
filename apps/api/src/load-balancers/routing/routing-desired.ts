@@ -8,6 +8,7 @@ import type { DesiredRoute } from "./routing-model";
 export interface EndpointRow {
   id: string;
   domain: string;
+  aliases?: readonly string[];
   pathPrefix: string;
   backendName: string;
   https: boolean;
@@ -41,11 +42,11 @@ export function certificateCovers(names: readonly string[], domain: string): boo
 }
 
 /**
- * The routes an apply makes: every endpoint, with HTTPS only when its certificate is issued, of this cluster, on every node
+ * The routes an apply makes: one for every name of every endpoint, with HTTPS only when its certificate is issued, of this cluster, on every node
  * and covers the name. Otherwise the endpoint is HTTP only and `note` says why (it is kept as the endpoint's last error).
  */
 export function desiredRoutes(endpoints: readonly EndpointRow[], certificates: readonly CertificateRow[]): DesiredRoute[] {
-  return endpoints.map((e) => {
+  return endpoints.flatMap((e) => [e.domain, ...(e.aliases ?? [])].map((domain) => {
     const notes: string[] = [];
     let https = false;
     if (e.https) {
@@ -53,19 +54,33 @@ export function desiredRoutes(endpoints: readonly EndpointRow[], certificates: r
       if (!cert) notes.push("HTTPS is off: no certificate is set for this endpoint");
       else if (cert.status !== "issued") notes.push(`HTTPS is off: the certificate is ${cert.status}`);
       else if (!cert.deployedEverywhere) notes.push("HTTPS is off: the certificate is not on every node yet");
-      else if (!certificateCovers(cert.names, e.domain)) notes.push("HTTPS is off: the certificate does not cover this name");
+      else if (!certificateCovers(cert.names, domain)) notes.push("HTTPS is off: the certificate does not cover this name");
       else https = true;
     }
     const redirect = e.redirectHttp && https;
     if (e.redirectHttp && !https) notes.push("HTTP is not redirected to HTTPS until HTTPS is on");
     return {
       endpointId: e.id,
-      domain: e.domain,
+      domain,
       pathPrefix: e.pathPrefix,
       backend: e.backendName,
       https,
       redirect,
       note: notes.length > 0 ? notes.join("; ") : null,
     };
-  });
+  }));
+}
+
+/** Each endpoint's note: what its routes say, once. A note that only some of its names have says which. */
+export function endpointNotes(routes: readonly DesiredRoute[]): Map<string, string | null> {
+  const out = new Map<string, string | null>();
+  for (const id of new Set(routes.map((r) => r.endpointId))) {
+    const own = routes.filter((r) => r.endpointId === id);
+    const notes = [...new Set(own.flatMap((r) => (r.note ? [r.note] : [])))].map((note) => {
+      const names = own.filter((r) => r.note === note).map((r) => r.domain);
+      return names.length === own.length ? note : `${names.join(", ")}: ${note}`;
+    });
+    out.set(id, notes.length > 0 ? notes.join("; ") : null);
+  }
+  return out;
 }

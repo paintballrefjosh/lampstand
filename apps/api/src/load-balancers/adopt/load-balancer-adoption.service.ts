@@ -134,10 +134,10 @@ export class LoadBalancerAdoption {
     const managedRoutes = new Set(
       (
         await this.db
-          .select({ domain: lbEndpoints.domain, pathPrefix: lbEndpoints.pathPrefix })
+          .select({ domain: lbEndpoints.domain, aliases: lbEndpoints.aliases, pathPrefix: lbEndpoints.pathPrefix })
           .from(lbEndpoints)
           .where(eq(lbEndpoints.clusterId, clusterId))
-      ).map((r) => routeKey(r.domain, r.pathPrefix)),
+      ).flatMap((r) => [r.domain, ...r.aliases].map((name) => routeKey(name, r.pathPrefix))),
     );
     return analyseAdoption({ readable, unreadable, managedBackends, managedRoutes });
   }

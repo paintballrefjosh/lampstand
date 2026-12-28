@@ -101,7 +101,7 @@ export function dnsResultText(r: LbDnsResult["results"][number]): string {
 
 /** Providers whose existing record can be replaced after the person has confirmed it. */
 export function replaceableProviders(results: LbDnsResult["results"]): ("cloudflare" | "technitium")[] {
-  return results.filter((r) => r.status === "exists").map((r) => r.provider);
+  return [...new Set(results.filter((r) => r.status === "exists").map((r) => r.provider))];
 }
 
 /** Whole days until a certificate expires (negative once expired), or null when it has no expiry yet. */

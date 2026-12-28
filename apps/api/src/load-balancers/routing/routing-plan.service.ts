@@ -10,7 +10,7 @@ import { LoadBalancerChecks } from "../status/load-balancer-checks.service";
 import { LoadBalancerCertificates } from "../certificates/certificates.service";
 import { DataplaneNodeOps, readSnapshot } from "./routing-node-ops";
 import { runApply, errorText, type ApplyPorts, type ApplyStore, type EndpointState } from "./routing-apply";
-import { desiredRoutes, type CertificateRow, type EndpointRow } from "./routing-desired";
+import { desiredRoutes, endpointNotes, type CertificateRow, type EndpointRow } from "./routing-desired";
 import { planCluster } from "./routing-planner";
 import type { DesiredBackend, NodeSnapshot, PlanInput, PlanNodeInput, PlanOutput } from "./routing-model";
 
@@ -103,6 +103,7 @@ export class LoadBalancerRoutingPlan {
     const endpoints: EndpointRow[] = endpointRows.map((r) => ({
       id: r.endpoint.id,
       domain: r.endpoint.domain,
+      aliases: r.endpoint.aliases,
       pathPrefix: r.endpoint.pathPrefix,
       backendName: r.backendName,
       https: r.endpoint.https,
@@ -127,7 +128,7 @@ export class LoadBalancerRoutingPlan {
         output.blockers.push(`backend ${b.name}: an expected HTTP status is not supported yet; clear it to continue`);
       }
     }
-    const endpointStates: EndpointState[] = routes.map((r) => ({ id: r.endpointId, state: "live", lastError: r.note }));
+    const endpointStates: EndpointState[] = [...endpointNotes(routes)].map(([id, lastError]) => ({ id, state: "live", lastError }));
     return { input, output, endpoints: endpointStates };
   }
 

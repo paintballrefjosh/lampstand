@@ -43,6 +43,8 @@ over older text) and [docs/load-balancers-trial.md](../../docs/load-balancers-tr
   twice). Managed rules go first, except a `set-header` that follows the last unmanaged `add-header` of its header
   (`mergeHttpRules`); the managed `X-Forwarded-For` is left out where an unmanaged rule without a condition already sends it.
   A backend's own `option forwardfor` still adds a second `X-Forwarded-For`.
+- An endpoint has a `domain` and `aliases`; `desiredRoutes` makes one route per name, so the planner knows nothing of
+  aliases. Only `domain` + path has a unique index; `checkNames` holds it for every name.
 - A route is exactly the form `routeCondition` writes (`shared/node-layout.ts`); adoption reads only what it can express and
   says why for the rest. A health check with an expected status is not supported.
 - **The node drops fields it does not accept, without an error** (`httpchk_params` without `adv_check`). The health check is

@@ -6,7 +6,7 @@ import { DB, type Db } from "../../db/db.module";
 import { lbBackends, lbCertificates, lbClusters, lbEndpoints, lbNodes } from "../../db/schema";
 import { LoadBalancerDnsRecords } from "../extras/dns-records.service";
 import { LB_HTTP_FRONTEND, LB_HTTPS_FRONTEND } from "../shared/node-layout";
-import { certificateCovers, desiredRoutes } from "./routing-desired";
+import { certificateCovers, desiredRoutes, endpointNotes } from "./routing-desired";
 
 type BackendRow = typeof lbBackends.$inferSelect;
 type EndpointRow = typeof lbEndpoints.$inferSelect;
@@ -30,6 +30,7 @@ export function toEndpoint(row: EndpointRow, backendName: string): LbEndpoint {
     id: row.id,
     clusterId: row.clusterId,
     domain: row.domain,
+    aliases: row.aliases,
     pathPrefix: row.pathPrefix,
     backendId: row.backendId,
     https: row.https,
@@ -120,10 +121,10 @@ export class LoadBalancerRouting {
     const certs = await this.db.select().from(lbCertificates).where(eq(lbCertificates.clusterId, clusterId));
     const nodeIds = (await this.db.select({ id: lbNodes.id }).from(lbNodes).where(eq(lbNodes.clusterId, clusterId))).map((n) => n.id);
     const routes = desiredRoutes(
-      rows.map((r) => ({ id: r.endpoint.id, domain: r.endpoint.domain, pathPrefix: r.endpoint.pathPrefix, backendName: r.backendName, https: r.endpoint.https, redirectHttp: r.endpoint.redirectHttp, certificateId: r.endpoint.certificateId })),
+      rows.map((r) => ({ id: r.endpoint.id, domain: r.endpoint.domain, aliases: r.endpoint.aliases, pathPrefix: r.endpoint.pathPrefix, backendName: r.backendName, https: r.endpoint.https, redirectHttp: r.endpoint.redirectHttp, certificateId: r.endpoint.certificateId })),
       certs.map((c) => ({ id: c.id, names: c.names, status: c.status, deployedEverywhere: nodeIds.every((id) => (c.nodeState ?? []).some((n) => n.nodeId === id && n.deployed)) })),
     );
-    const notes = new Map(routes.map((r) => [r.endpointId, r.note]));
+    const notes = endpointNotes(routes);
     return rows.map((r) => {
       const out = toEndpoint(r.endpoint, r.backendName);
       const note = notes.get(r.endpoint.id) ?? null;
@@ -135,12 +136,14 @@ export class LoadBalancerRouting {
     await this.clusterOrThrow(clusterId);
     const backend = await this.backendInCluster(clusterId, input.backendId);
     await this.checkCertificate(clusterId, input);
+    const aliases = await this.checkNames(clusterId, input);
     try {
       const [row] = await this.db
         .insert(lbEndpoints)
         .values({
           clusterId,
           domain: input.domain,
+          aliases,
           pathPrefix: input.pathPrefix,
           backendId: input.backendId,
           https: input.https,
@@ -161,11 +164,13 @@ export class LoadBalancerRouting {
     const current = await this.endpointOrThrow(endpointId);
     const backend = await this.backendInCluster(current.clusterId, input.backendId);
     await this.checkCertificate(current.clusterId, input);
+    const aliases = await this.checkNames(current.clusterId, input, endpointId);
     try {
       const [row] = await this.db
         .update(lbEndpoints)
         .set({
           domain: input.domain,
+          aliases,
           pathPrefix: input.pathPrefix,
           backendId: input.backendId,
           https: input.https,
@@ -222,6 +227,19 @@ export class LoadBalancerRouting {
     return row;
   }
 
+  /**
+   * No name may belong to two endpoints of a cluster with the same path (the database holds that for `domain` only).
+   * Returns the further names without repeats.
+   */
+  private async checkNames(clusterId: string, input: LbEndpointInput, endpointId?: string): Promise<string[]> {
+    const aliases = [...new Set(input.aliases)].filter((name) => name !== input.domain);
+    const rows = await this.db.select().from(lbEndpoints).where(eq(lbEndpoints.clusterId, clusterId));
+    const taken = new Set(rows.filter((r) => r.id !== endpointId && r.pathPrefix === input.pathPrefix).flatMap((r) => [r.domain, ...r.aliases]));
+    const clash = [input.domain, ...aliases].find((name) => taken.has(name));
+    if (clash) throw new ConflictException(`An endpoint for ${clash}${input.pathPrefix} already exists in this cluster.`);
+    return aliases;
+  }
+
   /** HTTPS needs a certificate of this cluster that covers the name. A certificate is optional otherwise, but must belong here. */
   private async checkCertificate(clusterId: string, input: LbEndpointInput): Promise<void> {
     if (input.https && !input.certificateId) throw new BadRequestException("HTTPS needs a certificate of this cluster that covers the name.");
@@ -232,8 +250,9 @@ export class LoadBalancerRouting {
       .where(and(eq(lbCertificates.id, input.certificateId), eq(lbCertificates.clusterId, clusterId)))
       .limit(1);
     if (!cert) throw new BadRequestException("That certificate is not in this cluster.");
-    if (input.https && !certificateCovers(cert.names, input.domain)) {
-      throw new BadRequestException(`The certificate does not cover ${input.domain}.`);
+    const uncovered = [input.domain, ...input.aliases].filter((name) => !certificateCovers(cert.names, name));
+    if (input.https && uncovered.length > 0) {
+      throw new BadRequestException(`The certificate does not cover ${uncovered.join(", ")}.`);
     }
   }
 }

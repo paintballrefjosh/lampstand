@@ -13,7 +13,7 @@ import { planRecord, recordFor } from "../src/load-balancers/extras/dns-records.
  * stored, at the provider first, and an endpoint that still has records that cannot be removed is kept.
  */
 
-const ENDPOINT: EndpointForDns = { id: "00000000-0000-4000-8000-0000000000e1", clusterId: "c1", domain: "app.example.org" };
+const ENDPOINT: EndpointForDns = { id: "00000000-0000-4000-8000-0000000000e1", clusterId: "c1", domain: "app.example.org", aliases: [] as string[] };
 const CLUSTER: ClusterAddresses = { publicAddress: "edge.example.net", virtualIp: "10.0.0.100" };
 
 class MemoryStore implements DnsRecordStore {
@@ -109,7 +109,7 @@ describe("public records (Cloudflare)", () => {
     const cf = new FakeCloudflare();
     const { store, service } = build({ cf, tech: new FakeTechnitium() });
     const out = await service.create(ENDPOINT.id, { cloudflare: true, technitium: false, replaceExisting: false });
-    expect(out.results).toEqual([{ provider: "cloudflare", status: "created", existing: null, message: null }]);
+    expect(out.results).toEqual([{ provider: "cloudflare", name: "app.example.org", status: "created", existing: null, message: null }]);
     expect(cf.records).toEqual([expect.objectContaining({ name: "app.example.org", type: "CNAME", content: "edge.example.net" })]);
     expect(store.rows).toEqual([expect.objectContaining({ provider: "cloudflare", zone: "example.org", type: "CNAME", providerRecordId: cf.records[0]!.id })]);
   });

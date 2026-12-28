@@ -89,8 +89,8 @@ describe("applyOutcome", () => {
 describe("replaceableProviders", () => {
   it("returns only providers whose record already exists", () => {
     const results = [
-      { provider: "cloudflare" as const, status: "exists" as const, existing: "203.0.113.5", message: null },
-      { provider: "technitium" as const, status: "created" as const, existing: null, message: null },
+      { provider: "cloudflare" as const, name: "app.example.org", status: "exists" as const, existing: "203.0.113.5", message: null },
+      { provider: "technitium" as const, name: "app.example.org", status: "created" as const, existing: null, message: null },
     ];
     expect(replaceableProviders(results)).toEqual(["cloudflare"]);
   });

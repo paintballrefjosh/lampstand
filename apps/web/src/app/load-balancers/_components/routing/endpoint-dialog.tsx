@@ -4,12 +4,13 @@ import { useState } from "react";
 import { lbEndpointInputSchema, type LbBackend, type LbCertificate, type LbDnsResult, type LbEndpoint } from "@lampstand/shared";
 import { DialogFrame } from "@/components/modal";
 import { lbCall } from "./lb-client";
-import { certCovers } from "./lb-logic";
+import { certCovers, parseNames } from "./lb-logic";
 import { DnsProviderChecks, DnsRecordsSection, DnsResultsView, postDns } from "./dns-records";
 import { lbBtnPrimary, lbBtnSecondary, lbDialog, lbError, lbHint, lbInput, lbLabel, lbOk, lbWarn } from "./lb-ui";
 
 interface EndpointDraft {
-  domain: string;
+  /** Every name, as typed: the first is the endpoint's domain, the rest its aliases. */
+  names: string;
   pathPrefix: string;
   backendId: string;
   https: boolean;
@@ -20,7 +21,7 @@ interface EndpointDraft {
 function draftFrom(e: LbEndpoint | null, backends: LbBackend[]): EndpointDraft {
   if (e) {
     return {
-      domain: e.domain,
+      names: [e.domain, ...e.aliases].join(", "),
       pathPrefix: e.pathPrefix,
       backendId: e.backendId,
       https: e.https,
@@ -28,7 +29,7 @@ function draftFrom(e: LbEndpoint | null, backends: LbBackend[]): EndpointDraft {
       certificateId: e.certificateId ?? "",
     };
   }
-  return { domain: "", pathPrefix: "", backendId: backends[0]?.id ?? "", https: false, redirectHttp: false, certificateId: "" };
+  return { names: "", pathPrefix: "", backendId: backends[0]?.id ?? "", https: false, redirectHttp: false, certificateId: "" };
 }
 
 /**
@@ -64,7 +65,8 @@ export function EndpointDialog({
   const [notice, setNotice] = useState<string | null>(null);
 
   const idBase = existing ? `lb-ep-${existing.id}` : "lb-ep-new";
-  const usable = certificates.filter((c) => c.status === "issued" && (d.domain.trim() === "" || certCovers(c.names, d.domain.trim())));
+  const names = parseNames(d.names);
+  const usable = certificates.filter((c) => c.status === "issued" && names.every((n) => certCovers(c.names, n)));
   const creating = !existing;
 
   function set<K extends keyof EndpointDraft>(key: K, value: EndpointDraft[K]) {
@@ -80,7 +82,8 @@ export function EndpointDialog({
       return;
     }
     const parsed = lbEndpointInputSchema.safeParse({
-      domain: d.domain,
+      domain: names[0] ?? "",
+      aliases: names.slice(1),
       pathPrefix: d.pathPrefix.trim(),
       backendId: d.backendId,
       https: d.https,
@@ -162,10 +165,10 @@ export function EndpointDialog({
               <div className="grid gap-4 sm:grid-cols-2">
                 <div>
                   <label htmlFor={`${idBase}-domain`} className={lbLabel}>
-                    Domain
+                    Domain names
                   </label>
-                  <input id={`${idBase}-domain`} className={lbInput} value={d.domain} placeholder="app.example.org" onChange={(e) => set("domain", e.target.value)} />
-                  <p className={lbHint}>A host name. A wildcard such as *.example.org needs DNS validation for its certificate.</p>
+                  <input id={`${idBase}-domain`} className={lbInput} value={d.names} placeholder="example.org, www.example.org" onChange={(e) => set("names", e.target.value)} />
+                  <p className={lbHint}>One or more host names, separated by commas or spaces. A wildcard such as *.example.org needs DNS validation for its certificate.</p>
                 </div>
                 <div>
                   <label htmlFor={`${idBase}-path`} className={lbLabel}>
@@ -210,7 +213,7 @@ export function EndpointDialog({
                       </select>
                       {usable.length === 0 ? (
                         <p className={lbHint}>
-                          No issued certificate covers this name yet. Request one on the Certificates page first.
+                          No issued certificate covers every name yet. Request one on the Certificates page first.
                         </p>
                       ) : null}
                     </div>

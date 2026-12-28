@@ -45,7 +45,7 @@ export const LOADBALANCER_TOOLS = [
   defineTool({
     name: "loadbalancers_list_endpoints",
     title: "Managed endpoints of a cluster",
-    description: "The domains and path prefixes a cluster routes, each with its backend, whether it is HTTPS, its certificate and its state (pending, live or error with the last error).",
+    description: "The domains (with their further names) and path prefixes a cluster routes, each with its backend, whether it is HTTPS, its certificate and its state (pending, live or error with the last error).",
     cls: "read",
     method: "GET",
     path: "/load-balancers/clusters/:id/endpoints",

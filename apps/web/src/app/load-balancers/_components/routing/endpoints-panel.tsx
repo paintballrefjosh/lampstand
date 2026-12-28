@@ -97,6 +97,7 @@ export function EndpointsPanel({
                     <td className={lbTd}>
                       <span className="font-medium">{e.domain}</span>
                       {e.pathPrefix ? <span className={lbMuted}> {e.pathPrefix}</span> : null}
+                      {e.aliases.length > 0 ? <div className={lbMuted}>also {e.aliases.join(", ")}</div> : null}
                     </td>
                     <td className={lbTd}>{e.backendName}</td>
                     <td className={lbTd}>

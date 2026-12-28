@@ -90,6 +90,7 @@ export const lbEndpoints = pgTable(
     id: uuid("id").defaultRandom().primaryKey(),
     clusterId: uuid("cluster_id").notNull().references(() => lbClusters.id, { onDelete: "cascade" }),
     domain: text("domain").notNull(),
+    aliases: jsonb("aliases").$type<string[]>().notNull().default([]),
     pathPrefix: text("path_prefix").notNull().default(""),
     backendId: uuid("backend_id").notNull().references(() => lbBackends.id, { onDelete: "cascade" }),
     https: boolean("https").notNull().default(false),
