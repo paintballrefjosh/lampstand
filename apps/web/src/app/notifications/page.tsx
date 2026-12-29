@@ -33,7 +33,7 @@ export default async function NotificationsPage({
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
           <PageTitle icon={Bell}>Notifications</PageTitle>
           <Link
-            href="/me#notifications"
+            href="/me?tab=notifications"
             className="inline-flex items-center gap-1.5 rounded-md border border-slate-300 px-3 py-1.5 text-sm hover:bg-slate-100 dark:border-slate-700 dark:hover:bg-slate-800"
           >
             <Settings className="h-4 w-4" aria-hidden /> Settings

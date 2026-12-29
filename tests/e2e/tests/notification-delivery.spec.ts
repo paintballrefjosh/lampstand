@@ -111,7 +111,7 @@ test.afterAll(async () => {
 });
 
 test("quiet hours and the daily summary are saved and still there after a reload", async () => {
-  await page.goto("/me");
+  await page.goto("/me?tab=notifications");
   const form = page.getByTestId("delivery-form");
   await expect(form).toBeVisible();
   await expect(page.getByTestId("delivery-quiet")).not.toBeChecked();
@@ -138,7 +138,7 @@ test("quiet hours and the daily summary are saved and still there after a reload
 });
 
 test("quiet hours that start and end together are refused with a message", async () => {
-  await page.goto("/me");
+  await page.goto("/me?tab=notifications");
   await page.getByTestId("delivery-quiet").check();
   await page.getByTestId("delivery-quiet-start").fill("07:00");
   await page.getByTestId("delivery-quiet-end").fill("07:00");
@@ -147,7 +147,7 @@ test("quiet hours that start and end together are refused with a message", async
 });
 
 test("push: turn it on for this browser, choose a kind, then remove the browser", async () => {
-  await page.goto("/me");
+  await page.goto("/me?tab=notifications");
   const panel = page.getByTestId("push-panel");
   await expect(panel).toBeVisible();
   // Until a browser is on, the preferences table cannot choose push.
@@ -181,7 +181,7 @@ test("push: the page says why it cannot be turned on where the browser refuses",
     Object.defineProperty(Notification, "permission", { configurable: true, get: () => "denied" });
   });
   await signInAsTestUser(tab);
-  await tab.goto("/me");
+  await tab.goto("/me?tab=notifications");
   await expect(tab.getByTestId("push-blocker")).toContainText("blocked");
   await expect(tab.getByTestId("push-enable")).toHaveCount(0);
   await refused.close();

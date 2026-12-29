@@ -158,7 +158,7 @@ export function UserMenu({ email, assistant = false }: { email: string; assistan
 
           <Link
             role="menuitem"
-            href="/me#home-look"
+            href="/me?tab=display"
             onClick={() => setOpen(false)}
             className="flex items-center gap-2 rounded-sm px-2 py-1.5 text-sm hover:bg-slate-100 dark:hover:bg-slate-800"
           >
