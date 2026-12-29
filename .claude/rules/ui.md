@@ -106,7 +106,7 @@ the original concepts: `docs/dashboard-concepts/`): `tiles` (the original dragga
   on Matrix's falling characters (`matrix/rain.tsx`, a canvas that draws only while `prefers-reduced-motion` is not `reduce`, follows a change of that
   setting, and pauses in a hidden tab). Light versions: Neon is painted tubes by daylight (deep magenta and teal on white, soft colored shadows),
   Matrix is ink on printout paper (dark green on pale green, rain in faint dark glyphs). Neon's flicker and hum and Matrix's cursor blink are in the
-  no-preference media query. Both hide the same sections (`SIGNAL_SECTIONS` in `themes.ts`). Picker thumbnails for them are not shot yet (the picker shows a neutral card).
+  no-preference media query. Both hide the same sections (`SIGNAL_SECTIONS` in `themes.ts`).
 - **Time** is shown in `site.timezone` (IANA name; `zoned.ts` helpers are DST-safe). Format dates from `zonedParts` by hand, not
   with `Intl` presets in rendered text: Node and the browser ship different ICU data, and a differing comma caused a React
   hydration error (#418).
