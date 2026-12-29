@@ -49,7 +49,7 @@ const ROUTES = [
   "/signage", "/signage/floorplan", "/signage/schedules", "/signage/playlists", "/signage/media", "/signage/power", "/signage/devices", "/signage/devices?find=1", "/signage/settings", "/signage/security", "/signage/access", "/signage/guide",
   "/monitoring/network-cisco", "/monitoring/network-cisco/backups", "/monitoring/network-cisco/drift",
   "/monitoring/network-cisco/lookup", "/monitoring/network-cisco/topology", "/monitoring/network-cisco/vlans",
-  "/me", "/me/security", "/me/api-tokens",
+  "/me", "/me?tab=display", "/me?tab=notifications", "/me?tab=security", "/me/security", "/me/api-tokens",
   "/admin", "/admin/users", "/admin/groups", "/admin/permissions", "/admin/tags", "/tickets/categories", "/tickets/settings", "/wiki/settings", "/admin/api-tokens",
   "/admin/audit", "/admin/backups", "/admin/cluster", "/admin/updates", "/admin/security", "/assistant/usage", "/assistant/settings", "/admin/settings",
   "/admin/settings/site/home-page", "/admin/settings/site/attachments", "/admin/settings/site/notifications",

@@ -170,7 +170,7 @@ test.describe("Home page look", () => {
   });
 
   test("the profile page offers the same choice", async ({ page }) => {
-    await page.goto("/me#home-look");
+    await page.goto("/me?tab=display");
     const select = page.getByTestId("home-look-select");
     await expect(select).toBeVisible();
     await select.selectOption("start");

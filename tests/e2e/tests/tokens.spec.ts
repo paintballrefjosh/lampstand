@@ -41,24 +41,25 @@ test.describe("API tokens", () => {
 
   test("the profile page links to the token page", async ({ page }) => {
     await page.goto("/me");
+    await page.getByRole("link", { name: "Security" }).and(page.locator('[href="/me?tab=security"]')).click();
     await page.getByRole("link", { name: "Manage API tokens" }).click();
     await expect(page).toHaveURL(/\/me\/api-tokens$/);
     await expect(page.getByRole("heading", { name: "API tokens" })).toBeVisible();
   });
 
-  test("nothing on the profile page moves its links once it is drawn", async ({ page }) => {
-    // The forms used to read their own settings after the page appeared; the table then pushed the links 2,000 px down, and a
-    // click in that moment landed on something else. Hold back every read a form makes, and see where the link is before and after.
+  test("nothing on the notifications tab moves once it is drawn", async ({ page }) => {
+    // The forms used to read their own settings after the page appeared; the table then pushed everything below it 2,000 px down, and a
+    // click in that moment landed on something else. Hold back every read a form makes, and see where the save button is before and after.
     let release = () => {};
     const held = new Promise<void>((r) => (release = r));
     await page.route(/\/api\/(v1\/me\/(push|notification-delivery)|me\/notification-prefs|planning-center\/)/, async (route) => {
       await held;
       await route.continue();
     });
-    await page.goto("/me");
-    const link = page.getByRole("link", { name: "Manage API tokens" });
+    await page.goto("/me?tab=notifications");
+    const save = page.getByRole("button", { name: "Save preferences" });
     await expect(page.getByText("Monitoring incident opened")).toBeVisible();
-    const top = () => link.evaluate((a) => Math.round(a.getBoundingClientRect().top + window.scrollY));
+    const top = () => save.evaluate((a) => Math.round(a.getBoundingClientRect().top + window.scrollY));
     const before = await top();
     release();
     await page.waitForLoadState("networkidle");
