@@ -61,6 +61,7 @@ export function ServiceInstanceClient({ targetId, id }: { targetId: string; id: 
   const [checking, setChecking] = useState(false);
   const [enableCommands, setEnableCommands] = useState<string[] | null>(null);
   const [enableConfirmed, setEnableConfirmed] = useState(false);
+  const [muting, setMuting] = useState<string | null>(null);
   const { toasts, show, dismiss } = useToasts();
   // The template is read once (a ref, so reading it does not re-create `load` and fetch twice).
   const templateRef = useRef<ServiceTemplate | null>(null);
@@ -115,6 +116,22 @@ export function ServiceInstanceClient({ targetId, id }: { targetId: string; id: 
     }
   }
 
+  async function setMonitored(key: string, monitored: boolean) {
+    if (!s) return;
+    const ignoredMembers = monitored ? s.ignoredMembers.filter((k) => k !== key) : [...s.ignoredMembers, key];
+    setMuting(key);
+    try {
+      setS(await svcSend<ServiceInstance>(`/instances/${id}`, "PATCH", { ignoredMembers }));
+      window.dispatchEvent(new Event(MONITORING_HEALTH_REFRESH));
+      show(true, monitored ? `Monitoring ${key} again.` : `${key} is no longer monitored.`);
+      void load();
+    } catch (e) {
+      show(false, (e as Error).message);
+    } finally {
+      setMuting(null);
+    }
+  }
+
   async function remove() {
     if (!s || !window.confirm(`Stop watching ${s.name}? Its readings go too.`)) return;
     try {
@@ -140,6 +157,9 @@ export function ServiceInstanceClient({ targetId, id }: { targetId: string; id: 
   const stacked = (body?.members?.stack ?? []).filter((c) => allCols.includes(c));
   const memberCols = allCols.filter((c) => !stacked.includes(c));
   const chartPoints = points as unknown as InfraMetricPoint[];
+  // One no longer listed by the service still gets a row, or it could never be monitored again.
+  const listedKeys = new Set(s.members.map((m) => m.key));
+  const members = [...s.members, ...s.ignoredMembers.filter((k) => !listedKeys.has(k)).map((k) => ({ key: k, name: k, ok: null, columns: {} }) as ServiceInstance["members"][number])];
 
   return (
     <div className="space-y-6">
@@ -279,10 +299,10 @@ export function ServiceInstanceClient({ targetId, id }: { targetId: string; id: 
         )}
       </section>
 
-      {s.members.length ? (
+      {members.length ? (
         <section className={cardCls} aria-labelledby="svc-members">
           <h2 id="svc-members" className="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
-            {body?.members?.label ?? "Members"} ({s.members.length}
+            {body?.members?.label ?? "Members"} ({members.length}
             {s.membersOmitted ? ` shown, ${s.membersOmitted} more not kept` : ""})
           </h2>
           <div className="mt-2 overflow-x-auto" tabIndex={0} role="region" aria-label="Members">
@@ -297,17 +317,28 @@ export function ServiceInstanceClient({ targetId, id }: { targetId: string; id: 
                       {c.replace(/_/g, " ")}
                     </th>
                   ))}
+                  {canWrite ? (
+                    <th className="py-1 font-medium">
+                      <span className="sr-only">Monitoring</span>
+                    </th>
+                  ) : null}
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
-                {s.members.map((m) => (
+                {members.map((m) => {
+                  const ignored = s.ignoredMembers.includes(m.key);
+                  return (
                   <tr key={m.key}>
                     <td className={`py-1 pr-3 align-top font-medium ${m.missing ? "text-rose-700 dark:text-rose-300" : ""}`}>
                       {m.name}
                       {m.missing ? <span className="font-normal"> (missing)</span> : null}
                     </td>
                     <td className="py-1 pr-3 align-top">
-                      {m.ok === null ? "-" : m.ok ? <span className="text-emerald-700 dark:text-emerald-400">yes</span> : <span className="font-medium text-rose-700 dark:text-rose-300">no</span>}
+                      {ignored ? (
+                        <span className="text-slate-500 dark:text-slate-400">not monitored</span>
+                      ) : m.maintenance ? (
+                        <span className="font-medium text-amber-700 dark:text-amber-300">maintenance</span>
+                      ) : m.ok === null ? "-" : m.ok ? <span className="text-emerald-700 dark:text-emerald-400">yes</span> : <span className="font-medium text-rose-700 dark:text-rose-300">no</span>}
                     </td>
                     {stacked.length ? (
                       <td className="py-1 pr-3 align-top">
@@ -328,8 +359,22 @@ export function ServiceInstanceClient({ targetId, id }: { targetId: string; id: 
                         <MemberCell column={c} value={m.columns[c]} tone={m.tones?.[c]} />
                       </td>
                     ))}
+                    {canWrite ? (
+                      <td className="py-1 text-right align-top">
+                        <button
+                          type="button"
+                          disabled={muting !== null}
+                          onClick={() => void setMonitored(m.key, ignored)}
+                          className="min-h-6 whitespace-nowrap text-brand-600 underline hover:no-underline disabled:text-slate-500 dark:text-brand-400 dark:disabled:text-slate-400"
+                        >
+                          {ignored ? "Monitor" : "Stop monitoring"}
+                          <span className="sr-only"> {m.name}</span>
+                        </button>
+                      </td>
+                    ) : null}
                   </tr>
-                ))}
+                  );
+                })}
               </tbody>
             </table>
           </div>

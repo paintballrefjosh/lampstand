@@ -27,6 +27,10 @@ export interface ServiceMember {
   tones?: Record<string, "warning" | "critical">;
   /** Listed at an earlier good poll, not listed now (only with `members.gone`). */
   missing?: boolean;
+  /** Out of service on purpose (`members.maintenance`): not counted. */
+  maintenance?: boolean;
+  /** A person stopped monitoring it: not counted. */
+  ignored?: boolean;
 }
 
 export interface ServiceCheckResult {
@@ -92,6 +96,8 @@ export function evaluateService(
   nowMs: number,
   /** The members the last good poll kept (persisted by the caller), for `members.gone`. */
   previousMembers: ServiceMember[] = [],
+  /** Member keys a person stopped monitoring on this instance. */
+  ignored: ReadonlySet<string> = new Set(),
 ): EngineResult {
   const errors: Record<string, string> = {};
   let down = false;
@@ -102,7 +108,36 @@ export function evaluateService(
       if (!c.optional) down = true;
     }
   }
-  const rowsOf = (name: string): Row[] | null => outcomes[name]?.rows ?? null;
+  // Members that are not monitored or in maintenance: their rows of the members' collector count in nothing.
+  const excluded = new Set<string>(ignored);
+  const mm = body.members;
+  const memberKey = (row: Row): string => formatServiceValue(scalar(rowField(row, mm!.key)));
+  const inMaintenance = new Set<string>();
+  if (mm?.maintenance) {
+    const when = compiled(mm.maintenance.when);
+    const of = mm.maintenance.of ? compiled(mm.maintenance.of) : null;
+    const where = mm.where ? compiled(mm.where) : null;
+    const rows = outcomes[mm.from]?.rows ?? [];
+    const parts = new Map<string, boolean>(); // key -> every part so far is in maintenance
+    for (const row of rows) {
+      const look = rowLookup(row, inputs);
+      if (of && exprTruthy(evalExpr(of, look))) parts.set(memberKey(row), (parts.get(memberKey(row)) ?? true) && exprTruthy(evalExpr(when, look)));
+    }
+    for (const row of rows) {
+      const look = rowLookup(row, inputs);
+      if (where && !exprTruthy(evalExpr(where, look))) continue;
+      const key = memberKey(row);
+      if (exprTruthy(evalExpr(when, look)) || parts.get(key) === true) {
+        inMaintenance.add(key);
+        excluded.add(key);
+      }
+    }
+  }
+  const rowsOf = (name: string): Row[] | null => {
+    const rows = outcomes[name]?.rows ?? null;
+    if (!rows || !mm || name !== mm.from || !excluded.size) return rows;
+    return rows.filter((r) => !excluded.has(memberKey(r)));
+  };
 
   // Members first: metrics and checks may count them.
   const members: ServiceMember[] = [];
@@ -110,7 +145,8 @@ export function evaluateService(
   let gone = 0;
   if (body.members) {
     const m = body.members;
-    const rows = rowsOf(m.from) ?? [];
+    // Every member is listed, the excluded ones too (marked), so they can be seen and monitored again.
+    const rows = outcomes[m.from]?.rows ?? [];
     const where = m.where ? compiled(m.where) : null;
     const okExpr = m.ok ? compiled(m.ok) : null;
     const limit = m.limit ?? 100;
@@ -129,7 +165,8 @@ export function evaluateService(
       if (where && !exprTruthy(evalExpr(where, look))) continue;
       const key = formatServiceValue(scalar(rowField(row, m.key)));
       listed.add(key);
-      const ok = okExpr ? exprTruthy(evalExpr(okExpr, look)) : null;
+      const ok = okExpr && !excluded.has(key) ? exprTruthy(evalExpr(okExpr, look)) : null;
+      const marks = { ...(inMaintenance.has(key) ? { maintenance: true } : {}), ...(ignored.has(key) ? { ignored: true } : {}) };
       if (members.length >= limit) {
         membersOmitted++;
         continue;
@@ -141,18 +178,19 @@ export function evaluateService(
         const level = tone.critical && exprTruthy(evalExpr(compiled(tone.critical), look)) ? "critical" : tone.warning && exprTruthy(evalExpr(compiled(tone.warning), look)) ? "warning" : null;
         if (level) (tones ??= {})[col] = level;
       }
-      members.push({ key, name: m.name ? formatServiceValue(scalar(rowField(row, m.name))) : key, ok, columns, ...(tones ? { tones } : {}) });
+      members.push({ key, name: m.name ? formatServiceValue(scalar(rowField(row, m.name))) : key, ok, columns, ...(tones ? { tones } : {}), ...marks });
     }
     // A member listed at the last good poll and not now stays on the list as missing, until it is listed again.
     if (m.gone && !down) {
       for (const p of previousMembers) {
-        if (listed.has(p.key)) continue;
+        if (listed.has(p.key) || ignored.has(p.key)) continue;
         gone++;
         members.push({ key: p.key, name: p.name, ok: false, columns: {}, missing: true });
       }
     }
-    // Problems first, so a cut-off list still shows what is wrong.
-    members.sort((a, b) => Number(a.ok !== false) - Number(b.ok !== false));
+    // Problems first, so a cut-off list still shows what is wrong; what is not counted goes last.
+    const rank = (x: ServiceMember) => (x.ignored || x.maintenance ? 2 : x.ok === false ? 0 : 1);
+    members.sort((a, b) => rank(a) - rank(b));
   }
 
   const values: Record<string, number | null> = {};
@@ -161,7 +199,7 @@ export function evaluateService(
   const metricLookup = (name: string): ExprValue => {
     if (name.startsWith("inputs.")) return inputs[name.slice(7)] ?? null;
     if (name === "members_down") return body.members ? members.filter((x) => x.ok === false).length + 0 : null;
-    if (name === "members_total") return body.members ? members.length + membersOmitted : null;
+    if (name === "members_total") return body.members ? members.filter((x) => !x.ignored && !x.maintenance).length + membersOmitted : null;
     if (name === "gone") return body.members?.gone ? gone : null;
     if (name in values) return values[name]!;
     if (name in states) return states[name]!;

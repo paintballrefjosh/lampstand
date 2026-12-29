@@ -197,8 +197,16 @@ export class ServiceMonitoringController {
   @Patch("instances/:id")
   @RequirePermissions(PERMISSIONS.MONITORS_WRITE_ANY)
   @Audited({ action: "service.instance.update", resourceType: "service_instance", resourceIdFromParams: (p) => p.id ?? null, redactKeys: ["secrets"] })
-  update(@Param("id", ParseUUIDPipe) id: string, @Body() body: unknown) {
-    return this.services.update(id, parse(serviceInstanceUpdateSchema, body));
+  async update(@Param("id", ParseUUIDPipe) id: string, @Body() body: unknown) {
+    const input = parse(serviceInstanceUpdateSchema, body);
+    const updated = await this.services.update(id, input);
+    // Read it again at once, so the alerts of what is no longer monitored close now. If it is being read right now, the next
+    // tick does it.
+    if (input.ignoredMembers && updated.status !== "disabled") {
+      await this.poller.pollNow(id, true);
+      return this.services.get(id);
+    }
+    return updated;
   }
 
   @Delete("instances/:id")

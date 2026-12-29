@@ -163,6 +163,12 @@ export const serviceMembersSchema = z.object({
    */
   gone: z.boolean().optional(),
   /**
+   * When a member is out of service on purpose: it is shown as in maintenance and left out of the metrics and checks, like one
+   * a person stopped monitoring. Either the member's own row matches `when`, or every row of `from` that has the member's key
+   * in `key` and matches `of` does (a backend whose servers are all in maintenance), with at least one such row.
+   */
+  maintenance: z.object({ of: text(1000).optional(), when: text(1000) }).optional(),
+  /**
    * Fields of another collector's row, added to each member's row under `<prefix>_<field>` (default `j_`): the row of `from`
    * whose `on` field equals the member's key. A member with no such row (the collector failed, or lists no such array) just
    * has none of them, so the expressions use `coalesce`.

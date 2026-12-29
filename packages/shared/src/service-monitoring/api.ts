@@ -37,6 +37,8 @@ export const serviceInstanceUpdateSchema = z.object({
   secrets: z.record(z.string(), z.string().max(4000)).optional(),
   intervalSec: z.number().int().min(SERVICE_INTERVAL.min).max(SERVICE_INTERVAL.max).optional(),
   enabled: z.boolean().optional(),
+  /** Member keys (a backend's name) to stop monitoring: the whole list, so `[]` monitors everything again. */
+  ignoredMembers: z.array(z.string().min(1).max(300)).max(500).optional(),
   confirmCommands: z.array(z.string()).optional(),
 });
 export type ServiceInstanceUpdate = z.infer<typeof serviceInstanceUpdateSchema>;
@@ -99,6 +101,8 @@ export interface ServiceInstance {
   states: Record<string, string | null>;
   members: ServiceMember[];
   membersOmitted: number;
+  /** Member keys a person stopped monitoring. */
+  ignoredMembers: string[];
   checks: Array<ServiceCheckResult & { open: boolean }>;
   collectorErrors: Record<string, string>;
   createdAt: string;

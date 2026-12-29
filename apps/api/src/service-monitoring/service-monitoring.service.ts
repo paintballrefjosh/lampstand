@@ -295,6 +295,7 @@ export class ServiceMonitoringService {
         states: r.lastStates ?? {},
         members: (r.members as ServiceMember[] | null) ?? [],
         membersOmitted: r.membersOmitted,
+        ignoredMembers: r.ignoredMembers,
         checks: ((r.checks as ServiceCheckResult[] | null) ?? []).map((c) => ({ ...c, open: !!alertState[c.id]?.open })),
         collectorErrors: r.collectorErrors ?? {},
         createdAt: r.createdAt.toISOString(),
@@ -381,6 +382,7 @@ export class ServiceMonitoringService {
         secretsEnc,
         intervalSec: input.intervalSec ?? row.intervalSec,
         enabled: input.enabled ?? row.enabled,
+        ignoredMembers: input.ignoredMembers ? [...new Set(input.ignoredMembers)] : row.ignoredMembers,
         updatedAt: new Date(),
         // A changed setup is read afresh at the next tick, and its old counters would give a wrong first rate.
         ...(input.inputs || input.secrets ? { lastPolledAt: null, counters: null } : {}),

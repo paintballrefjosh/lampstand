@@ -251,6 +251,26 @@ describe("template checks", () => {
 });
 
 describe("built-in templates on real output", () => {
+  it("HAProxy: a backend that is not monitored or wholly in maintenance counts in nothing", () => {
+    const t = BUILTIN_TEMPLATES.haproxy!;
+    const rows = parseOutput(fixture("haproxy-stats.csv"), { type: "csv" });
+    const run = (r: Row[], ignored: string[] = []) => evaluateService(t, { stats: ok(r) }, defaults(t), {}, 1_000, [], new Set(ignored));
+
+    const muted = run(rows, ["dead"]);
+    expect(muted.values).toMatchObject({ backends_down: 0, servers_down: 1 });
+    expect(muted.checks.find((c) => c.id === "backend_down")?.breaching).toBe(false);
+    expect(muted.members.find((m) => m.key === "dead")).toMatchObject({ ignored: true, ok: null });
+
+    const maint = rows.map((r) => (r.pxname === "dead" && r.svname !== "BACKEND" ? { ...r, status: "MAINT" } : r));
+    const r = run(maint);
+    expect(r.values.backends_down).toBe(0);
+    expect(r.members.find((m) => m.key === "dead")).toMatchObject({ maintenance: true, ok: null });
+
+    // One server in maintenance beside a failed one is still an outage.
+    const mixed = [...maint, { pxname: "dead", svname: "other", status: "DOWN" }];
+    expect(run(mixed).values.backends_down).toBe(1);
+  });
+
   it("HAProxy: backends and servers down, members with problems first", () => {
     const t = BUILTIN_TEMPLATES.haproxy!;
     const rows = parseOutput(fixture("haproxy-stats.csv"), { type: "csv" });
