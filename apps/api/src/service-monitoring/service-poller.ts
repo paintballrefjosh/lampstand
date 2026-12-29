@@ -79,13 +79,16 @@ export class ServicePoller implements OnModuleInit {
     await Promise.all(ids.slice(0, room).map((id) => this.claimAndPoll(id)));
   }
 
-  /** "Check now" on the service's page. False when it is being read already. */
-  async pollNow(id: string): Promise<boolean> {
+  /**
+   * "Check now" on the service's page. False when it is being read already. `quiet` is for a person changing what is
+   * monitored: an alert that closes sends no "recovered" notice, and one that stays open gets the new count.
+   */
+  async pollNow(id: string, quiet = false): Promise<boolean> {
     if (this.inFlight.has(id)) return false;
-    return this.claimAndPoll(id);
+    return this.claimAndPoll(id, quiet);
   }
 
-  private async claimAndPoll(id: string): Promise<boolean> {
+  private async claimAndPoll(id: string, quiet = false): Promise<boolean> {
     this.inFlight.add(id);
     try {
       const claimed = await this.db
@@ -95,7 +98,7 @@ export class ServicePoller implements OnModuleInit {
         .returning();
       if (!claimed.length) return false;
       try {
-        await this.poll(claimed[0]!);
+        await this.poll(claimed[0]!, quiet);
       } catch (err) {
         const message = err instanceof UnreadableSecretError ? err.message : `The check failed: ${(err as Error).message}`;
         this.logger.warn(`service ${id}: ${(err as Error).message}`);
@@ -109,7 +112,7 @@ export class ServicePoller implements OnModuleInit {
     }
   }
 
-  private async poll(row: InstanceRow): Promise<void> {
+  private async poll(row: InstanceRow, quiet = false): Promise<void> {
     const [target] = await this.db.select().from(infraTargets).where(eq(infraTargets.id, row.targetId)).limit(1);
     if (!target) return;
     const body = await this.services.templateBody(row.templateKey);
@@ -121,7 +124,7 @@ export class ServicePoller implements OnModuleInit {
     const { outcomes } = await this.services.collect(body, ctx, false);
     const now = new Date();
     const previousMembers = (row.members as ServiceMember[] | null) ?? [];
-    const result = evaluateService(body, outcomes, exprInputs, (row.counters as Record<string, CounterReading> | null) ?? {}, now.getTime(), previousMembers);
+    const result = evaluateService(body, outcomes, exprInputs, (row.counters as Record<string, CounterReading> | null) ?? {}, now.getTime(), previousMembers, new Set(row.ignoredMembers));
     const prevAlerts = (row.alertState as Record<string, CheckAlertState> | null) ?? {};
     const step = stepCheckAlerts(body, result, prevAlerts, now);
     const state = step.state;
@@ -134,7 +137,14 @@ export class ServicePoller implements OnModuleInit {
         const incidentId = await this.openIncident(target, row, check.id, check.severity, text);
         state[t.id] = { ...(state[t.id] ?? { breachingSince: now.toISOString(), incidentId: null }), open: true, incidentId };
       } else if (t.action === "resolve") {
-        await this.resolveIncident(target, row, t.id, entry?.incidentId ?? null, check ? fillText(check.text, () => null) : t.id);
+        await this.resolveIncident(target, row, t.id, entry?.incidentId ?? null, check ? fillText(check.text, () => null) : t.id, quiet);
+      }
+    }
+
+    if (quiet && !result.down) {
+      for (const c of result.checks) {
+        const incidentId = c.breaching && state[c.id]?.open ? state[c.id]!.incidentId : null;
+        if (incidentId) await this.db.update(monitorIncidents).set({ reason: `${row.name}: ${c.text}`.slice(0, 500) }).where(eq(monitorIncidents.id, incidentId));
       }
     }
 
@@ -186,7 +196,7 @@ export class ServicePoller implements OnModuleInit {
     return inc?.id ?? null;
   }
 
-  private async resolveIncident(target: typeof infraTargets.$inferSelect, row: InstanceRow, checkId: string, incidentId: string | null, label: string): Promise<void> {
+  private async resolveIncident(target: typeof infraTargets.$inferSelect, row: InstanceRow, checkId: string, incidentId: string | null, label: string, quiet: boolean): Promise<void> {
     await this.db
       .update(monitorIncidents)
       .set({ resolvedAt: new Date() })
@@ -195,6 +205,7 @@ export class ServicePoller implements OnModuleInit {
           ? eq(monitorIncidents.id, incidentId)
           : and(eq(monitorIncidents.targetId, target.id), eq(monitorIncidents.ruleId, serviceRuleId(row.id, checkId)), isNull(monitorIncidents.resolvedAt)),
       );
+    if (quiet) return;
     await this.fanOut("infra.alert.resolved", `${target.name}: ${row.name} recovered`, `${label}: back to normal.`, target.id, row.id);
   }
 

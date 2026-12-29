@@ -372,3 +372,12 @@ package and the same passwordless sudo as `mdadm-detail`. It only reads: no self
 - A collector command may now be 4000 characters (was 2000).
 - **Not tried on a real disk.** The whole command is tested with stand-ins for smartctl and udevadm and made-up outputs in
   smartmontools 7.4's format (`made-up-smartctl-*.txt`); compare the table with `smartctl -a` on a real server first.
+
+## Members that are not counted (2026-12-28)
+
+- **Stop monitoring** on a service page's member list (a HAProxy backend, for example) leaves that member out of every reading and
+  check on that service. Its open alert closes without a "recovered" notice. It stays in the list, so it can be monitored again.
+  The choice belongs to one service: a pair of load balancers needs it on each.
+- **Maintenance** (HAProxy): a backend whose servers are all set to maintenance or drain is shown as "maintenance" and does not
+  raise "backend down". One server in maintenance beside a failed one still does. A forked template gets this only if its
+  `members` section has the `maintenance` rule.

@@ -161,6 +161,30 @@ describe.skipIf(!url)("service monitoring against a real database", () => {
     expect(Number((await q(`SELECT count(*) AS n FROM service_metric_samples WHERE instance_id = $1`, [inst.id])).rows[0].n)).toBe(1);
   });
 
+  it("a backend no longer monitored closes its alert without a notice, and stays quiet", async () => {
+    const inst = await haproxy();
+    await make().pollNow(inst.id);
+    await q(`UPDATE service_instances SET alert_state = jsonb_set(alert_state, '{backend_down,breachingSince}', to_jsonb($2::text)) WHERE id = $1`, [
+      inst.id,
+      new Date(Date.now() - 120_000).toISOString(),
+    ]);
+    await make().pollNow(inst.id);
+    const open = () => q(`SELECT count(*) AS n FROM monitor_incidents WHERE rule_id = $1 AND resolved_at IS NULL`, [`svc:${inst.id}:backend_down`]).then((r) => Number(r.rows[0].n));
+    expect(await open()).toBe(1);
+    sent.length = 0;
+
+    await services.update(inst.id, { ignoredMembers: ["dead"] });
+    await make().pollNow(inst.id, true);
+    expect(await open()).toBe(0);
+    const got = await services.get(inst.id);
+    expect(got.ignoredMembers).toEqual(["dead"]);
+    expect(got.members.find((m) => m.key === "dead")).toMatchObject({ ignored: true, ok: null });
+    await make().pollNow(inst.id);
+    expect(await open()).toBe(0);
+    expect(sent.filter((s) => s.title.includes("backend"))).toEqual([]);
+    expect(sent.filter((s) => s.kind === "infra.alert.resolved")).toEqual([]);
+  });
+
   it("deleting or switching off an instance resolves what it opened", async () => {
     const inst = await haproxy();
     await make().pollNow(inst.id);

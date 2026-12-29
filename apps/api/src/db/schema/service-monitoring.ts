@@ -82,6 +82,8 @@ export const serviceInstances = pgTable(
     secretsEnc: jsonb("secrets_enc").$type<Record<string, string>>().notNull().default({}),
     intervalSec: integer("interval_sec").notNull().default(60),
     enabled: boolean("enabled").notNull().default(true),
+    /** Member keys (a backend's name) a person stopped monitoring: left out of the metrics and checks. */
+    ignoredMembers: jsonb("ignored_members").$type<string[]>().notNull().default([]),
     /** At most one group per service. */
     groupId: uuid("group_id").references(() => serviceGroups.id, { onDelete: "set null" }),
     createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),

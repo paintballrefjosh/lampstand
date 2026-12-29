@@ -8,7 +8,7 @@ import type { ServiceTemplateBody } from "./template";
  *
  * `BUILTIN_TEMPLATE_VERSION` goes up when any built-in changes, so an instance page can say "the template changed".
  */
-export const BUILTIN_TEMPLATE_VERSION = 7;
+export const BUILTIN_TEMPLATE_VERSION = 8;
 
 const port = (def: number) => ({ key: "port", label: "Port", type: "number" as const, default: def });
 const verify = { key: "verify_tls", label: "Check the TLS certificate", type: "bool" as const, default: true, help: "Turn off for a self-signed certificate." };
@@ -54,6 +54,8 @@ const haproxy: ServiceTemplateBody = {
     where: "svname == 'BACKEND'",
     key: "pxname",
     ok: "status == 'UP'",
+    // HAProxy calls a backend whose servers are all in maintenance or drain DOWN.
+    maintenance: { of: "svname != 'BACKEND' && svname != 'FRONTEND'", when: "startsWith(status, 'MAINT') || startsWith(status, 'DRAIN')" },
     columns: { status: "status", sessions: "scur", "response ms": "rtime", "servers up": "act" },
   },
   checks: [
