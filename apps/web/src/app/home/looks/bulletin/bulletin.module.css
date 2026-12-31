@@ -1,0 +1,219 @@
+/*
+ * Sunday bulletin: a folded sheet with an order of service on the left and announcements on the right. Red is used
+ * only as a rubric, for what is urgent or down. Dark is the same sheet read in a dim sanctuary.
+ */
+.root {
+  --bg: #cfd5df;
+  --panel: #fcfdff;
+  --input: #ffffff;
+  --ink: #1a2140;
+  --ink-2: #47506e;
+  --edge: #6f7894;
+  --ring: #1f3f9e;
+  --link: #1f3f9e;
+  --hot: #a10f2b;
+  --radius: 3px;
+  min-height: calc(100vh - 3.5rem);
+  background: var(--bg);
+  color: var(--ink);
+  padding: 1.5rem 1rem 3rem;
+  font-size: 1.125rem;
+  line-height: 1.55;
+}
+:global(.dark) .root {
+  color-scheme: dark;
+  --bg: #0b0e18;
+  --panel: #191e2f;
+  --input: #222840;
+  --ink: #ece9df;
+  --ink-2: #b7b9c9;
+  --edge: #767e9c;
+  --ring: #a9bcff;
+  --link: #a9bcff;
+  --hot: #ff929c;
+}
+.root a {
+  color: var(--link);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.root :focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+.sheet {
+  max-width: var(--page-max-width, 68rem);
+  margin: 0 auto;
+  background: var(--panel);
+  box-shadow: 0 18px 40px -24px rgba(10, 16, 40, 0.6);
+  padding: clamp(1.25rem, 4vw, 3rem);
+}
+.masthead {
+  text-align: center;
+  border-bottom: 3px double var(--edge);
+  padding-bottom: 1.5rem;
+}
+.church {
+  margin: 0 0 0.25rem;
+  font-style: italic;
+  color: var(--ink-2);
+}
+.masthead h1 {
+  margin: 0;
+  font-size: clamp(2.1rem, 6vw, 3.6rem);
+  font-weight: 500;
+  line-height: 1.1;
+  overflow-wrap: anywhere;
+}
+.date {
+  margin: 0.4rem 0 0;
+  color: var(--ink-2);
+}
+.search {
+  position: relative;
+  max-width: 34rem;
+  margin: 1.1rem auto 0;
+  text-align: left;
+}
+.fold {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+}
+.page {
+  display: grid;
+  align-content: start;
+  gap: 2rem;
+  padding: 2rem 2rem 0 0;
+  min-width: 0;
+}
+.page + .page {
+  padding: 2rem 0 0 2rem;
+  border-left: 1px solid var(--edge);
+}
+.page h2 {
+  margin: 0 0 0.6rem;
+  text-align: center;
+  font-size: 1.55rem;
+  font-weight: 500;
+  font-style: italic;
+}
+.lede {
+  margin: 0 0 0.5rem;
+  text-align: center;
+}
+.quiet {
+  margin: 0;
+  text-align: center;
+  color: var(--ink-2);
+}
+.order,
+.notices,
+.reading {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.order li {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+  padding: 0.15rem 0;
+}
+.order i {
+  flex: 1;
+  min-width: 1rem;
+  border-bottom: 2px dotted var(--edge);
+}
+.root .rubric,
+.root .rubric a,
+.root a.urgent {
+  color: var(--hot);
+}
+.serving {
+  margin: 0;
+}
+.serving div {
+  padding: 0.25rem 0;
+  text-align: center;
+}
+.serving dt {
+  font-weight: 600;
+}
+.serving dd {
+  margin: 0;
+}
+.serving em {
+  color: var(--ink-2);
+}
+.notices {
+  display: grid;
+  gap: 1.1rem;
+}
+.notices a {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.notices p {
+  margin: 0;
+  color: var(--ink-2);
+}
+.root .act {
+  display: inline-block;
+  min-height: 1.75rem;
+  margin: 0.35rem 0.5rem 0 0;
+  padding: 0.15rem 0.8rem;
+  border: 1px solid var(--edge);
+  border-radius: var(--radius);
+  background: var(--input);
+  color: var(--ink);
+  text-decoration: none;
+  font-size: 1rem;
+}
+.reading li {
+  padding: 0.15rem 0;
+  overflow-wrap: anywhere;
+}
+.reading em {
+  color: var(--ink-2);
+  font-size: 1rem;
+}
+.foot {
+  margin-top: 2.25rem;
+  border-top: 3px double var(--edge);
+  padding-top: 1.1rem;
+  text-align: center;
+}
+.foot ul {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.35rem 1.5rem;
+  margin: 0 0 0.6rem;
+  padding: 0;
+  list-style: none;
+}
+.foot p {
+  margin: 0 0 0.5rem;
+  font-style: italic;
+  color: var(--ink-2);
+}
+.root .picker {
+  color: var(--link);
+  text-decoration: underline;
+}
+@media (max-width: 46rem) {
+  .fold {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .page,
+  .page + .page {
+    padding: 1.75rem 0 0;
+    border-left: 0;
+  }
+}
+/* The picker button holds an icon and words: keep them on one line. */
+.root .picker {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+}

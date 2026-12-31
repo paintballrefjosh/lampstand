@@ -12,6 +12,7 @@
  *
  * A token may be a hex color, rgba(), or a gradient (every color stop is tried and the worst ratio counts).
  * A translucent background is laid over the pair's `over` token (default: the look's page background).
+ * `variants` lists a look's `data-color` overrides (Church year): every pair is checked in each.
  * `screen: true` applies the look's `.screen` overrides (Front of House keeps dark screens in both schemes).
  *
  * Usage: node scripts/check-look-contrast.mjs [--json]   (exit code 1 when any pair fails)
@@ -72,9 +73,10 @@ function block(css, selector) {
   return tokens;
 }
 
-function tokenSet(css, scheme, screen) {
-  const light = block(css, ".root");
-  const merged = scheme === "dark" ? { ...light, ...block(css, ":global(.dark) .root") } : light;
+function tokenSet(css, scheme, screen, variant) {
+  const of = (sel) => (variant ? block(css, `${sel}[data-color="${variant}"]`) : {});
+  const light = { ...block(css, ".root"), ...of(".root") };
+  const merged = scheme === "dark" ? { ...light, ...block(css, ":global(.dark) .root"), ...of(":global(.dark) .root") } : light;
   return screen ? { ...merged, ...block(css, ".screen") } : merged;
 }
 
@@ -343,15 +345,105 @@ const LOOKS = [
       ["--ring", "--bg", U, "focus ring on page"],
     ],
   },
+  {
+    id: "departures",
+    file: "departures/departures.module.css",
+    page: "--bg",
+    pairs: [
+      ["--ink", "--input", T, "search text"],
+      ["--ink-2", "--input", T, "search placeholder"],
+      ["--edge", "--input", U, "search edge"],
+      ["--ink", "--bg", T, "body text on page"],
+      ["--ink", "--panel", T, "body text on board"],
+      ["--ink-2", "--panel", T, "muted text on board"],
+      ["--ink-2", "--bg", T, "muted text on page"],
+      ["--link", "--panel", T, "link on board"],
+      ["--link", "--bg", T, "link on page"],
+      ["--link", "--input", T, "link in search results"],
+      ["--sign-ink", "--sign-bg", T, "station sign"],
+      ["--flap-ink", "--flap-bg", T, "flap letter"],
+      ["--hot", "--flap-bg", T, "late flap"],
+      ["--warn", "--flap-bg", T, "soon flap"],
+      ["--good", "--flap-bg", T, "on time flap"],
+      ["--edge", "--panel", U, "row rule and button edge"],
+      ["--ring", "--panel", U, "focus ring on board"],
+      ["--ring", "--bg", U, "focus ring on page"],
+    ],
+  },
+  {
+    id: "bulletin",
+    file: "bulletin/bulletin.module.css",
+    page: "--bg",
+    pairs: [
+      ["--ink", "--input", T, "search text"],
+      ["--ink-2", "--input", T, "search placeholder"],
+      ["--edge", "--input", U, "search edge"],
+      ["--ink", "--panel", T, "body text"],
+      ["--ink-2", "--panel", T, "muted text"],
+      ["--link", "--panel", T, "link"],
+      ["--hot", "--panel", T, "rubric"],
+      ["--ink", "--input", T, "button text"],
+      ["--edge", "--panel", U, "rules and leaders"],
+      ["--ring", "--panel", U, "focus ring"],
+    ],
+  },
+  {
+    id: "blueprint",
+    file: "blueprint/blueprint.module.css",
+    page: "--bg",
+    pairs: [
+      ["--ink", "--input", T, "search text"],
+      ["--ink-2", "--input", T, "search placeholder"],
+      ["--edge", "--input", U, "search edge"],
+      ["--ink", "--panel", T, "body text"],
+      ["--ink", "--bg", T, "text on page"],
+      ["--ink", "--room", T, "room name"],
+      ["--ink-2", "--panel", T, "muted text"],
+      ["--link", "--panel", T, "link"],
+      ["--hot", "--panel", T, "down text"],
+      ["--warn", "--panel", T, "warning text"],
+      ["--on-tag", "--hot", T, "number on red triangle"],
+      ["--on-tag", "--warn", T, "number on amber triangle"],
+      ["--edge", "--panel", U, "walls and rules"],
+      ["--edge", "--room", U, "walls"],
+      ["--hot", "--panel", U, "red cloud"],
+      ["--warn", "--panel", U, "amber cloud"],
+      ["--ring", "--panel", U, "focus ring"],
+      ["--ring", "--bg", U, "focus ring on page"],
+    ],
+  },
+  {
+    id: "church-year",
+    file: "church-year/church-year.module.css",
+    page: "--bg",
+    variants: ["blue", "violet", "red", "white"],
+    pairs: [
+      ["--ink", "--input", T, "search text"],
+      ["--ink-2", "--input", T, "search placeholder"],
+      ["--edge", "--input", U, "search edge"],
+      ["--ink", "--panel", T, "body text on card"],
+      ["--ink", "--bg", T, "body text on page"],
+      ["--ink-2", "--panel", T, "muted text"],
+      ["--accent", "--panel", T, "link on card"],
+      ["--accent", "--bg", T, "link on page"],
+      ["--hero-ink", "--hero", T, "header text"],
+      ["--hot", "--panel", T, "urgent text"],
+      ["--ink", "--input", T, "button text"],
+      ["--accent", "--panel", U, "card top rule"],
+      ["--edge", "--panel", U, "list rule"],
+      ["--ring", "--panel", U, "focus ring on card"],
+      ["--ring", "--bg", U, "focus ring on page"],
+    ],
+  },
 ];
 
 // ---------------------------------------------------------------- run
 const results = [];
 for (const look of LOOKS) {
   const css = readFileSync(join(ROOT, look.file), "utf8");
-  for (const scheme of ["light", "dark"]) {
+  for (const [scheme, variant] of ["light", "dark"].flatMap((s) => [undefined, ...(look.variants ?? [])].map((v) => [s, v]))) {
     for (const [fg, bg, min, what, opt = {}] of look.pairs) {
-      const tokens = tokenSet(css, scheme, Boolean(opt.screen));
+      const tokens = tokenSet(css, scheme, Boolean(opt.screen), variant);
       let worst = Infinity;
       let note = "";
       try {
@@ -368,7 +460,7 @@ for (const look of LOOKS) {
       } catch (e) {
         note = e.message;
       }
-      results.push({ look: look.id, scheme, fg, bg, what, min, ratio: worst, pass: note === "" && worst >= min, note });
+      results.push({ look: variant ? `${look.id}:${variant}` : look.id, scheme, fg, bg, what, min, ratio: worst, pass: note === "" && worst >= min, note });
     }
   }
 }

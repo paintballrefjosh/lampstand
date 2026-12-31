@@ -10,6 +10,7 @@ export { HomeAvailabilitySection } from "./availability.section";
 export { HomeMetersSection } from "./meters.section";
 export { HomeNeedsSection } from "./needs.section";
 export { HomeReadinessSection } from "./readiness.section";
+export { HomeRoomsSection } from "./rooms.section";
 
 import { HomeServiceSection } from "./service.section";
 import { HomeSystemsSection } from "./systems.section";
@@ -23,6 +24,7 @@ import { HomeAvailabilitySection } from "./availability.section";
 import { HomeMetersSection } from "./meters.section";
 import { HomeNeedsSection } from "./needs.section";
 import { HomeReadinessSection } from "./readiness.section";
+import { HomeRoomsSection } from "./rooms.section";
 
 /** Every section provider, for DashboardModule. */
 export const HOME_SECTION_PROVIDERS = [
@@ -38,4 +40,5 @@ export const HOME_SECTION_PROVIDERS = [
   HomeMetersSection,
   HomeNeedsSection,
   HomeReadinessSection,
+  HomeRoomsSection,
 ];

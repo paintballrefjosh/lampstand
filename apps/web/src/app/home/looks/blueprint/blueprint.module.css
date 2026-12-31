@@ -1,0 +1,243 @@
+/*
+ * Blueprint: the building as a drawing. Dark is a cyanotype (pale lines on Prussian blue), light is a drafting
+ * whiteprint. A problem is marked as a drafter marks a change: a revision cloud and a numbered triangle.
+ */
+.root {
+  --bg: #e4edf7;
+  --panel: #fbfdff;
+  --input: #ffffff;
+  --room: #eaf2fc;
+  --ink: #0d2547;
+  --ink-2: #3c527a;
+  --edge: #1f56a3;
+  --grid: rgba(31, 86, 163, 0.12);
+  --ring: #0b47a1;
+  --link: #0b47a1;
+  --hot: #a80f29;
+  --warn: #7a4a00;
+  --on-tag: #ffffff;
+  --radius: 2px;
+  min-height: calc(100vh - 3.5rem);
+  background-color: var(--bg);
+  background-image: linear-gradient(var(--grid) 1px, transparent 1px), linear-gradient(90deg, var(--grid) 1px, transparent 1px);
+  background-size: 24px 24px;
+  color: var(--ink);
+  padding: 1.25rem 1rem 3rem;
+}
+:global(.dark) .root {
+  color-scheme: dark;
+  --bg: #0b2f63;
+  --panel: #0e3875;
+  --input: #0a2b59;
+  --room: #124285;
+  --ink: #ffffff;
+  --ink-2: #c3d8f7;
+  --edge: #a9caf5;
+  --grid: rgba(169, 202, 245, 0.14);
+  --ring: #ffffff;
+  --link: #d3e5ff;
+  --hot: #ffb3ab;
+  --warn: #ffd666;
+  --on-tag: #0b2f63;
+}
+.wrap {
+  max-width: var(--page-max-width, 84rem);
+  margin: 0 auto;
+  display: grid;
+  gap: 1rem;
+}
+.root a {
+  color: var(--link);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.root :focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+.titleBlock {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 24rem);
+  gap: 1rem;
+  align-items: center;
+  padding: 1rem 1.25rem;
+  background: var(--panel);
+  border: 3px double var(--edge);
+}
+.titleBlock h1 {
+  margin: 0;
+  font-family: var(--plan-hand), cursive;
+  font-size: clamp(1.8rem, 4vw, 2.6rem);
+  font-weight: 400;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+.titleBlock p {
+  margin: 0.25rem 0 0;
+  color: var(--ink-2);
+}
+.search {
+  position: relative;
+}
+.body {
+  display: grid;
+  grid-template-columns: minmax(0, 2.2fr) minmax(0, 1fr);
+  gap: 1rem;
+  align-items: start;
+}
+.plans,
+.side {
+  display: grid;
+  gap: 1rem;
+  min-width: 0;
+}
+.sheet {
+  min-width: 0;
+  padding: 0.9rem 1rem 1rem;
+  background: var(--panel);
+  border: 1px solid var(--edge);
+}
+.sheet h2 {
+  margin: 0 0 0.6rem;
+  font-family: var(--plan-hand), cursive;
+  font-size: 1.3rem;
+  font-weight: 400;
+}
+.scroll {
+  overflow-x: auto;
+}
+.scroll svg {
+  display: block;
+  width: 100%;
+  min-width: 34rem;
+  max-height: 70vh;
+}
+.walls {
+  fill: var(--room);
+  stroke: var(--edge);
+  stroke-width: 2px;
+  vector-effect: non-scaling-stroke;
+}
+.roomName {
+  fill: var(--ink);
+  font-family: var(--plan-hand), cursive;
+}
+.root .room {
+  text-decoration: none;
+}
+.room:hover .walls,
+.room:focus-visible .walls {
+  stroke-width: 5px;
+}
+.cloud {
+  fill: none;
+  stroke-width: 2px;
+  vector-effect: non-scaling-stroke;
+}
+.cloudBad {
+  stroke: var(--hot);
+}
+.cloudWarn {
+  stroke: var(--warn);
+}
+.tagBad {
+  fill: var(--hot);
+}
+.tagWarn {
+  fill: var(--warn);
+}
+.tagText {
+  fill: var(--on-tag);
+  font-weight: 700;
+}
+.note {
+  margin: 0;
+  color: var(--ink-2);
+}
+.plans > p {
+  margin: 0;
+  padding: 0.75rem 1rem;
+  background: var(--panel);
+  border: 1px solid var(--edge);
+}
+.revisions,
+.revisions ul,
+.needs {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.revisions > li {
+  display: flex;
+  gap: 0.75rem;
+  padding: 0.5rem 0;
+  border-top: 1px solid var(--edge);
+  overflow-wrap: anywhere;
+}
+.num {
+  font-family: var(--plan-hand), cursive;
+  font-size: 1.3rem;
+  min-width: 1.5rem;
+}
+.dim {
+  color: var(--ink-2);
+}
+.hot {
+  color: var(--hot);
+}
+.warn {
+  color: var(--warn);
+}
+.needs li {
+  padding: 0.5rem 0;
+  border-top: 1px solid var(--edge);
+  overflow-wrap: anywhere;
+}
+.needs p {
+  margin: 0;
+  color: var(--ink-2);
+}
+.root .act {
+  display: inline-block;
+  min-height: 1.75rem;
+  margin: 0.35rem 0.5rem 0 0;
+  padding: 0.15rem 0.8rem;
+  border: 1px solid var(--edge);
+  background: var(--input);
+  color: var(--ink);
+  font-size: 0.9rem;
+  text-decoration: none;
+}
+.foot {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.75rem 1rem;
+  background: var(--panel);
+  border: 1px solid var(--edge);
+}
+.foot ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem 1.25rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.root .picker {
+  color: var(--link);
+  text-decoration: underline;
+}
+@media (max-width: 56rem) {
+  .titleBlock,
+  .body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+/* The picker button holds an icon and words: keep them on one line. */
+.root .picker {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+}

@@ -4,6 +4,7 @@ paths:
   - "apps/web/src/app/{home,dashboard-tiles,notifications}/**"
   - "apps/web/src/app/page.tsx"
   - "apps/web/src/app/me/{notification,push,home-look}*"
+  - "apps/web/src/app/rooms/map/**"
   - "apps/web/src/app/api/{dashboard,notifications}/**"
   - "apps/web/src/components/command-palette.tsx"
   - "apps/web/src/components/{topbar,topbar-nav,nav-dropdown}.tsx"
@@ -58,9 +59,10 @@ wait for it); the dialog wrapper itself has no size, so assert on the search box
 
 ## Home page looks
 
-The home page (`/`) can be shown in eight looks that each person picks (plan and decisions: [docs/dashboard-themes.md](../../docs/dashboard-themes.md);
+The home page (`/`) can be shown in twelve looks that each person picks (plan and decisions: [docs/dashboard-themes.md](../../docs/dashboard-themes.md);
 the original concepts: `docs/dashboard-concepts/`): `tiles` (the original draggable grid, `app/dashboard-tiles/`), `start`, `nave`,
-`toward-sunday`, `glass`, `front-of-house`, `neon` and `matrix` (`apps/web/src/app/home/looks/<id>/`). Rules for changing them:
+`toward-sunday`, `glass`, `front-of-house`, `neon`, `matrix`, `departures`, `bulletin`, `blueprint` and `church-year`
+(`apps/web/src/app/home/looks/<id>/`). Rules for changing them:
 
 - **One snapshot, many renderers.** `GET /api/v1/dashboard/home?include=` (`apps/api/src/dashboard/home/`) returns a `HomeSnapshot`
   (`packages/shared/src/dashboard/home.ts`). Every section is `{state:"ok",data}` or `unconfigured|unavailable|forbidden`, is
@@ -107,6 +109,13 @@ the original concepts: `docs/dashboard-concepts/`): `tiles` (the original dragga
   setting, and pauses in a hidden tab). Light versions: Neon is painted tubes by daylight (deep magenta and teal on white, soft colored shadows),
   Matrix is ink on printout paper (dark green on pale green, rain in faint dark glyphs). Neon's flicker and hum and Matrix's cursor blink are in the
   no-preference media query. Both hide the same sections (`SIGNAL_SECTIONS` in `themes.ts`).
+- **The four looks of 2026-12-30** say what they share through `parts/home-model.ts` and `parts/look-search.tsx` (search drawn
+  from the look's tokens). **Departure board** flips only the flaps whose letter changed. **Sunday bulletin** uses red only for
+  what is urgent or down. **Church year** takes the season and its color from `churchSeason` (`church-year.ts`, pure,
+  `home-church-year.test.ts`) for the date in the site's zone; `data-color` swaps four tokens, and the contrast check runs every
+  color (`variants`). **Blueprint** draws `snapshot.rooms` (include `rooms`): only rooms someone placed (`locations.map_*`,
+  edited at `/rooms/map` through `PATCH /locations/:id`, `locations:admin`), never an invented layout; each kind of mark
+  (monitors and hosts, signage screens, printers, tickets) is added only for a reader of that kind.
 - **Time** is shown in `site.timezone` (IANA name; `zoned.ts` helpers are DST-safe). Format dates from `zonedParts` by hand, not
   with `Intl` presets in rendered text: Node and the browser ship different ICU data, and a differing comma caused a React
   hydration error (#418).

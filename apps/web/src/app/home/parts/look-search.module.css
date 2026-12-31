@@ -1,0 +1,41 @@
+.input {
+  width: 100%;
+  min-height: 2.75rem;
+  background: var(--input);
+  color: var(--ink);
+  border: 1px solid var(--edge);
+  border-radius: var(--radius, 6px);
+  padding: 0.6rem 2.5rem;
+  font: inherit;
+}
+.input::placeholder {
+  color: var(--ink-2);
+}
+.input:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+.icon {
+  position: absolute;
+  left: 0.85rem;
+  top: 50%;
+  width: 1.1rem;
+  height: 1.1rem;
+  transform: translateY(-50%);
+  color: var(--ink-2);
+  pointer-events: none;
+}
+.panel {
+  position: absolute;
+  left: 0;
+  right: 0;
+  z-index: 30;
+  margin-top: 0.4rem;
+  max-height: 28rem;
+  overflow-y: auto;
+  background: var(--panel);
+  color: var(--ink);
+  border: 1px solid var(--edge);
+  border-radius: var(--radius, 6px);
+  box-shadow: 0 12px 30px -12px rgba(0, 0, 0, 0.5);
+}

@@ -30,6 +30,11 @@ export default function RoomsPage() {
             <Plus className="h-4 w-4" aria-hidden /> Add a room
           </button>
         ) : null}
+        {admin && (rooms?.length ?? 0) > 0 ? (
+          <Link href="/rooms/map" className="text-sm text-brand-600 hover:underline dark:text-brand-400">
+            Arrange the building plan
+          </Link>
+        ) : null}
       </div>
       <p className="max-w-3xl text-sm text-slate-600 dark:text-slate-400">
         One list of places, used by tickets, equipment, cabinets, monitors, hosts and printers. A room&apos;s page shows what is there and has

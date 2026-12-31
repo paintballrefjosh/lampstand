@@ -10,12 +10,12 @@ Added 2026-12-03. Six looks exist (`apps/web/src/app/home/looks/`); rules under 
 - [x] Each needs light and dark versions that pass the contrast check, including these two (decide what a light
       neon or Matrix look is), with motion only when the person has not asked for reduced motion
 
-Other ideas, suggested and not yet chosen:
+Built 2026-12-30:
 
-- Departure board: split-flap rows for services, tickets and alerts; suits a lobby or office screen
-- Sunday bulletin: a printed order-of-service layout, calm and very readable
-- Blueprint: a floor plan of the building with problems marked in their rooms (needs room positions, so larger)
-- Church year: colors that follow the liturgical season
+- [x] Departure board: split-flap rows for services, tickets and alerts
+- [x] Sunday bulletin: a printed order-of-service layout
+- [x] Blueprint: a floor plan of the building with problems marked in their rooms (rooms are placed at `/rooms/map`)
+- [x] Church year: colors that follow the liturgical season
 
 ## Signage: left to try on hardware
 

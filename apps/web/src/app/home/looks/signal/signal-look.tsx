@@ -258,8 +258,8 @@ export function SignalLook({ skin, ...props }: LookProps & { skin: SignalSkin })
   return (
     <div data-look={skin.id} className={`${skin.rootClass} ${skin.fontClass} ${s.root}`}>
       {skin.backdrop}
-      <div className={s.wrap}>
-        <header className={`${s.panel} ${s.hero}`}>
+      <main className={s.wrap}>
+        <div className={`${s.panel} ${s.hero}`}>
           <p className={s.kicker}>{skin.kicker}</p>
           <h1 className={s.title}>
             {GREETING[snapshot.dayPart]}, {snapshot.user.firstName}
@@ -298,20 +298,20 @@ export function SignalLook({ skin, ...props }: LookProps & { skin: SignalSkin })
               ))}
             </ul>
           ) : null}
-        </header>
+        </div>
 
         {showNeeds || side.length > 0 ? (
-          <main className={`${s.body} ${showNeeds ? "" : s.bodyWide}`}>
+          <div className={`${s.body} ${showNeeds ? "" : s.bodyWide}`}>
             {showNeeds ? <Needs snapshot={snapshot} refresh={() => void refresh()} mark={skin.mark} /> : null}
             {side.length > 0 ? <aside className={s.side} aria-label="Service, systems and recent changes">{side}</aside> : null}
-          </main>
+          </div>
         ) : null}
 
-        <footer className={s.foot}>
+        <div className={s.foot}>
           {tagline ? <p>{tagline}</p> : null}
           <LookPickerButton className={s.picker} />
-        </footer>
-      </div>
+        </div>
+      </main>
     </div>
   );
 }

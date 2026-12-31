@@ -862,6 +862,13 @@
       "when": 1798505040147,
       "tag": "0122_service_ignored_members",
       "breakpoints": true
+    },
+    {
+      "idx": 123,
+      "version": "7",
+      "when": 1798684898127,
+      "tag": "0123_room_map",
+      "breakpoints": true
     }
   ]
 }

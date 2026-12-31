@@ -2,7 +2,7 @@ import { z } from "zod";
 import { PERMISSIONS, type PermissionString } from "../permissions";
 import type { HomeInclude } from "./home";
 
-export const LOOK_IDS = ["tiles", "start", "nave", "toward-sunday", "glass", "front-of-house", "neon", "matrix"] as const;
+export const LOOK_IDS = ["tiles", "start", "nave", "toward-sunday", "glass", "front-of-house", "neon", "matrix", "departures", "bulletin", "blueprint", "church-year"] as const;
 export type LookId = (typeof LOOK_IDS)[number];
 
 /** The site default when `dashboard.default_theme` is unset or not a look id. */
@@ -110,6 +110,42 @@ export const DASHBOARD_LOOKS: readonly LookDefinition[] = [
     includes: [],
     optionalSections: SIGNAL_SECTIONS,
     thumbnails: thumbs("matrix"),
+  },
+  {
+    id: "departures",
+    name: "Departure board",
+    description: "Split-flap rows for what is due, what is down and the next service. Good on a lobby or office screen.",
+    requires: [],
+    includes: [],
+    optionalSections: [{ id: "needs", label: "Departures" }, { id: "systems", label: "Lines" }, { id: "recent", label: "Recently changed" }, { id: "create", label: "Create shortcuts" }],
+    thumbnails: thumbs("departures"),
+  },
+  {
+    id: "bulletin",
+    name: "Sunday bulletin",
+    description: "A printed order of service: calm, roomy and easy to read.",
+    requires: [],
+    includes: [],
+    optionalSections: [{ id: "service", label: "Order of service" }, { id: "serving", label: "Serving" }, { id: "needs", label: "Announcements" }, { id: "systems", label: "The building" }, { id: "recent", label: "Further reading" }, { id: "create", label: "Create shortcuts" }],
+    thumbnails: thumbs("bulletin"),
+  },
+  {
+    id: "blueprint",
+    name: "Blueprint",
+    description: "A plan of the building, with problems circled in the rooms they are in.",
+    requires: [],
+    includes: ["rooms"],
+    optionalSections: [{ id: "needs", label: "Needs you" }, { id: "service", label: "Next service" }, { id: "create", label: "Create shortcuts" }],
+    thumbnails: thumbs("blueprint"),
+  },
+  {
+    id: "church-year",
+    name: "Church year",
+    description: "Colors that follow the liturgical season, with a wheel showing where the year is.",
+    requires: [],
+    includes: [],
+    optionalSections: [{ id: "service", label: "Next service" }, { id: "needs", label: "Needs you" }, { id: "systems", label: "Systems" }, { id: "recent", label: "Recently changed" }, { id: "create", label: "Create shortcuts" }],
+    thumbnails: thumbs("church-year"),
   },
 ];
 

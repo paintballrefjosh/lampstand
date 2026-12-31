@@ -12,6 +12,11 @@ export const locations = pgTable("locations", {
   name: text("name").notNull().unique(),
   building: text("building").notNull().default(""),
   notes: text("notes").notNull().default(""),
+  // Where the room sits on its building's plan, in feet (all four set, or none): the Blueprint home look.
+  mapX: real("map_x"),
+  mapY: real("map_y"),
+  mapWidth: real("map_width"),
+  mapDepth: real("map_depth"),
   createdAt: timestamp("created_at").notNull().defaultNow(),
   updatedAt: timestamp("updated_at").notNull().defaultNow(),
 });

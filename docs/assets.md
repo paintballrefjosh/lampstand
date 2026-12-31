@@ -49,6 +49,10 @@ every other group that moderates Tickets or Monitoring (moderator or admin tier)
   rename, and "" when the room is removed). The `locations-adopt` cluster job (at start, then every 6 hours) makes a room for each
   cabinet that still has text and no room, so an older node writing text is picked up too.
 
+A room may also have a place on its building's plan (`map_x`, `map_y`, `map_width`, `map_depth`, in feet; all or none),
+arranged at `/rooms/map` by `locations:admin` through `PATCH /locations/:id` (`map`, `null` removes it). Only the Blueprint
+home look draws it.
+
 ## Assets
 
 - `assets`: `tag` (unique, e.g. `A-0042`; blank = next number from `assets_tag_seq`), `name`, `category` (closed list:

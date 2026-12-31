@@ -4,7 +4,7 @@
 [![CodeQL](https://github.com/paintballrefjosh/lampstand/actions/workflows/codeql.yml/badge.svg?branch=master)](https://github.com/paintballrefjosh/lampstand/actions/workflows/codeql.yml)
 [![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/paintballrefjosh/lampstand/badge)](https://scorecard.dev/viewer/?uri=github.com/paintballrefjosh/lampstand)
 [![codecov](https://codecov.io/gh/paintballrefjosh/lampstand/graph/badge.svg)](https://codecov.io/gh/paintballrefjosh/lampstand)
-[![Version](https://img.shields.io/badge/version-v3.54-blue)](./packages/shared/src/version.ts)
+[![Version](https://img.shields.io/badge/version-v3.55-blue)](./packages/shared/src/version.ts)
 [![License: AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-blue)](./LICENSE)
 
 > "Nor do people light a lamp and put it under a basket, but on a stand, and it gives light to
@@ -43,11 +43,11 @@ Every person picks a look for the home page. This is **Front of House**, the con
   <img src="docs/screenshots/home-front-of-house-light.png" alt="The Front of House home page: a countdown to the next service, then a card for each system area with live meters and an Everything summary with recent events.">
 </picture>
 
-There are six looks (Front of House, Glass, Nave, Toward Sunday, Start page and the draggable Tiles), all in light and dark, all reading the same data:
+There are twelve looks (Front of House, Glass, Nave, Toward Sunday, Start page, the draggable Tiles, Neon, Matrix, Departure board, Sunday bulletin, Blueprint and Church year), all in light and dark, all reading the same data:
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/home-looks-dark.gif">
-  <img src="docs/screenshots/home-looks-light.gif" alt="An animation cycling through the six home page looks.">
+  <img src="docs/screenshots/home-looks-light.gif" alt="An animation cycling through six of the home page looks.">
 </picture>
 
 ### Monitoring
@@ -82,7 +82,7 @@ edited by that module's admins. **Admin** is only for site administrators and si
 |---|---|
 | Sign-in and access | Google, Microsoft Entra and local accounts, optional or required TOTP, external-account approval for volunteers, per-browser sessions and sign-out, personal API tokens |
 | Users, groups and tiers | Groups are granted a tier (`user`, `moderator`, `admin`) per module; the permission matrix, an audit log of every change, a security overview |
-| Home page | Six looks (Tiles, Start page, Nave, Toward Sunday, Glass, Front of House), each person picks theirs; light and dark theme; installable PWA; command palette (Ctrl+K) |
+| Home page | Twelve looks, each person picks theirs; light and dark theme; installable PWA; command palette (Ctrl+K) |
 | Helpdesk | Tickets, categories, SLA targets with warnings, a "waiting on requester" status, saved replies, tickets from a mailbox |
 | Wiki | Markdown pages with attachments, folders, page-level access, history and diffs, templates, "linked from", review reminders, import from .docx / .pdf / .txt |
 | Notes | Personal sticky-note board |

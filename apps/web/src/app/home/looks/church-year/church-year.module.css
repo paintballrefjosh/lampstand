@@ -1,0 +1,290 @@
+/*
+ * Church year: the accent, the page tint and the header follow the liturgical season (data-color). Green is the base;
+ * the other colors override four tokens. scripts/check-look-contrast.mjs checks every color in both schemes.
+ */
+.root {
+  --bg: #e9f1ea;
+  --accent: #14532d;
+  --hero: #14532d;
+  --hero-ink: #eef7ef;
+  --panel: #ffffff;
+  --input: #ffffff;
+  --ink: #16181d;
+  --ink-2: #4a4f5a;
+  --edge: #767c88;
+  --ring: #0b4f9c;
+  --hot: #a10f2b;
+  --gold: #8a6a00;
+  --radius: 10px;
+}
+.root[data-color="blue"] {
+  --bg: #e8ecf8;
+  --accent: #1f3680;
+  --hero: #1f3680;
+  --hero-ink: #eef1fc;
+}
+.root[data-color="violet"] {
+  --bg: #efe9f5;
+  --accent: #4c1d78;
+  --hero: #4c1d78;
+  --hero-ink: #f4eefb;
+}
+.root[data-color="red"] {
+  --bg: #f7e9e9;
+  --accent: #8c0f1f;
+  --hero: #8c0f1f;
+  --hero-ink: #fdefef;
+}
+.root[data-color="white"] {
+  --bg: #f3f4f6;
+  --accent: #6b5000;
+  --hero: #ffffff;
+  --hero-ink: #2b2200;
+}
+:global(.dark) .root {
+  color-scheme: dark;
+  --bg: #0b1710;
+  --accent: #8fe0ad;
+  --hero: #12432a;
+  --hero-ink: #eef7ef;
+  --panel: #1b1d23;
+  --input: #252831;
+  --ink: #f1f2f5;
+  --ink-2: #bcc0ca;
+  --edge: #767c8a;
+  --ring: #9cc4ff;
+  --hot: #ff939d;
+  --gold: #e6c35c;
+}
+:global(.dark) .root[data-color="blue"] {
+  --bg: #0c1122;
+  --accent: #a9bdff;
+  --hero: #1b2a63;
+  --hero-ink: #eef1fc;
+}
+:global(.dark) .root[data-color="violet"] {
+  --bg: #150d20;
+  --accent: #cfadfa;
+  --hero: #3a1760;
+  --hero-ink: #f4eefb;
+}
+:global(.dark) .root[data-color="red"] {
+  --bg: #1d0b0d;
+  --accent: #ffa0a8;
+  --hero: #66101b;
+  --hero-ink: #fdefef;
+}
+:global(.dark) .root[data-color="white"] {
+  --bg: #14130f;
+  --accent: #f0d27a;
+  --hero: #f4ecd8;
+  --hero-ink: #2b2200;
+}
+
+.root {
+  min-height: calc(100vh - 3.5rem);
+  background: var(--bg);
+  color: var(--ink);
+  padding: 1.25rem 1rem 3rem;
+}
+.wrap {
+  max-width: var(--page-max-width, 72rem);
+  margin: 0 auto;
+  display: grid;
+  gap: 1rem;
+}
+.root a {
+  color: var(--accent);
+}
+.root :focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+.hero {
+  display: grid;
+  grid-template-columns: minmax(0, 17rem) minmax(0, 1fr);
+  gap: 1.5rem;
+  align-items: center;
+  padding: 1.5rem;
+  background: var(--hero);
+  color: var(--hero-ink);
+  border-radius: var(--radius);
+  border-bottom: 5px solid var(--gold);
+}
+.root .hero a {
+  color: var(--hero-ink);
+}
+.root .hero :focus-visible {
+  outline-color: var(--hero-ink);
+}
+.heroText {
+  min-width: 0;
+}
+.hero h1 {
+  margin: 0;
+  font-family: var(--year-head), serif;
+  font-size: clamp(2rem, 5vw, 3.2rem);
+  font-weight: 400;
+  line-height: 1.1;
+  overflow-wrap: anywhere;
+}
+.season {
+  margin: 0.6rem 0 0;
+  font-size: 1.125rem;
+  max-width: 36rem;
+}
+.service {
+  margin: 0.4rem 0 0;
+}
+.search {
+  position: relative;
+  margin-top: 1rem;
+  color: var(--ink);
+}
+.root .search a {
+  color: var(--accent);
+}
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: 0.8rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+.chips a {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.35rem 0.8rem;
+  border: 1px solid var(--hero-ink);
+  border-radius: 999px;
+  text-decoration: none;
+}
+.chips svg {
+  width: 1rem;
+  height: 1rem;
+}
+
+.wheel {
+  width: 100%;
+  max-width: 17rem;
+  justify-self: center;
+}
+.arc {
+  fill: none;
+  stroke: var(--hero-ink);
+  stroke-width: 9;
+  opacity: 0.45;
+}
+.arcNow {
+  stroke-width: 18;
+  opacity: 1;
+}
+.hand {
+  stroke: var(--gold);
+  stroke-width: 4;
+  stroke-linecap: round;
+}
+.wheelName {
+  fill: var(--hero-ink);
+  font-family: var(--year-head), serif;
+  font-size: 19px;
+}
+.wheelWeek {
+  fill: var(--hero-ink);
+  font-size: 13px;
+}
+
+.columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+  gap: 1rem;
+  align-items: start;
+}
+.columns > :only-child {
+  grid-column: 1 / -1;
+}
+.side {
+  display: grid;
+  gap: 1rem;
+  min-width: 0;
+}
+.card {
+  min-width: 0;
+  padding: 1.1rem 1.25rem;
+  background: var(--panel);
+  border-top: 3px solid var(--accent);
+  border-radius: var(--radius);
+}
+.card h2 {
+  margin: 0 0 0.6rem;
+  font-family: var(--year-head), serif;
+  font-size: 1.4rem;
+  font-weight: 400;
+}
+.quiet {
+  margin: 0;
+  color: var(--ink-2);
+}
+.list,
+.systems {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.list li {
+  padding: 0.55rem 0;
+  overflow-wrap: anywhere;
+}
+.list li + li {
+  border-top: 1px solid var(--edge);
+}
+.list a {
+  font-weight: 600;
+}
+.list p {
+  margin: 0;
+  color: var(--ink-2);
+  font-size: 0.95rem;
+}
+.systems li {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.3rem 0;
+}
+.hot {
+  color: var(--hot);
+}
+.root .act {
+  display: inline-block;
+  min-height: 1.75rem;
+  margin: 0.35rem 0.5rem 0 0;
+  padding: 0.15rem 0.8rem;
+  border: 1px solid var(--edge);
+  border-radius: 6px;
+  background: var(--input);
+  color: var(--ink);
+  font-size: 0.9rem;
+  text-decoration: none;
+}
+.foot {
+  text-align: center;
+}
+.root .picker {
+  color: var(--accent);
+  text-decoration: underline;
+}
+@media (max-width: 46rem) {
+  .hero,
+  .columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+/* The picker button holds an icon and words: keep them on one line. */
+.root .picker {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+}
