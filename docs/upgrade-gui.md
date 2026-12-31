@@ -1,7 +1,7 @@
 # Upgrading from the web interface
 
 Status: **all four phases built** (2026-12-17): a server or a cluster can be upgraded from Admin > Updates, and the
-installer asks whether to turn it on. **Not tried:** a cluster on separate machines, pulling published images from the
+installer asks whether to turn it on. A cluster on separate machines works (2026-12-30). **Not tried:** pulling published images from the
 runner, SELinux in enforcing mode, an NFS export that restricts root (`root_squash`).
 On 2026-12-24 `tests/updater/e2e.sh` passed with the checkout and databases on NFS (version 3, root not
 restricted; the object store's metadata on local disk) and under Fedora 42 with Docker's own packages (its own Docker

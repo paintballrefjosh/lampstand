@@ -1093,7 +1093,7 @@ most of an image, are layers that only a dependency change rewrites).
 
 ```bash
 # once, in .env on every node (and on the machine that publishes):
-IMAGE_REGISTRY=registry.example.org/lampstand      # images are <prefix>-api, -web, -monitor, tagged with the build id
+IMAGE_REGISTRY=registry.example.org/lampstand      # images are <prefix>-api, -web, -monitor, -vision (and -updater), tagged with the build id
 
 docker login registry.example.org               # on every node and on the publisher, if the registry is private
 
@@ -1104,7 +1104,7 @@ scripts/upgrade-cluster.sh                       # each node pulls; or scripts/u
 ```
 
 The tag is the commit (the build id), so a push from a tree with uncommitted or untracked files is refused: no
-node could ask for such an id. `scripts/upgrade-cluster.sh` looks for the three images before it touches anything
+node could ask for such an id. `scripts/upgrade-cluster.sh` looks for the images before it touches anything
 and stops, saying how to publish, if they are missing (`--build` makes every node build its own instead).
 `scripts/upgrade.sh` checks that each pulled image says it is that build (`BUILD_ID` is baked into the image),
 tags it with the name compose uses, and then runs the same migrate, swap and verify steps; if an image cannot
@@ -1116,22 +1116,24 @@ older, manual way of choosing images, and the scripts refuse the combination.
 
 #### Setting up GitHub Container Registry (ghcr.io)
 
-GHCR needs no extra service. The images are stored as three private packages under your GitHub account (or
+GHCR needs no extra service. The images are stored as private packages under your GitHub account (or
 organization); only the machine that publishes can write, and each node only reads.
 
 1. **Pick the prefix.** It is `ghcr.io/<owner>/<name>` with everything lower case (GHCR refuses capitals), where
    `<owner>` is the GitHub user or organization that should own the packages and `<name>` is any short word. For this
    repository's owner that is, for example, `ghcr.io/paintballrefjosh/lampstand`, which gives the packages
-   `lampstand-api`, `lampstand-web` and `lampstand-monitor`. You do not create them: the first push does, **private** by default.
-   Keep them private; they hold the application's code.
+   `lampstand-api`, `lampstand-web`, `lampstand-monitor` and `lampstand-vision`, plus `lampstand-updater` when
+   `UPGRADE_FROM_UI=yes` is set on the publishing machine. You do not create them: the first push does, **private** by default.
+   Keep them private if they hold code that is not public. **[Upgrades from the web interface](#upgrading-from-the-web-interface)
+   cannot use private packages** (see below).
 2. **Make two tokens** (GitHub > Settings > Developer settings > Personal access tokens > **Tokens (classic)**; GHCR does
    not accept fine-grained tokens, and the built-in `GITHUB_TOKEN` is only for GitHub Actions). Set an expiry and note it
    down, because an expired token shows up as a failed pull at upgrade time:
    - a **publish** token with the `write:packages` scope (it includes read), kept on the machine that runs
      `release.sh --push` / `upgrade-cluster.sh --publish`;
    - a **pull** token with only `read:packages`, put on every node. Use a separate token so a node that is compromised
-     cannot overwrite an image. (A classic token can read every package its owner can, not only these three; if that
-     matters, create it under a dedicated GitHub account that has been given read access to the three packages only.)
+     cannot overwrite an image. (A classic token can read every package its owner can, not only these; if that
+     matters, create it under a dedicated GitHub account that has been given read access to these packages only.)
 3. **Log in, once per machine, as the user the upgrade runs as** (for a node reached by `upgrade-cluster.sh` over SSH,
    that is the SSH user). The token goes in on standard input so it is not left in the shell history:
 
@@ -1152,7 +1154,7 @@ organization); only the machine that publishes can write, and each node only rea
 5. **Publish and check.** From a clean checkout on the commit to ship:
 
    ```bash
-   scripts/release.sh --push                    # builds once, pushes the three images tagged with the commit
+   scripts/release.sh --push                    # builds once, pushes the images tagged with the commit
    docker manifest inspect ghcr.io/<owner>/lampstand-api:$(scripts/build-id.sh)   # prints JSON when it is there
    scripts/upgrade-cluster.sh --check           # every node: version, and that its images are published
    scripts/upgrade-cluster.sh                   # upgrade (or scripts/upgrade.sh on a single node)
@@ -1164,7 +1166,7 @@ organization); only the machine that publishes can write, and each node only rea
 
 Things to know:
 
-- **Old versions stay until you delete them.** Every release adds three tags. Delete old ones in GitHub (the package's
+- **Old versions stay until you delete them.** Every release adds a tag to each package. Delete old ones in GitHub (the package's
   page > Package settings, or Your profile > Packages > the package > a version > Delete) when the list gets long, but
   keep the version each node ran before the last upgrade, because `--rollback` pulls it (it rebuilds on the node if it
   has been deleted). Check GitHub's current storage and transfer limits for private packages.
@@ -1249,6 +1251,14 @@ scripts/upgrade.sh --prod                    # finish it (starts from what runs)
 
 If `upgrade.sh` says the stack is not running, start it with `scripts/compose.sh --prod up -d --build`. On a cluster, a
 node whose updater never comes back can be given up on from the page after ten minutes.
+
+**Pulling images instead of building.** With `IMAGE_REGISTRY` in every node's `.env` (see
+[Upgrading from a registry](#upgrading-from-a-registry-build-once-pull-everywhere)), an upgrade started from the page pulls
+them. The container that runs the upgrade does not have the host's `docker login`, so **the images must be readable without
+signing in** (on GHCR, make each package public; GitHub does not let a public package be made private again). Publish first,
+from a machine with `UPGRADE_FROM_UI=yes` (in `.env` or the environment) so that the updater image is included:
+`scripts/release.sh --prod --push`. If an image cannot be pulled, the node builds it instead and the upgrade still succeeds:
+look in the log for `falling back to building`.
 
 Not supported yet: private repositories and private image registries.
 
