@@ -486,3 +486,14 @@ Two more looks on one shared layout (`apps/web/src/app/home/looks/signal/`): a g
 tubes by daylight. Matrix: dark is green phosphor with falling characters, light is ink on printout paper (JetBrains Mono / Share Tech Mono). Motion
 (neon strike and hum, cursor blink, the rain) runs only when reduced motion is not requested. Contrast pairs are in `scripts/check-look-contrast.mjs`.
 Not built, still unchosen: departure board, Sunday bulletin, blueprint floor plan, church-year colors (see TODO.md).
+
+## Departure board, Sunday bulletin, Blueprint and Church year (added 2026-12-30)
+
+Each is built around one thing from its own world: split-flap rows; an order of service with red rubrics for what is urgent;
+a drawing of the building with revision clouds and numbered notes round the rooms with problems; and a wheel of the church
+year. The season dates follow the common Revised Common Lectionary usage (violet-blue Advent, white Christmas and Easter,
+green Epiphany and Ordinary Time, violet Lent, red Holy Week and Pentecost Sunday); churches that differ see these.
+
+Blueprint needs to know where rooms are. That is four optional columns on `locations` (feet, per building), set at
+`/rooms/map`; a room nobody has placed is listed in the notes when something is wrong in it, and is not drawn.
+

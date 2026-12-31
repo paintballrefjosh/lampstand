@@ -1,0 +1,341 @@
+/*
+ * Departure board: split-flap rows under a station sign. Dark is the classic black board; light is an enamel sign
+ * with white flaps. Motion (a flap turning over when its letter changes) only when the person allows it.
+ */
+.root {
+  --bg: #dfe2e4;
+  --panel: #ffffff;
+  --input: #ffffff;
+  --ink: #101214;
+  --ink-2: #454b52;
+  --edge: #6b7178;
+  --ring: #0b4f9c;
+  --link: #0b4f9c;
+  --sign-bg: #ffd200;
+  --sign-ink: #151200;
+  --flap-bg: #f1f2f3;
+  --flap-ink: #101214;
+  --crease: rgba(16, 18, 20, 0.12);
+  --hot: #b00e23;
+  --warn: #7d4e00;
+  --good: #0a6b37;
+  --radius: 4px;
+  min-height: calc(100vh - 3.5rem);
+  background: var(--bg);
+  color: var(--ink);
+  padding: 1.25rem 1rem 3rem;
+}
+:global(.dark) .root {
+  color-scheme: dark;
+  --bg: #000000;
+  --panel: #101214;
+  --input: #1b1e22;
+  --ink: #f5f2e6;
+  --ink-2: #b9b6aa;
+  --edge: #6d7178;
+  --ring: #ffd200;
+  --link: #8fc3ff;
+  --sign-bg: #ffc928;
+  --sign-ink: #171100;
+  --flap-bg: #23262b;
+  --flap-ink: #f5f2e6;
+  --crease: rgba(0, 0, 0, 0.45);
+  --hot: #ff8189;
+  --warn: #ffc247;
+  --good: #63e39a;
+}
+.wrap {
+  max-width: var(--page-max-width, 76rem);
+  margin: 0 auto;
+  display: grid;
+  gap: 1rem;
+}
+.root a {
+  color: var(--link);
+}
+.root :focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+.root h2 {
+  margin: 0 0 0.6rem;
+  font-family: var(--dep-head), sans-serif;
+  font-size: 1.35rem;
+  font-weight: 600;
+  line-height: 1.2;
+}
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.sign {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 1.25rem;
+  padding: 0.8rem 1.1rem;
+  background: var(--sign-bg);
+  color: var(--sign-ink);
+  border-radius: var(--radius);
+}
+.title {
+  margin: 0;
+  font-family: var(--dep-head), sans-serif;
+  font-size: clamp(2rem, 6vw, 3.4rem);
+  font-weight: 700;
+  line-height: 1;
+}
+.greet {
+  margin: 0;
+  font-weight: 500;
+}
+.clock {
+  margin: 0 0 0 auto;
+  font-size: clamp(1.4rem, 4vw, 2.4rem);
+}
+
+.flaps {
+  display: inline-block;
+  font-family: var(--dep-head), sans-serif;
+  font-weight: 600;
+  white-space: nowrap;
+  color: var(--flap-ink);
+}
+.flap {
+  display: inline-block;
+  width: 0.72em;
+  margin-right: 2px;
+  padding: 0.08em 0;
+  text-align: center;
+  line-height: 1.25;
+  border-radius: 2px;
+  background: linear-gradient(var(--flap-bg) calc(50% - 0.5px), var(--crease) 50%, var(--flap-bg) calc(50% + 0.5px));
+}
+.hot {
+  color: var(--hot);
+}
+.warn {
+  color: var(--warn);
+}
+.good {
+  color: var(--good);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .flap {
+    animation: turn 0.35s ease-in;
+    transform-origin: center;
+  }
+  @keyframes turn {
+    from {
+      transform: rotateX(88deg);
+    }
+    to {
+      transform: rotateX(0);
+    }
+  }
+}
+
+.stack {
+  display: grid;
+  gap: 1rem;
+  min-width: 0;
+}
+.next,
+.board {
+  background: var(--panel);
+  border-radius: var(--radius);
+  padding: 1rem 1.1rem;
+  min-width: 0;
+}
+.destination {
+  margin: 0;
+  font-family: var(--dep-head), sans-serif;
+  font-size: clamp(1.8rem, 5vw, 3rem);
+  font-weight: 700;
+  line-height: 1.1;
+}
+.root .destination a {
+  color: var(--ink);
+  text-decoration: none;
+}
+.sub,
+.countdown {
+  margin: 0.3rem 0 0;
+  color: var(--ink-2);
+}
+.countdown strong {
+  color: var(--ink);
+  font-size: 1.3rem;
+}
+.note,
+.quiet {
+  margin: 0;
+  color: var(--ink-2);
+}
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.table th {
+  padding: 0 0.6rem 0.4rem 0;
+  text-align: left;
+  font-weight: 500;
+  color: var(--ink-2);
+}
+.table td {
+  padding: 0.55rem 0.6rem 0.55rem 0;
+  border-top: 1px solid var(--edge);
+  vertical-align: middle;
+}
+.time,
+.status {
+  width: 1%;
+  font-size: 1.25rem;
+}
+.item a {
+  display: block;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.item span {
+  color: var(--ink-2);
+  font-size: 0.875rem;
+}
+.acts {
+  width: 1%;
+  white-space: nowrap;
+  text-align: right;
+}
+.act {
+  display: inline-block;
+  min-height: 1.75rem;
+  margin-left: 0.3rem;
+  padding: 0.2rem 0.7rem;
+  border: 1px solid var(--edge);
+  border-radius: var(--radius);
+  background: var(--input);
+  font-size: 0.875rem;
+  color: var(--ink);
+}
+.root a.act {
+  color: var(--ink);
+}
+
+.lines {
+  display: grid;
+  gap: 0.25rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.lines a {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.3rem 1rem;
+  padding: 0.35rem 0;
+  border-top: 1px solid var(--edge);
+  font-size: 1.2rem;
+  text-decoration: none;
+}
+.root .lines a {
+  color: var(--ink);
+}
+.lineName {
+  min-width: 7rem;
+  font-weight: 600;
+}
+.lineNote {
+  margin-left: auto;
+  font-size: 0.875rem;
+  color: var(--ink-2);
+}
+
+.foot {
+  display: grid;
+  gap: 1rem;
+}
+.search {
+  position: relative;
+}
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.chips a {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.4rem 0.8rem;
+  background: var(--panel);
+  border: 1px solid var(--edge);
+  border-radius: var(--radius);
+  text-decoration: none;
+}
+.chips svg {
+  width: 1rem;
+  height: 1rem;
+}
+.recent {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+  gap: 0.5rem 1rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.recent a {
+  display: block;
+  overflow-wrap: anywhere;
+}
+.recent span {
+  color: var(--ink-2);
+  font-size: 0.875rem;
+}
+.picker {
+  justify-self: start;
+  color: var(--link);
+  text-decoration: underline;
+}
+
+@media (max-width: 40rem) {
+  .table thead {
+    display: none;
+  }
+  .table tr {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    padding: 0.5rem 0;
+    border-top: 1px solid var(--edge);
+  }
+  .table td {
+    width: auto;
+    padding: 0.2rem 0.4rem 0.2rem 0;
+    border: 0;
+  }
+  .item,
+  .acts {
+    grid-column: 1 / -1;
+    text-align: left;
+    white-space: normal;
+  }
+  .item {
+    grid-row: 2;
+  }
+}
+/* The picker button holds an icon and words: keep them on one line. */
+.root .picker {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+}

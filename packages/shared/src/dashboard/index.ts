@@ -8,3 +8,4 @@ export * from "./meters";
 export * from "./week";
 export * from "./readiness";
 export * from "./host-cards";
+export * from "./church-year";

@@ -10,7 +10,7 @@ function build() {
   const counted = { build: async () => { builds++; await gate; return sectionOk({}); } };
   const off = { build: async () => sectionOff("forbidden") };
   const settings = { get: async (k: string) => (k === "site.timezone" ? "UTC" : "") };
-  const svc = new HomeService(settings as never, off as never, off as never, counted as never, off as never, off as never, off as never, off as never, off as never, off as never, off as never, off as never, off as never);
+  const svc = new HomeService(settings as never, off as never, off as never, counted as never, off as never, off as never, off as never, off as never, off as never, off as never, off as never, off as never, off as never, off as never);
   return { svc, builds: () => builds, release };
 }
 
@@ -52,7 +52,7 @@ describe("HomeService request coalescing", () => {
     const off = { build: async () => sectionOff("forbidden") };
     let n = 0;
     const settings = { get: async () => { if (++n === 1) throw new Error("db"); return "UTC"; } };
-    const svc = new HomeService(settings as never, off as never, off as never, off as never, off as never, off as never, off as never, off as never, off as never, off as never, off as never, off as never, off as never);
+    const svc = new HomeService(settings as never, off as never, off as never, off as never, off as never, off as never, off as never, off as never, off as never, off as never, off as never, off as never, off as never, off as never);
     // The settings reads are caught inside the build, so it still answers; the point is the map is cleaned up.
     await svc.snapshot(user("a"), []);
     await svc.snapshot(user("a"), []);

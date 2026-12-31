@@ -2,7 +2,7 @@ import { z } from "zod";
 import { TICKET_PRIORITIES, TICKET_STATUSES } from "../schemas/ticket";
 
 /** Optional parts of the home snapshot, requested with `?include=week,meters`. */
-export const HOME_INCLUDES = ["week", "readiness", "availability", "meters"] as const;
+export const HOME_INCLUDES = ["week", "readiness", "availability", "meters", "rooms"] as const;
 export type HomeInclude = (typeof HOME_INCLUDES)[number];
 
 /** Parses `?include=week,meters`: a comma list; unknown values are rejected. */
@@ -291,6 +291,41 @@ export const systemMetersSchema = z.object({
 });
 export type SystemMeters = z.infer<typeof systemMetersSchema>;
 
+export const ROOM_MARK_KINDS = ["monitor", "host", "screen", "printer", "ticket"] as const;
+export type RoomMarkKind = (typeof ROOM_MARK_KINDS)[number];
+
+/** The rooms of each building with what is wrong in them (Blueprint). Marks are limited to what the reader may see. */
+export const roomsDigestSchema = z.object({
+  buildings: z.array(
+    z.object({
+      name: z.string(),
+      rooms: z.array(
+        z.object({
+          id: z.string(),
+          name: z.string(),
+          href: z.string(),
+          /** Where the room sits on its building's plan, in feet; null until someone places it. */
+          map: z.object({ x: z.number(), y: z.number(), width: z.number(), depth: z.number() }).nullable(),
+          /** Monitors, hosts, screens and printers in the room that the reader may see. */
+          watched: z.number(),
+          marks: z.array(
+            z.object({
+              kind: z.enum(ROOM_MARK_KINDS),
+              title: z.string(),
+              detail: z.string(),
+              tone: z.enum(["bad", "warn"]),
+              href: z.string(),
+            }),
+          ),
+        }),
+      ),
+    }),
+  ),
+  /** The reader may arrange rooms on the plan. */
+  canArrange: z.boolean(),
+});
+export type RoomsDigest = z.infer<typeof roomsDigestSchema>;
+
 export const homeSnapshotSchema = z.object({
   generatedAt: iso,
   timezone: z.string(),
@@ -309,6 +344,7 @@ export const homeSnapshotSchema = z.object({
   readiness: sectionSchema(readinessSchema).optional(),
   availability: sectionSchema(availabilityGridSchema).optional(),
   meters: sectionSchema(systemMetersSchema).optional(),
+  rooms: sectionSchema(roomsDigestSchema).optional(),
 });
 
 export interface HomeSnapshot {
@@ -329,4 +365,5 @@ export interface HomeSnapshot {
   readiness?: Section<Readiness>;
   availability?: Section<AvailabilityGrid>;
   meters?: Section<SystemMeters>;
+  rooms?: Section<RoomsDigest>;
 }

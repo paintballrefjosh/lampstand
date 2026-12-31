@@ -18,6 +18,7 @@ import {
   HomeNeedsSection,
   HomeNotesSection,
   HomeReadinessSection,
+  HomeRoomsSection,
   HomeServiceSection,
   HomeSystemsSection,
   HomeTicketsSection,
@@ -82,6 +83,7 @@ export class HomeService {
     private readonly meters: HomeMetersSection,
     private readonly needs: HomeNeedsSection,
     private readonly readiness: HomeReadinessSection,
+    private readonly rooms: HomeRoomsSection,
   ) {}
 
   private async guarded<T>(name: string, run: () => Promise<Section<T>>): Promise<Section<T>> {
@@ -143,6 +145,7 @@ export class HomeService {
       has("week") ? this.guarded("week", () => this.week.build(ctx)) : undefined,
       has("availability") ? this.guarded("availability", () => this.availability.build(ctx)) : undefined,
       has("meters") ? this.guarded("meters", () => this.meters.build(ctx)) : undefined,
+      has("rooms") ? this.guarded("rooms", () => this.rooms.build(ctx)) : undefined,
     ]);
     const [service, systems, tickets, checklists, wiki, notes, activity] = await Promise.all([
       this.guarded("service", () => this.service.build(ctx)),
@@ -154,7 +157,7 @@ export class HomeService {
       this.guarded("activity", () => this.activity.build(ctx)),
     ]);
     const primary: PrimarySections = { service, systems, tickets, checklists, wiki, notes, activity };
-    const [week, availability, meters] = await optional;
+    const [week, availability, meters, rooms] = await optional;
     const [needs, readiness] = await Promise.all([
       this.guarded<NeedItem[]>("needs", () => this.needs.build(ctx, primary)),
       has("readiness") ? this.guarded("readiness", () => this.readiness.build(ctx, primary)) : undefined,
@@ -173,6 +176,7 @@ export class HomeService {
     if (readiness) snapshot.readiness = readiness;
     if (availability) snapshot.availability = availability;
     if (meters) snapshot.meters = meters;
+    if (rooms) snapshot.rooms = rooms;
     return snapshot;
   }
 }

@@ -2,7 +2,7 @@
  * Home page look preferences (GET/PUT /api/v1/dashboard/prefs), run from run.mjs. The test user's
  * saved look is put back to "site default" (theme null) before the block ends.
  */
-const ALL_LOOKS = ["tiles", "start", "nave", "toward-sunday", "glass", "front-of-house", "neon", "matrix"];
+const ALL_LOOKS = ["tiles", "start", "nave", "toward-sunday", "glass", "front-of-house", "neon", "matrix", "departures", "bulletin", "blueprint", "church-year"];
 
 export async function homePrefsTests({ test, assert, fetchWithCookies, jar }) {
   const json = (method, body) => ({
@@ -42,6 +42,31 @@ export async function homePrefsTests({ test, assert, fetchWithCookies, jar }) {
     assert(body.theme === "start", `PUT returned theme ${body.theme}`);
     assert(Array.isArray(body.available), "PUT did not return the GET shape");
     assert((await get()).theme === "start", "GET did not return the saved look");
+  });
+
+  await test("rooms: a place on the building plan is saved, shown on the snapshot, and removed", async () => {
+    const made = await session("/api/v1/locations", json("POST", { name: `Smoke plan room ${Date.now()}`, building: "Smoke building" }));
+    // Adding rooms needs locations:admin, which the test user may not hold.
+    if (made.res.status === 403) return;
+    assert(made.res.status === 201, `create status ${made.res.status}`);
+    const room = await made.res.json();
+    try {
+      assert(room.map === null, "a new room is already on the plan");
+      const map = { x: 4, y: 5, width: 30, depth: 20 };
+      const saved = await session(`/api/v1/locations/${room.id}`, json("PATCH", { map }));
+      assert(saved.res.status === 200, `PATCH status ${saved.res.status}`);
+      assert(JSON.stringify((await saved.res.json()).map) === JSON.stringify(map), "the position did not come back");
+      const renamed = await session(`/api/v1/locations/${room.id}`, json("PATCH", { notes: "kept" }));
+      assert((await renamed.res.json()).map?.width === 30, "an unrelated edit moved the room off the plan");
+      const snap = await (await session("/api/v1/dashboard/home?include=rooms")).res.json();
+      assert(snap.rooms.state === "ok", `rooms section ${snap.rooms.state}`);
+      const found = snap.rooms.data.buildings.flatMap((b) => b.rooms).find((r) => r.id === room.id);
+      assert(found?.map?.x === 4, "the room is not on the snapshot's plan");
+      const off = await session(`/api/v1/locations/${room.id}`, json("PATCH", { map: null }));
+      assert((await off.res.json()).map === null, "the room stayed on the plan");
+    } finally {
+      await session(`/api/v1/locations/${room.id}`, { method: "DELETE" });
+    }
   });
 
   await test("home prefs: theme null returns to the site default", async () => {

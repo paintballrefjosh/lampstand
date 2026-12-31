@@ -33,7 +33,8 @@ export async function checkLocation(db: Db, id: string | null | undefined): Prom
 }
 
 export function toLocation(r: Row): Location {
-  return { id: r.id, name: r.name, building: r.building, notes: r.notes, createdAt: r.createdAt.toISOString(), updatedAt: r.updatedAt.toISOString() };
+  const map = r.mapX != null && r.mapY != null && r.mapWidth != null && r.mapDepth != null ? { x: r.mapX, y: r.mapY, width: r.mapWidth, depth: r.mapDepth } : null;
+  return { id: r.id, name: r.name, building: r.building, notes: r.notes, map, createdAt: r.createdAt.toISOString(), updatedAt: r.updatedAt.toISOString() };
 }
 
 /**
@@ -105,7 +106,9 @@ export class LocationsService implements OnModuleInit {
   async update(id: string, input: UpdateLocationInput): Promise<Location> {
     await this.row(id);
     try {
-      const [r] = await this.db.update(locations).set({ ...input, updatedAt: new Date() }).where(eq(locations.id, id)).returning();
+      const { map, ...fields } = input;
+      const position = map === undefined ? {} : { mapX: map?.x ?? null, mapY: map?.y ?? null, mapWidth: map?.width ?? null, mapDepth: map?.depth ?? null };
+      const [r] = await this.db.update(locations).set({ ...fields, ...position, updatedAt: new Date() }).where(eq(locations.id, id)).returning();
       // Cabinets keep the room's name in their old text column for older nodes.
       if (input.name !== undefined) {
         await this.db.update(racks).set({ location: input.name }).where(eq(racks.locationId, id));

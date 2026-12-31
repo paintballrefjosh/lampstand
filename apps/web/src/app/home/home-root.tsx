@@ -17,6 +17,10 @@ const LOOKS: Record<LookId, ComponentType<LookProps>> = {
   "front-of-house": dynamic(() => import("./looks/front-of-house")),
   neon: dynamic(() => import("./looks/neon")),
   matrix: dynamic(() => import("./looks/matrix")),
+  departures: dynamic(() => import("./looks/departures")),
+  bulletin: dynamic(() => import("./looks/bulletin")),
+  blueprint: dynamic(() => import("./looks/blueprint")),
+  "church-year": dynamic(() => import("./looks/church-year")),
 };
 
 export type HomeRootProps = LookProps & Omit<HomeLookContextValue, "kiosk">;

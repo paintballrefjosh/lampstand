@@ -5,6 +5,18 @@ import { z } from "zod";
  * API calls them locations (`/locations`), the UI says "room". Everyone signed in reads them; `locations:admin` edits them.
  */
 
+/** Where a room sits on its building's plan, in feet from the plan's top left corner. */
+export const MAP_MAX_FT = 2000;
+export const roomMapSchema = z
+  .object({
+    x: z.number().min(0).max(MAP_MAX_FT),
+    y: z.number().min(0).max(MAP_MAX_FT),
+    width: z.number().min(2).max(MAP_MAX_FT),
+    depth: z.number().min(2).max(MAP_MAX_FT),
+  })
+  .strict();
+export type RoomMap = z.infer<typeof roomMapSchema>;
+
 export const createLocationSchema = z
   .object({
     name: z.string().trim().min(1).max(120),
@@ -20,6 +32,8 @@ export const updateLocationSchema = z
     name: z.string().trim().min(1).max(120).optional(),
     building: z.string().trim().max(120).optional(),
     notes: z.string().max(4000).optional(),
+    /** null takes the room off the plan. */
+    map: roomMapSchema.nullable().optional(),
   })
   .strict();
 export type UpdateLocationInput = z.infer<typeof updateLocationSchema>;
@@ -29,6 +43,7 @@ export interface Location {
   name: string;
   building: string;
   notes: string;
+  map: RoomMap | null;
   createdAt: string;
   updatedAt: string;
 }
